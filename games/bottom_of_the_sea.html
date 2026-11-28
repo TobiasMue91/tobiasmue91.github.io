@@ -3614,6 +3614,8 @@ function fishGeometry() {
 	return mergeGeometries([b, tail]);
 }
 class Fishes {
+	// how many fish are drawn (the quality setting): the first n, wherever they are in their kind's mesh
+	setCount(n) { const c = new Array(this.kinds).fill(0); for (let i = 0; i < Math.min(n, this.f.length); i++) c[this.f[i].kind] = Math.max(c[this.f[i].kind], this.f[i].slot + 1); this.meshes.forEach((im, k) => { im.count = c[k]; }); }
 	constructor(world, count) {
 		this.world = world; this.n = count;
 		const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0.25, side: THREE.DoubleSide });
@@ -3623,12 +3625,13 @@ class Fishes {
 			vertHead: 'attribute float aPhase; uniform float uTime; varying float vBelly;',
 			vertBegin: 'transformed.x += sin(position.z * 2.2 - uTime * 9. + aPhase) * 0.2 * smoothstep(0.8, -2.3, position.z); vBelly = smoothstep(0.1, -0.5, position.y);',
 			fragHead: 'varying float vBelly;',
-			mapFragment: 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.85, 0.88, 0.86), vBelly * 0.7);',
+			mapFragment: ' ',
 		});
-		const geo = fishGeometry();
-		geo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(this.phase, 1));
-		this.mesh = new THREE.InstancedMesh(geo, mat, count);
-		this.mesh.frustumCulled = false; this.mesh.castShadow = false;
+		const KINDS = ['perch', 'rudd', 'bream', 'roach', 'zander'], built = CMV_FISH.build(KINDS);
+		mat.map = built.tex; mat.alphaTest = 0.5; mat.metalness = 0.15;
+		this.mesh = new THREE.Group(); this.kinds = KINDS.length;
+		this.meshes = built.geos.map(g => { const ph = new Float32Array(count); g.setAttribute('aPhase', new THREE.InstancedBufferAttribute(ph, 1)); const im = new THREE.InstancedMesh(g, mat, count); im.frustumCulled = false; im.castShadow = false; im.count = 0; im.userData.ph = ph; this.mesh.add(im); return im; });
+		this.slots = new Array(KINDS.length).fill(0); this.rollQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
 		const rnd = this.rnd = mulberry32(77), c = new THREE.Color();
 		const palette = [0x9fb3c2, 0x6f8fa8, 0xe0a63a, 0xd96a3a, 0x5a7d8f, 0xc9d3d8, 0x3f6f6a];
 		this.f = [];
@@ -3637,7 +3640,7 @@ class Fishes {
 			this.phase[i] = rnd() * 6.28;
 			const k = i % this.schools.length;
 			this.f.push({ p: new THREE.Vector3(), v: new THREE.Vector3(rnd() - .5, 0, rnd() - .5), k, s: 1.4 + rnd() * 1.6 * (k === 2 ? 1.6 : 1), jump: null, gone: false });
-			this.mesh.setColorAt(i, c.setHex(palette[(k + (rnd() < .2 ? 1 : 0)) % palette.length]).multiplyScalar(0.7 + rnd() * 0.4));
+			{ const f = this.f[this.f.length - 1], kind = (k + (rnd() < .15 ? 1 : 0)) % this.kinds, im = this.meshes[kind]; f.kind = kind; f.slot = this.slots[kind]++; im.userData.ph[f.slot] = this.phase[i]; im.setColorAt(f.slot, c.setScalar(0.85 + rnd() * 0.3)); im.count = this.slots[kind]; }
 		}
 		this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.up = new THREE.Vector3(0, 1, 0); this.tmp = new THREE.Vector3(); this.sc = new THREE.Vector3();
 		this.placed = false; this.drain = 0; this.jumpRate = 0.004;
@@ -3711,10 +3714,11 @@ class Fishes {
 			this.m.lookAt(this.up.set(0, 0, 0), dir.negate(), this.tmp.set(0, 1, 0));
 			this.q.setFromRotationMatrix(this.m);
 			const sz = f.gone ? 0.0001 : f.s;
+			if (f.stranded && !f.jump) this.q.multiply(this.rollQ);   // a fish left on the sand lies on its side
 			this.m.compose(f.p, this.q, this.sc.set(sz, sz, sz));
-			this.mesh.setMatrixAt(i, this.m);
+			this.meshes[f.kind].setMatrixAt(f.slot, this.m);
 		}
-		this.mesh.instanceMatrix.needsUpdate = true;
+		for (const im of this.meshes) im.instanceMatrix.needsUpdate = true;
 	}
 }
 
@@ -4216,6 +4220,186 @@ function edgeAt(x) {
 	return w.z;
 }
 const reachOK = (x, z) => groundAt(x, z) < V.wy + 0.32;   // close enough to the water to scoop
+// ── fish, from the angling game in Contents May Vary (games/contents_may_vary.html): each kind painted like a plate in a
+// field guide, a body lofted from the painting's own outline, fins and tail on a card through its middle. The painting
+// code is that game's, unchanged; the loft is its fishModel() rebuilt as a three.js geometry, in this game's fish space
+// (head towards +z, tail towards -z, 3.8 units long). All kinds share one atlas: two rows a kind, the painting and the
+// painting with its body cut out (for the card).
+const CMV_FISH = (() => {
+	const { sin, cos, PI, pow, max, min, sqrt, abs } = Math, TAU = PI * 2;
+	const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t;
+	function smooth(a, b, x) { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+	const hs = (i, j, k) => { let h = (i * 374761393 + j * 668265263 + k * 1274126177) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const LOOK = {   // body height to length, colours of back, flank, belly, fins; pattern; how it is built
+  roach: { h: .3, back: '#4a5a52', flank: '#c9cfc4', belly: '#efe9d8', fin: '#c4442c', eye: '#b8382a' },
+  perch: { h: .32, back: '#3d5a2c', flank: '#a3ac5c', belly: '#e4dcb4', fin: '#d4542c', bars: 6, spine: 1 },
+  rudd: { h: .36, back: '#5a5a3c', flank: '#d6b968', belly: '#efe2b8', fin: '#d03a22', peak: .62, eye: '#d8a030' },
+  tench: { h: .3, back: '#2e3a1e', flank: '#6d7a32', belly: '#b8b066', fin: '#3a4422', round: 1, eye: '#c0402a', fork: 1.05, thick: 1 },
+  bream: { h: .5, back: '#4a4a3a', flank: '#b8a678', belly: '#e0d4b0', fin: '#5a5444', peak: .9, fork: .55 },
+  eel: { h: .1, back: '#2e2a1c', flank: '#5c5432', belly: '#c8bc8a', fin: '#3e3a26', eel: 1 },
+  carp: { h: .36, back: '#5a4a24', flank: '#c09a4a', belly: '#e8d49a', fin: '#8a5a2c', scales: 1, barbel: 2, peak: .85, thick: 1, mirror: 1 },
+  pike: { h: .18, back: '#3a4a24', flank: '#7a8a44', belly: '#e0dcb0', fin: '#7a5a2a', spots: 1, long: 1 },
+  zander: { h: .2, back: '#4a524a', flank: '#a8aea0', belly: '#e8e6d8', fin: '#7a7a6a', bars: 7, spine: 1, long: 1 },
+  gudgeon: { h: .2, back: '#4e5440', flank: '#b8b296', belly: '#ece6d0', fin: '#9a8e6a', mottled: 1, barbel: 1, long: 1 },
+  crucian: { h: .44, back: '#3e3818', flank: '#b88f38', belly: '#e6cc86', fin: '#8a5a24', peak: .95, scales: 1, fork: .8 },
+  burbot: { h: .14, back: '#3a3a22', flank: '#7a6e3c', belly: '#d8cc9a', fin: '#4a4428', barbel: 1, eel: .5, mottled: 1 },
+  catfish: { h: .17, back: '#2a2a24', flank: '#5a5a48', belly: '#c8c4aa', fin: '#3a3a30', barbel: 2, eel: .5, mottled: 1 },
+  old: { h: .2, back: '#1a1e16', flank: '#3e4434', belly: '#9a9a7a', fin: '#2a2a20', barbel: 2, eel: .5, mottled: 1, scars: 1, eye: '#c8d0c4' }
+};
+// the outline of a kind, in the painting's own pixels: where the back and the belly lie along the length
+function shape(k, W2, H2) {
+  const L = LOOK[k] || LOOK.roach, len = W2 * .78 * (L.h > .4 ? .82 : 1), hh = len * L.h, x0 = W2 * (L.h > .4 ? .14 : .1), cy = H2 * .55;   /* a deep fish drawn smaller, so its fins stay on the plate */
+  const prof = t => L.eel ? (t < .1 ? sqrt(t / .1) : L.eel === 1 ? pow(max(0, 1 - (t - .1) / .86), .6) : 1 - (t - .1) * .7) : max(L.thick && t > .8 ? .32 : 0, sin(PI * pow(t, L.peak || (L.long ? .62 : .75))));
+  return { L, len, hh, x0, cy, tailW: L.eel ? len * .05 : len * .17, top: t => cy - hh * prof(t) * (L.round ? 1.05 : 1) * .55, bot: t => cy + hh * prof(t) * .45, X: t => x0 + t * len };
+}
+// a fish painted as a plate in a field guide: volume from soft shade, not from a black outline; scales as glints of light;
+// fins thin and see-through with their rays; each kind with its own fins where they really sit
+const HEX = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const RGB = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+const MIX = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+// where each kind's fins sit: [edge, from, to, height (of the body's height), sweep back, style]
+const FINS = {
+  roach: [['top', .4, .56, .55, .5, 'tri'], ['bot', .62, .74, .38, .6, 'tri'], ['bot', .4, .47, .35, .7, 'tri']],
+  rudd: [['top', .5, .62, .5, .5, 'tri'], ['bot', .58, .72, .38, .6, 'tri'], ['bot', .38, .45, .36, .7, 'tri']],
+  perch: [['top', .27, .48, .62, .25, 'spiny'], ['top', .5, .64, .48, .45, 'tri'], ['bot', .62, .72, .38, .6, 'tri'], ['bot', .34, .41, .42, .7, 'tri']],
+  tench: [['top', .42, .55, .5, .3, 'round'], ['bot', .6, .72, .4, .4, 'round'], ['bot', .38, .47, .48, .5, 'round']],
+  bream: [['top', .44, .55, .6, .55, 'tri'], ['bot', .52, .86, .3, .5, 'long'], ['bot', .38, .45, .3, .7, 'tri']],
+  carp: [['top', .38, .74, .42, .25, 'carp'], ['bot', .68, .76, .4, .5, 'tri'], ['bot', .4, .48, .36, .6, 'tri']],
+  pike: [['top', .7, .82, .5, .45, 'round'], ['bot', .7, .82, .45, .45, 'round'], ['bot', .48, .55, .3, .6, 'tri']],
+  zander: [['top', .3, .48, .52, .25, 'spiny'], ['top', .5, .66, .45, .4, 'tri'], ['bot', .62, .74, .38, .55, 'tri'], ['bot', .33, .4, .4, .7, 'tri']],
+  catfish: [['top', .27, .32, .45, .3, 'round'], ['bot', .38, .97, .3, .15, 'long']],
+  gudgeon: [['top', .36, .48, .5, .4, 'tri'], ['bot', .6, .7, .36, .5, 'tri'], ['bot', .38, .45, .34, .6, 'tri']],
+  crucian: [['top', .4, .72, .38, .3, 'carp'], ['bot', .64, .74, .36, .45, 'tri'], ['bot', .4, .48, .34, .6, 'tri']],
+  burbot: [['top', .26, .34, .4, .3, 'round'], ['top', .38, .95, .26, .12, 'long'], ['bot', .45, .95, .26, .12, 'long']],
+  old: [['top', .27, .32, .45, .3, 'round'], ['bot', .38, .97, .3, .15, 'long']],
+  eel: []
+};
+function drawFish(c, k, w2, h2, gold) {   // gold: the rare golden one of its kind, painted in its own warm metal
+  const g = c.getContext('2d'), F = shape(k, w2, h2), { L, hh, cy, tailW, top, bot, X } = F; g.clearRect(0, 0, w2, h2);
+  const GD = (col, t) => gold ? MIX(col, [235, 175, 45], t) : col;
+  const u = w2 / 300, back = GD(HEX(L.back), .7), flank = GD(HEX(L.flank), .88), belly = GD(HEX(L.belly), .6), finC = GD(HEX(L.fin), .65), ink = MIX(back, [10, 8, 4], .55);
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  const body = () => { g.beginPath(); g.moveTo(X(0), cy); for (let t = .01; t <= .92; t += .01) g.lineTo(X(t), top(t)); for (let t = .92; t >= .01; t -= .01) g.lineTo(X(t), bot(t)); g.closePath(); };
+  // a fin: a fan from its base on the body out to a soft edge, with its rays, clearer toward the edge
+  const fin = (base0, base1, edge, col, spiny) => {
+    g.save(); g.beginPath(); g.moveTo(base0[0], base0[1]); for (const p of edge) g.lineTo(p[0], p[1]); g.lineTo(base1[0], base1[1]); g.closePath();
+    const mx = (base0[0] + base1[0]) / 2, my = (base0[1] + base1[1]) / 2, far = edge[edge.length >> 1], gr = g.createLinearGradient(mx, my, far[0], far[1]);
+    gr.addColorStop(0, RGB(MIX(col, ink, .25), .92)); gr.addColorStop(.7, RGB(col, .72)); gr.addColorStop(1, RGB(MIX(col, [255, 250, 235], .25), .45));
+    g.fillStyle = gr; g.fill(); g.clip();
+    g.strokeStyle = RGB(MIX(col, ink, .55), spiny ? .75 : .4); g.lineWidth = (spiny ? 1.1 : .7) * u;
+    for (let i = 0; i < edge.length; i++) { const s = i / (edge.length - 1), b = [lerp(base0[0], base1[0], s), lerp(base0[1], base1[1], s)]; g.beginPath(); g.moveTo(b[0], b[1]); g.lineTo(edge[i][0], edge[i][1]); g.stroke(); }
+    g.restore();
+    g.beginPath(); g.moveTo(edge[0][0], edge[0][1]); for (const p of edge) g.lineTo(p[0], p[1]); g.strokeStyle = RGB(MIX(col, ink, .4), .5); g.lineWidth = .8 * u; g.stroke();
+  };
+  const bodyFin = ([edge, t0, t1, hgt, sweep, style]) => {
+    const up = edge === 'top' ? -1 : 1, Y = edge === 'top' ? top : bot, b0 = [X(t0), Y(t0) - up * 2 * u], b1 = [X(t1), Y(t1) - up * 2 * u], h = hh * hgt, n = style === 'long' || style === 'carp' ? 22 : 12, pts = [];
+    for (let i = 0; i <= n; i++) { const s = i / n;
+      let pr = style === 'round' ? sin(PI * s) * (.75 + .25 * s) : style === 'long' ? smooth(0, .15, s) * (1 - .45 * s) : style === 'carp' ? (s < .12 ? s / .12 : 1 - .55 * (s - .12)) : sin(PI * pow(s, .55)) * (1 - .25 * s);
+      if (style === 'spiny') pr *= .8 + .2 * (i % 2 ? 0 : 1);
+      pts.push([lerp(b0[0], b1[0], s) + h * sweep * pr * .8, lerp(b0[1], b1[1], s) + up * h * pr]); }
+    fin(b0, b1, pts, finC, style === 'spiny');
+  };
+  // the tail
+  const tx = X(.9), ty = cy, fk = L.fork || .7;
+  if (!L.eel) {
+    const tt = top(.9), tb = bot(.9), pts = [];
+    if (L.round) for (let i = 0; i <= 14; i++) { const a = -1.15 + 2.3 * i / 14; pts.push([tx + tailW * (.55 + .4 * cos(a)), ty + hh * .62 * sin(a)]); }
+    else { const n = 16; for (let i = 0; i <= n; i++) { const s = i / n, lobe = s < .5 ? s * 2 : (1 - s) * 2, y = lerp(ty - hh * .6, ty + hh * .55, s); pts.push([tx + tailW * (fk + (1 - fk) * pow(1 - lobe, .6)) - (1 - lobe) * 0, y]); } }
+    fin([tx - tailW * .05, tt + 1 * u], [tx - tailW * .05, tb - 1 * u], pts, finC);
+  } else {   // an eel's fin runs from its back round the tail to its belly; a wels has a long low fin beneath and a rounded tail
+    if (L.eel === 1) { const pts = []; for (let t = .3; t <= .92; t += .02) pts.push([X(t), top(t) - hh * (.06 + .16 * smooth(.3, .7, t))]); pts.push([X(.99), cy]); for (let t = .92; t >= .42; t -= .02) pts.push([X(t), bot(t) + hh * (.05 + .14 * smooth(.42, .7, t))]);
+      fin([X(.3), top(.3)], [X(.42), bot(.42)], pts, finC); }
+    else { const pts = []; for (let i = 0; i <= 12; i++) { const a = -1.3 + 2.6 * i / 12; pts.push([tx + tailW * 1.6 * (.3 + .5 * cos(a)), ty + hh * .5 * sin(a)]); } fin([tx, top(.9)], [tx, bot(.9)], pts, finC); }
+  }
+  for (const f of FINS[k] || []) if (!(f[0] === 'bot' && f[1] < .5 && f[2] < .5)) bodyFin(f);   // back and anal fins behind the body; pelvic in front
+  // the body: back to belly, then shade that gives it roundness
+  body(); const gr = g.createLinearGradient(0, cy - hh * .55, 0, cy + hh * .45);
+  gr.addColorStop(0, RGB(MIX(back, ink, .2))); gr.addColorStop(.3, RGB(back)); gr.addColorStop(.55, RGB(flank)); gr.addColorStop(.85, RGB(belly)); gr.addColorStop(1, RGB(MIX(belly, flank, .3)));
+  g.fillStyle = gr; g.fill();
+  g.save(); body(); g.clip();
+  if (L.bars) { for (let k2 = 0; k2 < L.bars; k2++) { const t = .24 + k2 * .62 / L.bars, bw = .028 + .012 * hs(k2, 9, 3); const b = g.createLinearGradient(0, cy - hh * .5, 0, cy + hh * .2); b.addColorStop(0, RGB(ink, .55)); b.addColorStop(1, RGB(ink, 0));
+    g.fillStyle = b; g.beginPath(); g.moveTo(X(t - bw), top(t) - 4); g.quadraticCurveTo(X(t + .02), cy - hh * .05, X(t - .005), cy + hh * .2); g.lineTo(X(t + bw * .8), cy + hh * .18); g.quadraticCurveTo(X(t + .05), cy - hh * .1, X(t + bw * 1.6), top(t + bw) - 4); g.fill(); } }
+  if (L.spots) { for (let k2 = 0; k2 < 120; k2++) { const t = .15 + hs(k2, 1, 3) * .75, y = lerp(top(t), bot(t), .12 + hs(k2, 2, 3) * .6), r = (1.2 + hs(k2, 3, 3) * 1.4) * u;
+    g.fillStyle = RGB(MIX(flank, [235, 230, 160], .45), .5); g.beginPath(); g.ellipse(X(t), y, r * 1.6, r, -.1, 0, TAU); g.fill(); } }
+  if (L.mottled) { for (let k2 = 0; k2 < 80; k2++) { const t = .05 + hs(k2, 4, 3) * .9, y = lerp(top(t), bot(t), hs(k2, 5, 3) * .65); g.fillStyle = RGB(ink, .14 + .14 * hs(k2, 10, 3));
+    g.beginPath(); g.ellipse(X(t), y, (5 + hs(k2, 6, 3) * 9) * u, (3 + hs(k2, 7, 3) * 5) * u, hs(k2, 8, 3) * 3, 0, TAU); g.fill(); } }
+  if (!L.eel) {   // scales: each catches the light on its rim; bigger on a carp, finer on a tench
+    const sz = (L.scales ? 8.5 : L.round ? 3.6 : L.long ? 4.2 : 5.6) * u;
+    for (let x = X(.2); x < X(.9); x += sz) for (let y = cy - hh * .55; y < cy + hh * .45; y += sz * .72) { const yy = y + ((x / sz | 0) % 2) * sz * .36, v = 1 - abs((yy - cy + hh * .05) / (hh * .55));
+      const jit = hs(x | 0, yy | 0, 7); if (v <= 0 || jit < .12) continue; g.strokeStyle = `rgba(255,252,235,${((.04 + .09 * v) * (.5 + jit)).toFixed(3)})`; g.lineWidth = .9 * u; g.beginPath(); g.arc(x, yy, sz * .56, -1.1, 1.1); g.stroke();
+      g.strokeStyle = `rgba(20,15,5,${(.07 * v).toFixed(3)})`; g.beginPath(); g.arc(x - .8 * u, yy, sz * .56, -1, 1); g.stroke(); }
+  }
+  // the light from above along the upper flank, the shade under the belly, and the rim turning away from the eye
+  const sh = g.createLinearGradient(0, cy - hh * .35, 0, cy + hh * .05); sh.addColorStop(0, 'rgba(255,253,240,0)'); sh.addColorStop(.5, 'rgba(255,253,240,.2)'); sh.addColorStop(1, 'rgba(255,253,240,0)'); g.fillStyle = sh; g.fillRect(0, cy - hh * .35, w2, hh * .4);
+  const ds = g.createLinearGradient(0, cy + hh * .1, 0, cy + hh * .5); ds.addColorStop(0, 'rgba(30,22,8,0)'); ds.addColorStop(1, 'rgba(30,22,8,.22)'); g.fillStyle = ds; g.fillRect(0, cy, w2, hh);
+  g.filter = `blur(${(5 * u).toFixed(1)}px)`; body(); g.strokeStyle = RGB(ink, .45); g.lineWidth = 9 * u; g.stroke(); g.filter = 'none';
+  // the lateral line, a row of fine pale dashes
+  if (!L.eel) g.strokeStyle = RGB(MIX(flank, [255, 250, 235], .5), .55); else g.strokeStyle = 'rgba(0,0,0,0)'; g.lineWidth = 1 * u; g.setLineDash([2.2 * u, 2.2 * u]); g.beginPath(); for (let t = .22; t < .9; t += .02) g.lineTo(X(t), lerp(top(t), bot(t), .4)); g.stroke(); g.setLineDash([]);
+  // the gill cover: a soft shadow behind its edge, a thin line on it
+  if (!L.eel || L.eel < 1) { const gx = L.eel ? .17 : .21, gp = () => { g.beginPath(); g.moveTo(X(gx), top(gx) + hh * .06); g.quadraticCurveTo(X(gx + .055), cy + hh * .02, X(gx - .01), bot(gx) - hh * .04); };
+    gp(); g.strokeStyle = RGB(ink, .25); g.lineWidth = 6 * u; g.filter = `blur(${(3 * u).toFixed(1)}px)`; g.stroke(); g.filter = 'none'; gp(); g.strokeStyle = RGB(ink, .55); g.lineWidth = 1.1 * u; g.stroke(); }
+  g.restore();
+  body(); g.strokeStyle = RGB(ink, .75); g.lineWidth = 1.1 * u; g.stroke();   // a fine edge in the body's own dark, never black ink
+  for (const f of FINS[k] || []) if (f[0] === 'bot' && f[1] < .5 && f[2] < .5) bodyFin(f);   // the pelvic fins, in front of the belly
+  // the pectoral fin, laid over the flank behind the gill
+  { const px = X(L.eel ? .12 : .22), py = lerp(top(.22), bot(.22), .62), pl = hh * (L.eel ? .3 : .42), pts = []; for (let i = 0; i <= 9; i++) { const s = i / 9; pts.push([px + pl * (.35 + .65 * sin(PI * s * .9)) * 1.1, py + pl * (s - .2) * .8]); }
+    fin([px, py - pl * .12], [px + 1 * u, py + pl * .14], pts, MIX(finC, flank, .3)); }
+  // the mouth and the eye
+  const mt = L.eel ? .01 : 0; g.strokeStyle = RGB(ink, .8); g.lineWidth = 1.2 * u; g.beginPath(); g.moveTo(X(mt), cy + u * (k === 'rudd' ? -3 : 1)); g.quadraticCurveTo(X(.03), cy + hh * .04, X(.045), cy + hh * .07); g.stroke();
+  const et = L.eel ? .035 : k === 'pike' ? .1 : .085, ex = X(et), ey = lerp(top(et), bot(et), k === 'rudd' ? .3 : .36), er = max((L.eel ? 3.2 : 2.6) * u, hh * (L.eel ? .1 : k === 'zander' ? .085 : .072));
+  g.fillStyle = RGB(MIX(back, [0, 0, 0], .3)); g.beginPath(); g.arc(ex, ey, er * 1.25, 0, TAU); g.fill();
+  const ir = g.createRadialGradient(ex - er * .2, ey - er * .3, er * .1, ex, ey, er); ir.addColorStop(0, '#f6e7a8'); ir.addColorStop(.6, L.eye || '#c9a24a'); ir.addColorStop(1, RGB(ink)); g.fillStyle = ir; g.beginPath(); g.arc(ex, ey, er, 0, TAU); g.fill();
+  g.fillStyle = '#0c0a08'; g.beginPath(); g.arc(ex + er * .08, ey + er * .04, er * .55, 0, TAU); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(ex - er * .25, ey - er * .3, max(.7 * u, er * .2), 0, TAU); g.fill();
+  if (L.barbel) for (let k2 = 0; k2 < L.barbel; k2++) {   // whiskers: tapering curves from the lip
+    const x0 = X(.012), y0 = cy + (2 + k2 * 3) * u, L2 = (L.eel ? .16 + k2 * .05 : .08 - k2 * .03) * F.len;
+    for (let j = 0; j < 6; j++) { const a = j / 6, b = (j + 1) / 6, P = t => [x0 - sin(t * 1.4) * L2 * .5, y0 + t * L2 * (k2 ? .9 : .6) + sin(t * 3) * 3 * u];
+      const p0 = P(a), p1 = P(b); g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); g.strokeStyle = RGB(MIX(ink, belly, .2), .9); g.lineWidth = (2 - a * 1.7) * u; g.stroke(); } }
+  // a mirror carp's few great scales, shining along its back and its lateral line
+  if (L.mirror) { g.save(); body(); g.clip();   // a mirror carp: a row of great flat scales along its back, a few along its side
+    for (let k2 = 0; k2 < 10; k2++) { const row = k2 < 7, t = row ? .32 + k2 * .07 : .42 + (k2 - 7) * .13, y = row ? top(t) + hh * .1 : lerp(top(t), bot(t), .45), r = hh * (row ? .085 : .07);
+      g.fillStyle = 'rgba(255,236,180,.16)'; g.beginPath(); g.ellipse(X(t), y, r * 1.5, r, 0, 0, TAU); g.fill(); g.strokeStyle = RGB(ink, .3); g.lineWidth = .8 * u; g.beginPath(); g.ellipse(X(t), y, r * 1.5, r, 0, -1.3, 1.3); g.stroke(); }
+    g.restore(); }
+  // the Old One's scars: pale, healed slashes from hooks and herons over sixty years
+  if (L.scars) { g.save(); body(); g.clip(); g.strokeStyle = 'rgba(214,206,176,.5)'; g.lineCap = 'round';
+    for (let k2 = 0; k2 < 7; k2++) { const t = .2 + hs(k2, 7, 1) * .6, y = lerp(top(t), bot(t), .2 + hs(k2, 8, 1) * .5), l = (12 + hs(k2, 9, 1) * 22) * u; g.lineWidth = (1.5 + hs(k2, 3, 1) * 2) * u;
+      g.beginPath(); g.moveTo(X(t), y); g.quadraticCurveTo(X(t) + l * .5, y - l * .25, X(t) + l, y + (hs(k2, 4, 1) - .5) * l * .5); g.stroke(); } g.restore(); }
+  return F;
+}
+	const W2 = 512, H2 = 256, SCALE = 3.45, NOSE = 1.45;
+	const toOur = (x, y, z) => [z * SCALE, y * SCALE, NOSE - x * SCALE];
+	function build(kinds) {
+		const atlas = document.createElement('canvas'); atlas.width = W2; atlas.height = H2 * 2 * kinds.length;
+		const ga = atlas.getContext('2d'), geos = [];
+		kinds.forEach((k, ki) => {
+			const c = document.createElement('canvas'); c.width = W2; c.height = H2;
+			const F = drawFish(c, k, W2, H2, false), R = 14, thick = F.L.eel ? .62 : F.L.round ? .5 : .42;
+			const y0 = ki * 2 * H2;
+			ga.drawImage(c, 0, y0); ga.drawImage(c, 0, y0 + H2);
+			ga.save(); ga.translate(0, y0 + H2); ga.globalCompositeOperation = 'destination-out'; ga.beginPath(); ga.moveTo(F.X(0), F.cy);
+			for (let t = .01; t <= .92; t += .01) ga.lineTo(F.X(t), F.top(t)); for (let t = .92; t >= .01; t -= .01) ga.lineTo(F.X(t), F.bot(t));
+			ga.closePath(); ga.fill(); ga.lineWidth = 2; ga.stroke(); ga.restore();
+			const bx = t => t, by = Y => (F.cy - Y) / F.len, V = v => (ki + v) / kinds.length;
+			const ring = t => { const a = F.top(t), b = F.bot(t), mid = (a + b) / 2, hh = (b - a) / 2, out = [];
+				for (let i = 0; i <= R; i++) { const ang = i / R * TAU, Y = mid - cos(ang) * hh, Yt = mid - cos(ang) * hh * .86, z = sin(ang) * hh * thick / F.len; out.push([bx(t), by(Y), z, -cos(ang) * hh, sin(ang) * hh * thick, F.X(min(t, .9)) / W2, Yt / H2 * .5]); }
+				return out; };
+			const pos = [], nor = [], uv = [], push = (p, n, u, v) => { pos.push(...toOur(p[0], p[1], p[2])); const nn = toOur(n[0], n[1], n[2]); const L = Math.hypot(nn[0], nn[1], nn[2]) || 1; nor.push(nn[0] / L, nn[1] / L, (nn[2] - NOSE) / L); uv.push(u, V(v)); };
+			const T = [0, .015, .04, .08, .13, .2, .3, .42, .55, .68, .8, .88, .92];
+			for (let s = 0; s < T.length - 1; s++) { const A = ring(T[s]), B = ring(T[s + 1]);
+				for (let i = 0; i < R; i++) for (const q of [A[i], B[i], B[i + 1], A[i], B[i + 1], A[i + 1]]) { const n = [s ? 0 : -1, q[3], q[4] / thick * .9]; push(q, n, q[5], q[6]); } }
+			{ const E = ring(T[T.length - 1]), cx = E[0][0], cyy = (E[0][1] + E[R >> 1][1]) / 2, cu = E[0][5], cv = (E[0][6] + E[R >> 1][6]) / 2;
+				for (let i = 0; i < R; i++) { push([cx + .02, cyy, 0], [1, 0, 0], cu, cv); push(E[i], [1, 0, 0], E[i][5], E[i][6]); push(E[i + 1], [1, 0, 0], E[i + 1][5], E[i + 1][6]); } }
+			const corner = (u, w) => [[(u * W2 - F.x0) / F.len, by(w * H2), 0], u, .5 + w * .5];
+			for (let i = 0, N = 48; i < N; i++) { const u0 = i / N, u1 = (i + 1) / N; for (const [p, u, v] of [corner(u0, 0), corner(u1, 0), corner(u1, 1), corner(u0, 0), corner(u1, 1), corner(u0, 1)]) push(p, [0, 0, 1], u, v); }
+			const geo = new THREE.BufferGeometry();
+			geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+			geos.push(geo);
+		});
+		const tex = new THREE.CanvasTexture(atlas); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.premultiplyAlpha = false;
+		return { geos, tex };
+	}
+	return { build };
+})();
 // ═══════════════════════════ props of the beach ═══════════════════════════
 // the coast at x: the first point inland from the water's old edge that stands `above` metres high. `dx, dz` point inland.
 function coastPoint(world, x, above = 1) {
@@ -5527,7 +5711,7 @@ async function boot() {
 
 	setLoad(0.68, 'Releasing fish…'); await tick();
 	fishes = new BeachFishes(world, 220); scene.add(fishes.mesh);
-	for (const o of [fishes.mesh, weed, stars]) o.layers.set(2);
+	for (const o of [fishes.mesh, weed, stars]) o.traverse(c => c.layers.set(2));
 	drops = new Drops(); scene.add(drops.points);
 	try { waterNormals = await new THREE.TextureLoader().loadAsync('img/waternormals.jpg'); waterNormals.wrapS = waterNormals.wrapT = THREE.RepeatWrapping; waterNormals.anisotropy = 8; }
 	catch { waterNormals = makeWaterNormals(); }
@@ -5593,7 +5777,7 @@ function applyQuality(q, first) {
 	rocks.forEach(r => r.count = Math.round(r.userData.full * Q.rocks));
 	trees.forEach(t => { t.count = Math.round(t.userData.full * (q === 'low' ? 0.4 : q === 'medium' ? 0.75 : 1)); t.castShadow = q === 'high' || q === 'ultra'; t.layers.set(q === 'ultra' ? 0 : 2); });
 	weed.geometry.instanceCount = Math.round(weed.userData.full * Q.weed);
-	fishes.mesh.count = Math.min(fishes.n, Q.fish);
+	fishes.setCount(Math.min(fishes.n, Q.fish));
 	if (!first) onResize();
 }
 function dropScale() { const h = innerHeight * renderer.getPixelRatio(); drops.uScale.value = h * (V.view === 'air' ? 2.4 : 0.85); }
