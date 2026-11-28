@@ -1981,60 +1981,6 @@ function makeWreck() {
 }
 
 // ── a confused octopus: tentacles are tapered tubes curled in the vertex shader ──
-function makeOctopus() {
-	const g = new THREE.Group();
-	const skin = canvasTex(256, 128, (c, w, h) => {
-		const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#b4473a'); gr.addColorStop(1, '#e58a6c'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
-		const rnd = mulberry32(4); for (let i = 0; i < 260; i++) { c.fillStyle = `rgba(${rnd() < .5 ? '110,30,30' : '250,190,160'},${0.25 + rnd() * 0.3})`; c.beginPath(); c.arc(rnd() * w, rnd() * h, 1 + rnd() * 4, 0, 7); c.fill(); }
-	});
-	const skinMat = stdMat({ map: skin, roughness: 0.45 }, 'octoskin');
-	const mantle = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), skinMat);
-	mantle.scale.set(3.3, 4.3, 3.6); mantle.position.set(0, 5.2, -1.4); mantle.rotation.x = -0.45;
-	g.add(mantle);
-	const head = new THREE.Mesh(new THREE.SphereGeometry(2.6, 32, 20), skinMat); head.position.set(0, 2.4, 0.4); head.scale.set(1.2, 0.9, 1.1); g.add(head);
-	const white = new THREE.MeshStandardMaterial({ color: 0xf4efe0, roughness: 0.25 }), dark = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.15 });
-	const eyes = [];
-	for (const s of [-1, 1]) {
-		const eg = new THREE.Group(); eg.position.set(s * 1.9, 3.4, 2.0);
-		const ball = new THREE.Mesh(new THREE.SphereGeometry(0.95, 20, 14), white); eg.add(ball);
-		// an octopus pupil is a bar, not a dot
-		const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.3, 0.3), dark); pupil.position.z = 0.8; eg.add(pupil);
-		const lid = new THREE.Mesh(new THREE.SphereGeometry(1.05, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.42), skinMat); lid.rotation.x = -0.55; eg.add(lid);
-		g.add(eg); eyes.push({ g: eg, pupil, lid });
-	}
-	// eight arms
-	const tentU = { uCurl: { value: 0 } };
-	const arms = [];
-	for (let i = 0; i < 8; i++) {
-		const geo = new THREE.CylinderGeometry(0.18, 0.95, 1, 12, 40, false); geo.translate(0, 0.5, 0);
-		const u = { uYaw: { value: (i + 0.5) / 8 * Math.PI * 2 + (i % 2 ? 0.12 : -0.08) }, uPhase: { value: i * 1.7 }, uLen: { value: 9 + (i % 3) * 1.6 }, uCurl: tentU.uCurl, uWave: { value: 1 } };
-		const mat = new THREE.MeshStandardMaterial({ map: skin, roughness: 0.45 });
-		patchStandard(mat, Object.assign({}, WET_PROP, {
-			key: 'tentacle', uniforms: u,
-			vertHead: 'uniform float uYaw, uPhase, uLen, uCurl, uWave; uniform float uTime; varying float vUnder; vec3 gBent;',
-			vertNormal: /* glsl */`
-				{ float s = position.y;
-				  // the arm's centre line, bent a little more with each step: up toward the tip, a slow wave sideways
-				  vec2 c = vec2(0.); float th = 0., ds = 1. / 12.;
-				  float k0 = 0.25 + uCurl * 1.4, k1 = 0.9 * uWave;
-				  for (int i = 0; i < 12; i++){ float si = float(i) * ds; if (si >= s) break; float st = min(ds, s - si);
-				    th += (k0 * si * 2.2 + k1 * sin(uTime * 1.3 + uPhase + si * 4.) * si) * st * 2.;
-				    c += vec2(cos(th), sin(th)) * st * uLen; }
-				  vec3 F = vec3(sin(uYaw), 0., cos(uYaw)), UP = vec3(0., 1., 0.), SIDE = vec3(cos(uYaw), 0., -sin(uYaw));
-				  vec3 nrm = F * (-sin(th)) + UP * cos(th), tng = F * cos(th) + UP * sin(th);
-				  gBent = F * (c.x + 1.2) + UP * (c.y * 0.6 + 0.9) + SIDE * position.x + nrm * position.z;
-				  objectNormal = normalize(SIDE * objectNormal.x + nrm * objectNormal.z + tng * objectNormal.y);
-				  vUnder = step(0., -position.z); }`,
-			vertBegin: 'transformed = gBent;',
-			fragHead: 'varying float vUnder;',
-			mapFragment: 'diffuseColor.rgb *= mix(1., 0.62, gWet); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.75, 0.66), vUnder * 0.55);',
-		}));
-		const arm = new THREE.Mesh(geo, mat); arm.frustumCulled = false; g.add(arm); arms.push(u);
-	}
-	g.userData = { top: 5.5, r: 12, eyes, arms, tentU };
-	g.scale.setScalar(1.25);
-	return shadowAll(g);
-}
 
 // ── a column of Atlantis, snapped, with its drums lying about ──
 function marbleMat(key) {
@@ -3119,6 +3065,68 @@ function makeChest() {
 	g.userData = { top: H + 0.05, r: 0.55 };
 	return g;
 }
+
+function makeOctopus() {
+	const g = new THREE.Group();
+	const skin = canvasTex(256, 128, (c, w, h) => {
+		const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#b4473a'); gr.addColorStop(1, '#e58a6c'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+		const rnd = mulberry32(4); for (let i = 0; i < 260; i++) { c.fillStyle = `rgba(${rnd() < .5 ? '110,30,30' : '250,190,160'},${0.25 + rnd() * 0.3})`; c.beginPath(); c.arc(rnd() * w, rnd() * h, 1 + rnd() * 4, 0, 7); c.fill(); }
+	});
+	const skinMat = stdMat({ map: skin, roughness: 0.45 }, 'octoskin');
+	const mantle = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), skinMat);
+	mantle.scale.set(2.9, 3.5, 3.2); mantle.position.set(0, 4.0, -2.4); mantle.rotation.x = -1.0;
+	g.add(mantle);
+	// the web between the arms' roots, a low skirt the head sits in
+	const web = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 12, 0, Math.PI * 2, 0, Math.PI / 2), skinMat); web.scale.set(4.4, 1.3, 4.4); web.position.y = 0.05; g.add(web);
+	const head = new THREE.Mesh(new THREE.SphereGeometry(2.6, 32, 20), skinMat); head.position.set(0, 2.4, 0.4); head.scale.set(1.2, 0.9, 1.1); g.add(head);
+	const white = new THREE.MeshStandardMaterial({ color: 0xf4efe0, roughness: 0.25 }), dark = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.15 });
+	const eyes = [];
+	for (const s of [-1, 1]) {
+		const eg = new THREE.Group(); eg.position.set(s * 1.9, 3.4, 2.0);
+		const ball = new THREE.Mesh(new THREE.SphereGeometry(0.95, 20, 14), white); eg.add(ball);
+		// an octopus pupil is a bar, not a dot
+		const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.3, 0.3), dark); pupil.position.z = 0.8; eg.add(pupil);
+		const lid = new THREE.Mesh(new THREE.SphereGeometry(1.05, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.42), skinMat); lid.rotation.x = -0.55; eg.add(lid);
+		g.add(eg); eyes.push({ g: eg, pupil, lid });
+	}
+	// eight arms
+	const tentU = { uCurl: { value: 0 } };
+	const arms = [];
+	for (let i = 0; i < 8; i++) {
+		const geo = new THREE.CylinderGeometry(0.18, 0.95, 1, 12, 40, false); geo.translate(0, 0.5, 0);
+		const u = { uYaw: { value: (i + 0.5) / 8 * Math.PI * 2 + (i % 2 ? 0.12 : -0.08) }, uPhase: { value: i * 1.7 }, uLen: { value: 9 + (i % 3) * 1.6 }, uCurl: tentU.uCurl, uWave: { value: 1 } };
+		const mat = new THREE.MeshStandardMaterial({ map: skin, roughness: 0.78, envMapIntensity: 0.5 });   // skin is matt: lying flat and seen low, a shinier arm mirrored the pale sky
+		patchStandard(mat, Object.assign({}, WET_PROP, {
+			key: 'tentacle', uniforms: u, roughFragment: 'roughnessFactor = mix(roughnessFactor, 0.5, gWet);',
+			vertHead: 'uniform float uYaw, uPhase, uLen, uCurl, uWave; uniform float uTime; varying float vUnder; varying vec2 vSuck; vec3 gBent;',
+			vertNormal: /* glsl */`
+				{ float s = position.y, r = mix(0.95, 0.18, s);
+				  // the centre line in the plane of the sand: straight out, then turning ever tighter towards the tip
+				  vec2 c = vec2(0.); float ph = 0., ds = 1. / 16.;
+				  float curl = 2.2 + uCurl * 5., sway = 0.35 * uWave;
+				  for (int i = 0; i < 16; i++){ float si = float(i) * ds; if (si >= s) break; float st = min(ds, s - si);
+				    ph += (curl * pow(si, 3.) * 4. + sway * sin(uTime * 0.9 + uPhase + si * 5.) * si) * st;
+				    c += vec2(cos(ph), sin(ph)) * st * uLen; }
+				  vec3 F = vec3(sin(uYaw), 0., cos(uYaw)), UP = vec3(0., 1., 0.), SIDE = vec3(cos(uYaw), 0., -sin(uYaw));
+				  vec3 T = F * cos(ph) + SIDE * sin(ph), S2 = normalize(cross(UP, T));
+				  // the tip rolls over onto its side as it curls, so the suckers come up
+				  float tw = smoothstep(0.7, 1., s) * 0.85;
+				  vec3 A = S2 * cos(tw) + UP * sin(tw), B = UP * cos(tw) - S2 * sin(tw);
+				  vec3 ctr = F * (c.x + 1.8) + SIDE * c.y + UP * (r * 0.75 + 1.6 * pow(1. - s, 4.));
+				  gBent = ctr + A * position.x + B * position.z * 0.75;
+				  objectNormal = normalize(A * objectNormal.x + B * objectNormal.z + T * objectNormal.y);
+				  vUnder = 1. - smoothstep(-0.3, 0.1, position.z / r); vSuck = vec2(s * uLen, position.x / r); }`,
+			vertBegin: 'transformed = gBent;',
+			fragHead: 'varying float vUnder; varying vec2 vSuck;',
+			mapFragment: 'diffuseColor.rgb *= mix(1., 0.62, gWet); { diffuseColor.rgb = mix(diffuseColor.rgb * vec3(0.78, 0.5, 0.44), diffuseColor.rgb, vUnder); vec2 q = vec2(fract(vSuck.x * 1.6) - 0.5, (abs(vSuck.y) - 0.38) * 1.5); float sk = (1. - smoothstep(0.26, 0.34, length(q))) * vUnder; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.72, 0.62), vUnder * 0.3); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.98, 0.86, 0.78), sk * 0.75); diffuseColor.rgb *= 1. - sk * (1. - smoothstep(0., 0.12, length(q))) * 0.35; }',
+		}));
+		const arm = new THREE.Mesh(geo, mat); arm.frustumCulled = false; g.add(arm); arms.push(u);
+	}
+	g.userData = { top: 5.5, r: 12, eyes, arms, tentU };
+	g.scale.setScalar(1.25);
+	return shadowAll(g);
+}
+
 function makeAnchor() {
 	const g = new THREE.Group(), iron = stdMat({ color: 0x3b3430, roughness: 0.8, metalness: 0.5 }, 'anchor', { mapFragment: 'diffuseColor.rgb *= mix(vec3(1.), vec3(0.9, 0.45, 0.2), smoothstep(.4, .8, vnoise(gWPos.xz * 1.3 + gWPos.y))) * mix(1., .6, gWet);' });
 	const shank = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 12, 10), iron); shank.position.y = 6; g.add(shank);
