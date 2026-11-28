@@ -4162,7 +4162,7 @@ const SIGHT_NEWS = {
 	car: 'A car has come out of the water. It is parked legally. Nobody can say since when.',
 	anchor: 'An anchor has been found. The ship it held is not attached. Questions are being asked.',
 	cable: 'The internet cable is out of the water. It was just lying there. Your connection is now listed as "beach".',
-	pineapple: 'A pineapple the size of a garden shed has come up on the bottom, with a rock beside it. Divers say a lagoon near Bikini Atoll has filed a noise complaint. Nobody was home.',
+	pineapple: 'A pineapple the size of a garden shed has come up on the bottom, out from the beach to the east of the machine, with a rock beside it. Divers say a lagoon near Bikini Atoll has filed a noise complaint. Nobody was home.',
 };
 const SIGNS = ['SEA VIEW HOTEL', 'SEA-ISH VIEW HOTEL', 'SEA (SOMEWHERE) HOTEL', 'VIEW HOTEL', 'HOTEL'];
 function news(text, urgent) {
@@ -4408,6 +4408,9 @@ function drawFish(c, k, w2, h2, gold) {   // gold: the rare golden one of its ki
 				for (let i = 0; i < R; i++) { push([cx + .02, cyy, 0], [1, 0, 0], cu, cv); push(E[i], [1, 0, 0], E[i][5], E[i][6]); push(E[i + 1], [1, 0, 0], E[i + 1][5], E[i + 1][6]); } }
 			const corner = (u, w) => [[(u * W2 - F.x0) / F.len, by(w * H2), 0], u, .5 + w * .5];
 			for (let i = 0, N = 48; i < N; i++) { const u0 = i / N, u1 = (i + 1) / N; for (const [p, u, v] of [corner(u0, 0), corner(u1, 0), corner(u1, 1), corner(u0, 0), corner(u1, 1), corner(u0, 1)]) push(p, [0, 0, 1], u, v); }
+			// the game draws without culling and lets the faces wind either way; three.js turns a normal round on a face it
+			// sees from behind, so the faces are wound to agree with their normals (else the lit fish came out black)
+			for (let t = 0; t < pos.length / 9; t++) for (const [A, n] of [[pos, 3], [nor, 3], [uv, 2]]) { const o = t * 3 * n; for (let c = 0; c < n; c++) { const x = A[o + n + c]; A[o + n + c] = A[o + 2 * n + c]; A[o + 2 * n + c] = x; } }
 			const geo = new THREE.BufferGeometry();
 			geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
 			geos.push(geo);
@@ -5362,8 +5365,9 @@ class Finale {
 		this.sun.position.set(-160, 220, -120); this.scene.add(this.sun, this.sun.target);
 		this.scene.add(new THREE.HemisphereLight(0xbcd4e8, 0x6a5a48, 0.55));
 		// the last fish, flopping
-		this.fish = []; const fg = fishGeometry(), fm = new THREE.MeshStandardMaterial({ color: 0x9fb3c2, roughness: 0.35, metalness: 0.3 });
-		for (let i = 0; i < 7; i++) { const m = new THREE.Mesh(fg, fm); m.scale.setScalar(0.25 + Math.random() * 0.15); const a = i * 0.9 + 0.4, r = 22 + (i % 3) * 5; m.position.set(Math.cos(a) * r, 0.3, Math.sin(a) * r); this.scene.add(m); this.fish.push({ m, ph: Math.random() * 6, a, r }); }
+		this.fish = []; const FB = CMV_FISH.build(['roach', 'perch', 'rudd']), fm = new THREE.MeshStandardMaterial({ map: FB.tex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.35, metalness: 0.1 }), fg = FB.geos[0];
+		for (let i = 0; i < 7; i++) { const m = new THREE.Mesh(FB.geos[i % 3], fm);   // no shadow: a thin fish on its side shadowed itself black
+			 m.scale.setScalar(0.25 + Math.random() * 0.15); const a = i * 0.9 + 0.4, r = 22 + (i % 3) * 5; m.position.set(Math.cos(a) * r, 0.3, Math.sin(a) * r); this.scene.add(m); this.fish.push({ m, ph: Math.random() * 6, a, r, yaw: Math.random() * 6.28 }); }
 		this.t = -1; this.pulled = false; this.done = false;
 		this.pos = new THREE.Vector3(0, 0, 70);
 		this.setPlug(0, 0);
@@ -5394,7 +5398,7 @@ class Finale {
 	}
 	pull() { if (this.pulled) return; this.pulled = true; this.t = 0; audio.big(); }
 	update(dt) {
-		for (const f of this.fish) { const hop = Math.abs(Math.sin(V.t * 3 + f.ph)); f.m.position.y = 0.25 + hop * (this.pulled && this.t > 8 ? 0.1 : 0.6); f.m.rotation.set(Math.PI / 2, 0, Math.sin(V.t * 6 + f.ph) * 0.6); }
+		for (const f of this.fish) { const hop = Math.abs(Math.sin(V.t * 3 + f.ph)); f.m.position.y = 0.12 + hop * (this.pulled && this.t > 8 ? 0.1 : 0.45); f.m.rotation.set(Math.sin(V.t * 6 + f.ph) * 0.25, f.yaw + Math.sin(V.t * 5 + f.ph) * 0.3, Math.PI / 2 - hop * 0.4); }   // on its side, flapping
 		if (!this.pulled || this.t >= 99) return;
 		this.t += dt;
 		const t = this.t;
