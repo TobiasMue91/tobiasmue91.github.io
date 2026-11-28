@@ -3127,6 +3127,42 @@ function makeOctopus() {
 	return shadowAll(g);
 }
 
+// ── a pineapple, large enough to live in, lying on the bottom of the sea next to a rock. It is just a pineapple. ──
+function makePineapple() {
+	const g = new THREE.Group();
+	const skin = canvasTex(256, 256, (c, w, h) => {
+		c.fillStyle = '#b8862e'; c.fillRect(0, 0, w, h);
+		const n = 8, s = w / n;
+		for (let i = -1; i <= n; i++) for (let j = -1; j <= n * 2; j++) {
+			const x = i * s + (j % 2) * s / 2, y = j * s / 2;
+			const gr = c.createRadialGradient(x + s / 2, y + s / 2, 2, x + s / 2, y + s / 2, s * 0.6);
+			gr.addColorStop(0, '#e2b24a'); gr.addColorStop(0.7, '#a8752a'); gr.addColorStop(1, '#5e3d18');
+			c.fillStyle = gr; c.beginPath(); c.moveTo(x + s / 2, y); c.lineTo(x + s, y + s / 2); c.lineTo(x + s / 2, y + s); c.lineTo(x, y + s / 2); c.closePath(); c.fill();
+			c.fillStyle = '#3c2610'; c.beginPath(); c.arc(x + s / 2, y + s * 0.42, 2.2, 0, 7); c.fill();
+		}
+	});
+	skin.repeat.set(3, 3);
+	const prof = []; for (let i = 0; i <= 24; i++) { const t = i / 24, a = t * Math.PI; prof.push(new THREE.Vector2(Math.sin(a) * 0.78 * (1 - 0.12 * t), -Math.cos(a) * 0.9 + 0.9)); }
+	const body = new THREE.Mesh(new THREE.LatheGeometry(prof, 40), stdMat({ map: skin, roughness: 0.7 }, 'pineskin'));
+	g.add(body);
+	// the crown: long stiff leaves in rings, the inner ones upright, the outer ones bowed out
+	const leafM = stdMat({ color: 0x4f7a34, roughness: 0.6, side: THREE.DoubleSide }, 'pineleaf');
+	const leafG = (L) => { const p = new THREE.PlaneGeometry(0.13, L, 1, 8); p.translate(0, L / 2, 0); const a = p.attributes.position; for (let i = 0; i < a.count; i++) { const y = a.getY(i) / L; a.setX(i, a.getX(i) * (1 - y * 0.9)); a.setZ(i, y * y * L * 0.35); } p.computeVertexNormals(); return p; };
+	const r = mulberry32(12);
+	for (const [n, tilt, L] of [[7, 0.15, 0.95], [9, 0.45, 0.85], [11, 0.85, 0.7]]) for (let i = 0; i < n; i++) {
+		const lf = new THREE.Mesh(leafG(L * (0.9 + r() * 0.2)), leafM), a = i / n * Math.PI * 2 + r() * 0.3;
+		lf.position.set(0, 1.72, 0); lf.rotation.set(0, a, 0, 'YXZ'); lf.rotateX(tilt + r() * 0.1); g.add(lf);
+	}
+	shadowAll(g); mergeByMaterial(g);
+	return g;
+}
+function makeBoulder() {
+	let geo = new THREE.IcosahedronGeometry(1, 4); geo.deleteAttribute('normal'); geo.deleteAttribute('uv'); geo = mergeVertices(geo); const p = geo.attributes.position;
+	for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i), k = 0.88 + 0.12 * Math.sin(v.x * 3.1 + v.z * 2.3) * Math.cos(v.y * 2.7) + 0.05 * Math.sin(v.x * 9. + v.y * 7.); p.setXYZ(i, v.x * k * 1.25, v.y * k * 0.8, v.z * k); }
+	geo.computeVertexNormals();
+	const m = new THREE.Mesh(geo, stdMat({ color: 0x8d8576, roughness: 0.95 }, 'boulder', { mapFragment: 'diffuseColor.rgb *= (0.8 + 0.35 * vnoise(gWPos.xz * 2. + gWPos.y * 1.5)) * mix(1., 0.7, gWet);', roughFragment: 'roughnessFactor = mix(roughnessFactor, 0.6, gWet);' }));
+	return shadowAll(m);
+}
 function makeAnchor() {
 	const g = new THREE.Group(), iron = stdMat({ color: 0x3b3430, roughness: 0.8, metalness: 0.5 }, 'anchor', { mapFragment: 'diffuseColor.rgb *= mix(vec3(1.), vec3(0.9, 0.45, 0.2), smoothstep(.4, .8, vnoise(gWPos.xz * 1.3 + gWPos.y))) * mix(1., .6, gWet);' });
 	const shank = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 12, 10), iron); shank.position.y = 6; g.add(shank);
@@ -4095,6 +4131,7 @@ const SIGHT_NEWS = {
 	car: 'A car has come out of the water. It is parked legally. Nobody can say since when.',
 	anchor: 'An anchor has been found. The ship it held is not attached. Questions are being asked.',
 	cable: 'The internet cable is out of the water. It was just lying there. Your connection is now listed as "beach".',
+	pineapple: 'A pineapple the size of a garden shed has come up on the bottom, with a rock beside it. Divers say a lagoon near Bikini Atoll has filed a noise complaint. Nobody was home.',
 };
 const SIGNS = ['SEA VIEW HOTEL', 'SEA-ISH VIEW HOTEL', 'SEA (SOMEWHERE) HOTEL', 'VIEW HOTEL', 'HOTEL'];
 function news(text, urgent) {
@@ -5424,6 +5461,12 @@ async function boot() {
 	V.sights = [];
 	{ const car = fitSize(makeCar(), 4.4), s1 = placeOut(world, -150, -6.5); car.position.set(s1.x, sampleH(world.H, s1.x, s1.z) - 0.15, s1.z); car.rotation.set(0.05, 0.8, 0.08); scene.add(car); world.keepOut.push([s1.x, s1.z, 5]); V.sights.push(['car', car.position.y + 1.4]); }
 	{ const an = fitSize(makeAnchor(), 3.6), s2 = placeOut(world, 38, -15); an.position.set(s2.x, sampleH(world.H, s2.x, s2.z) - 0.4, s2.z); an.rotation.set(0.5, 2.1, 0.25); scene.add(an); world.keepOut.push([s2.x, s2.z, 4]); V.sights.push(['anchor', an.position.y + 2.5]); }
+	{ // a pineapple and a rock on the bottom, side by side; nothing to see here
+		const s3 = placeOut(world, 132, -11), y = sampleH(world.H, s3.x, s3.z), pa = makePineapple(); pa.scale.setScalar(1.45);
+		pa.position.set(s3.x, y - 0.5, s3.z); pa.rotation.set(0.06, 0.4, -0.05); scene.add(pa); V.pineapple = pa;
+		const rk = makeBoulder(); rk.scale.setScalar(1.8); rk.position.set(s3.x + 5.5, sampleH(world.H, s3.x + 5.5, s3.z + 1) + 0.35, s3.z + 1); rk.rotation.y = 0.7; scene.add(rk);
+		world.keepOut.push([s3.x + 2.5, s3.z, 6]); V.sights.push(['pineapple', y + 2.6]);
+	}
 	buildHeightTextures(world);
 
 	setLoad(0.45, 'Laying sand…'); await tick();
