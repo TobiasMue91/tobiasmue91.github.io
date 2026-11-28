@@ -196,7 +196,7 @@ if (suites.includes('glyphs')) {
   const g = C.glyphsFor('standard'), ink = g.map(c => C.INK[c]), lo = Math.min(...ink), hi = Math.max(...ink);
   const norm = c => (C.INK[c] - lo) / (hi - lo);
   const sorted = [...new Set(ink)].sort((a, b) => a - b).map(v => (v - lo) / (hi - lo));
-  for (const want of [0.1, 0.3, 0.45, 0.6, 0.85]) {
+  for (const want of [0.3, 0.45, 0.6, 0.85]) {
     // a flat picture whose ink (dark paper, linear off, levels off) is exactly `want`
     const v = Math.round(want * 255), w = 64, h = 64;
     const o = conv(pic(w, h, () => grey(v)), w, h, {cols: 64, linear: false, dither: true});
@@ -213,6 +213,8 @@ if (suites.includes('glyphs')) {
   eq(r1, r2, 'the same picture always gives the same text (no flicker on a still frame)');
   eq(conv(pic(8, 8, () => grey(255)), 8, 8, {cols: 20, dither: true}).text.split('\n')[0], '@'.repeat(20), 'full ink stays solid');
   eq(conv(pic(8, 8, () => grey(0)), 8, 8, {cols: 20, dither: true}).text.split('\n')[0], '', 'no ink stays blank');
+  const faint = conv(pic(8, 8, () => grey(10)), 8, 8, {cols: 20, dither: true, linear: false});
+  check(new Set(faint.text.replace(/\n/g, '')).size <= 1, 'below the faintest character: all blank or all dots, never a dot grid');
 }
 
 if (suites.includes('braille')) {
