@@ -260,6 +260,8 @@ body.locked #tip{transform:translate(-50%,24px)}
 #navD{font:700 12.5px/1 var(--ui);color:var(--ink);background:rgba(6,18,26,.62);padding:4px 9px;border-radius:999px;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.6)}
 .fl.earn{font:800 15px/1 var(--ui);color:var(--brass);background:rgba(6,18,26,.78);border:1px solid rgba(224,187,114,.55);padding:6px 11px;border-radius:999px;text-shadow:none;box-shadow:0 6px 18px rgba(0,0,0,.35);animation:earn 1.3s cubic-bezier(.2,.7,.3,1) forwards}
 @keyframes earn{0%{opacity:0;transform:translate(-50%,-20%) scale(.8)}12%{opacity:1;transform:translate(-50%,-100%) scale(1.06)}75%{opacity:1;transform:translate(-50%,-150%) scale(1)}100%{opacity:0;transform:translate(-50%,-190%) scale(1)}}
+.vols{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 16px;margin-top:10px}.vols label{display:flex;flex-direction:column;gap:6px;font-size:12.5px;color:var(--dim)}.vols input{width:100%;accent-color:var(--brass)}
+@media (max-width:520px){.vols{grid-template-columns:1fr}}
 #fade{position:fixed;inset:0;background:#02070a;opacity:0;pointer-events:none;transition:opacity .8s ease;z-index:9}
 #fade.on{opacity:1}
 #hud[data-view=globe] #carry,#hud[data-view=plug] #carry{display:none}
@@ -356,6 +358,11 @@ body.locked #tip{transform:translate(-50%,24px)}
 			<button class="tog" id="sciT" aria-pressed="false">Scientific numbers</button>
 			<button class="tog" id="invT" aria-pressed="false">Invert look</button>
 			<button class="tog" id="fpsT" aria-pressed="false">Show FPS</button>
+		</div>
+		<div class="vols">
+			<label>Music <input type="range" id="volMusic" min="0" max="1" step="0.05"></label>
+			<label>Effects <input type="range" id="volFx" min="0" max="1" step="0.05"></label>
+			<label>The sea <input type="range" id="volSea" min="0" max="1" step="0.05"></label>
 		</div>
 		<div class="label">Your sea</div>
 		<div class="row" style="margin-top:0">
@@ -2613,36 +2620,10 @@ function foliageAtlas() {
 	return t;
 }
 function buildTrees(world, count) {
-	const barkMap = barkTexture(); barkMap.wrapS = barkMap.wrapT = THREE.RepeatWrapping;
-	const bark = new THREE.MeshStandardMaterial({ map: barkMap, roughness: 0.92, vertexColors: true });
-	patchStandard(bark, { key: 'bark', vertHead: 'uniform float uTime; attribute float aLeaf;', vertBegin: WIND_VERT });
-	const leaves = new THREE.MeshStandardMaterial({ map: foliageAtlas(), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.72, vertexColors: true });
-	patchStandard(leaves, {
-		key: 'leaves',
-		vertHead: 'uniform float uTime; attribute float aLeaf;',
-		vertBegin: WIND_VERT,
-		fragHead: 'uniform vec3 uLightCol; uniform float uMirror;',
-		normalFragment: 'normal = normalize(vNormal);',
-		// keep foliage from thinning out as mip levels average the alpha away
-		mapFragment: `{ vec2 tx = vMapUv * vec2(1024., 512.); vec2 d = max(abs(dFdx(tx)), abs(dFdy(tx)));
-			  diffuseColor.a *= 1. + max(0., log2(max(d.x, d.y))) * 0.28; }`,
-		emissiveFragment: /* glsl */`
-			{
-				vec3 vd = normalize(gWPos - cameraPosition);
-				float back = pow(max(dot(vd, uSunDir), 0.), 4.);
-				// (Lanternwind's light is about a third of this sun's, so its glow terms are scaled down to match)
-				totalEmissiveRadiance += uLightCol * diffuseColor.rgb * vec3(0.9, 1.1, 0.5) * (back * mix(1.3, 0.25, uMirror) + 0.12) * vColor.r * 0.33;
-				totalEmissiveRadiance += uLightCol * diffuseColor.rgb * max(dot(normalize((vec4(normal, 0.) * viewMatrix).xyz), uSunDir) * 0.5 + 0.5, 0.) * 0.07;
-				totalEmissiveRadiance += diffuseColor.rgb * (skyLUT(vec3(0., 1., 0.)) * 0.3 + skyLUT(normalize(vec3(uSunDir.x, 0.08, uSunDir.z))) * 0.08) * (0.55 + 0.45 * vColor.r);
-			}`,
-	});
-	const mats = [bark, leaves];
-	// three levels of detail by distance from the beach, where you are nearly always
-	const geos = [
-		[spruceGeometry(11, { levels: 22, per: 8, segs: 3, cross: true, inter: true, gap: 0.08, trunkSegs: 9, flare: true }),
-		 spruceGeometry(11, { levels: 15, per: 7, segs: 2, cross: true, inter: true, gap: 0.05, trunkSegs: 6 }),
-		 spruceGeometry(11, { levels: 9, per: 6, segs: 1, cross: true, gap: 0.0, trunkSegs: 5 })],
-		[broadleafGeometry(21, 52), broadleafGeometry(23, 30), broadleafGeometry(22, 18)]];
+	// the trees of Contents May Vary's angling game (see CMV_TREES): pines in the woods, oaks and ashes elsewhere, each
+	// kind in two builds so a wood is not one tree repeated, and a lighter far build beyond the beach
+	const { mat, depth } = CMV_TREES.material(), B = CMV_TREES.builds();
+	const VAR = [[['pine', 'pine2'], ['pineF', 'pineF2'], ['pineF', 'pineF2']], [['oak', 'ash'], ['oakF', 'ashF'], ['oakF', 'ashF']]];
 	const lists = [[[], [], []], [[], [], []]];
 	const rnd = mulberry32(91);
 	for (let tries = 0, n = 0; n < count && tries < count * 40; tries++) {
@@ -2661,16 +2642,17 @@ function buildTrees(world, count) {
 		lists[k][lod].push([x, h - 0.3, z, (0.6 + rnd() * 0.5) * stand, rnd() * Math.PI * 2, rnd()]);
 		n++;
 	}
-	const out = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), pp = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
-	for (let k = 0; k < 2; k++) for (let lod = 0; lod < 3; lod++) {
-		const list = lists[k][lod]; if (!list.length) continue;
-		const im = new THREE.InstancedMesh(geos[k][lod], mats, list.length);
+	const out = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pp = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
+	for (let k = 0; k < 2; k++) for (let lod = 0; lod < 3; lod++) for (let v = 0; v < 2; v++) {
+		const list = lists[k][lod].filter((t, i) => i % 2 === v); if (!list.length) continue;
+		const im = new THREE.InstancedMesh(B[VAR[k][lod][v]], mat, list.length); im.customDepthMaterial = depth;
 		list.forEach((t, i) => {
-			q.setFromAxisAngle(up, t[4]); s.setScalar(t[3] * (k ? 1.1 : 1.15)); s.y *= 0.88 + t[5] * 0.3; pp.set(t[0], t[1], t[2]);
-			m4.compose(pp, q, s); im.setMatrixAt(i, m4);
-			const v = 0.82 + t[5] * 0.36;
-			if (k === 0) col.setRGB(v * 0.95, v * 1.01, v * 0.9); else col.setRGB(v * (0.96 + t[5] * 0.1), v, v * (0.9 - t[5] * 0.1));
-			if (k === 1 && t[5] > 0.93) col.setRGB(1.22, 0.98, 0.55);
+			q.setFromAxisAngle(up, t[4]); sc.setScalar(t[3] * (k ? 1.35 : 1.55)); sc.y *= 0.9 + t[5] * 0.25; pp.set(t[0], t[1], t[2]);   // that game's oaks keep their crowns low: scaled up far, they read as bushes
+			m4.compose(pp, q, sc); im.setMatrixAt(i, m4);
+			// the game's own tints: pines dark and blue-green, broadleaves from yellow-green to deep green
+			const r = t[5];
+			if (k === 0) col.setRGB(0.26 + r * 0.1, 0.4 + r * 0.12, 0.3 + r * 0.08).multiplyScalar(1.8);
+			else col.setRGB(0.52 + r * 0.3, 0.72 + ((r * 7.3) % 1) * 0.2, 0.3 + ((r * 3.1) % 1) * 0.14).multiplyScalar(1.15);
 			im.setColorAt(i, col);
 		});
 		im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; im.computeBoundingSphere();
@@ -3826,19 +3808,23 @@ class AudioEngine {
 		this.master = c.createGain(); this.master.gain.value = this.on ? 0.8 : 0;
 		const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4;
 		this.master.connect(comp).connect(c.destination);
+		this.fx = c.createGain(); this.amb = c.createGain(); this.fx.connect(this.master); this.amb.connect(this.master); this.setVolumes();
 		const len = c.sampleRate * 3, nb = c.createBuffer(1, len, c.sampleRate), d = nb.getChannelData(0);
 		let last = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; d[i] = w; }
 		this.white = nb;
 		const bb = c.createBuffer(1, len, c.sampleRate), bd = bb.getChannelData(0);
 		for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; bd[i] = last * 3.5; }
 		this.brown = bb;
-		const loop = (buf, f, type, q) => { const s = c.createBufferSource(); s.buffer = buf; s.loop = true; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(fl).connect(g).connect(this.master); s.start(); return { g, fl }; };
+		const loop = (buf, f, type, q) => { const s = c.createBufferSource(); s.buffer = buf; s.loop = true; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(fl).connect(g).connect(this.amb); s.start(); return { g, fl }; };
 		this.sea = loop(this.brown, 520, 'lowpass', 0.5);
 		this.surf = loop(this.white, 1200, 'bandpass', 0.4);
 		this.wind = loop(this.white, 520, 'bandpass', 0.8);
 		this.gurgle = loop(this.brown, 300, 'lowpass', 6);
 		if (window.__music) window.__music.start();
 	}
+	// the volumes the settings keep: 0..1 each; the sea starts at half, it was loud
+	vol() { return Object.assign({ music: 0.7, fx: 0.8, sea: 0.5 }, S.ui.vol || {}); }
+	setVolumes() { if (!this.ctx) return; const v = this.vol(), n = this.ctx.currentTime; this.fx.gain.setTargetAtTime(v.fx * v.fx * 1.25, n, 0.05); this.amb.gain.setTargetAtTime(v.sea * v.sea * 1.6, n, 0.05); if (window.__music) window.__music.setVol(); }
 	setOn(v) { this.on = v; if (this.master) this.master.gain.setTargetAtTime(v ? 0.8 : 0, this.ctx.currentTime, 0.05); }
 	update(dt, p, t, drain) {
 		if (!this.ctx) return;
@@ -3858,11 +3844,11 @@ class AudioEngine {
 		const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = (1500 + Math.random() * 900) / (1 + size * 0.25); f.Q.value = 0.9;
 		const g = c.createGain(), L = 0.14 + size * 0.06;
 		g.gain.setValueAtTime(0.0001, n); g.gain.exponentialRampToValueAtTime(0.32, n + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, n + L);
-		s.connect(f).connect(g).connect(this.master); s.start(n, Math.random() * 2); s.stop(n + L + 0.05);
+		s.connect(f).connect(g).connect(this.fx); s.start(n, Math.random() * 2); s.stop(n + L + 0.05);
 		const o = c.createOscillator(), og = c.createGain(); o.type = 'sine'; const f0 = (520 + Math.random() * 160) / (1 + size * 0.18);
 		o.frequency.setValueAtTime(f0, n); o.frequency.exponentialRampToValueAtTime(f0 * 0.35, n + 0.11);
 		og.gain.setValueAtTime(0.0001, n); og.gain.exponentialRampToValueAtTime(0.1, n + 0.01); og.gain.exponentialRampToValueAtTime(0.0001, n + 0.14);
-		o.connect(og).connect(this.master); o.start(n); o.stop(n + 0.16);
+		o.connect(og).connect(this.fx); o.start(n); o.stop(n + 0.16);
 	}
 	notes(seq, type = 'triangle', vol = 0.12) {
 		if (!this.voice(1.2)) return;
@@ -3871,14 +3857,14 @@ class AudioEngine {
 			const o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), f = 440 * Math.pow(2, semi / 12);
 			o.type = type; o.frequency.value = f; o2.type = 'sine'; o2.frequency.value = f * 2.001;
 			g.gain.setValueAtTime(0.0001, n + at); g.gain.exponentialRampToValueAtTime(vol, n + at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, n + at + len);
-			o.connect(g); o2.connect(g); g.connect(this.master); o.start(n + at); o2.start(n + at); o.stop(n + at + len + 0.05); o2.stop(n + at + len + 0.05);
+			o.connect(g); o2.connect(g); g.connect(this.fx); o.start(n + at); o2.start(n + at); o.stop(n + at + len + 0.05); o2.stop(n + at + len + 0.05);
 		});
 	}
 	buy() { this.notes([[3, 0, 0.18], [10, 0.07, 0.3]]); }
 	big() { this.notes([[-2, 0, 0.3], [5, 0.09, 0.3], [10, 0.18, 0.5]]); }
 	found() { this.notes([[0, 0, 0.6], [7, 0.12, 0.6], [12, 0.24, 0.6], [16, 0.36, 0.9]], 'sine', 0.14); }
 	surfaced() { this.notes([[12, 0, 1.2], [19, 0.18, 1.4]], 'sine', 0.07); }
-	full() { if (!this.voice(0.5)) return; const c = this.ctx, n = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(140, n); o.frequency.exponentialRampToValueAtTime(70, n + 0.3); g.gain.setValueAtTime(0.0001, n); g.gain.exponentialRampToValueAtTime(0.18, n + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, n + 0.4); o.connect(g).connect(this.master); o.start(n); o.stop(n + 0.45); }
+	full() { if (!this.voice(0.5)) return; const c = this.ctx, n = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(140, n); o.frequency.exponentialRampToValueAtTime(70, n + 0.3); g.gain.setValueAtTime(0.0001, n); g.gain.exponentialRampToValueAtTime(0.18, n + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, n + 0.4); o.connect(g).connect(this.fx); o.start(n); o.stop(n + 0.45); }
 	tick() { this.notes([[24, 0, 0.06]], 'sine', 0.03); }
 }
 
@@ -3891,17 +3877,18 @@ class Music {
 	constructor(audio) { this.a = audio; this.on = true; this.next = 0; this.bar = 0; this.rnd = mulberry32(1234); this.mel = 7; this.timer = null; }
 	start() {
 		const c = this.a.ctx; if (!c || this.out) return;
-		this.out = c.createGain(); this.out.gain.value = this.on ? 0.55 : 0;
+		this.out = c.createGain(); this.out.gain.value = 0; 
 		// a small room: a convolver with a made-up tail
 		const len = c.sampleRate * 2.4, ir = c.createBuffer(2, len, c.sampleRate);
 		for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
 		const rev = c.createConvolver(); rev.buffer = ir; const wet = c.createGain(); wet.gain.value = 0.32;
 		this.dry = c.createGain(); this.dry.connect(this.out); this.dry.connect(rev); rev.connect(wet).connect(this.out);
-		this.out.connect(this.a.master);
+		this.out.connect(this.a.master); this.setVol();
 		this.next = c.currentTime + 0.3;
 		this.timer = setInterval(() => this.schedule(), 120);
 	}
-	setOn(v) { this.on = v; if (this.out) this.out.gain.setTargetAtTime(v ? 0.55 : 0, this.a.ctx.currentTime, 0.3); }
+	setOn(v) { this.on = v; this.setVol(); }
+	setVol() { if (!this.out) return; const m = this.a.vol().music; this.out.gain.setTargetAtTime(this.on ? 0.55 * m * m * 2 : 0, this.a.ctx.currentTime, 0.3); }
 	note(semi, t, len, type, vol, filt = 2400) {
 		const c = this.a.ctx, o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter();
 		o.type = type; o.frequency.value = 440 * Math.pow(2, semi / 12);
@@ -4420,6 +4407,323 @@ function drawFish(c, k, w2, h2, gold) {   // gold: the rare golden one of its ki
 	}
 	return { build };
 })();
+// ── trees, from the angling game in Contents May Vary (games/contents_may_vary.html): broadleaves and pines built of
+// tubes and leaf cards cut from a painted atlas (its leaves stamped from CC0 photographs, ambientCG), the bark a CC0
+// photograph (Poly Haven). The atlas, the bark and the builders are that game's; their vertices (position, normal,
+// [u, v, material, sway], [occlusion, atlas tile]) go into three.js geometry, and a standard material reads them.
+const CMV_TREES = (() => {
+	const { sin, cos, PI, pow, max, min, sqrt, abs, floor, hypot, atan2 } = Math, TAU = PI * 2;
+	const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t;
+const ATLAS = (() => {
+  const N = 1024, T = 512, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
+  const R = (() => { let s = 11; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+  const leaf = (x, y, a, l, w, col, edge) => {   // a pointed leaf with its midrib, lit on one half
+    g.save(); g.translate(x, y); g.rotate(a);
+    g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * .45, -w, l, 0); g.quadraticCurveTo(l * .45, w, 0, 0); g.fillStyle = col; g.fill();
+    if (edge) { g.strokeStyle = edge; g.lineWidth = .8; g.stroke(); }
+    g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * .45, -w, l, 0); g.lineTo(0, 0); g.fillStyle = 'rgba(255,255,230,.13)'; g.fill();
+    g.beginPath(); g.moveTo(l * .05, 0); g.lineTo(l * .85, 0); g.strokeStyle = 'rgba(30,40,10,.25)'; g.lineWidth = .7; g.stroke();
+    g.restore();
+  };
+  const grey = (v, a = 1) => `rgba(${Math.round(150 * v + 60)},${Math.round(190 * v + 50)},${Math.round(110 * v + 30)},${a})`;
+  // 0: a clump of broad leaves on twigs, ragged at its rim
+  g.save(); g.beginPath(); g.rect(0, 0, T, T); g.clip();
+  // twigs from the clump's foot into its middle, ending well inside the leaves (a twig past the rim reads as a black spike)
+  for (let k = 0; k < 6; k++) { const a = -PI / 2 + (R() - .5) * 2.4, L = 60 + R() * 60; g.beginPath(); g.moveTo(256, 330); g.quadraticCurveTo(256 + cos(a) * L * .4 + (R() - .5) * 20, 330 + sin(a) * L * .4, 256 + cos(a) * L, 300 + sin(a) * L * .7); g.strokeStyle = '#5a4a36'; g.lineWidth = 3 - k * .3; g.stroke(); }
+  for (let k = 0; k < 900; k++) {
+    const a = R() * TAU, rim = 175 + 55 * sin(a * 3 + 1) * .5 + 40 * sin(a * 7) * .5, r = rim * sqrt(R()), x = 256 + cos(a) * r, y = 250 + sin(a) * r * .9;
+    const v = .45 + .55 * R() * (1 - r / rim * .4), d = a + PI * .5 + (R() - .5) * 1.6;
+    leaf(x, y, d, 15 + R() * 10, 5 + R() * 3.5, grey(v), 'rgba(20,30,10,.35)');
+  }
+  g.restore();
+  // 1: willow strands hanging from the top, narrow leaves along them
+  g.save(); g.translate(T, 0); g.beginPath(); g.rect(0, 0, T, T); g.clip();
+  // a few strands, each its own length, so a card's lower edge is ragged, never a hem
+  for (let k = 0; k < 9; k++) {
+    const x0 = 60 + k * 49 + (R() - .5) * 26, sway = (R() - .5) * 40, len = 230 + R() * 270, y0 = R() * 40;
+    g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(x0 + sway * .3, y0 + len * .5, x0 + sway, y0 + len); g.strokeStyle = 'rgba(90,96,40,.8)'; g.lineWidth = 1.4; g.stroke();
+    for (let t = .03; t < 1; t += .022 + R() * .016) {
+      const x = lerp(x0, x0 + sway, t * t) + sway * .3 * 2 * t * (1 - t), y = y0 + t * len, sd = R() < .5 ? -1 : 1, f = 1 - t * .45;
+      leaf(x, y, PI / 2 + sd * (.3 + R() * .45), (24 + R() * 14) * f, (3.6 + R() * 2) * f, grey(.45 + R() * .4));
+    }
+  }
+  g.restore();
+  // 2: a pine bough, needles fanned along a drooping stem
+  g.save(); g.translate(0, T); g.beginPath(); g.rect(0, 0, T, T); g.clip();
+  const stem = t => [20 + t * 470, 240 + t * t * 120];
+  g.beginPath(); for (let t = 0; t <= 1; t += .05) { const p = stem(t); t ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); } g.strokeStyle = '#3a2a1c'; g.lineWidth = 6; g.stroke();
+  for (let b = 0; b < 16; b++) {
+    const t = .08 + b * .057, p = stem(t), s = b % 2 ? -1 : 1, bl = (1 - t) * 190 + 40, ba = s * (.7 + R() * .35) + .25;
+    const q = [p[0] + cos(ba) * bl, p[1] + sin(ba) * bl * .8 + 30];
+    g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.strokeStyle = '#3e2e1e'; g.lineWidth = 2.5; g.stroke();
+    for (let u = 0; u < 1; u += .03) {
+      const x = lerp(p[0], q[0], u), y = lerp(p[1], q[1], u), L = 26 * (1 - u * .5);
+      for (const side of [-1, 1]) { const a = atan2(q[1] - p[1], q[0] - p[0]) + side * (.9 + R() * .3); g.beginPath(); g.moveTo(x, y); g.lineTo(x + cos(a) * L, y + sin(a) * L + 5); g.strokeStyle = grey(.35 + R() * .45); g.lineWidth = 2.2; g.stroke(); }
+    }
+  }
+  g.restore();
+  // 3: a tuft of grass blades, green at the root, straw toward the tips
+  g.save(); g.translate(T, T); g.beginPath(); g.rect(0, 0, T, T); g.clip();
+  for (let k = 0; k < 120; k++) {
+    const x = 40 + R() * 432, h = 180 + R() * 320, bend = (R() - .5) * 140, w = 3 + R() * 6, v = .35 + R() * .6;
+    const gr = g.createLinearGradient(0, T, 0, T - h); gr.addColorStop(0, grey(v * .55)); gr.addColorStop(.6, grey(v)); gr.addColorStop(1, `rgba(${120 * v + 50 | 0},${150 * v + 50 | 0},${70 * v + 28 | 0},1)`);   /* dry olive tips, not straw: no black bleeds over them any more */
+    g.beginPath(); g.moveTo(x - w, T); g.quadraticCurveTo(x - w * .5 + bend * .3, T - h * .5, x + bend, T - h); g.quadraticCurveTo(x + w * .5 + bend * .3, T - h * .5, x + w, T); g.fillStyle = gr; g.fill();
+  }
+  g.restore();
+  // premultiplied: the clear texels round every leaf are black, and a mipmap of straight colours bleeds that black into
+  // every rim (crowns darkening outward, blades toward their tips); premultiplied, the shader divides it back out
+  const t = new THREE.CanvasTexture(c); t.flipY = false; t.premultiplyAlpha = true; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  /* Photographed leaves, CC0 from ambientCG (Leaf Set 016: oak, 013: willow, 019: a conifer's sprig), cut out and kept small
+     in the box. Once decoded they take the place of the painted leaves in the first three tiles; the painting above stays
+     as what shows for the first moment. */
+  const LEAF = { oak: [[0, 0, 40, 66], [40, 0, 40, 66], [80, 0, 40, 66]], wil: [[120, 0, 16, 66], [136, 0, 16, 66], [152, 0, 16, 66]], pine: [[0, 68, 180, 60]] };
+  const photo = new Image();
+  photo.onload = () => {
+    // every leaf in four lights, from shade to sun, made once
+    const vari = {}; for (const k in LEAF) vari[k] = LEAF[k].map(([x, y, w, h]) => [.55, .72, .88, 1.05].map(b => { const v = document.createElement('canvas'); v.width = w; v.height = h; const q = v.getContext('2d');
+      q.drawImage(photo, x, y, w, h, 0, 0, w, h); const d = q.getImageData(0, 0, w, h), a = d.data; for (let i = 0; i < a.length; i += 4) { a[i] *= b * .95; a[i + 1] *= b; a[i + 2] *= b * 1.1; } q.putImageData(d, 0, 0); return v; }));
+    const pick = (k, v) => { const l = vari[k][floor(R() * vari[k].length)]; return l[clamp(floor(v * 4), 0, 3)]; };
+    const stamp = (k, x, y, a, len, v) => { const im = pick(k, v); g.save(); g.translate(x, y);
+      if (k === 'pine') { g.rotate(a); const hh2 = len * im.height / im.width; g.drawImage(im, 0, -hh2 / 2, len, hh2); }   // the sprig lies along its picture, its base at the left
+      else { const wdt = len * im.width / im.height; g.rotate(a + PI / 2); g.drawImage(im, -wdt / 2, -len, wdt, len); }   // a leaf stands in its picture, its stalk at the bottom
+      g.restore(); };
+    // 0: a clump of oak leaves on twigs, ragged at its rim
+    g.save(); g.clearRect(0, 0, T, T); g.beginPath(); g.rect(0, 0, T, T); g.clip();
+    for (let k = 0; k < 6; k++) { const a = -PI / 2 + (R() - .5) * 2.4, L2 = 60 + R() * 60; g.beginPath(); g.moveTo(256, 330); g.quadraticCurveTo(256 + cos(a) * L2 * .4, 330 + sin(a) * L2 * .4, 256 + cos(a) * L2, 300 + sin(a) * L2 * .7); g.strokeStyle = '#5a4a36'; g.lineWidth = 3 - k * .3; g.stroke(); }
+    for (let k = 0; k < 420; k++) { const a = R() * TAU, rim = 175 + 55 * sin(a * 3 + 1) * .5 + 40 * sin(a * 7) * .5, r = rim * sqrt(R()), x = 256 + cos(a) * r, y = 250 + sin(a) * r * .9;
+      stamp('oak', x, y, a + PI * .5 + (R() - .5) * 1.6 - PI / 2, 26 + R() * 16, .2 + .8 * R() * (1 - r / rim * .4)); }
+    g.restore();
+    // 1: willow strands hanging from the top, narrow leaves along them
+    g.save(); g.translate(T, 0); g.clearRect(0, 0, T, T); g.beginPath(); g.rect(0, 0, T, T); g.clip();
+    for (let k = 0; k < 9; k++) { const x0 = 60 + k * 49 + (R() - .5) * 26, sway = (R() - .5) * 40, len = 230 + R() * 270, y0 = R() * 40;
+      g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(x0 + sway * .3, y0 + len * .5, x0 + sway, y0 + len); g.strokeStyle = 'rgba(110,100,50,.8)'; g.lineWidth = 1.4; g.stroke();
+      for (let t = .03; t < 1; t += .026 + R() * .018) { const x = lerp(x0, x0 + sway, t * t) + sway * .3 * 2 * t * (1 - t), y = y0 + t * len, sd = R() < .5 ? -1 : 1;
+        stamp('wil', x, y, PI / 2 + sd * (.3 + R() * .45), (30 + R() * 14) * (1 - t * .4), .3 + .7 * R()); } }
+    g.restore();
+    // 2: a pine bough: a drooping stem with sprigs fanned along it
+    g.save(); g.translate(0, T); g.clearRect(0, 0, T, T); g.beginPath(); g.rect(0, 0, T, T); g.clip();
+    const st = t => [20 + t * 470, 240 + t * t * 120];
+    g.beginPath(); for (let t = 0; t <= 1; t += .05) { const p = st(t); t ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); } g.strokeStyle = '#3a2a1c'; g.lineWidth = 6; g.stroke();
+    for (let b = 0; b < 22; b++) { const t = .04 + b * .043, p = st(t), sd = b % 2 ? -1 : 1, bl = (1 - t) * 170 + 70, ba = sd * (.55 + R() * .4) + .3;
+      stamp('pine', p[0], p[1], ba, bl, .25 + .75 * R()); }
+    stamp('pine', st(.7)[0], st(.7)[1], .45, 170, .9);
+    g.restore();
+    t.needsUpdate = true;
+  };
+  photo.src = 'data:image/webp;base64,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';
+  return { tex: t, canvas: c };
+})();
+	const barkTex = new THREE.TextureLoader().load('data:image/jpeg;base64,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');
+	barkTex.wrapS = barkTex.wrapT = THREE.RepeatWrapping; barkTex.colorSpace = THREE.NoColorSpace; barkTex.anisotropy = 4;
+function Mesh() { this.v = []; }
+// a vertex: position, normal, [u, v, material, sway], [ambient occlusion, atlas tile]
+Mesh.prototype.vert = function (p, n, x, y) { this.v.push(p[0], p[1], p[2], n[0], n[1], n[2], x[0], x[1], x[2], x[3] || 0, y ? y[0] : 1, y ? y[1] : 0); };
+Mesh.prototype.tri = function (a, b, c) { for (const q of [a, b, c]) this.vert(q[0], q[1], q[2], q[3]); };
+Mesh.prototype.quad = function (a, b, c, d) { this.tri(a, b, c); this.tri(a, c, d); };
+const V3 = { add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul: (a, s) => [a[0] * s, a[1] * s, a[2] * s],
+  cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm: a => { const l = hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, lerp: (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)] };
+function cuboid(m, c, s, x, y) {
+  const [cx, cy, cz] = c, [a, b, e] = s, P = (i, j, k) => [cx + i * a, cy + j * b, cz + k * e];
+  const F = [[[1, 0, 0], [P(1, -1, -1), P(1, 1, -1), P(1, 1, 1), P(1, -1, 1)]], [[-1, 0, 0], [P(-1, -1, 1), P(-1, 1, 1), P(-1, 1, -1), P(-1, -1, -1)]],
+    [[0, 1, 0], [P(-1, 1, -1), P(-1, 1, 1), P(1, 1, 1), P(1, 1, -1)]], [[0, -1, 0], [P(-1, -1, 1), P(-1, -1, -1), P(1, -1, -1), P(1, -1, 1)]],
+    [[0, 0, 1], [P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1)]], [[0, 0, -1], [P(1, -1, -1), P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1)]]];
+  // u runs along the piece's longest side and v across it, in metres, offset per piece: wood grain follows each board
+  const L = s[0] >= s[1] && s[0] >= s[2] ? 0 : s[1] >= s[2] ? 1 : 2, off = ((cx * 7.31 + cy * 3.17 + cz * 5.73) % 11 + 11) % 11;   /* % keeps the sign in JS: kept positive */
+  const yy = x[2] === 0 ? [y ? y[0] : 1, floor(off * 7) % 3] : y;   // wood: which of the photograph's three boards this piece is cut from
+  for (const [n, q] of F) { const A = n[L] ? (L + 1) % 3 : [0, 1, 2].find(i => i !== L && !n[i]);
+    // v from the piece's own middle, never negative: a negative v marks a post's sawn top in the shader (world z did that to the deck)
+    const X = p => x[2] === 0 ? [p[L] + off, p[A] - c[A] + 5 + off * 1.7, x[2], x[3]] : [x[0], 0, x[2], x[3]];
+    m.quad([q[0], n, X(q[0]), yy], [q[1], n, X(q[1]), yy], [q[2], n, X(q[2]), yy], [q[3], n, X(q[3]), yy]); }
+}
+// a tube from a to b; x[3] is the sway at b, s0 the sway at a (a part built on a stalk's tip sways with it);
+// caps closes its ends (1: at a, 2: at b, 3: both), so a post is a solid, not a pipe
+function tube(m, a, b, r0, r1, x, sides = 7, y, caps = 0, s0 = 0) {
+  if (x[2] === 0) y = [y ? y[0] : 1, floor(abs(a[0] * 7.3 + a[2] * 3.1)) % 3];   // round wood is cut from one of the boards too
+  const d = V3.sub(b, a), L = hypot(...d), z = V3.mul(d, 1 / L), up = abs(z[1]) > .9 ? [1, 0, 0] : [0, 1, 0];
+  const X = V3.norm(V3.cross(up, z)), Y = V3.cross(z, X);
+  const p = (t, n, r) => V3.add(V3.add(a, V3.mul(d, t)), V3.mul(n, r));
+  for (let k = 0; k < sides; k++) {
+    const a0 = k / sides * TAU, a1 = (k + 1) / sides * TAU, n0 = V3.add(V3.mul(X, cos(a0)), V3.mul(Y, sin(a0))), n1 = V3.add(V3.mul(X, cos(a1)), V3.mul(Y, sin(a1)));
+    const u0 = x[0], vs = x[2] === 0 ? max(1, Math.round(TAU * max(r0, r1) / .32)) * .32 : 1, rodV = x[2] === 9 ? x[1] : -1;   // u runs along the tube from x[0]: a material may pick a part by it (the float's red tip, brass); round wood takes v in metres
+    const v0 = rodV >= 0 ? rodV : k / sides * vs, v1 = rodV >= 0 ? rodV : (k + 1) / sides * vs;   // the rod's material reads v as 'whipped or not'
+    m.quad([p(0, n0, r0), n0, [u0, v0, x[2], s0], y], [p(0, n1, r0), n1, [u0, v1, x[2], s0], y], [p(1, n1, r1), n1, [u0 + L, v1, x[2], x[3]], y], [p(1, n0, r1), n0, [u0 + L, v0, x[2], x[3]], y]);
+    // the end grain: a fan round the axis, a little domed so the cut catches the light
+    // end grain: on round wood v is minus the distance from the heart (in metres), so the shader can draw the rings
+    const eg = rr => x[2] === 0 ? -1 - rr : 0;
+    if (caps & 1) m.tri([p(0, [0, 0, 0], 0), V3.mul(z, -1), [u0, eg(0), x[2], s0], y], [p(0, n1, r0), V3.mul(z, -1), [u0, eg(r0), x[2], s0], y], [p(0, n0, r0), V3.mul(z, -1), [u0, eg(r0), x[2], s0], y]);
+    if (caps & 2) m.tri([V3.add(b, V3.mul(z, r1 * .12)), z, [u0 + L, eg(0), x[2], x[3]], y], [p(1, n0, r1), V3.norm(V3.add(z, V3.mul(n0, .25))), [u0 + L, eg(r1), x[2], x[3]], y], [p(1, n1, r1), V3.norm(V3.add(z, V3.mul(n1, .25))), [u0 + L, eg(r1), x[2], x[3]], y]);
+  }
+}
+// the same, with its sway read from a tree's sway field at both ends, so what is joined moves together
+function stube(m, f, a, b, r0, r1, mat, sides, y, caps) { tube(m, a, b, r0, r1, [0, 0, mat, f(b)], sides, y, caps, f(a)); }
+// a card from the atlas: a quad round a centre, spanned by two axes; normals bent outward from a crown's centre
+function card(m, c, ax, ay, mat, tile, crown, sway, ao, uvFlip) {
+  const P = [V3.sub(V3.sub(c, ax), ay), V3.sub(V3.add(c, ax), ay), V3.add(V3.add(c, ax), ay), V3.add(V3.sub(c, ax), ay)], UV = uvFlip ? [[0, 0], [1, 0], [1, 1], [0, 1]] : [[0, 1], [1, 1], [1, 0], [0, 0]];
+  const fn = V3.norm(V3.cross(ax, ay));
+  const q = P.map((p, i) => { const out = crown ? V3.norm(V3.add(V3.mul(V3.norm(V3.sub(p, crown)), .8), V3.mul(fn, .2))) : [0, 1, 0];
+    const a = typeof ao === 'function' ? ao(p) : ao, sw = typeof sway === 'function' ? sway(p) : sway; return [p, out, [UV[i][0], UV[i][1], mat, sw], [a, tile]]; });
+  m.quad(q[0], q[1], q[2], q[3]);
+}
+const rng = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
+
+/* the trees, built once: a broadleaf (two builds), a willow, a pine */
+function broadleaf(seed, tall, far) {
+  // as an oak or an ash grows: a short, stout trunk flaring into its roots; limbs leaving it at different heights, each
+  // forking once; the leaves in many clumps over an uneven dome, lit on top, dark beneath and inside
+  const r = rng(seed), m = new Mesh(), H = tall ? 2.7 : 1.9, top = [(r() - .5) * .3, H, (r() - .5) * .3];
+  const CR = tall ? [2.3, 2.7, 2.3] : [3.1, 2.2, 3.1];
+  // one sway field for the whole tree (the shader moves a vertex by its sway times its height): trunk, limbs and leaves read it alike
+  const sw = q => .22 + .3 * clamp(hypot(q[0], q[2]) / CR[0], 0, 1) + .15 * clamp((q[1] - H) / (CR[1] * 2), 0, 1);
+  if (!far) stube(m, sw, [0, -.4, 0], [0, .4, 0], tall ? .55 : .66, tall ? .3 : .38, 2, 9, [1, 0]);
+  stube(m, sw, [0, -.4, 0], top, tall ? .3 : .38, .24, 2, far ? 4 : 9, [1, 0]);
+  const crownC = [0, H + CR[1] * .78 * (far ? .9 : 1), 0], clumps = [];
+  const nl = tall ? 5 : 6, limbPts = [];
+  for (let k = 0; k < nl; k++) {
+    const a = k / nl * TAU + r() * .7, from = V3.lerp([0, H * .55, 0], top, .2 + .8 * r()), up = .2 + r() * .7;
+    const end = [crownC[0] + cos(a) * CR[0] * .78, crownC[1] + (up - .5) * CR[1] * 1.1, crownC[2] + sin(a) * CR[2] * .78], mid = V3.lerp(from, end, .45); mid[1] += .35 + r() * .3;
+    const fa = a + (r() < .5 ? -1 : 1) * (.5 + r() * .4), fk = [crownC[0] + cos(fa) * CR[0] * .62, crownC[1] + (r() - .2) * CR[1] * .8, crownC[2] + sin(fa) * CR[2] * .62];
+    if (!far) { stube(m, sw, from, mid, tall ? .16 : .19, .11, 2, 7, [1, 0]); stube(m, sw, mid, end, .11, .045, 2, 5, [1, 0]); stube(m, sw, mid, fk, .07, .03, 2, 4, [1, 0]); }
+    clumps.push(end, fk, V3.lerp(mid, end, .55)); limbPts.push(mid, V3.lerp(mid, end, .5), V3.lerp(mid, fk, .5));
+  }
+  // and clumps over the rest of the dome, so its outline is a cloud of smaller clouds, not one ball; each held by a branch
+  // from the nearest limb, so the wood reaches into the whole crown and shows in its gaps
+  for (let k = 0; k < (far ? 6 : 9); k++) { const u = r() * TAU, v = Math.acos(r() * 1.5 - .5), rr = .7 + r() * .3;
+    const c = [crownC[0] + sin(v) * cos(u) * CR[0] * rr, crownC[1] + cos(v) * CR[1] * rr * .9, crownC[2] + sin(v) * sin(u) * CR[2] * rr]; clumps.push(c);
+    if (!far) { let best = limbPts[0], bd = 1e9; for (const q of limbPts) { const d = hypot(q[0] - c[0], q[1] - c[1], q[2] - c[2]); if (d < bd) { bd = d; best = q; } }
+      const bend = V3.add(V3.lerp(best, c, .5), [0, .25, 0]); stube(m, sw, best, bend, .06, .04, 2, 4, [1, 0]); stube(m, sw, bend, V3.lerp(bend, c, .85), .04, .018, 2, 4, [1, 0]); } }
+  const bottom = crownC[1] - CR[1], span = CR[1] * 2;
+  for (const c of clumps) {
+    const cr = .75 + r() * .45, tone = .82 + r() * .3;   // each clump a little lighter or darker than its neighbours
+    for (let k = 0; k < (far ? 4 : 12); k++) {
+      // cards spread over the clump's outer half, facing out, turned at random in their plane
+      const u = r() * TAU, v = Math.acos(r() * 1.6 - .6), d = [sin(v) * cos(u), cos(v), sin(v) * sin(u)], p = V3.add(c, V3.mul(d, cr * (.3 + .55 * r())));
+      const t1 = V3.norm(V3.cross(d, abs(d[1]) > .9 ? [1, 0, 0] : [0, 1, 0])), t2 = V3.cross(d, t1), sp = r() * TAU, s = (.62 + r() * .38) * (far ? 1.7 : 1);
+      const ax = V3.mul(V3.add(V3.mul(t1, cos(sp)), V3.mul(t2, sin(sp))), s), ay = V3.mul(V3.add(V3.mul(t1, -sin(sp)), V3.mul(t2, cos(sp))), s);
+      card(m, p, ax, ay, 1, 0, crownC, sw,
+        q => clamp((.28 + .72 * hypot((q[0] - crownC[0]) / CR[0], (q[1] - crownC[1]) / CR[1], (q[2] - crownC[2]) / CR[2])) * (.5 + .5 * clamp((q[1] - bottom) / span, 0, 1)) * tone, .18, 1.1));
+    }
+  }
+  return m;
+}
+function bush() {   // undergrowth: a low clump of leaves on a few stems, to close the woods' edge
+  const r = rng(21), m = new Mesh();
+  for (let k = 0; k < 4; k++) tube(m, [0, -.2, 0], [(r() - .5) * 1.2, .9 + r() * .4, (r() - .5) * 1.2], .05, .02, [0, 0, 2, .4], 4, [1, 0], 0, .4);
+  const C = [0, .8, 0];
+  for (let k = 0; k < 16; k++) { const u = r() * TAU, v = Math.acos(r() * 1.4 - .4), d = [sin(v) * cos(u), cos(v), sin(v) * sin(u)], p = V3.add(C, [d[0] * 1.1, d[1] * .7, d[2] * 1.1]), s = .7 + r() * .3;
+    const t1 = V3.norm(V3.cross(d, [0, 1, 0])), t2 = V3.cross(d, t1); card(m, p, V3.mul(t1, s), V3.mul(t2, s), 1, 0, [0, .3, 0], .4, q => clamp(.35 + .5 * q[1], .3, 1)); }
+  return m;
+}
+function willow() {
+  // as a weeping willow grows: a short trunk, four or five limbs that climb and arch over, and from all along them
+  // unbranched hanging shoots, longest at the outer end, so the curtain closes into a rounded dome down to the grass
+  const r = rng(77), m = new Mesh(), fork = [.25, 1.9, 0], sw = q => .14 + .22 * clamp(hypot(q[0], q[2]) / 4, 0, 1);
+  stube(m, sw, [0, -.4, 0], fork, .5, .4, 2, 10, [1, 0]);
+  const limbs = 5, hang = [];
+  for (let k = 0; k < limbs; k++) {
+    const a = k / limbs * TAU + r() * .7, sp = 2.6 + r() * 1.3, top = 4.8 + r() * 1.1, c = cos(a), s = sin(a);
+    // a limb: up and out, over the top, and down again at its end; five pieces of tube along that arch
+    const P = [fork, [fork[0] + c * .6, 3.1 + r() * .3, s * .6], [c * sp * .45, top, s * sp * .45], [c * sp * .8, top + .15, s * sp * .8], [c * sp * 1.05, top - .55, s * sp * 1.05], [c * sp * 1.2, top - 1.4, s * sp * 1.2]];
+    const R0 = [.3, .22, .15, .1, .06, .03];
+    for (let i = 0; i < P.length - 1; i++) stube(m, sw, P[i], P[i + 1], R0[i], R0[i + 1], 2, 6 - (i > 2), [1, 0]);
+    for (let i = 1; i < P.length - 1; i++) for (let t = 0; t < 1; t += .2 + r() * .15) hang.push([V3.lerp(P[i], P[i + 1], t), a, (i - 1 + t) / (P.length - 2)]);
+    // a side shoot or two off the top of the arch, so the crown has no bare comb of limbs
+    for (let j = 0; j < 2; j++) { const b = a + (j ? .5 : -.5), q = [cos(b) * sp * .75, top - .1 + r() * .4, sin(b) * sp * .75]; stube(m, sw, P[2], q, .06, .025, 2, 4, [1, 0]);
+      for (let t = .2; t <= 1; t += .25) hang.push([V3.lerp(P[2], q, t), b, .5 + t * .3]); }
+  }
+  for (const [p, a, out] of hang) {
+    // over the limb: shoots drape both ways off its top, so the arch is clothed, never a bare bow above the curtain
+    for (const sd of [-1, 1, -1, 1]) { const ya = a + sd * PI / 2 + (r() - .5) * .5, len = .9 + r() * .6, top = V3.add(p, [0, .32, 0]), dir = [cos(ya) * .5, -.86, sin(ya) * .5];
+      const c = V3.add(top, V3.mul(dir, len / 2)), ax = [-sin(ya) * .26, 0, cos(ya) * .26], ay = V3.mul(dir, len / 2);
+      const base = sw(p) * top[1]; card(m, c, ax, ay, 1, 1, [0, 3, 0], q => (base + .22 * clamp((top[1] - q[1]) / len, 0, 1)) / max(q[1], .3), .95, true); }
+    // hanging shoots: narrow cards from just above the limb (hiding it) toward the grass; the outer ones nearly reach it
+    for (let j = 0; j < 5; j++) {
+      const low = max(.5 + r() * .5, lerp(2.7, .55, out) + (r() - .4) * 1.2), topY = p[1] + .25, len = max(.8, topY - low), ya = a + (r() - .5) * 2.6, w = .1 + r() * .08;   /* narrow shoots of every length: a ragged hem, never a curtain */
+      const o = (r() - .5) * .3, c = [p[0] + cos(ya) * o + cos(a) * .12 * j, topY - len / 2, p[2] + sin(ya) * o + sin(a) * .12 * j];
+      const ax = [-sin(ya) * w, 0, cos(ya) * w], ay = [cos(a) * .95 * len / 4, -len / 2, sin(a) * .95 * len / 4];   /* flaring outward as they fall: a bell, not walls */
+      const base = sw(p) * topY; card(m, c, ax, ay, 1, 1, [0, 3, 0], q => (base + .35 * clamp((topY - q[1]) / len, 0, 1)) / max(q[1], .3), q => clamp(.78 + .3 * hypot(q[0], q[2]) / 4, .78, 1.05), true);
+    }
+  }
+  return m;
+}
+function pine(seed, far, tall) {   // tall: a second build, taller and sparser, so a wood of them is not one tree repeated
+  const r = rng(seed), m = new Mesh(), H = tall ? 10.5 : 8.5, sw = q => .12 + .4 * clamp(hypot(q[0], q[2]) / 2.5, 0, 1);
+  stube(m, sw, [0, -.4, 0], [0, H, 0], .26, .04, 2, far ? 4 : 7, [1, 0]);
+  for (let y = 1.4; y < H - .3; y += (.42 + r() * .12) * (far ? 2 : 1)) {
+    const t = (y - 1.4) / (H - 1.7), R = (1 - t) * 2.5 + .35, n = far ? 4 : 5 + floor((1 - t) * 3);
+    for (let k = 0; k < n; k++) {
+      const a = k / n * TAU + r() * 1.2 + y, dir = [cos(a), -.32 - r() * .2, sin(a)], c = V3.add([0, y, 0], V3.mul(dir, R * .5));
+      const ax = V3.mul(V3.norm(dir), R * .55), side = V3.norm(V3.cross(dir, [0, 1, 0])), ay = V3.mul(V3.norm(V3.add(V3.cross(side, dir), V3.mul(side, .3))), far ? .95 : .55);
+      card(m, c, ax, ay, 1, 2, [0, y - .4, 0], sw, q => clamp(.35 + .65 * (hypot(q[0], q[2]) / max(R, .5)) * (.6 + .4 * t), .3, 1), true);
+      if (k % 2 === 0 && !far) card(m, c, ax, V3.mul(side, .5), 1, 2, [0, y - .4, 0], sw, .55, true);
+    }
+  }
+  return m;
+}
+// a tuft of grass: three crossed cards; a clump of reeds: tall blades and a bulrush or two
+	function geometry(m) {
+		const n = m.v.length / 12, P = new Float32Array(n * 3), N = new Float32Array(n * 3), X = new Float32Array(n * 4), Y = new Float32Array(n * 2);
+		for (let i = 0; i < n; i++) { const o = i * 12, v = m.v; P[i * 3] = v[o]; P[i * 3 + 1] = v[o + 1]; P[i * 3 + 2] = v[o + 2]; N[i * 3] = v[o + 3]; N[i * 3 + 1] = v[o + 4]; N[i * 3 + 2] = v[o + 5];
+			X[i * 4] = v[o + 6]; X[i * 4 + 1] = v[o + 7]; X[i * 4 + 2] = v[o + 8]; X[i * 4 + 3] = v[o + 9]; Y[i * 2] = v[o + 10]; Y[i * 2 + 1] = v[o + 11]; }
+		const g = new THREE.BufferGeometry();
+		g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+		g.setAttribute('aX', new THREE.BufferAttribute(X, 4)); g.setAttribute('aY', new THREE.BufferAttribute(Y, 2));
+		g.computeBoundingSphere(); return g;
+	}
+	const VERT_HEAD = 'attribute vec4 aX; attribute vec2 aY; varying vec4 vX; varying vec2 vY; uniform float uTime;';
+	// the sway: the game's own, its phase from where the tree stands
+	const VERT_BEGIN = `vX = aX; vY = aY;
+		{ vec3 ip = vec3(0.);
+		  #ifdef USE_INSTANCING
+		  ip = instanceMatrix[3].xyz;
+		  #endif
+		  float ph = ip.x * .31 + ip.z * .23, sway = aX.w * (sin(uTime * 1.3 + ph) * .55 + sin(uTime * 2.9 + ph * 2.) * .22 + sin(uTime * 7.1 + transformed.y + ph) * .06);
+		  transformed.x += sway * .12 * max(transformed.y, 0.); transformed.z += sway * .06 * max(transformed.y, 0.); }`;
+	const CUT = `vec2 leafUV() { return (vec2(mod(vY.y, 2.), floor(vY.y / 2.)) + clamp(vX.xy, .002, .998)) * .5; }
+		float leafCut(vec4 t, vec2 uv) { vec2 px = uv * 1024.; float lod = log2(max(max(length(dFdx(px)), length(dFdy(px))), 1.)); return t.a * (1. + lod * .85); }`;
+	function material() {
+		const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, side: THREE.DoubleSide });
+		patchStandard(mat, {
+			key: 'cmvtree', uniforms: { uAtlas: { value: ATLAS.tex }, uBark: { value: barkTex } },
+			vertHead: VERT_HEAD, vertBegin: VERT_BEGIN,
+			fragHead: 'varying vec4 vX; varying vec2 vY; uniform sampler2D uAtlas; uniform sampler2D uBark; uniform vec3 uLightCol;\n' + CUT,
+			mapFragment: `{ float m = vX.z;
+				vec3 tint = vec3(1.);
+				#if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )
+				tint = vColor.rgb;
+				#endif
+				if (m > .5 && m < 1.5) {   // a leaf card: cut out of the atlas, its colour un-premultiplied
+					vec2 luv = leafUV(); vec4 t = texture2D(uAtlas, luv); if (leafCut(t, luv) < .5) discard;
+					vec3 tc = t.rgb / max(t.a, .004); diffuseColor.rgb = tc * tc * tint * 1.05 * vY.x;
+				} else {   // bark: the photograph round the trunk, greyed, moss low on it
+					float r = vnoise3(vec3(gWPos.x * 9., gWPos.y * 1.8, gWPos.z * 9.)), r2 = vnoise3(gWPos * vec3(30., 4., 30.));
+					vec3 bk = texture2D(uBark, vec2(vX.y * 2., vX.x * .9)).rgb; float plate = smoothstep(.12, .4, dot(bk, vec3(.33)));
+					vec3 alb = mix(bk, vec3(dot(bk, vec3(.33))), .45) * vec3(0.95, 0.9, 0.82);   // that game's light is brighter: here the photograph is taken as it is
+					alb = mix(alb, vec3(.06, .09, .03) * (.8 + .4 * r2), (1. - smoothstep(.1, .9, vX.x)) * smoothstep(.3, .7, r) * .7);   // (smoothstep with its edges reversed is undefined in GLSL)
+					diffuseColor.rgb = alb * (.7 + .3 * min(max(vX.x, 0.), 1.)) * (.55 + .45 * plate);
+				} }`,
+			normalFragment: 'normal = normalize(vNormal);',   // a card keeps its crown's normal on both faces
+			roughFragment: 'roughnessFactor = vX.z > .5 && vX.z < 1.5 ? 0.62 : 0.92;',
+			emissiveFragment: `if (vX.z > .5 && vX.z < 1.5) { vec3 vd = normalize(gWPos - cameraPosition); totalEmissiveRadiance += uLightCol * diffuseColor.rgb * (pow(max(dot(vd, uSunDir), 0.), 4.) * 0.35 + 0.05); }
+				else totalEmissiveRadiance += diffuseColor.rgb * (skyLUT(vec3(0., 1., 0.)) * 0.35 + 0.08);   // the light under a crown: a trunk in its own tree's shadow is not black`,
+		});
+		// the shadow: the same cut-out, the same sway
+		const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+		depth.onBeforeCompile = sh => {
+			sh.uniforms.uAtlas = { value: ATLAS.tex }; sh.uniforms.uTime = U.uTime;
+			sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_BEGIN);
+			sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vX; varying vec2 vY; uniform sampler2D uAtlas;\n' + CUT)
+				.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (vX.z > .5 && vX.z < 1.5) { vec2 luv = leafUV(); if (leafCut(texture2D(uAtlas, luv), luv) < .5) discard; }');
+		};
+		depth.customProgramCacheKey = () => 'cmvtreedepth';
+		return { mat, depth };
+	}
+	// the builds the game uses: two broadleaves and two pines, each near and far
+	function builds() {
+		return { oak: geometry(broadleaf(3, 0)), ash: geometry(broadleaf(9, 1)), oakF: geometry(broadleaf(3, 0, 1)), ashF: geometry(broadleaf(9, 1, 1)),
+			pine: geometry(pine(4)), pine2: geometry(pine(8, 0, 1)), pineF: geometry(pine(4, 1)), pineF2: geometry(pine(8, 1, 1)) };
+	}
+	return { material, builds };
+})();
 // ═══════════════════════════ props of the beach ═══════════════════════════
 // the coast at x: the first point inland from the water's old edge that stands `above` metres high. `dx, dz` point inland.
 function coastPoint(world, x, above = 1) {
@@ -4493,16 +4797,19 @@ function makeMachine() {
 	add(new THREE.BoxGeometry(0.22, 0.2, 0.02), dark, cx, 0.98, D / 2 + 0.02);
 	// the funnel: a deep stainless cone, 30 cm across, standing nearly upright off the column so you can see into it;
 	// a clamp ring and two arms hold it to the front, and its neck bends back into the machine
-	const fg = new THREE.Group(); fg.position.set(cx, 1.02, D / 2 + 0.17); fg.rotation.x = 0.12; g.add(fg);
+	const FZ = D / 2 + 0.21, FT = 0.06, fg = new THREE.Group(); fg.position.set(cx, 1.02, FZ); fg.rotation.x = FT; g.add(fg);
 	const prof = []; for (let i = 0; i <= 16; i++) { const t = i / 16; prof.push(new THREE.Vector2(0.02 + 0.13 * Math.pow(t, 1.6), -0.16 + t * 0.16)); }
 	prof.push(new THREE.Vector2(0.152, 0.004), new THREE.Vector2(0.152, -0.004));
 	const brushed = stdMat({ color: 0xc9ced1, metalness: 0.85, roughness: 0.38 }, 'mFunnel'), within = stdMat({ color: 0x6a7175, metalness: 0.75, roughness: 0.45, side: THREE.BackSide }, 'mFunnelIn');
 	const lg = new THREE.LatheGeometry(prof, 48), fun = new THREE.Mesh(lg, brushed); fg.add(fun, new THREE.Mesh(lg, within));
 	const lip = new THREE.Mesh(new THREE.TorusGeometry(0.152, 0.007, 10, 48), brushed); lip.rotation.x = Math.PI / 2; fg.add(lip);
 	const inside = new THREE.Mesh(new THREE.CircleGeometry(0.021, 16), dark); inside.rotation.x = -Math.PI / 2; inside.position.y = -0.158; fg.add(inside);
-	const clamp = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.008, 8, 40), steel); clamp.rotation.x = Math.PI / 2; clamp.position.y = -0.075; fg.add(clamp);
-	for (const sx of [-1, 1]) { const arm = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.17), steel); arm.position.set(sx * 0.07, -0.075, -0.1); fg.add(arm); }
-	const pipeIn = new THREE.Mesh(tube([V3(cx, 0.86, D / 2 + 0.165), V3(cx, 0.8, D / 2 + 0.16), V3(cx, 0.76, D / 2 + 0.08), V3(cx, 0.75, D / 2 - 0.02)], 0.02, 20, 12), brushed); g.add(pipeIn);
+	const clamp = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.007, 8, 40), steel); clamp.rotation.x = Math.PI / 2; clamp.position.y = -0.075; fg.add(clamp);
+	// the arms run from the back of the clamp to the front of the machine, outside the cone
+	for (const sx of [-1, 1]) { const z0 = -Math.sqrt(0.075 * 0.075 - 0.035 * 0.035) - 0.004, z1 = -(FZ - D / 2) + 0.004, arm = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, z0 - z1), steel); arm.position.set(sx * 0.035, -0.075, (z0 + z1) / 2); fg.add(arm); }
+	// the neck carries on from the cone's own outlet (where the tilt puts it), down, and bends back into the machine
+	const out = V3(0, -0.158, 0).applyAxisAngle(V3(1, 0, 0), FT).add(fg.position), dn = V3(0, -1, 0).applyAxisAngle(V3(1, 0, 0), FT);
+	const pipeIn = new THREE.Mesh(tube([out, out.clone().addScaledVector(dn, 0.05), V3(cx, 0.77, out.z - 0.04), V3(cx, 0.75, D / 2 + 0.06), V3(cx, 0.75, D / 2 - 0.02)], 0.019, 24, 12), brushed); g.add(pipeIn);
 	const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.012, 20), steel); collar.rotation.x = Math.PI / 2; collar.position.set(cx, 0.75, D / 2 + 0.006); g.add(collar);
 	// the delivery flap across the bottom
 	add(new THREE.BoxGeometry(W - 0.2, 0.2, 0.02), dark, 0, 0.42, D / 2 + 0.006);
@@ -5824,6 +6131,11 @@ async function boot() {
 	bindUI();
 	onResize(); addEventListener('resize', onResize);
 	restoreFoundState();
+	// compile every material now, behind the loading screen: what first shows itself later (a splash, the duck, a glow,
+	// the planet) otherwise stalls a frame or two while its shader is built, which read as hitches just after the start
+	setLoad(0.95, 'Warming up…'); await tick();
+	{ const hidden = [], pre = (sc, cam) => { sc.traverse(o => { if (!o.visible) { hidden.push(o); o.visible = true; } }); const lm = cam.layers.mask; cam.layers.enableAll(); try { renderer.compile(sc, cam); } catch (e) { } cam.layers.mask = lm; for (const o of hidden.splice(0)) o.visible = false; };
+	  pre(scene, camera); if (globe) pre(globe.scene, globe.cam); }
 	setLoad(1, 'Ready'); await tick();
 	frame(0.016);
 	$('#loading').style.opacity = 0; $('#loading').style.pointerEvents = 'none'; later(0.9, () => $('#loading').classList.add('hidden'));
@@ -6104,7 +6416,7 @@ function setTool(i, snap) {
 	g.layers.set(2);
 }
 function updateViewmodel(dt) {
-	vm.visible = V.view === 'beach' && !V.flyDown && !V.noVm;
+	vm.visible = V.view === 'beach' && V.mode !== 'title' && !V.flyDown && !V.noVm;   // not over the title
 	if (V.view !== 'beach') return;
 	const g = vm.userData.tool, pose = vm.userData.pose; if (!g) return;
 	// the dip spring
@@ -6425,14 +6737,14 @@ function printer() {
 	const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2400; f.Q.value = 3;
 	const g = c.createGain(); g.gain.setValueAtTime(0, n);
 	for (let i = 0; i < 9; i++) { const t = n + i * 0.075; g.gain.setValueAtTime(0.05, t); g.gain.setValueAtTime(0.0, t + 0.05); }
-	s.connect(f).connect(g).connect(audio.master); s.start(n, Math.random() * 2); s.stop(n + 0.75);
+	s.connect(f).connect(g).connect(audio.fx); s.start(n, Math.random() * 2); s.stop(n + 0.75);
 }
 function stepSound(wet) {
 	if (!audio.ctx || !audio.voice(0.2)) return;
 	const c = audio.ctx, n = c.currentTime, s = c.createBufferSource(); s.buffer = audio.white; s.playbackRate.value = 0.5 + Math.random() * 0.2;
 	const f = c.createBiquadFilter(); f.type = wet ? 'bandpass' : 'lowpass'; f.frequency.value = wet ? 900 : 380 + Math.random() * 120; f.Q.value = 0.7;
 	const g = c.createGain(); g.gain.setValueAtTime(0.0001, n); g.gain.exponentialRampToValueAtTime(wet ? 0.08 : 0.05, n + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, n + 0.16);
-	s.connect(f).connect(g).connect(audio.master); s.start(n, Math.random() * 2); s.stop(n + 0.2);
+	s.connect(f).connect(g).connect(audio.fx); s.start(n, Math.random() * 2); s.stop(n + 0.2);
 }
 
 // ═══════════════════════════ clicking ═══════════════════════════
@@ -6836,6 +7148,8 @@ function bindUI() {
 	$('#resume').addEventListener('click', () => { togglePause(); lockMouse(); });
 	$('#qsel').addEventListener('click', e => { const q = e.target.dataset.q; if (q) applyQuality(q); });
 	const tog = (sel, key, after) => { const b = $(sel); b.setAttribute('aria-pressed', !!S.ui[key]); b.addEventListener('click', () => { S.ui[key] = !S.ui[key]; b.setAttribute('aria-pressed', S.ui[key]); after && after(); }); };
+	// three volumes, kept with the rest of the settings
+	{ const v = audio.vol(); for (const [id, k] of [['#volMusic', 'music'], ['#volFx', 'fx'], ['#volSea', 'sea']]) { const el = $(id); el.value = v[k]; el.addEventListener('input', () => { audio.start(); S.ui.vol = Object.assign(audio.vol(), { [k]: +el.value }); audio.setVolumes(); }); } }
 	$('#musT').setAttribute('aria-pressed', music.on); $('#musT').addEventListener('click', () => { audio.start(); music.setOn(!music.on); S.ui.music = music.on; $('#musT').setAttribute('aria-pressed', music.on); });
 	tog('#shakeT', 'shake'); tog('#sciT', 'sci', () => { shopSig = ''; }); tog('#fpsT', 'fps', () => $('#fps').textContent = ''); tog('#invT', 'inv');
 	$('#cardOk').addEventListener('click', () => { closeModal('#card'); lockMouse(); });
@@ -6929,7 +7243,7 @@ function importSave() {
 }
 function resetSave() {
 	saveLocked = true;
-	try { const ui = { sound: S.ui.sound, shake: S.ui.shake, sci: S.ui.sci, inv: S.ui.inv, music: S.ui.music }; localStorage.removeItem(BACKUP); localStorage.setItem(KEY, JSON.stringify(Object.assign(JSON.parse(SEA_.save(SEA_.newState())), { ui }))); } catch { }
+	try { const ui = { sound: S.ui.sound, shake: S.ui.shake, sci: S.ui.sci, inv: S.ui.inv, music: S.ui.music, vol: S.ui.vol }; localStorage.removeItem(BACKUP); localStorage.setItem(KEY, JSON.stringify(Object.assign(JSON.parse(SEA_.save(SEA_.newState())), { ui }))); } catch { }
 	location.reload();
 }
 
