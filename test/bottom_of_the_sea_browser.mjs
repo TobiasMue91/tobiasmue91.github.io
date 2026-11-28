@@ -84,14 +84,18 @@ if (run('beach')) {
     await frames(page, 15);
     const nav = await page.evaluate(() => ({ o: +document.querySelector('#nav').style.opacity, d: document.querySelector('#navD').textContent }));
     ok(nav.o > 0.8 && /Sell it here · \d+ m/.test(nav.d), 'and a pointer shows the way to the machine', JSON.stringify(nav));
-    // a click on the machine walks you up to it and sells
+    // on a desktop a click does not walk you anywhere: from afar the machine says so; walked up to, a click sells
     await page.evaluate(() => { const B = window.__bots; B.goto(B.V.player.x, B.V.player.z, Math.PI, 0.05); B.frame(1 / 30, 1); });
-    const m = await page.evaluate(() => window.__bots.machineXY());
+    let m = await page.evaluate(() => window.__bots.machineXY());
+    await page.mouse.click(m.x, m.y); await frames(page, 4);
+    const far = await page.evaluate(() => ({ goal: !!window.__bots.V.goal, held: window.__bots.S.held }));
+    ok(!far.goal && far.held > 0, 'a click on the far machine walks you nowhere (W A S D walk)', JSON.stringify(far));
+    await page.evaluate(() => { const B = window.__bots; B.goto(0.3, 10.6, Math.PI, 0.05); B.frame(1 / 30, 2); });
+    m = await page.evaluate(() => window.__bots.machineXY());
     await page.mouse.click(m.x, m.y);
-    for (let i = 0; i < 20 && await page.evaluate(() => window.__bots.S.held > 0); i++) await frames(page, 30);
-    await frames(page, 2);
+    await frames(page, 4);
     const sold = await page.evaluate(() => ({ held: window.__bots.S.held, money: window.__bots.S.money, near: window.__bots.near(), receipt: document.querySelector('#receipt').textContent, on: document.querySelector('#receipt').classList.contains('on'), shop: document.querySelector('#shop').classList.contains('open') }));
-    ok(sold.held === 0 && Math.abs(sold.money - s.cap * 0.05) < 1e-9 && sold.near, 'a click on the machine walks you up to it and sells the bag', JSON.stringify(sold).slice(0, 200));
+    ok(sold.held === 0 && Math.abs(sold.money - s.cap * 0.05) < 1e-9 && sold.near, 'walked up to, a click on the machine sells the bag', JSON.stringify(sold).slice(0, 200));
     ok(sold.on && /1,334,999,999,999,999,999,99\d L/.test(sold.receipt) && /TOTAL/.test(sold.receipt), 'the receipt prints what is still in the sea', sold.receipt);
     ok(sold.shop, 'and the shop opens at the machine');
     // the machine's face follows the price

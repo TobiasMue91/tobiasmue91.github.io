@@ -6673,7 +6673,7 @@ function onEvent(e) {
 			if (e.id === 'plug') { news('There is a plug at the bottom of the sea. It has a chain on it. You know what to do.', true); hint(V.view === 'globe' ? 'There is a glint where the last of the sea is. Click it.' : 'The plug has come clear.', 8); audio.surfaced(); break; }
 			const F = finds[e.id], n = F.def.name.replace(/^An? /, s => s.toLowerCase());
 			news(`Something has come out of the water. It looks like ${n}.`, true);
-			toast(V.view === 'beach' ? `<b>Something has surfaced</b>, ${fpDir(F)}. Click it to walk over.` : '<b>Something has surfaced.</b> Click the glow to pick it up.', 7, V.view === 'beach' ? () => goTo(F.x, F.z + 1.2, 'collect', { id: e.id, r: Math.max(1, F.R + 0.8) }) : null);
+			toast(V.view === 'beach' ? `<b>Something has surfaced</b>, ${fpDir(F)}. ${COARSE ? 'Tap it to walk over.' : ''}` : '<b>Something has surfaced.</b> Click the glow to pick it up.', 7, V.view === 'beach' && COARSE ? () => goTo(F.x, F.z + 1.2, 'collect', { id: e.id, r: Math.max(1, F.R + 0.8) }) : null);
 			audio.surfaced();
 			break;
 		}
@@ -6800,6 +6800,8 @@ function clickAt(cx, cy) {
 	if (V.mode !== 'play' && !(V.mode === 'end' && V.view === 'plug')) return;
 	audio.start();
 	const w = what(cx, cy), P = V.player;
+	// click to walk is for touch screens; on a desktop W A S D walk, and a click on something out of reach says so
+	const go = COARSE ? goTo : () => floatText(cx, cy - 20, 'Too far. Walk over with W A S D', 'spill');
 	if (V.view === 'globe') return clickGlobe(cx, cy);
 	if (!w) return;
 	if (w.kind === 'duck') {
@@ -6808,8 +6810,8 @@ function clickAt(cx, cy) {
 		return;
 	}
 	if (V.view === 'plug') {
-		if (w.kind === 'plug') { if (Math.hypot(P.x, P.z) < 34) pullPlug(); else { const d = Math.hypot(P.x, P.z); goTo(P.x / d * 26, P.z / d * 26, 'pull', { r: 1.5, pitch: 0.25 }); } }
-		else if (w.kind === 'walk') goTo(w.x, w.z);
+		if (w.kind === 'plug') { if (Math.hypot(P.x, P.z) < 34) pullPlug(); else { const d = Math.hypot(P.x, P.z); go(P.x / d * 26, P.z / d * 26, 'pull', { r: 1.5, pitch: 0.25 }); } }
+		else if (w.kind === 'walk' && COARSE) goTo(w.x, w.z);
 		return;
 	}
 	if (w.kind === 'find') {
@@ -6817,10 +6819,10 @@ function clickAt(cx, cy) {
 		if (!S.exposed[F.id]) { floatText(cx, cy - 20, 'Still under water', 'spill'); return; }
 		if (S.found[F.id]) { floatText(cx, cy - 20, F.def.name, ''); return; }
 		if (V.view === 'air' || Math.hypot(F.x - P.x, F.z - P.z) < F.R + 2.6) collect(F.id);
-		else goTo(F.x, F.z + F.R + 0.6, 'collect', { id: F.id, r: F.R + 1.6 });
+		else go(F.x, F.z + F.R + 0.6, 'collect', { id: F.id, r: F.R + 1.6 });
 		return;
 	}
-	if (w.kind === 'machine') { if (nearMachine()) sellHere(); else goTo(MACHINE.x, MACHINE.z - 1.5, 'sell', { r: 0.6, pitch: -0.05 }); return; }
+	if (w.kind === 'machine') { if (nearMachine()) sellHere(); else go(MACHINE.x, MACHINE.z - 1.5, 'sell', { r: 0.6, pitch: -0.05 }); return; }
 	if (V.view === 'air') {
 		if (w.kind === 'water') scoopAt(w.g, cx, cy);
 		return;
@@ -6830,13 +6832,13 @@ function clickAt(cx, cy) {
 		const d = Math.hypot(w.g.x - P.x, w.g.z - P.z);
 		if (canScoop() && d < 9) { scoopAt(w.g, cx, cy); return; }
 		const x = clamp(w.g.x, -WALK_X + 2, WALK_X - 2);
-		goTo(x, edgeAt(x) + 2.2, 'water', { r: 0.8, pitch: -0.3 });
+		go(x, edgeAt(x) + 2.2, 'water', { r: 0.8, pitch: -0.3 });
 		return;
 	}
 	if (w.kind === 'walk') {
 		// a click on the wet sand at your feet still scoops: you meant the water
 		if (canScoop() && Math.hypot(w.g.x - P.x, w.g.z - P.z) < 3.5 && w.g.z < P.z) { scoopAt({ x: P.x - Math.sin(P.yaw) * 1.4, z: Math.min(P.z, edgeAt(P.x)) - 0.8, y: V.wy }, cx, cy); return; }
-		goTo(w.g.x, w.g.z);
+		if (COARSE) goTo(w.g.x, w.g.z);
 	}
 }
 function interactCentre() {
@@ -6943,9 +6945,9 @@ function updateHUD() {
 		const near = nearMachine(), full = !piped && S.held >= cap - 1e-9;
 		if (near && S.held > 0) pr = `${TAP} the machine to sell ${fmtL(S.held)} for ${fmtMoney(S.held * SEA_.price(S))}${KEY_E}`;
 		else if (canScoop() && !full) pr = piped ? `${TAP} the water to scoop: it goes straight up the pipe` : `${TAP} the water to scoop${KEY_E}`;
-		else if (full) pr = `Full. Back up to the machine: ${fmtM(Math.hypot(P.x - MACHINE.x, P.z - MACHINE.z))}. ${TAP} it to walk there.`;
+		else if (full) pr = `Full. Back up to the machine: ${fmtM(Math.hypot(P.x - MACHINE.x, P.z - MACHINE.z))}.${COARSE ? ' Tap it to walk there.' : ''}`;
 		else if (near) pr = 'The machine is waiting. Go and get it some sea.';
-		else pr = COARSE ? 'Walk down to the water: tap where you want to go' : 'Walk down to the water: <kbd>W A S D</kbd>, or click where you want to go';
+		else pr = COARSE ? 'Walk down to the water: tap where you want to go' : 'Walk down to the water: <kbd>W A S D</kbd>';
 		if (V.goal) pr = COARSE ? 'Walking…' : 'Walking… <kbd>W A S D</kbd> to stop';
 	} else if (V.view === 'air') pr = `${COARSE ? 'Tap' : 'Click'} the sea to send ` + (S.tool >= 6 ? CFG.tools[S.tool].name.toLowerCase() : 'orders') + (COARSE ? '' : '. <kbd>W A S D</kbd> to move, the wheel to zoom');
 	else if (V.view === 'globe') pr = S.exposed.plug ? `There is a glint where the last of the sea is. ${TAP} it.` : `${TAP} an ocean to send orders. ${COARSE ? 'Drag' : 'The mouse or <kbd>W A S D</kbd>'} to turn the planet.`;
