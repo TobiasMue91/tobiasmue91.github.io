@@ -3221,6 +3221,23 @@ collision formulas. A full run takes a few seconds.
 | `scenes` | save/load round trip, strings and the slingshot band surviving, hostile scene data (bad shapes, 5000 bodies, script in labels, bad joints), clamped settings, scenes from a wider box scaled, `#preset=`/`#g=`/`#s=` links |
 | `edges` | shapes refused (zero, negative, too thin, 2 or 99 sides, infinite), convex hull, a shape made inside a ramp eased out rather than fired out, tapped shapes lifted clear, the 400-shape limit and its speed, pin and release, erasing a cradle ball, zero g under the ceiling, no tunnelling at g = 50, fixed steps whatever the frame time, picking with a finger's slack |
 
+## Mind Meter
+
+```sh
+npm run test:mindmeter                  # or: node test/mind_meter.mjs
+node test/mind_meter.mjs scale gens     # named suites only
+```
+
+`mind_meter.mjs` runs the DOM-free `<script id="core">` of `games/mind_meter.html` in Node; no browser,
+no server. Eighteen tests share one 0-100 scale, one save and one profile, so a change in one corner
+moves another without anything on the page looking wrong.
+
+| suite | what it checks |
+| --- | --- |
+| `scale` | every test's scale runs the right way (a slower Trail never reads higher), spans 0-100, names its typical raw score; the verdict words match the meter's 40-60 band |
+| `save` | bests kept with each test's own direction, history trimmed without losing the best, junk in localStorage dropped, and the old page's `humanBenchmarkScores` / `humanBenchmarkHistory` migrated with unit conversions, idempotently |
+| `profile` | domain and index averages, and which test "Next up" offers |
+| `gens` | every trial generator over hundreds of seeds: one right tile per matrix and every rule holding, chiral shapes in Rotation, real counts in Count, right sums, unsolved scrambles, distinct options everywhere, and seed determinism |
 ## QR Code Reader
 
 ```sh
