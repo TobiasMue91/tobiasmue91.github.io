@@ -2068,16 +2068,23 @@ function makeChain(world, from, az, n = 120) {
 
 // ── rocks: noisy, flattened icosahedra ──
 function rockGeometry(seed) {
-	let g = new THREE.IcosahedronGeometry(1, 2);   // detail 3 cost four times the triangles, three passes a frame, for nothing seen from this far
-	g = mergeVertices(g);
-	const p = g.attributes.position, s = seed * 13.1;
+	let g = new THREE.IcosahedronGeometry(1, 3);
+	g.deleteAttribute('normal'); g.deleteAttribute('uv'); g = mergeVertices(g);
+	const p = g.attributes.position, r = mulberry32(91 + seed * 17), planes = [];
+	for (let k = 0; k < 9; k++) { const n = new THREE.Vector3(r() * 2 - 1, (r() * 2 - 1) * 0.8, r() * 2 - 1).normalize(); planes.push([n, 0.6 + r() * 0.3]); }
+	const v = new THREE.Vector3(), s = seed * 13.1, nor = new Float32Array(p.count * 3), nn = new THREE.Vector3();
 	for (let i = 0; i < p.count; i++) {
-		const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-		let d = 1 + 0.42 * (fbm(x * 1.1 + s, z * 1.1 + y * 0.7, 4) - 0.5) + 0.12 * (vnoise(x * 4 + s, y * 4 + z * 3) - 0.5);
-		d *= 1 - 0.25 * smoothstep(0.2, 1, Math.abs(Math.sin(y * 2.4 + s)));   // a few facets
-		p.setXYZ(i, x * d * 1.15, Math.max(y * d * 0.7, -0.35), z * d);
+		v.fromBufferAttribute(p, i).normalize();
+		// how far out along v before the first cutting plane: the polytope's radius in this direction, and that face
+		let rad = 1.3, face = null; for (const [n, h] of planes) { const d = n.dot(v); if (d > 1e-3 && h / d < rad) { rad = h / d; face = n; } }
+		rad = lerp(rad, 0.8, 0.1);   // weathered: the edges rounded a little
+		rad *= 1 + 0.05 * (fbm(v.x * 2.2 + s, v.z * 2.2 + v.y * 1.7, 3) - 0.5) + 0.02 * (vnoise(v.x * 9 + s, v.y * 9 + v.z * 7) - 0.5);
+		p.setXYZ(i, v.x * rad * 1.2, Math.max(v.y * rad * 0.78, -0.3), v.z * rad);
+		// the normal is the face's own, so a fracture face stays flat and its edges sharp; a little of the round shape in it
+		nn.copy(face || v).lerp(v, 0.2); nn.set(nn.x / 1.2, nn.y / 0.78, nn.z).normalize(); if (v.y * rad * 0.78 < -0.3) nn.set(0, -1, 0);
+		nor.set([nn.x, nn.y, nn.z], i * 3);
 	}
-	g.computeVertexNormals();
+	g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
 	return g;
 }
 function buildRocks(world, count) {
@@ -2089,12 +2096,22 @@ function buildRocks(world, count) {
 		mapFragment: /* glsl */`
 			{ float n = vnoise3(gWPos * 0.35), n2 = vnoise3(gWPos * 1.7);
 			  float band = sin(gWPos.y * 2.1 + n * 5.) * .5 + .5;
-			  vec3 r = mix(vec3(0.2, 0.19, 0.18), vec3(0.36, 0.34, 0.31), n) * (0.85 + 0.25 * band) * (0.85 + 0.3 * n2);
+			  vec3 r = mix(vec3(0.3, 0.29, 0.27), vec3(0.5, 0.48, 0.44), n) * (0.85 + 0.25 * band) * (0.85 + 0.3 * n2);
 			  // weed and lime where they lay under the sea
 			  float weed = smoothstep(.55, .75, vnoise3(gWPos * .5 + 3.)) * step(gWPos.y, -1.);
 			  r = mix(r, vec3(0.1, 0.13, 0.05), weed * .6);
+			  // barnacles where the sea stood: small pale cones in clusters, only below the old waterline
+			  vec3 bc = floor(gWPos * 22.); float bh = fract(sin(dot(bc, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+			  float barn = step(0.93, bh) * smoothstep(.6, .75, vnoise3(gWPos * .5 + 7.)) * step(gWPos.y, -0.5) * (1. - smoothstep(0.02, 0.06, length(fwidth(gWPos))));
+			  r = mix(r, vec3(0.62, 0.6, 0.55), barn * 0.8);
 			  diffuseColor.rgb *= r * mix(1., 0.55, gWet); }`,
-		roughFragment: 'roughnessFactor = mix(0.9, 0.3, gWet);',
+		normalFragment: /* glsl */`
+			{ // grain: the gradient of a fine noise tilts the normal, faded out where a pixel is larger than the grain
+			  float e = 0.04; vec3 q = gWPos * 2.6;
+			  vec3 gr = vec3(vnoise3(q + vec3(e, 0., 0.)) - vnoise3(q - vec3(e, 0., 0.)), vnoise3(q + vec3(0., e, 0.)) - vnoise3(q - vec3(0., e, 0.)), vnoise3(q + vec3(0., 0., e)) - vnoise3(q - vec3(0., 0., e))) / (2. * e);
+			  float k = 0.1 * (1. - smoothstep(0.03, 0.15, length(fwidth(gWPos))));
+			  normal = normalize(normal - mat3(viewMatrix) * gr * k); }`,
+		roughFragment: 'roughnessFactor = mix(0.9, 0.55, gWet);',
 	});
 	const rnd = mulberry32(21), groups = [];
 	const per = Math.ceil(count / 3), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
