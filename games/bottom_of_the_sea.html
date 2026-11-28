@@ -5104,6 +5104,45 @@ float planetH(vec3 n){
 	h -= 0.42 * exp(-d * d / 0.09) + 0.12 * exp(-d * d / 0.004);   // the basin round the plug: the last of the sea stands here
 	return h;
 }`;
+// a pin over a find that has come up while you are in orbit: the find's own sign in a brass ring, its name under it
+function findPinTexture(f) {
+	return canvasTex(256, 256, (c, w, h) => {
+		c.fillStyle = 'rgba(224,187,114,1)'; c.beginPath(); c.moveTo(w / 2, h - 12); c.lineTo(w / 2 - 14, 108); c.lineTo(w / 2 + 14, 108); c.fill();
+		c.beginPath(); c.arc(w / 2, 70, 50, 0, 7); c.fillStyle = 'rgba(8,20,28,.9)'; c.fill(); c.lineWidth = 6; c.strokeStyle = '#e0bb72'; c.stroke();
+		const svg = ICON[f.id] || ICON.drop; c.save(); c.translate(w / 2 - 36, 34); c.scale(3, 3); c.strokeStyle = '#f2dca8'; c.lineWidth = 1.6; c.lineCap = c.lineJoin = 'round';
+		for (const m of svg.matchAll(/d="([^"]+)"/g)) c.stroke(new Path2D(m[1]));
+		for (const m of svg.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"/g)) { c.beginPath(); c.arc(+m[1], +m[2], +m[3], 0, 7); c.stroke(); }
+		c.restore();
+		c.font = '700 26px Manrope, Arial, sans-serif'; c.textAlign = 'center'; const t = f.name.replace(/^An? /, '');
+		const tw = c.measureText(t).width + 20; c.fillStyle = 'rgba(8,20,28,.85)'; c.fillRect(w / 2 - tw / 2, 132, tw, 36); c.fillStyle = '#f2dca8'; c.fillText(t, w / 2, 159);
+	}, true, false);
+}
+// the other worlds: equirectangular paintings and bumps for the Moon (maria and craters), Mars (rust, dark plains,
+// a polar cap) and Venus (bands of cloud)
+function worldTexture(kind) {
+	const W = 512, H = 256, r = mulberry32(kind.length * 31 + 7), map = document.createElement('canvas'), bump = document.createElement('canvas');
+	map.width = bump.width = W; map.height = bump.height = H;
+	const g = map.getContext('2d'), b = bump.getContext('2d');
+	const base = { moon: ['#9c9890', '#6a6660'], mars: ['#b4572e', '#6e3020'], venus: ['#e6cf96', '#c9a768'] }[kind];
+	g.fillStyle = base[0]; g.fillRect(0, 0, W, H); b.fillStyle = '#808080'; b.fillRect(0, 0, W, H);
+	const blob = (ctx, x, y, rx, ry, col) => { for (const ox of [-W, 0, W]) { ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(x + ox, y, rx, ry, 0, 0, 7); ctx.fill(); } };
+	if (kind === 'venus') {
+		for (let i = 0; i < 60; i++) { const y = r() * H, hh = 4 + r() * 18; g.fillStyle = `rgba(${200 + r() * 50 | 0},${170 + r() * 50 | 0},${110 + r() * 40 | 0},.35)`; g.fillRect(0, y, W, hh); }
+		for (let i = 0; i < 200; i++) blob(g, r() * W, r() * H, 10 + r() * 40, 2 + r() * 6, `rgba(255,245,220,${0.05 + r() * 0.08})`);
+	} else {
+		// darker plains, then craters: a dark floor, a bright rim towards the light, a pale ray or two on the Moon
+		for (let i = 0; i < 18; i++) blob(g, r() * W, H * (0.2 + r() * 0.6), 20 + r() * 60, 12 + r() * 30, kind === 'moon' ? 'rgba(70,68,64,.35)' : 'rgba(80,35,20,.35)');
+		for (let i = 0; i < (kind === 'moon' ? 260 : 120); i++) {
+			const x = r() * W, y = H * (0.08 + r() * 0.84), rad = Math.pow(r(), 3) * 18 + 1.5;
+			blob(g, x, y, rad, rad * 0.9, 'rgba(0,0,0,.18)'); blob(g, x - rad * 0.2, y - rad * 0.2, rad * 0.7, rad * 0.6, 'rgba(255,255,255,.06)');
+			blob(b, x, y, rad, rad * 0.9, '#5a5a5a'); for (const ox of [-W, 0, W]) { b.strokeStyle = '#b0b0b0'; b.lineWidth = Math.max(1, rad * 0.25); b.beginPath(); b.ellipse(x + ox, y, rad, rad * 0.9, 0, 0, 7); b.stroke(); }
+		}
+		if (kind === 'mars') { g.fillStyle = 'rgba(245,240,235,.9)'; g.fillRect(0, 0, W, 14); g.fillStyle = 'rgba(245,240,235,.6)'; g.fillRect(0, H - 9, W, 9); }
+	}
+	const t1 = new THREE.CanvasTexture(map); t1.colorSpace = THREE.SRGBColorSpace; t1.wrapS = THREE.RepeatWrapping; t1.anisotropy = 4;
+	const t2 = new THREE.CanvasTexture(bump); t2.wrapS = THREE.RepeatWrapping;
+	return { map: t1, bump: t2 };
+}
 class Globe {
 	constructor() {
 		this.scene = new THREE.Scene();
@@ -5133,15 +5172,22 @@ class Globe {
 					vec3 deep = mix(vec3(0.02, 0.12, 0.22), vec3(0.01, 0.05, 0.12), smoothstep(0., .25, dl)), shallow = vec3(0.05, 0.3, 0.38);
 					vec3 water = mix(shallow, deep, smoothstep(0., 0.06, dl));
 					float nl = max(dot(n, uSun), 0.), term = smoothstep(-0.1, 0.25, dot(n, uSun));
-					vec3 col = alb * (nl * 1.7 + 0.03);
+					float sd = dot(n, uSun), night = smoothstep(0.05, -0.15, sd);
+					vec3 col = alb * (nl * 1.7 + 0.03) + alb * vec3(0.09, 0.12, 0.18) * night;
 					vec3 H = normalize(uSun + V);
-					vec3 wc = water * (nl * 1.5 + 0.03) + vec3(1., .95, .85) * pow(max(dot(n, H), 0.), 700.) * 0.9 * term;
+					vec3 wc = water * (nl * 1.5 + 0.03) + water * vec3(0.16, 0.2, 0.3) * night + vec3(1., .95, .85) * pow(max(dot(n, H), 0.), 700.) * 0.9 * term;
 					col = mix(col, wc, wat);
 					// the shore of each sea, a pale rim of foam and salt
 					col += vec3(0.5) * smoothstep(0.012, 0., abs(dl)) * nl * 0.6;
 					// the night side: city lights on the land
-					float city = smoothstep(.72, .8, vnoise3(n * 60.)) * (1. - wat) * step(h, 0.8) * smoothstep(0.05, -0.15, dot(n, uSun));
-					col += vec3(1., .7, .35) * city * 0.6;
+					{ // the night side: towns, many small lights in clusters, most of them along the old coasts and on the plains
+					  float region = smoothstep(.45, .75, vnoise3(n * 5.5)), coast = 1. - smoothstep(0.02, 0.16, h - sea);
+					  vec3 cell = floor(n * 340.); float hsh = fract(sin(dot(cell, vec3(12.9898, 78.233, 45.164))) * 43758.5453);
+					  float lamp = step(0.78, hsh) * smoothstep(0.5, 0.7, vnoise3(n * 40.));
+					  float on = region * mix(0.35, 1., coast) * step(sea, h) * step(h, 0.8) * night;
+					  col += vec3(1., .74, .4) * (lamp * 0.9 + 0.06 * smoothstep(.55, .8, vnoise3(n * 40.))) * on; }
+					// dusk: a warm band along the line between day and night
+					col += vec3(1., .5, .25) * 0.05 * exp(-sd * sd / 0.006) * (1. - wat * 0.5);
 					float fr = pow(1. - max(dot(n, V), 0.), 3.);
 					col += vec3(0.25, 0.5, 1.) * fr * (0.25 + nl) * 0.9;
 					gl_FragColor = vec4(col, 1.);
@@ -5170,7 +5216,16 @@ class Globe {
 		const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.06, 64, 48), new THREE.ShaderMaterial({
 			uniforms: this.u, transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
 			vertexShader: 'varying vec3 vN; varying vec3 vW; void main(){ vN = normalize(position); vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-			fragmentShader: 'uniform vec3 uSun; varying vec3 vN; varying vec3 vW; void main(){ vec3 V = normalize(cameraPosition - vW); float r = 1. - abs(dot(normalize(vN), V)); float g = pow(clamp(r, 0., 1.), 2.5) * smoothstep(-0.3, 0.4, dot(normalize(vN), uSun)); gl_FragColor = vec4(vec3(0.3, 0.55, 1.) * g * 1.6, 1.); }',
+			fragmentShader: /* glsl */`uniform vec3 uSun; varying vec3 vN; varying vec3 vW;
+				void main(){
+					// the air seen edge-on: brightest just off the planet's rim and gone by the shell's own edge, so the shell
+					// never shows as a ring of its own. b: how close the sight line passes to the planet's middle
+					vec3 rd = normalize(vW - cameraPosition); float tca = dot(-cameraPosition, rd), b = sqrt(max(dot(cameraPosition, cameraPosition) - tca * tca, 0.));
+					float g = exp(-max(b - 1., 0.) / 0.016) * (1. - smoothstep(1.035, 1.058, b));
+					vec3 p = normalize(cameraPosition + rd * tca);   // the point of the rim the line passes over
+					g *= smoothstep(-0.35, 0.3, dot(p, uSun));
+					gl_FragColor = vec4(vec3(0.32, 0.56, 1.) * g * 1.5, 1.);
+				}`,
 		}));
 		this.scene.add(atmo);
 		// stars, the Moon, and two planets to export to
@@ -5178,11 +5233,11 @@ class Globe {
 		for (let i = 0; i < 3000; i++) { const v = new THREE.Vector3(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1).normalize().multiplyScalar(90); sp.set([v.x, v.y, v.z], i * 3); }
 		const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
 		this.scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xcfd8ff, size: 1.4, sizeAttenuation: false })));
-		const rock = (r, col) => new THREE.Mesh(new THREE.SphereGeometry(r, 48, 32), new THREE.MeshStandardMaterial({ color: col, roughness: 0.95 }));
-		this.moon = rock(0.27, 0xb8b4ac); this.moon.position.set(-3.6, 0.9, -2.6); this.scene.add(this.moon);
+		const rock = (r, col, kind) => { const t = worldTexture(kind || 'moon'); return new THREE.Mesh(new THREE.SphereGeometry(r, 64, 48), new THREE.MeshStandardMaterial({ map: t.map, bumpMap: t.bump, bumpScale: kind === 'venus' ? 0.3 : 2, roughness: 0.95 })); };
+		this.moon = rock(0.27, 0xb8b4ac, 'moon'); this.moon.position.set(-3.6, 0.9, -2.6); this.scene.add(this.moon);
 		this.planets = {};
 		for (const [id, col, pos, r] of [['mars', 0xb3532e, [6.5, 1.8, -13], 0.53], ['venus', 0xe0c890, [-9, -1.2, -16], 0.95]]) {
-			const m = rock(r, col); m.position.set(...pos); this.scene.add(m);
+			const m = rock(r, col, id); m.position.set(...pos); m.rotation.set(0.3, 1, 0.2); this.scene.add(m);
 			const wet = new THREE.Mesh(new THREE.SphereGeometry(r * 1.004, 48, 32), new THREE.MeshStandardMaterial({ color: 0x1a4a8a, roughness: 0.25, transparent: true, opacity: 0 })); m.add(wet);
 			this.planets[id] = { m, wet };
 		}
@@ -5303,8 +5358,9 @@ class Globe {
 		for (const f of CFG.finds) {
 			if (f.id === 'plug') continue;
 			const want = S.exposed[f.id] && !S.found[f.id];
-			if (want && !this.marks[f.id]) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffd9a0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); const a = CFG.finds.indexOf(f); s.position.copy(this.plugDir).applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.5 + a * 0.9).applyAxisAngle(new THREE.Vector3(1, 0, 0), 0.3 * Math.sin(a * 2.3)).multiplyScalar(1.01); s.scale.set(0.05, 0.05, 1); this.scene.add(s); this.marks[f.id] = s; }
-			if (this.marks[f.id]) this.marks[f.id].visible = !!want;
+			if (want && !this.marks[f.id]) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: findPinTexture(f), transparent: true, depthWrite: false })); s.center.set(0.5, 0.06); const a = CFG.finds.indexOf(f); s.position.copy(this.plugDir).applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.5 + a * 0.9).applyAxisAngle(new THREE.Vector3(1, 0, 0), 0.3 * Math.sin(a * 2.3)).multiplyScalar(1.006); s.scale.set(0.22, 0.22, 1); s.material.depthTest = false; s.renderOrder = 5; s.userData.pin = true; this.scene.add(s); this.marks[f.id] = s; }
+			// a pin shows only on the side of the planet you can see (it is drawn over the planet's edge, never through it)
+			if (this.marks[f.id]) { const mk = this.marks[f.id]; mk.visible = !!want && mk.position.clone().normalize().dot(this.cam.position.clone().normalize()) > 0.15; }
 		}
 		for (const fl of this.flashes) { fl.t += dt; fl.s.material.opacity = Math.max(0, 1 - fl.t / 0.8); fl.s.scale.setScalar((0.03 + fl.t * 0.12) * fl.big); }
 		this.flashes = this.flashes.filter(fl => { if (fl.t > 0.8) { this.scene.remove(fl.s); fl.s.material.dispose(); return false; } return true; });
