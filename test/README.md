@@ -216,6 +216,42 @@ Each check has been seen failing: no dive tuck (the feel floors fall), a predict
 the push at an island border (the ring drifts), a border blend too short for Dreamland's hills
 (a cliff at island 29), and a fever one slide late.
 
+## Bottom of the Sea
+
+```sh
+npm run test:sea                         # or: node test/bottom_of_the_sea.mjs  (about fifteen seconds)
+npm run test:sea-browser                 # the real page in Chromium (a few minutes; needs cdn.jsdelivr.net)
+node test/bottom_of_the_sea.mjs rules pacing      # named suites only
+node test/bottom_of_the_sea.mjs --page=old.html
+```
+
+`test/bottom_of_the_sea.mjs` runs the DOM-free `<script id="core">` block of `games/bottom_of_the_sea.html` (tools,
+carriers, ways about, contracts, buyers, helpers, stages and finds, all in its `CFG`). `rules`: a scoop goes into what you
+carry and spills when it is full, selling pays the price a litre, the pipeline sells every scoop at once, each rail goes
+exactly as far as its stage allows, a helper waits for the buyer tier that can take its water, what the buyer cannot
+take runs back (or, under the clouds, is blown away with some of it raining back), promotions wait for their depth and
+their price, finds and the plug open only once the gauge passes them, the walk to the water grows with the beach's
+slope, and the forecast starts at "never". `effects`: every find, the duck and the milestones change the number their
+card names. `save`: a game round-trips, an old basin save starts afresh, nonsense is clamped. `idle`: time away is paid
+for no faster than the buyer takes it, for at most eight hours, and is not play time. `pacing`: three bots (eager,
+casual, and a newcomer who buys the cheapest thing but stops hiring once the shop says their water runs back) walk the
+beach and play the whole sea; each must pull the plug in its window (22-34, 30-50, 45-85 minutes) with no long wait for
+anything new, lay the pipeline before the promotion and the promotion before orbit, and find everything; the eager bot
+spends more than half the game on foot, walks kilometres and earns the records an eager player would. Run it after
+touching any number in `CFG`.
+
+`test/bottom_of_the_sea_browser.mjs` drives the page itself in headless Chromium with its loop switched off
+(`window.__botsManual`) and frames stepped through `window.__bots`, drawing one only now and then because SwiftShader
+takes about a second a frame. `beach`: by real input, W walks you down the sand and the walk is counted, clicks on the
+water fill the bag until it says it is full, a click on the machine walks you up and sells, the receipt prints the
+sea's remaining litres and the machine shows a new price after a contract. `career`: the rest of a game bought through
+the core and seen through the page; the pipeline lies on the sand and statements come in by the minute, the promotion lifts the view to above the bay, a
+button takes you back down to the water's edge and up again, a click from orbit sends the Moon spoon down to the sea, the planet's oceans shrink until the
+plug's glint can be clicked, a click on the plug at the bottom pulls it and the end card comes up, with no page or
+console error, and a reload opens at the bottom of the empty sea. `walk`: a bot walks the real
+beach through the page's own goals and lays the pipeline within 30 % of the core's straight-line reckoning. `duck`: a duck bobs up in view and a click on it
+starts the boost. `offline`: a save two hours old returns with what the helpers sold meanwhile.
+
 ## Bubble Break
 
 ```sh
@@ -1491,6 +1527,7 @@ Run a page's suite before and after changing that page.
 npm run test:server         # http-server on :80
 npm run test:cypress        # Cypress e2e — its baseUrl is :8080, so point one at the other
 npm run test:converter      # Everything Converter suite (needs a server on :8099)
+npm run test:qrreader       # QR Code Reader suite (plain Node; `decode` needs npm i --no-save zxing-wasm@3.1.6 qrcode@1.5.4)
 npm run test:pingu          # Pingu Throw suite (plain Node, no server or browser)
 npm run test:moorhuhn       # Moor Chicken suite (plain Node, no server or browser)
 npm run test:flyway         # Flyway (Duck Hunt) suite (plain Node, no server or browser)
@@ -3201,3 +3238,47 @@ dot numbering and the ordered dither's grey levels; mirror and flip; text that k
 and never splits an emoji; colour modes; typed widths (` 120 cols`, `64,0`), custom sets and hostile saved settings.
 The `INK` table in the core was measured from JetBrains Mono Regular in Chromium, drawn the way the page draws a glyph
 (cell 1 × 2, glyph centred, alpha summed); re-measure it the same way if the font or the glyph placement changes.
+## Mind Meter
+
+```sh
+npm run test:mindmeter                  # or: node test/mind_meter.mjs
+node test/mind_meter.mjs scale gens     # named suites only
+```
+
+`mind_meter.mjs` runs the DOM-free `<script id="core">` of `games/mind_meter.html` in Node; no browser,
+no server. Eighteen tests share one 0-100 scale, one save and one profile, so a change in one corner
+moves another without anything on the page looking wrong.
+
+| suite | what it checks |
+| --- | --- |
+| `scale` | every test's scale runs the right way (a slower Trail never reads higher), spans 0-100, names its typical raw score; the verdict words match the meter's 40-60 band |
+| `save` | bests kept with each test's own direction, history trimmed without losing the best, junk in localStorage dropped, and the old page's `humanBenchmarkScores` / `humanBenchmarkHistory` migrated with unit conversions, idempotently |
+| `profile` | domain and index averages, and which test "Next up" offers |
+| `gens` | every trial generator over hundreds of seeds: one right tile per matrix and every rule holding, chiral shapes in Rotation, real counts in Count, right sums, unsolved scrambles, distinct options everywhere, and seed determinism |
+## QR Code Reader
+
+```sh
+npm i --no-save zxing-wasm@3.1.6 qrcode@1.5.4   # only for the decode suite; skipped without them
+npm run test:qrreader                             # or: node test/online_qr_code_reader.mjs
+node test/online_qr_code_reader.mjs url wifi      # named suites only
+```
+
+`online_qr_code_reader.mjs` runs the DOM-free `<script id="core">` of `tools/online_qr_code_reader.html` in Node:
+what a decoded string means and whether it is safe to act on. Expected values come from each format's own definition
+and examples, and from independent implementations (Node's `url.domainToUnicode`, BigInt MOD 97), never from the page.
+The `decode` suite draws codes with the `qrcode` package and reads them with the same zxing-wasm build the page loads
+from jsDelivr (it fails if the installed version differs from the page's pin), using the page's own `READER_OPTIONS`.
+
+| suite | what it checks |
+| --- | --- |
+| `url` | where a link really goes: subdomain split, two-level suffixes, http, IP, ports, the `user@host` decoy, Cyrillic look-alikes shown encoded, honest IDNs shown in Unicode, short links, bare hosts, `javascript:`/`data:` never openable |
+| `puny` | the RFC 3492 sample strings and agreement with Node's IDNA |
+| `wifi` | `WIFI:` escapes, field order, quotes, open/WEP/WPA3/enterprise networks |
+| `contact` | vCard 2.1 (quoted-printable), 3.0, 4.0 and MECARD, folding and escapes, the .vcf saved |
+| `mail` `phone` `geo` `event` `otp` | RFC 6068, 3966/5724, 5870 and 5545 examples, MATMSG/SMSTO forms, the Google Authenticator key URI |
+| `pay` | IBAN check digits (ECBS examples, BigInt cross-check), EPC069-12 GiroCode, Swiss QR-bill, BIP 21 |
+| `text` | empty, blank, non-ASCII, a 200 000 character payload, product barcodes |
+| `history` | the `scanHistory` key: the old page's `{text, timestamp}` entries load as they are, corrupt JSON and wrong types never break the page, 2FA secrets never stored, cap of 50 |
+| `summary` | the one-line history rows never show a password or account number and keep a fake link's verdict |
+| `decode` | pixels to text and back: non-ASCII, 1500 characters, inverted codes, two codes in one image, a blank image |
+
