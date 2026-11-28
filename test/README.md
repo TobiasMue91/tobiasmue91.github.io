@@ -3195,7 +3195,8 @@ server. The page promises that each character stands for the average brightness 
 picture's shape in 1:2 monospace cells, and that what is copied is what the screen shows. Checked: Rec. 709 luma and the
 sRGB transfer function; the box average against brute force on random pictures, including grids finer than the picture;
 transparency as empty paper; rows per width; auto levels ignoring outliers and leaving flat pictures alone; brightness and
-contrast by the CSS Filter Effects formulas; ink-measured character choice against a brute-force nearest search; braille's
+contrast by the CSS Filter Effects formulas; the unsharp mask; ink-measured character choice against a brute-force nearest search;
+the ordered dither between neighbouring characters keeping the average ink and giving the same text for the same frame; braille's
 dot numbering and the ordered dither's grey levels; mirror and flip; text that keeps leading spaces, drops trailing ones
 and never splits an emoji; colour modes; typed widths (` 120 cols`, `64,0`), custom sets and hostile saved settings.
 The `INK` table in the core was measured from JetBrains Mono Regular in Chromium, drawn the way the page draws a glyph
