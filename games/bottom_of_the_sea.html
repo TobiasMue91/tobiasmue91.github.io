@@ -260,6 +260,8 @@ body.locked #tip{transform:translate(-50%,24px)}
 #navD{font:700 12.5px/1 var(--ui);color:var(--ink);background:rgba(6,18,26,.62);padding:4px 9px;border-radius:999px;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.6)}
 .fl.earn{font:800 15px/1 var(--ui);color:var(--brass);background:rgba(6,18,26,.78);border:1px solid rgba(224,187,114,.55);padding:6px 11px;border-radius:999px;text-shadow:none;box-shadow:0 6px 18px rgba(0,0,0,.35);animation:earn 1.3s cubic-bezier(.2,.7,.3,1) forwards}
 @keyframes earn{0%{opacity:0;transform:translate(-50%,-20%) scale(.8)}12%{opacity:1;transform:translate(-50%,-100%) scale(1.06)}75%{opacity:1;transform:translate(-50%,-150%) scale(1)}100%{opacity:0;transform:translate(-50%,-190%) scale(1)}}
+.vols{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 16px;margin-top:10px}.vols label{display:flex;flex-direction:column;gap:6px;font-size:12.5px;color:var(--dim)}.vols input{width:100%;accent-color:var(--brass)}
+@media (max-width:520px){.vols{grid-template-columns:1fr}}
 #fade{position:fixed;inset:0;background:#02070a;opacity:0;pointer-events:none;transition:opacity .8s ease;z-index:9}
 #fade.on{opacity:1}
 #hud[data-view=globe] #carry,#hud[data-view=plug] #carry{display:none}
@@ -356,6 +358,11 @@ body.locked #tip{transform:translate(-50%,24px)}
 			<button class="tog" id="sciT" aria-pressed="false">Scientific numbers</button>
 			<button class="tog" id="invT" aria-pressed="false">Invert look</button>
 			<button class="tog" id="fpsT" aria-pressed="false">Show FPS</button>
+		</div>
+		<div class="vols">
+			<label>Music <input type="range" id="volMusic" min="0" max="1" step="0.05"></label>
+			<label>Effects <input type="range" id="volFx" min="0" max="1" step="0.05"></label>
+			<label>The sea <input type="range" id="volSea" min="0" max="1" step="0.05"></label>
 		</div>
 		<div class="label">Your sea</div>
 		<div class="row" style="margin-top:0">
@@ -3826,19 +3833,23 @@ class AudioEngine {
 		this.master = c.createGain(); this.master.gain.value = this.on ? 0.8 : 0;
 		const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4;
 		this.master.connect(comp).connect(c.destination);
+		this.fx = c.createGain(); this.amb = c.createGain(); this.fx.connect(this.master); this.amb.connect(this.master); this.setVolumes();
 		const len = c.sampleRate * 3, nb = c.createBuffer(1, len, c.sampleRate), d = nb.getChannelData(0);
 		let last = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; d[i] = w; }
 		this.white = nb;
 		const bb = c.createBuffer(1, len, c.sampleRate), bd = bb.getChannelData(0);
 		for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; bd[i] = last * 3.5; }
 		this.brown = bb;
-		const loop = (buf, f, type, q) => { const s = c.createBufferSource(); s.buffer = buf; s.loop = true; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(fl).connect(g).connect(this.master); s.start(); return { g, fl }; };
+		const loop = (buf, f, type, q) => { const s = c.createBufferSource(); s.buffer = buf; s.loop = true; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(fl).connect(g).connect(this.amb); s.start(); return { g, fl }; };
 		this.sea = loop(this.brown, 520, 'lowpass', 0.5);
 		this.surf = loop(this.white, 1200, 'bandpass', 0.4);
 		this.wind = loop(this.white, 520, 'bandpass', 0.8);
 		this.gurgle = loop(this.brown, 300, 'lowpass', 6);
 		if (window.__music) window.__music.start();
 	}
+	// the volumes the settings keep: 0..1 each; the sea starts at half, it was loud
+	vol() { return Object.assign({ music: 0.7, fx: 0.8, sea: 0.5 }, S.ui.vol || {}); }
+	setVolumes() { if (!this.ctx) return; const v = this.vol(), n = this.ctx.currentTime; this.fx.gain.setTargetAtTime(v.fx * v.fx * 1.25, n, 0.05); this.amb.gain.setTargetAtTime(v.sea * v.sea * 1.6, n, 0.05); if (window.__music) window.__music.setVol(); }
 	setOn(v) { this.on = v; if (this.master) this.master.gain.setTargetAtTime(v ? 0.8 : 0, this.ctx.currentTime, 0.05); }
 	update(dt, p, t, drain) {
 		if (!this.ctx) return;
@@ -3858,11 +3869,11 @@ class AudioEngine {
 		const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = (1500 + Math.random() * 900) / (1 + size * 0.25); f.Q.value = 0.9;
 		const g = c.createGain(), L = 0.14 + size * 0.06;
 		g.gain.setValueAtTime(0.0001, n); g.gain.exponentialRampToValueAtTime(0.32, n + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, n + L);
-		s.connect(f).connect(g).connect(this.master); s.start(n, Math.random() * 2); s.stop(n + L + 0.05);
+		s.connect(f).connect(g).connect(this.fx); s.start(n, Math.random() * 2); s.stop(n + L + 0.05);
 		const o = c.createOscillator(), og = c.createGain(); o.type = 'sine'; const f0 = (520 + Math.random() * 160) / (1 + size * 0.18);
 		o.frequency.setValueAtTime(f0, n); o.frequency.exponentialRampToValueAtTime(f0 * 0.35, n + 0.11);
 		og.gain.setValueAtTime(0.0001, n); og.gain.exponentialRampToValueAtTime(0.1, n + 0.01); og.gain.exponentialRampToValueAtTime(0.0001, n + 0.14);
-		o.connect(og).connect(this.master); o.start(n); o.stop(n + 0.16);
+		o.connect(og).connect(this.fx); o.start(n); o.stop(n + 0.16);
 	}
 	notes(seq, type = 'triangle', vol = 0.12) {
 		if (!this.voice(1.2)) return;
@@ -3871,14 +3882,14 @@ class AudioEngine {
 			const o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), f = 440 * Math.pow(2, semi / 12);
 			o.type = type; o.frequency.value = f; o2.type = 'sine'; o2.frequency.value = f * 2.001;
 			g.gain.setValueAtTime(0.0001, n + at); g.gain.exponentialRampToValueAtTime(vol, n + at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, n + at + len);
-			o.connect(g); o2.connect(g); g.connect(this.master); o.start(n + at); o2.start(n + at); o.stop(n + at + len + 0.05); o2.stop(n + at + len + 0.05);
+			o.connect(g); o2.connect(g); g.connect(this.fx); o.start(n + at); o2.start(n + at); o.stop(n + at + len + 0.05); o2.stop(n + at + len + 0.05);
 		});
 	}
 	buy() { this.notes([[3, 0, 0.18], [10, 0.07, 0.3]]); }
 	big() { this.notes([[-2, 0, 0.3], [5, 0.09, 0.3], [10, 0.18, 0.5]]); }
 	found() { this.notes([[0, 0, 0.6], [7, 0.12, 0.6], [12, 0.24, 0.6], [16, 0.36, 0.9]], 'sine', 0.14); }
 	surfaced() { this.notes([[12, 0, 1.2], [19, 0.18, 1.4]], 'sine', 0.07); }
-	full() { if (!this.voice(0.5)) return; const c = this.ctx, n = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(140, n); o.frequency.exponentialRampToValueAtTime(70, n + 0.3); g.gain.setValueAtTime(0.0001, n); g.gain.exponentialRampToValueAtTime(0.18, n + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, n + 0.4); o.connect(g).connect(this.master); o.start(n); o.stop(n + 0.45); }
+	full() { if (!this.voice(0.5)) return; const c = this.ctx, n = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(140, n); o.frequency.exponentialRampToValueAtTime(70, n + 0.3); g.gain.setValueAtTime(0.0001, n); g.gain.exponentialRampToValueAtTime(0.18, n + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, n + 0.4); o.connect(g).connect(this.fx); o.start(n); o.stop(n + 0.45); }
 	tick() { this.notes([[24, 0, 0.06]], 'sine', 0.03); }
 }
 
@@ -3891,17 +3902,18 @@ class Music {
 	constructor(audio) { this.a = audio; this.on = true; this.next = 0; this.bar = 0; this.rnd = mulberry32(1234); this.mel = 7; this.timer = null; }
 	start() {
 		const c = this.a.ctx; if (!c || this.out) return;
-		this.out = c.createGain(); this.out.gain.value = this.on ? 0.55 : 0;
+		this.out = c.createGain(); this.out.gain.value = 0; 
 		// a small room: a convolver with a made-up tail
 		const len = c.sampleRate * 2.4, ir = c.createBuffer(2, len, c.sampleRate);
 		for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
 		const rev = c.createConvolver(); rev.buffer = ir; const wet = c.createGain(); wet.gain.value = 0.32;
 		this.dry = c.createGain(); this.dry.connect(this.out); this.dry.connect(rev); rev.connect(wet).connect(this.out);
-		this.out.connect(this.a.master);
+		this.out.connect(this.a.master); this.setVol();
 		this.next = c.currentTime + 0.3;
 		this.timer = setInterval(() => this.schedule(), 120);
 	}
-	setOn(v) { this.on = v; if (this.out) this.out.gain.setTargetAtTime(v ? 0.55 : 0, this.a.ctx.currentTime, 0.3); }
+	setOn(v) { this.on = v; this.setVol(); }
+	setVol() { if (!this.out) return; const m = this.a.vol().music; this.out.gain.setTargetAtTime(this.on ? 0.55 * m * m * 2 : 0, this.a.ctx.currentTime, 0.3); }
 	note(semi, t, len, type, vol, filt = 2400) {
 		const c = this.a.ctx, o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter();
 		o.type = type; o.frequency.value = 440 * Math.pow(2, semi / 12);
@@ -4493,16 +4505,19 @@ function makeMachine() {
 	add(new THREE.BoxGeometry(0.22, 0.2, 0.02), dark, cx, 0.98, D / 2 + 0.02);
 	// the funnel: a deep stainless cone, 30 cm across, standing nearly upright off the column so you can see into it;
 	// a clamp ring and two arms hold it to the front, and its neck bends back into the machine
-	const fg = new THREE.Group(); fg.position.set(cx, 1.02, D / 2 + 0.17); fg.rotation.x = 0.12; g.add(fg);
+	const FZ = D / 2 + 0.21, FT = 0.06, fg = new THREE.Group(); fg.position.set(cx, 1.02, FZ); fg.rotation.x = FT; g.add(fg);
 	const prof = []; for (let i = 0; i <= 16; i++) { const t = i / 16; prof.push(new THREE.Vector2(0.02 + 0.13 * Math.pow(t, 1.6), -0.16 + t * 0.16)); }
 	prof.push(new THREE.Vector2(0.152, 0.004), new THREE.Vector2(0.152, -0.004));
 	const brushed = stdMat({ color: 0xc9ced1, metalness: 0.85, roughness: 0.38 }, 'mFunnel'), within = stdMat({ color: 0x6a7175, metalness: 0.75, roughness: 0.45, side: THREE.BackSide }, 'mFunnelIn');
 	const lg = new THREE.LatheGeometry(prof, 48), fun = new THREE.Mesh(lg, brushed); fg.add(fun, new THREE.Mesh(lg, within));
 	const lip = new THREE.Mesh(new THREE.TorusGeometry(0.152, 0.007, 10, 48), brushed); lip.rotation.x = Math.PI / 2; fg.add(lip);
 	const inside = new THREE.Mesh(new THREE.CircleGeometry(0.021, 16), dark); inside.rotation.x = -Math.PI / 2; inside.position.y = -0.158; fg.add(inside);
-	const clamp = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.008, 8, 40), steel); clamp.rotation.x = Math.PI / 2; clamp.position.y = -0.075; fg.add(clamp);
-	for (const sx of [-1, 1]) { const arm = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.17), steel); arm.position.set(sx * 0.07, -0.075, -0.1); fg.add(arm); }
-	const pipeIn = new THREE.Mesh(tube([V3(cx, 0.86, D / 2 + 0.165), V3(cx, 0.8, D / 2 + 0.16), V3(cx, 0.76, D / 2 + 0.08), V3(cx, 0.75, D / 2 - 0.02)], 0.02, 20, 12), brushed); g.add(pipeIn);
+	const clamp = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.007, 8, 40), steel); clamp.rotation.x = Math.PI / 2; clamp.position.y = -0.075; fg.add(clamp);
+	// the arms run from the back of the clamp to the front of the machine, outside the cone
+	for (const sx of [-1, 1]) { const z0 = -Math.sqrt(0.075 * 0.075 - 0.035 * 0.035) - 0.004, z1 = -(FZ - D / 2) + 0.004, arm = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, z0 - z1), steel); arm.position.set(sx * 0.035, -0.075, (z0 + z1) / 2); fg.add(arm); }
+	// the neck carries on from the cone's own outlet (where the tilt puts it), down, and bends back into the machine
+	const out = V3(0, -0.158, 0).applyAxisAngle(V3(1, 0, 0), FT).add(fg.position), dn = V3(0, -1, 0).applyAxisAngle(V3(1, 0, 0), FT);
+	const pipeIn = new THREE.Mesh(tube([out, out.clone().addScaledVector(dn, 0.05), V3(cx, 0.77, out.z - 0.04), V3(cx, 0.75, D / 2 + 0.06), V3(cx, 0.75, D / 2 - 0.02)], 0.019, 24, 12), brushed); g.add(pipeIn);
 	const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.012, 20), steel); collar.rotation.x = Math.PI / 2; collar.position.set(cx, 0.75, D / 2 + 0.006); g.add(collar);
 	// the delivery flap across the bottom
 	add(new THREE.BoxGeometry(W - 0.2, 0.2, 0.02), dark, 0, 0.42, D / 2 + 0.006);
@@ -6425,14 +6440,14 @@ function printer() {
 	const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2400; f.Q.value = 3;
 	const g = c.createGain(); g.gain.setValueAtTime(0, n);
 	for (let i = 0; i < 9; i++) { const t = n + i * 0.075; g.gain.setValueAtTime(0.05, t); g.gain.setValueAtTime(0.0, t + 0.05); }
-	s.connect(f).connect(g).connect(audio.master); s.start(n, Math.random() * 2); s.stop(n + 0.75);
+	s.connect(f).connect(g).connect(audio.fx); s.start(n, Math.random() * 2); s.stop(n + 0.75);
 }
 function stepSound(wet) {
 	if (!audio.ctx || !audio.voice(0.2)) return;
 	const c = audio.ctx, n = c.currentTime, s = c.createBufferSource(); s.buffer = audio.white; s.playbackRate.value = 0.5 + Math.random() * 0.2;
 	const f = c.createBiquadFilter(); f.type = wet ? 'bandpass' : 'lowpass'; f.frequency.value = wet ? 900 : 380 + Math.random() * 120; f.Q.value = 0.7;
 	const g = c.createGain(); g.gain.setValueAtTime(0.0001, n); g.gain.exponentialRampToValueAtTime(wet ? 0.08 : 0.05, n + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, n + 0.16);
-	s.connect(f).connect(g).connect(audio.master); s.start(n, Math.random() * 2); s.stop(n + 0.2);
+	s.connect(f).connect(g).connect(audio.fx); s.start(n, Math.random() * 2); s.stop(n + 0.2);
 }
 
 // ═══════════════════════════ clicking ═══════════════════════════
@@ -6836,6 +6851,8 @@ function bindUI() {
 	$('#resume').addEventListener('click', () => { togglePause(); lockMouse(); });
 	$('#qsel').addEventListener('click', e => { const q = e.target.dataset.q; if (q) applyQuality(q); });
 	const tog = (sel, key, after) => { const b = $(sel); b.setAttribute('aria-pressed', !!S.ui[key]); b.addEventListener('click', () => { S.ui[key] = !S.ui[key]; b.setAttribute('aria-pressed', S.ui[key]); after && after(); }); };
+	// three volumes, kept with the rest of the settings
+	{ const v = audio.vol(); for (const [id, k] of [['#volMusic', 'music'], ['#volFx', 'fx'], ['#volSea', 'sea']]) { const el = $(id); el.value = v[k]; el.addEventListener('input', () => { audio.start(); S.ui.vol = Object.assign(audio.vol(), { [k]: +el.value }); audio.setVolumes(); }); } }
 	$('#musT').setAttribute('aria-pressed', music.on); $('#musT').addEventListener('click', () => { audio.start(); music.setOn(!music.on); S.ui.music = music.on; $('#musT').setAttribute('aria-pressed', music.on); });
 	tog('#shakeT', 'shake'); tog('#sciT', 'sci', () => { shopSig = ''; }); tog('#fpsT', 'fps', () => $('#fps').textContent = ''); tog('#invT', 'inv');
 	$('#cardOk').addEventListener('click', () => { closeModal('#card'); lockMouse(); });
@@ -6929,7 +6946,7 @@ function importSave() {
 }
 function resetSave() {
 	saveLocked = true;
-	try { const ui = { sound: S.ui.sound, shake: S.ui.shake, sci: S.ui.sci, inv: S.ui.inv, music: S.ui.music }; localStorage.removeItem(BACKUP); localStorage.setItem(KEY, JSON.stringify(Object.assign(JSON.parse(SEA_.save(SEA_.newState())), { ui }))); } catch { }
+	try { const ui = { sound: S.ui.sound, shake: S.ui.shake, sci: S.ui.sci, inv: S.ui.inv, music: S.ui.music, vol: S.ui.vol }; localStorage.removeItem(BACKUP); localStorage.setItem(KEY, JSON.stringify(Object.assign(JSON.parse(SEA_.save(SEA_.newState())), { ui }))); } catch { }
 	location.reload();
 }
 
