@@ -39,7 +39,7 @@ header p{margin:0;color:var(--muted);font-size:14px}
 .stagecol{grid-area:stage;min-width:0;display:flex;flex-direction:column;align-items:center}
 .frame{display:flex;flex-direction:column;gap:10px;width:100%}
 .metarow{display:flex;gap:10px;align-items:center}
-.thumb{height:36px;width:auto;border-radius:4px;border:1px solid var(--line);flex:none;background:#000}
+.thumb{height:44px;width:auto;border-radius:4px;border:1px solid var(--line);flex:none;background:#000}
 .stage{position:relative;border-radius:10px;overflow:hidden;background:var(--paper,#0f0f0e);
   display:flex;align-items:center;justify-content:center;width:100%;margin:0 auto;
   aspect-ratio:var(--ar,4/3);width:100%;max-height:calc(100vh - 180px);min-height:160px;transition:background-color .2s}
@@ -126,7 +126,8 @@ summary::-webkit-details-marker{display:none}
 
 @media (max-width:899px){
   .app{grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "stage" "side";padding:10px 12px 28px;gap:10px}
-  header p{display:none}
+  header p{font-size:12.5px;width:100%;order:3}
+  header p .long{display:none}
   .frame{width:100%}
   .stage{max-height:46vh;max-height:46svh;min-height:0}
 
@@ -148,7 +149,7 @@ summary::-webkit-details-marker{display:none}
 <div class="app">
   <header>
     <h1>ASCII Camera</h1>
-    <p>Your webcam or a photo, drawn in characters, live. Nothing leaves this device.</p>
+    <p><span class="long">Your webcam or a photo, drawn in characters, live. </span>Nothing you show it leaves this device.</p>
     <a class="home" href="https://www.gptgames.dev/">gptgames.dev</a>
   </header>
 
@@ -227,7 +228,7 @@ summary::-webkit-details-marker{display:none}
           <label class="tog"><input type="checkbox" id="invert"> Invert</label>
           <label class="tog"><input type="checkbox" id="flipH"> Mirror ↔</label>
           <label class="tog"><input type="checkbox" id="flipV"> Flip ↕</label>
-          <label class="tog" id="ditherTog"><input type="checkbox" id="dither" checked> Dither</label>
+          <label class="tog" id="ditherTog"><input type="checkbox" id="dither" checked> Smooth tones</label>
         </div>
         <button class="btn" id="resetBtn" type="button">Reset settings</button>
         <p class="foot">Shortcuts: <kbd>Space</kbd> freeze · <kbd>Ctrl</kbd>+<kbd>C</kbd> copy · <kbd>Ctrl</kbd>+<kbd>S</kbd> PNG. Paste or drop a photo anywhere.</p>
@@ -402,6 +403,28 @@ summary::-webkit-details-marker{display:none}
     } else for (let v = 0; v < 256; v++) lut[v] = pick(v / 255, n);
     return (lutCache[key] = lut);
   }
+  // The ink levels a set can draw, scaled 0..1 (measured sets) or evenly spaced (the rest), one glyph per level,
+  // and for 1021 steps of wanted ink the levels just below and above with the fraction of the way between them.
+  const stepCache = {};
+  function stepsFor(setId, glyphs) {
+    const key = setId + (setId === 'custom' ? glyphs.join('') : '');
+    if (stepCache[key]) return stepCache[key];
+    const measured = setId !== 'custom' && setId !== 'blocks' && !(SETS[setId] && SETS[setId].own) && glyphs.every(g => g in INK);
+    let lv = glyphs.map((g, i) => ({ i, v: measured ? INK[g] : i / (glyphs.length - 1) }));
+    const lo = Math.min(...lv.map(l => l.v)), hi = Math.max(...lv.map(l => l.v));
+    lv = lv.map(l => ({ i: l.i, v: (l.v - lo) / (hi - lo) })).sort((a, b) => a.v - b.v || a.i - b.i)
+      .filter((l, k, arr) => k === 0 || l.v > arr[k - 1].v + 1e-9);
+    const out = new Array(1021);
+    for (let s = 0, j = 0; s <= 1020; s++) {
+      const want = s / 1020;
+      while (j < lv.length - 2 && lv[j + 1].v <= want) j++;
+      const a = lv[j], b2 = lv[Math.min(j + 1, lv.length - 1)];
+      const f = b2.v > a.v ? Math.min(1, Math.max(0, (want - a.v) / (b2.v - a.v))) : 0;
+      out[s] = { lo: a.i, hi: b2.i, f };
+    }
+    return (stepCache[key] = out);
+  }
+
   // Which glyph a level 0..1 of ink becomes: n equal bands, full ink only in the last band.
   const pick = (ink, n) => { const k = Math.floor(ink * n); return k >= n ? n - 1 : k < 0 ? 0 : k; };
 
@@ -416,7 +439,7 @@ summary::-webkit-details-marker{display:none}
     const glyphs = glyphsFor(setId, opt.custom);
     const g = gridFor(w, h, opt.cols, setId);
     const s = sample(px, w, h, g.sw, g.sh);
-    if (opt.sharpen !== false) sharpen(s.L, s.gw, s.gh, setId === 'braille' ? 0.6 : 0.8);
+    if (opt.sharpen !== false) sharpen(s.L, s.gw, s.gh, 0.5);
     const lv = opt.auto === false ? { lo: 0, hi: 1 } : autoLevels(s.L, s.A);
     const bright = clampNum(opt.bright, -50, 50, 0), contrast = clampNum(opt.contrast, -50, 50, 0);
     const own = !!SETS[setId].own;
@@ -456,10 +479,16 @@ summary::-webkit-details-marker{display:none}
         const c = y * g.cols + x; idx[c] = bits; colourInto(c * 3, ks);
       }
     } else {
-      const lut = lutFor(setId, glyphs);
+      const lut = lutFor(setId, glyphs), steps = opt.dither === false ? null : stepsFor(setId, glyphs);
       for (let y = 0; y < g.rows; y++) for (let x = 0; x < g.cols; x++) {
-        const k = at(x, y), c = y * g.cols + x;
-        idx[c] = lut[Math.round(inkAt(k) * 255)]; colourInto(c * 3, [k]);
+        const k = at(x, y), c = y * g.cols + x, v = inkAt(k);
+        if (steps) {
+          // Ordered dither between the two neighbouring ink levels: a fixed 4×4 threshold per cell, so a still
+          // picture gives a still result and the average ink over an area matches the brightness.
+          const st = steps[Math.round(v * 1020)], th = (BAYER4[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
+          idx[c] = st.f > th ? st.hi : st.lo;
+        } else idx[c] = lut[Math.round(v * 255)];
+        colourInto(c * 3, [k]);
       }
     }
     // Does the picture have colour at all? Mean spread between channels over opaque cells, in 8-bit steps.
@@ -485,7 +514,7 @@ summary::-webkit-details-marker{display:none}
 
   const PAPERS = {
     dark:  { label: 'Dark',  bg: '#0f0f0e', ink: '#ebe7dc', light: false },
-    light: { label: 'Light', bg: '#f7f4ec', ink: '#1c1b19', light: true },
+    light: { label: 'Light', bg: '#ffffff', ink: '#111111', light: true },
     green: { label: 'Green', bg: '#04140a', ink: '#5cf08a', light: false },
     amber: { label: 'Amber', bg: '#160d02', ink: '#ffb340', light: false },
     neon:  { label: 'Neon',  bg: '#13061f', ink: '#ff5ad6', light: false },
@@ -518,7 +547,7 @@ summary::-webkit-details-marker{display:none}
   }
 
   const api = { SETS, SET_IDS, PAPERS, COLORS, GRADIENT, DEFAULTS, CELL_ASPECT, MIN_COLS, MAX_COLS, BRAILLE_BITS, BAYER4,
-    INK, lutFor, luma, toLinear, parseCols, parseCustom, glyphsFor, gridFor, sample, autoLevels, sharpen, tone, pick, convert, toText, cleanSettings, fileName };
+    INK, lutFor, stepsFor, luma, toLinear, parseCols, parseCustom, glyphsFor, gridFor, sample, autoLevels, sharpen, tone, pick, convert, toText, cleanSettings, fileName };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.AsciiCore = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -715,7 +744,6 @@ function setMode(m) {
   $('stateText').textContent = { example: 'Example picture', starting: 'Starting camera…', live: 'Live camera', frozen: 'Frozen frame', photo: 'Photo' + (photoName ? ': ' + photoName : ''), error: 'Example picture' }[m];
   const cam = m === 'live' || m === 'frozen' || m === 'starting';
   $('camBtn').classList.toggle('primary', m === 'example' || m === 'starting');
-  $('photoBtn').classList.toggle('primary', m === 'error');
   $('copyBtn').classList.toggle('primary', m === 'live' || m === 'frozen' || m === 'photo');
   $('camLbl').textContent = cam ? 'Stop camera' : 'Start camera';
   $('freezeBtn').hidden = !(m === 'live' || m === 'frozen');
@@ -930,7 +958,6 @@ function sync() {
   $('auto').checked = S.auto; $('sharpen').checked = S.sharpen; $('bright').value = S.bright; $('brightVal').textContent = (S.bright > 0 ? '+' : '') + S.bright;
   $('contrast').value = S.contrast; $('contrastVal').textContent = (S.contrast > 0 ? '+' : '') + S.contrast;
   $('invert').checked = S.invert; $('flipH').checked = S.flipH; $('flipV').checked = S.flipV; $('dither').checked = S.dither;
-  $('ditherTog').hidden = S.set !== 'braille';
   $('colors').closest('.group').style.opacity = C.SETS[S.set].own ? 0.5 : 1;
   stage.style.setProperty('--paper', C.PAPERS[S.paper].bg);
   const lightInk = C.PAPERS[S.paper].light !== S.invert;

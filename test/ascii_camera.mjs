@@ -7,7 +7,7 @@
 // Rec. 709's coefficients; the box average against a brute-force average over hand-built pictures, including sizes
 // that do not divide evenly and pictures smaller than the grid; transparency counted as empty paper; rows from the
 // 1:2 cell; auto levels on a picture with outliers and on a flat one; the unsharp mask; brightness and contrast against the CSS
-// Filter Effects formulas; ink-measured character choice against a brute-force nearest search; braille bit layout
+// Filter Effects formulas; ink-measured character choice against a brute-force nearest search; the ordered dither keeping the average ink; braille bit layout
 // against Unicode's dot numbering and the ordered dither's grey levels; mirror and flip; text that keeps leading
 // spaces, drops trailing ones and never splits an emoji; and the typed widths, custom sets and saved settings
 // people bring (" 120 cols", "64,0", garbage JSON).
@@ -50,7 +50,7 @@ function pic(w, h, f) {
   return px;
 }
 const grey = v => [v, v, v];
-const base = {set: 'standard', cols: 20, auto: false, sharpen: false, bright: 0, contrast: 0, invert: false, light: false, color: 'mono', dither: true};
+const base = {set: 'standard', cols: 20, auto: false, sharpen: false, bright: 0, contrast: 0, invert: false, light: false, color: 'mono', dither: false};
 const conv = (px, w, h, o) => C.convert(px, w, h, Object.assign({}, base, o));
 let seed = 12345;
 const rnd = () => (seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296;
@@ -191,6 +191,30 @@ if (suites.includes('glyphs')) {
   eq([auto.text[0], auto.text.trimEnd().slice(-1)], [' ', '@'], 'auto levels: a dull ramp still spans blank to @');
 }
 
+if (suites.includes('glyphs')) {
+  section('smooth tones: ordered dither between neighbouring ink levels');
+  const g = C.glyphsFor('standard'), ink = g.map(c => C.INK[c]), lo = Math.min(...ink), hi = Math.max(...ink);
+  const norm = c => (C.INK[c] - lo) / (hi - lo);
+  const sorted = [...new Set(ink)].sort((a, b) => a - b).map(v => (v - lo) / (hi - lo));
+  for (const want of [0.1, 0.3, 0.45, 0.6, 0.85]) {
+    // a flat picture whose ink (dark paper, linear off, levels off) is exactly `want`
+    const v = Math.round(want * 255), w = 64, h = 64;
+    const o = conv(pic(w, h, () => grey(v)), w, h, {cols: 64, linear: false, dither: true});
+    const chars = Array.from(o.text.replace(/\n/g, '').padEnd(o.cols * o.rows, ' '));
+    const vals = [...o.idx].map(i => norm(g[i]));
+    const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+    near(mean, v / 255, 0.02, `flat ink ${want}: the average ink matches`);
+    const used = [...new Set(vals.map(x => x.toFixed(5)))].map(Number).sort((a, b) => a - b);
+    const ok = used.length <= 2 && (used.length < 2 || sorted.findIndex(s => Math.abs(s - used[1]) < 1e-4) - sorted.findIndex(s => Math.abs(s - used[0]) < 1e-4) === 1);
+    check(ok, `flat ink ${want}: only the two neighbouring levels are used`, JSON.stringify(used) + ' ' + chars.length);
+  }
+  const ramp = pic(80, 40, x => grey(x * 255 / 79));
+  const r1 = conv(ramp, 80, 40, {cols: 80, dither: true}).text, r2 = conv(ramp, 80, 40, {cols: 80, dither: true}).text;
+  eq(r1, r2, 'the same picture always gives the same text (no flicker on a still frame)');
+  eq(conv(pic(8, 8, () => grey(255)), 8, 8, {cols: 20, dither: true}).text.split('\n')[0], '@'.repeat(20), 'full ink stays solid');
+  eq(conv(pic(8, 8, () => grey(0)), 8, 8, {cols: 20, dither: true}).text.split('\n')[0], '', 'no ink stays blank');
+}
+
 if (suites.includes('braille')) {
   section('braille: Unicode dot numbering and ordered dither');
   // light the single dot at (dx, dy) of one character; 2×4 picture → 1 braille char at cols 20? use a 40×4 picture → 20 chars
@@ -205,7 +229,7 @@ if (suites.includes('braille')) {
   const none = conv(pic(40, 4, () => grey(0)), 40, 4, {set: 'braille', cols: 20});
   eq(none.text, '⠀'.repeat(20), 'black → blank braille U+2800, not spaces, so lines keep their width');
   for (const v of [64, 128, 192]) {
-    const o = conv(pic(160, 16, () => grey(v)), 160, 16, {set: 'braille', cols: 80});
+    const o = conv(pic(160, 16, () => grey(v)), 160, 16, {set: 'braille', cols: 80, dither: true});
     let on = 0; for (const b of o.idx) for (let k = 0; k < 8; k++) on += (b >> k) & 1;
     near(on / (o.idx.length * 8), C.toLinear(v / 255), 1 / 16, `dithered grey ${v} lights its linear-light share of the dots`);
   }
