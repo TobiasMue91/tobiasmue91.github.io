@@ -41,16 +41,16 @@ const ink = rgb(0.13, 0.15, 0.2), mute = rgb(0.42, 0.45, 0.5);
   });
   p.drawText('133k', {x: 80 + 6 * 68 + 2, y: 80 + 133 * 2.4 + 8, size: 14, font: HB, color: ink});
 }
-// 3. Landscape ticket, 432 x 216 pt (6 x 3 in)
+// 3. Landscape ticket, 576 x 288 pt (8 x 4 in)
 {
-  const p = doc.addPage([432, 216]);
-  p.drawRectangle({x: 0, y: 0, width: 432, height: 216, color: rgb(0.25, 0.4, 0.7)});
-  p.drawRectangle({x: 300, y: 0, width: 132, height: 216, color: rgb(0.2, 0.32, 0.58)});
-  for (let y = 8; y < 216; y += 14) p.drawCircle({x: 300, y, size: 2.5, color: rgb(1, 1, 1)});
-  p.drawText('ADMIT ONE', {x: 28, y: 150, size: 30, font: HB, color: rgb(1, 1, 1)});
-  p.drawText('Spring Fair · Garden Stage', {x: 28, y: 120, size: 14, font: H, color: rgb(0.9, 0.93, 1)});
-  p.drawText('12 APR  ·  14:30', {x: 28, y: 40, size: 18, font: HB, color: rgb(1, 1, 1)});
-  p.drawText('No. 0417', {x: 326, y: 100, size: 18, font: HB, color: rgb(1, 1, 1)});
+  const p = doc.addPage([576, 288]);
+  p.drawRectangle({x: 0, y: 0, width: 576, height: 288, color: rgb(0.25, 0.4, 0.7)});
+  p.drawRectangle({x: 400, y: 0, width: 176, height: 288, color: rgb(0.2, 0.32, 0.58)});
+  for (let y = 8; y < 288; y += 16) p.drawCircle({x: 400, y, size: 3, color: rgb(1, 1, 1)});
+  p.drawText('ADMIT ONE', {x: 36, y: 200, size: 40, font: HB, color: rgb(1, 1, 1)});
+  p.drawText('Spring Fair · Garden Stage', {x: 36, y: 164, size: 18, font: H, color: rgb(0.9, 0.93, 1)});
+  p.drawText('12 APR  ·  14:30', {x: 36, y: 52, size: 24, font: HB, color: rgb(1, 1, 1)});
+  p.drawText('No. 0417', {x: 436, y: 134, size: 24, font: HB, color: rgb(1, 1, 1)});
 }
 const bytes = await doc.save({useObjectStreams: true});
 process.stdout.write(Buffer.from(bytes).toString('base64'));

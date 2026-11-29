@@ -305,8 +305,9 @@ if (wantBrowser) {
     };
     const open = async (page, file) => {
       await page.setInputFiles('#fileInput', file);
-      await page.waitForFunction(f => document.getElementById('fileName').textContent === f && !/Opening/.test(document.getElementById('fileInfo').textContent)
-        && (document.getElementById('fileErr').textContent || document.getElementById('pwRow').classList.contains('on') || window.__pdf2img.pages.every(p => p.known)),
+      await page.waitForFunction(f => !/Opening/.test(document.getElementById('fileInfo').textContent)
+        && (document.getElementById('fileErr').textContent.startsWith(f + ':') || document.getElementById('pwRow').classList.contains('on')
+          || (document.getElementById('fileName').textContent === f && window.__pdf2img.pages.every(p => p.known))),
         file.split('/').pop(), {timeout: 30000});
     };
     const info = page => page.evaluate(() => ({
@@ -330,7 +331,7 @@ if (wantBrowser) {
         check(/<title>PDF to Image Converter/.test(html), 'the title says what it does');
         const {ctx, page, errors, requests, seen} = await fresh();
         const s = await info(page);
-        eq(s.labels, ['1240 × 1754 px', '2000 × 1125 px', '900 × 450 px'], 'the example shows three pages and their sizes at 150 dpi');
+        eq(s.labels, ['1240 × 1754 px', '2000 × 1125 px', '1200 × 600 px'], 'the example shows three pages and their sizes at 150 dpi');
         check(/example/i.test(s.dl), 'the example download says it is the example', s.dl);
         eq([...seen.misses], [], 'every CDN file it asked for exists in the pinned package');
         check(requests.every(u => u.startsWith('http://127.0.0.1') || u.startsWith('https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/') || u.startsWith('blob:') || u.startsWith('data:')),
@@ -442,7 +443,8 @@ print(json.dumps(r))`, path]).toString());
           await open(page, join(TMP, file));
           const s = await info(page);
           check(re.test(s.err), `${what}: "${s.err}"`);
-          check(/still the example/.test(s.err) && s.pages === 3, `${what}: the example stays on screen and says so`);
+          check(/Still showing the example/.test(s.err) && s.pages === 3, `${what}: the example stays on screen and says so`);
+          eq(await page.textContent('#fileName'), 'spring-fair.pdf', `${what}: the card still names the file on screen`);
         }
         // A locked PDF asks for its password, says when it is wrong, opens with the right one.
         await open(page, join(HERE, 'fixtures', 'pdf_to_image', 'locked-secret.pdf'));
@@ -458,10 +460,15 @@ print(json.dumps(r))`, path]).toString());
         await page.fill('#pagesInput', '9');
         check(/no page 9/.test(await page.textContent('#pagesErr')), 'a page past the end is named next to the field');
         check((await page.getAttribute('#pagesInput', 'aria-invalid')) === 'true', 'and the field is marked invalid');
+        check(/Fix the page list/.test((await info(page)).dl), 'download waits for the page list');
         eq(await page.inputValue('#pagesInput'), '9', 'what was typed is kept');
         await radio(page, 'res', 'custom'); await page.fill('#customInput', '5 dpi');
         check(/18 to 2400/.test(await page.textContent('#customErr')), 'an out-of-range resolution says what is accepted');
-        eq((await info(page)).labels[0], '1240 × 1754 px', 'the size stays at the last good resolution');
+        eq((await info(page)).labels[0], '1240 × 1754 px', 'the last size that worked stays on the cards');
+        check(await page.evaluate(() => document.querySelector('.card .px').classList.contains('stale')), 'greyed, so it is not taken for the new size');
+        check(await page.isDisabled('#dlBtn') && /Fix 2 settings/.test((await info(page)).dl), 'and download waits for both fixes, saying so', (await info(page)).dl);
+        await page.fill('#customInput', '300'); await page.locator('#customInput').blur();
+        eq(await page.evaluate(() => document.querySelector('input[name=res]:checked').value), '300', 'a custom value equal to a preset becomes the preset');
         // A 300-page book opens, shows cards for the first 200 and sizes for all, without errors.
         const t0 = Date.now();
         await open(page, join(TMP, 'book.pdf'));
