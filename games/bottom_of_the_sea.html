@@ -3895,7 +3895,7 @@ class Music {
 		this.lead = c.createGain(); this.lead.connect(this.dry); this.lead.connect(this.dly);
 		this.out.connect(this.a.master); this.setVol();
 		this.next = c.currentTime + 0.3;
-		this.timer = setInterval(() => this.schedule(), 100);
+		this.timer = setInterval(() => this.schedule(), 60);
 	}
 	setOn(v) { this.on = v; this.setVol(); }
 	setVol() { if (!this.out) return; const m = this.a.vol().music; this.out.gain.setTargetAtTime(this.on ? 0.55 * m * m * 2 : 0, this.a.ctx.currentTime, 0.3); }
@@ -3903,7 +3903,7 @@ class Music {
 	// steel pan: a struck tone with the pan's bright partials (an octave and a twelfth over it) fading first
 	pan(semi, t, vol, len = 0.7) {
 		const c = this.a.ctx, f0 = 440 * Math.pow(2, semi / 12);
-		for (const [r, v, d] of [[1, 1, len], [2, 0.45, len * 0.5], [3, 0.18, len * 0.25], [4.02, 0.08, len * 0.15]]) {
+		for (const [r, v, d] of [[1, 1, len], [2, 0.38, len * 0.5], [3, 0.12, len * 0.25]]) {
 			const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = f0 * r;
 			this.env(g, t, 0.004, vol * v, t + d); o.connect(g).connect(this.lead); o.start(t); o.stop(t + d + 0.05);
 		}
@@ -3948,19 +3948,21 @@ class Music {
 		this.fb.gain.setTargetAtTime(0.25 + M.space * 0.2, c.currentTime, 0.5); this.dlyOut.gain.setTargetAtTime(0.08 + M.space * 0.14, c.currentTime, 0.5);
 		const PROG = [[0, 5, 7, 0], [0, 9, 5, 7], [9, 5, 0, 7], [0, 4, 5, 7], [5, 7, 0, 9]];
 		const SCALE = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19];
+		// a step whose time has passed (the page was busy) is skipped, kept on the grid: played late they came in a bunch
+		if (this.next < c.currentTime + 0.02) { const miss = Math.ceil((c.currentTime + 0.02 - this.next) / s16); this.next += miss * s16; this.step += miss; }
 		while (this.next < c.currentTime + 0.5) {
 			const t = this.next, i = this.step % 16, bar = Math.floor(this.step / 16), sec = bar % 16;
 			// the form: 8 bars of groove, 4 of breakdown, 3 building, 1 fill; then round again with new changes
 			const part = sec < 8 ? 'groove' : sec < 12 ? 'break' : sec < 15 ? 'build' : 'fill';
 			if (i === 0 && bar % 4 === 0) { this.prog = PROG[(this.rnd() * PROG.length) | 0]; this.key = -7 + (S.stage || 0) * 2; }
 			if (!this.prog) { this.prog = PROG[0]; this.key = -7; }
-			const root = this.prog[bar % 4], k = this.key, triad = [0, root === 9 ? 3 : 4, 7].map(x => x + root);
+			const root = this.prog[bar % 4], k = this.key, triad = [0, root === 2 || root === 4 || root === 9 ? 3 : 4, 7].map(x => x + root);
 			const lift = clamp(0.55 + this.act * 0.45 + (V.p || 0) * 0.2, 0, 1), dr = M.drums * lift * (part === 'break' ? 0.15 : 1);
 			const half = M.half ? 2 : 1, on = n => i % (n * half) === 0;
 			// drums: shaker on sixteenths with an accent, rim on the calypso off-beats, a soft kick in the office
 			if (!M.sparse) {
 				if (on(1) && dr > 0.05) this.noise(t, 0.05, 0.022 * dr * (i % 4 === 2 ? 1.6 : 0.8) * (part === 'build' ? 0.6 + (sec - 12 + i / 16) * 0.25 : 1), 'highpass', 7000);
-				if (dr > 0.1 && (i === 3 * half || i === 6 * half || i === 10 * half || (i === 14 && !M.half))) this.rim(t, 0.05 * dr);
+				if (dr > 0.1 && (M.half ? i === 8 : (i === 3 || i === 6 || i === 10 || i === 14))) this.rim(t, 0.05 * dr);
 				if (M.kick && dr > 0.1 && i % 4 === 0) this.kick(t, 0.22 * dr);
 				if (part === 'build' && sec === 14 && i >= 8) this.noise(t, 0.08, 0.03 + (i - 8) * 0.008, 'bandpass', 1800, 0.8);   // a snare roll into the fill
 				if (part === 'fill' && i === 0) this.noise(t, 1.6, 0.05, 'highpass', 4500);   // the crash
@@ -3975,15 +3977,23 @@ class Music {
 			// chords: a stab on the off-beats in the groove, a held pad in the break and in orbit
 			if (part === 'break' || M.half) { if (i === 0) this.chord(triad.map(n => k + n - 12), t, s16 * 16, 0.012, M.space > 0.6 ? 1400 : 900); }
 			else if (i === 4 || i === 12) this.chord(triad.map(n => k + n), t, s16 * 1.6, 0.016, 2200);
-			// the tune on the pan: short phrases, steps and leaps on the scale, chord tones on the strong beats, a run up in the fill
-			if (part === 'fill' && i % 2 === 0) this.pan(k + SCALE[Math.min(SCALE.length - 1, 4 + i / 2)] + 12, t, 0.05, 0.4);
-			else if (!M.sparse || i % 8 === 0) {
-				const dense = part === 'groove' ? 0.42 : part === 'build' ? 0.5 : 0.22, strong = i % 4 === 0;
-				if (i % (2 * half) === 0 && this.rnd() < (strong ? dense + 0.25 : dense) * (M.sparse ? 0.5 : 1)) {
-					this.mel = clamp(this.mel + [-2, -1, -1, 1, 1, 2, 3, -3][(this.rnd() * 8) | 0], 0, SCALE.length - 1);
-					let semi = SCALE[this.mel];
-					if (strong) { const tones = triad.flatMap(n => [n % 12, n % 12 + 12]); semi = tones.reduce((b, x) => Math.abs(x - semi) < Math.abs(b - semi) ? x : b, tones[0]); }
-					this.pan(k + semi + 12, t + (i % 4 === 2 && this.rnd() < 0.4 ? s16 * 0.5 : 0), part === 'groove' ? 0.06 : 0.045, M.half ? 1.1 : 0.7);
+			// the tune on the pan: a short motif made at the start of each four-bar phrase, played on each chord (its notes
+			// pulled to the chord on the strong beats) and answered in the fourth bar by a long chord tone; a run up in the fill
+			if (i === 0 && bar % 4 === 0) {
+				const r = this.rnd, n = 3 + ((r() * 3) | 0), pos = new Set([0]);
+				while (pos.size < n) pos.add(((r() * 8) | 0) * 2);
+				let d = 0; this.motif = [...pos].sort((a, b) => a - b).map((p, q) => { if (q) d += [-1, 1, 1, 2, -2, 0][(r() * 6) | 0]; return { p, d }; });
+			}
+			const deg = x => { const o = Math.floor(x / 7), m = ((x % 7) + 7) % 7; return [0, 2, 4, 5, 7, 9, 11][m] + o * 12; };
+			const rootDeg = [0, 2, 4, 5, 7, 9, 11].indexOf(root % 12) + 7;
+			const toChord = semi => { const tones = triad.flatMap(n => [n % 12, n % 12 + 12, n % 12 + 24]); return tones.reduce((b, x) => Math.abs(x - semi) < Math.abs(b - semi) ? x : b, tones[0]); };
+			if (part === 'fill') { if (i % 2 === 0) this.pan(k + deg(7 + i / 2) + 12, t, 0.05, 0.4); }
+			else if (this.motif && (part !== 'break' || bar % 2 === 0) && !(M.sparse && bar % 2)) {
+				const vol = part === 'groove' ? 0.06 : 0.045, scale = M.half ? 2 : 1;
+				if (bar % 4 === 3) { if (i === 0) this.pan(k + toChord(deg(rootDeg + 2)) + 12, t, vol, M.half ? 1.6 : 1.1); if (i === 12 && !M.sparse) this.pan(k + deg(rootDeg + 4) + 12, t, vol * 0.7, 0.5); }
+				else for (const nt of this.motif) if (nt.p * scale === i) {
+					let semi = deg(rootDeg + nt.d); if (nt.p % 8 === 0) semi = toChord(semi);
+					this.pan(k + semi + 12, t, vol, M.half ? 1.1 : 0.7);
 				}
 			}
 			this.next += s16; this.step++;
