@@ -2639,7 +2639,9 @@ function buildTrees(world, count) {
 		const k = wood > 0.56 && rnd() < 0.65 ? 0 : 1;
 		const d = Math.hypot(x, z - 60), lod = d < 420 ? 0 : d < 1100 ? 1 : 2;
 		const stand = 0.8 + 0.4 * smoothstep(0.55, 0.75, wood);
-		lists[k][lod].push([x, h - 0.3, z, (0.6 + rnd() * 0.5) * stand, rnd() * Math.PI * 2, rnd()]);
+		// beyond a kilometre a tree is a few pixels: every other one is left out and the rest grow to cover for them
+		if (lod === 2 && rnd() < 0.5) { n++; continue; }
+		lists[k][lod].push([x, h - 0.3, z, (0.6 + rnd() * 0.5) * stand * (lod === 2 ? 1.3 : 1), rnd() * Math.PI * 2, rnd()]);
 		n++;
 	}
 	const out = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pp = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
@@ -2656,7 +2658,7 @@ function buildTrees(world, count) {
 			im.setColorAt(i, col);
 		});
 		im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; im.computeBoundingSphere();
-		im.userData.full = list.length; im.castShadow = lod === 0; im.receiveShadow = true;
+		im.userData.full = list.length; im.userData.lod = lod; im.castShadow = lod === 0; im.receiveShadow = true;
 		out.push(im);
 	}
 	return out;
@@ -6173,7 +6175,9 @@ function applyQuality(q, first) {
 	ocean.setQuality(Q.refl, Q.msaa, Q.mirror);
 	bloomPass.strength = 0.3 * Q.bloom;
 	rocks.forEach(r => r.count = Math.round(r.userData.full * Q.rocks));
-	trees.forEach(t => { t.count = Math.round(t.userData.full * (q === 'low' ? 0.4 : q === 'medium' ? 0.75 : 1)); t.castShadow = q === 'high' || q === 'ultra'; t.layers.set(q === 'ultra' ? 0 : 2); });
+	// fewer trees on the lower settings, the far ones first; only the near ones cast a shadow (a far tree's shadow is a
+	// few pixels in the shadow map for the cost of drawing it twice)
+	trees.forEach(t => { const lod = t.userData.lod || 0, keep = { low: [0.5, 0.3, 0.2], medium: [0.8, 0.6, 0.45], high: [1, 1, 1], ultra: [1, 1, 1] }[q][lod]; t.count = Math.round(t.userData.full * keep); t.castShadow = lod === 0 && (q === 'high' || q === 'ultra'); t.layers.set(q === 'ultra' ? 0 : 2); });
 	weed.geometry.instanceCount = Math.round(weed.userData.full * Q.weed);
 	fishes.setCount(Math.min(fishes.n, Q.fish));
 	if (!first) onResize();
