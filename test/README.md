@@ -1631,6 +1631,7 @@ npm run test:numberbase     # Number Base Converter suite (plain Node, no server
 npm run test:base64         # Image to Base64 Converter suite (plain Node, no server or browser)
 npm run test:colorextractor # Image Color Extractor suite (plain Node, no server or browser)
 npm run test:pdfmerger      # PDF Merger suite (plain Node; its inspect and merge suites need pdf-lib installed)
+npm run test:pdftoimage     # PDF to Image Converter suite (core in Node; browser suites need Chromium, pdfjs-dist and pdf-lib)
 npm run test:cropper        # Image Cropper suite (plain Node, no server or browser)
 npm run test:wordexplainer  # Word Explainer suite (plain Node, no server or browser)
 npm run test:names          # Baby Name Generator suite (plain Node, no server or browser)
@@ -2304,6 +2305,20 @@ type them in a print dialog (1-3, 5, 8-, 5-1, en dashes, "last", fullwidth digit
 their %PDF- header rather than their type, a password-locked file is refused instead of merged as garbled pages, and merges of
 source files whose every page has its own size are read back page by page with pdf-lib (`npm i --no-save pdf-lib@1.17.1`).
 Run it after touching the core.
+
+`test/pdf_to_image_converter.mjs` checks `tools/pdf_to_image_converter.html` (PDF to Image Converter), whose promise is that
+each image has the pixel size its page says (page size in inches x dpi, rounded: A4 at 300 dpi is 2480 x 3508, Letter 2550 x
+3300, /Rotate and UserUnit applied, shrunk with its shape kept where Safari's 16.7-megapixel canvas ends), looks like the page,
+and is the file it claims to be. The core suites run its DOM-free `<script id="core">` block in Node: what a file that is not a
+PDF is, page ranges as people type them, resolutions as people write them ("300 dpi", "1080 px wide", "1,5x", "200%") with
+errors that say what is accepted, file names that sort, the CRC-32 check value and a streamed stored ZIP read back by Python's
+`zipfile`, and the dpi written into PNG (pHYs) and JPEG (JFIF) read back by PIL. The browser suites drive the real page in
+headless Chromium from a local server, with jsDelivr answered from node_modules (`npm i --no-save pdfjs-dist@6.5.438
+pdf-lib@1.17.1`): sizes of mixed, rotated and UserUnit pages, pixels within a small mean difference of poppler's `pdftoppm`
+at the same size (skipped without it), a single PNG and a ZIP of JPEGs downloaded and opened, quality, custom width,
+transparent background, copy to clipboard, the messages for a PNG, an empty file, a text file and a cut-off PDF, a locked PDF
+(`test/fixtures/pdf_to_image/locked-secret.pdf`, password `secret`), a 300-page file, settings that survive a reload, the
+phone layout, and that no request but pdf.js's own leaves the page. Run it after touching the page.
 
 `test/image_comparison_slider.mjs` runs the DOM-free `<script id="core">` block of `tools/image_comparison_slider.html` (Image
 Comparison Slider), whose promise is that the two images line up the way the page says and that "x % of pixels differ",
