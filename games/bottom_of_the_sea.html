@@ -3876,117 +3876,130 @@ class AudioEngine {
 // Every phrase is drawn from a seeded generator, and the whole thing sinks with the sea: one semitone lower for every
 // fifth of the gauge. Music keeps the audio clock (it is about real time); nothing in the game waits on it.
 // ═══════════════════════════ music ═══════════════════════════
-// A seaside groove of its own: steel pan over a calypso bass, shaker and rim, made up as it goes. It has a form (a
-// groove, a breakdown, a build with a snare roll, a fill and a crash) and it moves with the game: lighter on the beach,
-// driving once you run the coast, half-time and wide in orbit, nearly nothing at the plug. Scooping lifts it: the drums
-// come up while you work and settle back when you stop.
+// A written tune, not a made-up one: sixteen bars in C at one tempo, a melody you can hum over I-vi-IV-V and a
+// B part that turns to the IV, played round and round. The stages change who plays, never the tempo: on the beach a
+// steel pan with chord stabs, a soft bass and a shaker; running the coast adds a rim and a light kick; in orbit the
+// drums fall away, the chords are held and the tune rings on with an echo; at the plug only the held chords remain
+// and the tune now and then. A change of stage waits for the next bar.
+const SONG = (() => {
+	// the tune, a bar a line: [start, semitones above C5, length], in eighths
+	const M = [
+		[[0, 4, 1], [1, 7, 1], [2, 12, 2], [4, 11, 1], [5, 12, 1], [6, 7, 2]],
+		[[0, 9, 2], [2, 7, 1], [3, 9, 1], [4, 12, 4]],
+		[[0, 5, 1], [1, 9, 1], [2, 12, 2], [4, 14, 1], [5, 12, 1], [6, 9, 2]],
+		[[0, 11, 3], [3, 7, 1], [4, 7, 4]],
+		[[0, 4, 1], [1, 7, 1], [2, 12, 2], [4, 11, 1], [5, 12, 1], [6, 7, 2]],
+		[[0, 9, 1], [1, 12, 1], [2, 16, 2], [4, 14, 1], [5, 12, 1], [6, 9, 2]],
+		[[0, 14, 2], [2, 12, 1], [3, 9, 1], [4, 5, 2], [6, 9, 2]],
+		[[0, 7, 2], [2, 11, 2], [4, 12, 4]],
+		[[0, 17, 2], [2, 16, 1], [3, 14, 1], [4, 12, 2], [6, 9, 2]],
+		[[0, 14, 2], [2, 12, 1], [3, 11, 1], [4, 7, 4]],
+		[[0, 16, 2], [2, 14, 1], [3, 12, 1], [4, 11, 2], [6, 7, 2]],
+		[[0, 12, 3], [3, 9, 1], [4, 9, 4]],
+		[[0, 9, 1], [1, 12, 1], [2, 17, 2], [4, 16, 1], [5, 14, 1], [6, 12, 2]],
+		[[0, 14, 1], [1, 11, 1], [2, 7, 2], [4, 11, 2], [6, 14, 2]],
+		[[0, 12, 3], [3, 16, 1], [4, 19, 2], [6, 16, 2]],
+		[[0, 12, 6]],
+	];
+	// the chords: root (semitones above C) and quality
+	const C = ['C', 'Am', 'F', 'G', 'C', 'Am', 'Dm', 'G', 'F', 'G', 'Em', 'Am', 'F', 'G', 'C', 'C'];
+	const ROOT = { C: 0, Dm: 2, Em: 4, F: 5, G: 7, Am: 9 };
+	const chords = C.map(n => { const r = ROOT[n], minor = n.endsWith('m'); return { r, tones: [r, r + (minor ? 3 : 4), r + 7] }; });
+	return { melody: M, chords };
+})();
 class Music {
-	constructor(audio) { this.a = audio; this.on = true; this.next = 0; this.step = 0; this.rnd = mulberry32(1234); this.mel = 4; this.timer = null; this.act = 0; this.lastScoops = 0; }
+	constructor(audio) { this.a = audio; this.on = true; this.next = 0; this.step = 0; this.timer = null; this.mood = null; }
 	start() {
 		const c = this.a.ctx; if (!c || this.out) return;
 		this.out = c.createGain(); this.out.gain.value = 0;
-		const len = c.sampleRate * 2.0, ir = c.createBuffer(2, len, c.sampleRate);
-		for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.5); }
-		const rev = c.createConvolver(); rev.buffer = ir; this.wet = c.createGain(); this.wet.gain.value = 0.22;
-		// a dotted-eighth echo for the lead, more of it in orbit
-		this.dly = c.createDelay(1.5); this.fb = c.createGain(); this.fb.gain.value = 0.3; this.dlyOut = c.createGain(); this.dlyOut.gain.value = 0.12;
+		const len = c.sampleRate * 1.8, ir = c.createBuffer(2, len, c.sampleRate);
+		for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 4); }
+		const rev = c.createConvolver(); rev.buffer = ir; this.wet = c.createGain(); this.wet.gain.value = 0.2;
+		this.dly = c.createDelay(1.5); this.fb = c.createGain(); this.fb.gain.value = 0.3; this.dlyOut = c.createGain(); this.dlyOut.gain.value = 0;
 		this.dly.connect(this.fb).connect(this.dly); this.dly.connect(this.dlyOut).connect(this.out);
 		this.dry = c.createGain(); this.dry.connect(this.out); this.dry.connect(rev); rev.connect(this.wet).connect(this.out);
 		this.lead = c.createGain(); this.lead.connect(this.dry); this.lead.connect(this.dly);
 		this.out.connect(this.a.master); this.setVol();
 		this.next = c.currentTime + 0.3;
-		this.timer = setInterval(() => this.schedule(), 100);
+		this.timer = setInterval(() => this.schedule(), 60);
 	}
 	setOn(v) { this.on = v; this.setVol(); }
 	setVol() { if (!this.out) return; const m = this.a.vol().music; this.out.gain.setTargetAtTime(this.on ? 0.55 * m * m * 2 : 0, this.a.ctx.currentTime, 0.3); }
-	env(g, t, a, peak, d) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + d); }
-	// steel pan: a struck tone with the pan's bright partials (an octave and a twelfth over it) fading first
-	pan(semi, t, vol, len = 0.7) {
+	// from silence, a linear rise (an exponential one from near zero jumps at the end of its rise and clicks), then the
+	// decay, then exactly zero before the voice stops
+	env(g, t, a, peak, end) { a = Math.max(a, 0.012); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(peak * 0.001, end); g.gain.linearRampToValueAtTime(0, end + 0.02); }
+	// the tune's voice: a struck, round tone with a soft octave over it (a steel pan, or a bell in orbit)
+	pan(semi, t, len, vol, bell) {
 		const c = this.a.ctx, f0 = 440 * Math.pow(2, semi / 12);
-		for (const [r, v, d] of [[1, 1, len], [2, 0.45, len * 0.5], [3, 0.18, len * 0.25], [4.02, 0.08, len * 0.15]]) {
+		for (const [r, v, d] of bell ? [[1, 1, len * 1.6], [2.76, 0.18, len * 0.6]] : [[1, 1, len], [2, 0.3, len * 0.5]]) {
 			const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = f0 * r;
-			this.env(g, t, 0.004, vol * v, t + d); o.connect(g).connect(this.lead); o.start(t); o.stop(t + d + 0.05);
+			this.env(g, t, 0.006, vol * v, t + d); o.connect(g).connect(this.lead); o.start(t); o.stop(t + d + 0.05);
 		}
 	}
-	// a plucked, round bass
-	bass(semi, t, len, vol) {
-		const c = this.a.ctx, o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter();
-		o.type = 'triangle'; o2.type = 'sine'; o.frequency.value = o2.frequency.value = 440 * Math.pow(2, semi / 12);
-		f.type = 'lowpass'; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(220, t + len);
-		this.env(g, t, 0.006, vol, t + len); o.connect(f); o2.connect(f); f.connect(g).connect(this.dry); o.start(t); o2.start(t); o.stop(t + len + 0.05); o2.stop(t + len + 0.05);
-	}
-	noise(t, len, vol, type, freq, q = 1) {
-		const c = this.a.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
-		s.buffer = this.a.white; f.type = type; f.frequency.value = freq; f.Q.value = q;
-		this.env(g, t, 0.002, vol, t + len); s.connect(f).connect(g).connect(this.dry); s.start(t, Math.random() * 2); s.stop(t + len + 0.05);
-	}
-	kick(t, vol) { const c = this.a.ctx, o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.12); this.env(g, t, 0.003, vol, t + 0.22); o.connect(g).connect(this.dry); o.start(t); o.stop(t + 0.3); }
-	rim(t, vol) { const c = this.a.ctx, o = c.createOscillator(), g = c.createGain(); o.type = 'square'; o.frequency.value = 1750; this.env(g, t, 0.001, vol, t + 0.035); o.connect(g).connect(this.dry); o.start(t); o.stop(t + 0.06); this.noise(t, 0.04, vol * 0.6, 'bandpass', 3200, 2); }
-	chord(semis, t, len, vol, bright) {
+	// a short chord on the off-beat, like a strummed ukulele: soft triangles, a little spread
+	stab(tones, t, vol) {
 		const c = this.a.ctx;
-		for (const sm of semis) for (const det of [-7, 7]) {
-			const o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter();
-			o.type = 'sawtooth'; o.frequency.value = 440 * Math.pow(2, sm / 12); o.detune.value = det;
-			f.type = 'lowpass'; f.frequency.value = bright;
-			g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + len * 0.3); g.gain.linearRampToValueAtTime(0.0001, t + len);
-			o.connect(f).connect(g).connect(this.dry); o.start(t); o.stop(t + len + 0.05);
+		tones.forEach((sm, q) => { const o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(), at = t + q * 0.012; o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, sm / 12); f.type = 'lowpass'; f.frequency.value = 2200;
+			this.env(g, at, 0.012, vol, at + 0.28); o.connect(f).connect(g).connect(this.dry); o.start(at); o.stop(at + 0.35); });
+	}
+	held(tones, t, len, vol) {
+		const c = this.a.ctx;
+		for (const sm of tones) for (const det of [-5, 5]) {
+			const o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = 440 * Math.pow(2, sm / 12); o.detune.value = det;
+			f.type = 'lowpass'; f.frequency.value = 1100;
+			g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.5); g.gain.setValueAtTime(vol, t + len - 0.4); g.gain.linearRampToValueAtTime(0.0001, t + len + 0.2);
+			o.connect(f).connect(g).connect(this.dry); o.start(t); o.stop(t + len + 0.3);
 		}
 	}
-	// where the game is: [tempo, how much drum, half time, how wide]
-	mood() {
-		if (V.view === 'plug' || V.view === 'hole') return { bpm: 84, drums: 0, half: true, space: 0.5, sparse: true };
-		if (V.view === 'globe' || S.stage >= 2) return { bpm: 100, drums: 0.45, half: true, space: 1 };
-		if (V.view === 'air' || S.stage >= 1) return { bpm: 118, drums: 1, half: false, space: 0.3, kick: true };
-		return { bpm: 108, drums: 0.7, half: false, space: 0.2 };
+	// a soft, short bass: a sine with a touch of its octave, never boomy
+	bass(semi, t, len, vol) {
+		const c = this.a.ctx, o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), g2 = c.createGain();
+		o.type = 'sine'; o2.type = 'sine'; o.frequency.value = 440 * Math.pow(2, semi / 12); o2.frequency.value = o.frequency.value * 2; g2.gain.value = 0.35;
+		this.env(g, t, 0.01, vol, t + len); o.connect(g); o2.connect(g2).connect(g); g.connect(this.dry); o.start(t); o2.start(t); o.stop(t + len + 0.05); o2.stop(t + len + 0.05);
+	}
+	// the shaker is a sample made once (noise, high-passed, shaped), played at a fixed gain: a noise buffer cut and
+	// enveloped live left single-sample clicks
+	shaker(t, vol) {
+		const c = this.a.ctx;
+		if (!this.shk || this.shk.sampleRate !== c.sampleRate) {
+			const n = Math.round(c.sampleRate * 0.07), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); let prev = 0, lp = 0;
+			for (let i = 0; i < n; i++) { const x = Math.random() * 2 - 1, hp = x - prev; prev = x; lp += (hp - lp) * 0.6; const tt = i / c.sampleRate; d[i] = lp * Math.min(1, tt / 0.006) * Math.exp(-tt / 0.018); }
+			d[n - 1] = 0; this.shk = b;
+		}
+		const s = c.createBufferSource(), g = c.createGain(); s.buffer = this.shk; g.gain.value = vol * 1.4; s.connect(g).connect(this.dry); s.start(t);
+	}
+	rim(t, vol) { const c = this.a.ctx, o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(); o.type = 'triangle'; o.frequency.value = 900; f.type = 'highpass'; f.frequency.value = 600; this.env(g, t, 0.001, vol, t + 0.045); o.connect(f).connect(g).connect(this.dry); o.start(t); o.stop(t + 0.07); }
+	kick(t, vol) { const c = this.a.ctx, o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.1); this.env(g, t, 0.003, vol, t + 0.16); o.connect(g).connect(this.dry); o.start(t); o.stop(t + 0.2); }
+	who() {
+		if (V.view === 'plug' || V.view === 'hole') return 'plug';
+		if (V.view === 'globe' || S.stage >= 2) return 'orbit';
+		if (V.view === 'air' || S.stage >= 1) return 'coast';
+		return 'beach';
 	}
 	schedule() {
 		const c = this.a.ctx; if (!c || !this.on || !this.a.on || document.hidden) { if (c) this.next = Math.max(this.next, c.currentTime + 0.1); return; }
-		const M = this.mood(), s16 = 60 / M.bpm / 4;
-		// how busy you are: scoops in the last few seconds lift the drums
-		const sc = S.scoops || 0; this.act = clamp(this.act * 0.97 + (sc - this.lastScoops) * 0.25, 0, 1); this.lastScoops = sc;
-		this.dly.delayTime.setTargetAtTime(s16 * 3 * (M.half ? 2 : 1), c.currentTime, 0.1);
-		this.fb.gain.setTargetAtTime(0.25 + M.space * 0.2, c.currentTime, 0.5); this.dlyOut.gain.setTargetAtTime(0.08 + M.space * 0.14, c.currentTime, 0.5);
-		const PROG = [[0, 5, 7, 0], [0, 9, 5, 7], [9, 5, 0, 7], [0, 4, 5, 7], [5, 7, 0, 9]];
-		const SCALE = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19];
-		while (this.next < c.currentTime + 0.5) {
-			const t = this.next, i = this.step % 16, bar = Math.floor(this.step / 16), sec = bar % 16;
-			// the form: 8 bars of groove, 4 of breakdown, 3 building, 1 fill; then round again with new changes
-			const part = sec < 8 ? 'groove' : sec < 12 ? 'break' : sec < 15 ? 'build' : 'fill';
-			if (i === 0 && bar % 4 === 0) { this.prog = PROG[(this.rnd() * PROG.length) | 0]; this.key = -7 + (S.stage || 0) * 2; }
-			if (!this.prog) { this.prog = PROG[0]; this.key = -7; }
-			const root = this.prog[bar % 4], k = this.key, triad = [0, root === 9 ? 3 : 4, 7].map(x => x + root);
-			const lift = clamp(0.55 + this.act * 0.45 + (V.p || 0) * 0.2, 0, 1), dr = M.drums * lift * (part === 'break' ? 0.15 : 1);
-			const half = M.half ? 2 : 1, on = n => i % (n * half) === 0;
-			// drums: shaker on sixteenths with an accent, rim on the calypso off-beats, a soft kick in the office
-			if (!M.sparse) {
-				if (on(1) && dr > 0.05) this.noise(t, 0.05, 0.022 * dr * (i % 4 === 2 ? 1.6 : 0.8) * (part === 'build' ? 0.6 + (sec - 12 + i / 16) * 0.25 : 1), 'highpass', 7000);
-				if (dr > 0.1 && (i === 3 * half || i === 6 * half || i === 10 * half || (i === 14 && !M.half))) this.rim(t, 0.05 * dr);
-				if (M.kick && dr > 0.1 && i % 4 === 0) this.kick(t, 0.22 * dr);
-				if (part === 'build' && sec === 14 && i >= 8) this.noise(t, 0.08, 0.03 + (i - 8) * 0.008, 'bandpass', 1800, 0.8);   // a snare roll into the fill
-				if (part === 'fill' && i === 0) this.noise(t, 1.6, 0.05, 'highpass', 4500);   // the crash
-			}
-			// the calypso bass: root, a push before the third beat, the fifth, an approach into the next chord
-			if (part !== 'break' || sec % 2 === 1) {
-				if (i === 0) this.bass(k + root - 24, t, s16 * 3, 0.16);
-				if (i === 6 * (M.half ? 1 : 1) && !M.sparse) this.bass(k + root - 24, t, s16 * 2, 0.11);
-				if (i === 8) this.bass(k + root - 17, t, s16 * 3, 0.13);
-				if (i === 14 && !M.sparse) this.bass(k + this.prog[(bar + 1) % 4] - 25, t, s16, 0.09);
-			}
-			// chords: a stab on the off-beats in the groove, a held pad in the break and in orbit
-			if (part === 'break' || M.half) { if (i === 0) this.chord(triad.map(n => k + n - 12), t, s16 * 16, 0.012, M.space > 0.6 ? 1400 : 900); }
-			else if (i === 4 || i === 12) this.chord(triad.map(n => k + n), t, s16 * 1.6, 0.016, 2200);
-			// the tune on the pan: short phrases, steps and leaps on the scale, chord tones on the strong beats, a run up in the fill
-			if (part === 'fill' && i % 2 === 0) this.pan(k + SCALE[Math.min(SCALE.length - 1, 4 + i / 2)] + 12, t, 0.05, 0.4);
-			else if (!M.sparse || i % 8 === 0) {
-				const dense = part === 'groove' ? 0.42 : part === 'build' ? 0.5 : 0.22, strong = i % 4 === 0;
-				if (i % (2 * half) === 0 && this.rnd() < (strong ? dense + 0.25 : dense) * (M.sparse ? 0.5 : 1)) {
-					this.mel = clamp(this.mel + [-2, -1, -1, 1, 1, 2, 3, -3][(this.rnd() * 8) | 0], 0, SCALE.length - 1);
-					let semi = SCALE[this.mel];
-					if (strong) { const tones = triad.flatMap(n => [n % 12, n % 12 + 12]); semi = tones.reduce((b, x) => Math.abs(x - semi) < Math.abs(b - semi) ? x : b, tones[0]); }
-					this.pan(k + semi + 12, t + (i % 4 === 2 && this.rnd() < 0.4 ? s16 * 0.5 : 0), part === 'groove' ? 0.06 : 0.045, M.half ? 1.1 : 0.7);
-				}
-			}
-			this.next += s16; this.step++;
+		const BPM = 100, e8 = 60 / BPM / 2;   // one tempo, always; the grid is the eighth note
+		// eighths whose time passed while the page was busy are skipped, on the grid: played late they stumbled
+		if (this.next < c.currentTime + 0.02) { const miss = Math.ceil((c.currentTime + 0.02 - this.next) / e8); this.next += miss * e8; this.step += miss; }
+		while (this.next < c.currentTime + 0.4) {
+			const t = this.next, i = this.step % 8, bar = Math.floor(this.step / 8) % 16;
+			if (i === 0 || !this.mood) this.mood = this.who();   // a change of stage waits for the bar
+			const m = this.mood, ch = SONG.chords[bar], C4 = -9, C5 = 3;
+			const swing = i % 2 ? e8 * 0.12 : 0, tt = t + swing;
+			this.dlyOut.gain.setTargetAtTime(m === 'orbit' || m === 'plug' ? 0.16 : 0.04, c.currentTime, 0.5); this.dly.delayTime.setTargetAtTime(e8 * 3, c.currentTime, 0.1);
+			// the tune
+			const tune = m !== 'plug' || bar % 4 === 0;
+			if (tune) for (const [s, semi, len] of SONG.melody[bar]) if (s === i) this.pan(C5 + semi, s % 2 ? tt : t, len * e8 + 0.25, m === 'coast' ? 0.14 : 0.13, m === 'orbit' || m === 'plug');
+			// the harmony
+			const voiced = ch.tones.map(x => C4 + x + (x > 7 ? -12 : 0));
+			if (m === 'beach' || m === 'coast') { if (i === 2 || i === 6) this.stab(voiced.map(x => x + 12), t, 0.03); }
+			else if (i === 0) this.held(voiced, t, e8 * 8, m === 'plug' ? 0.016 : 0.022);
+			// the bass: root on one, fifth on three
+			if (m !== 'plug') { if (i === 0) this.bass(C4 - 12 + ch.r, t, e8 * 3, 0.045); if (i === 4 && m !== 'orbit') this.bass(C4 - 12 + ch.r + 7, t, e8 * 2.5, 0.035); }
+			// drums, quiet: a shaker on the eighths, a rim on two and four once you run the coast, a light kick on one and three
+			if (m === 'beach' || m === 'coast') this.shaker(tt, i % 2 ? 0.012 : 0.02);
+			if (m === 'coast') { if (i === 2 || i === 6) this.rim(t, 0.03); if (i === 0 || i === 4) this.kick(t, 0.05); }
+			this.next += e8; this.step++;
 		}
 	}
 }
