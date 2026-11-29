@@ -1632,6 +1632,7 @@ npm run test:base64         # Image to Base64 Converter suite (plain Node, no se
 npm run test:colorextractor # Image Color Extractor suite (plain Node, no server or browser)
 npm run test:pdfmerger      # PDF Merger suite (plain Node; its inspect and merge suites need pdf-lib installed)
 npm run test:pdftoimage     # PDF to Image Converter suite (core in Node; browser suites need Chromium, pdfjs-dist and pdf-lib)
+npm run test:pdfsplitter    # PDF Splitter suite (plain Node; its inspect and split suites need pdf-lib installed)
 npm run test:cropper        # Image Cropper suite (plain Node, no server or browser)
 npm run test:wordexplainer  # Word Explainer suite (plain Node, no server or browser)
 npm run test:names          # Baby Name Generator suite (plain Node, no server or browser)
@@ -2305,6 +2306,13 @@ type them in a print dialog (1-3, 5, 8-, 5-1, en dashes, "last", fullwidth digit
 their %PDF- header rather than their type, a password-locked file is refused instead of merged as garbled pages, and merges of
 source files whose every page has its own size are read back page by page with pdf-lib (`npm i --no-save pdf-lib@1.17.1`).
 Run it after touching the core.
+
+`test/pdf_splitter.mjs` runs the DOM-free `<script id="core">` block of `tools/pdf_splitter.html` (PDF Splitter), whose promise
+is that every file it hands back holds exactly the pages the screen showed for it, in that order, copied untouched: the split
+grammar (each comma a file, "+" joins pages into one, "every 3 pages", "in 3 parts", "half", "odd, even"), the extract grammar
+(the print-dialog ranges of PDF Merger plus odd/even), errors that name each wrong entry and suggest a fix that keeps what was
+right, cuts made by tapping a page and undone by tapping it again, file names, and splits of a source whose every page has its
+own size and rotation read back page by page with pdf-lib (`npm i --no-save pdf-lib@1.17.1`). Run it after touching the core.
 
 `test/pdf_to_image_converter.mjs` checks `tools/pdf_to_image_converter.html` (PDF to Image Converter), whose promise is that
 each image has the pixel size its page says (page size in inches x dpi, rounded: A4 at 300 dpi is 2480 x 3508, Letter 2550 x
