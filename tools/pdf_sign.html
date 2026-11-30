@@ -120,7 +120,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 #pages.zoomed .pagewrap{max-width:none;width:max-content;min-width:100%}
 
 /* notices float over the document so nothing below them moves */
-.notices{position:fixed;left:16px;bottom:72px;width:min(460px,calc(100vw - 32px));z-index:21;display:flex;flex-direction:column;gap:8px;align-items:stretch;pointer-events:none}
+.notices{position:fixed;left:16px;bottom:calc(24px + var(--status-h, 0px));width:min(460px,calc(100vw - 32px));z-index:21;display:flex;flex-direction:column;gap:8px;align-items:stretch;pointer-events:none}
 .notice{pointer-events:auto;width:100%;background:var(--raise);border:1px solid var(--line);border-radius:10px;padding:10px 8px 10px 12px;display:flex;gap:10px;align-items:flex-start;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.12)}
 .notice.err{border-color:var(--danger-line);background:var(--danger-soft);color:var(--danger-text)}
 .notice > svg{margin-top:1px}
@@ -218,7 +218,8 @@ dialog::backdrop{background:rgba(20,20,22,.45)}
   .status{left:0;right:0;top:57px;bottom:auto;max-width:none;border-radius:0;min-height:31px;padding:0 4px 0 12px;font-size:13px;box-shadow:none}
   .status .lnk{padding:4px 8px}
   .status .nm{white-space:nowrap}
-  .notices{position:absolute;left:8px;right:8px;top:8px;bottom:auto;width:auto}
+  .notices{position:fixed;left:8px;right:8px;top:auto;bottom:calc(70px + env(safe-area-inset-bottom));width:auto}
+  body.selecting .notices{bottom:calc(126px + env(safe-area-inset-bottom))}
   .top .privacy{display:none}
   .example{font-size:13.5px}
   dialog{width:100vw;max-width:100vw;margin:auto 0 0;border-radius:14px 14px 0 0;max-height:94dvh}
@@ -1019,10 +1020,11 @@ let statusTimer = 0;
 function status(html, opts) {
   const el = $('status');
   clearTimeout(statusTimer);
-  if (html == null) { el.hidden = true; return; }
+  if (html == null) { el.hidden = true; document.documentElement.style.setProperty('--status-h', '0px'); return; }
   el.innerHTML = html;
   el.hidden = false;
-  if (opts && opts.hideAfter) statusTimer = setTimeout(() => { el.hidden = true; }, opts.hideAfter);
+  requestAnimationFrame(() => document.documentElement.style.setProperty('--status-h', el.hidden ? '0px' : el.offsetHeight + 'px'));
+  if (opts && opts.hideAfter) statusTimer = setTimeout(() => { el.hidden = true; document.documentElement.style.setProperty('--status-h', '0px'); }, opts.hideAfter);
   return el;
 }
 
@@ -1047,7 +1049,7 @@ let resizeT = 0;
 addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(layout, 120); });
 
 function setZoom(z) {
-  if (!doc || z === zoom) return;
+  if (!doc || Math.abs(z - zoom) < 1e-3) return;
   const d = $('doc'), r = d.getBoundingClientRect();
   // keep what is selected (or the middle of the screen) where it is
   const it = byId(selId);
@@ -1068,6 +1070,7 @@ function setZoom(z) {
   $('zoomBtn').querySelector('use').setAttribute('href', z > 1 ? '#i-zoomout' : '#i-zoomin');
 }
 $('zoomBtn').onclick = () => setZoom(zoom > 1 ? 1 : (phone.matches ? 2.5 : 1.8));
+$('zoomBtn').setAttribute('aria-pressed', 'false');
 
 // ---------------------------------------------------------------- rendering pages (lazy)
 let io = null, renderBusy = false;
@@ -1567,6 +1570,17 @@ async function blankBox(w, h) {
   } catch (e) { return fallback; }
 }
 
+// Close enough to see the ink on its line, wide enough to see everything placed on that line together.
+function zoomToRow(it) {
+  const row = items.filter(o => o.page === it.page && o.box.y < it.box.y + it.box.h + 30 && o.box.y + o.box.h > it.box.y - 30);
+  const x0 = Math.min(...row.map(o => o.box.x)) - 12, x1 = Math.max(...row.map(o => o.box.x + o.box.w)) + 12;
+  const base = factor / zoom;
+  setZoom(Math.max(1, Math.min(2.5, ($('doc').clientWidth - 20) / ((x1 - x0) * base))));
+  const d = $('doc'), r = d.getBoundingClientRect(), b = doc.pages[it.page].el.getBoundingClientRect();
+  d.scrollLeft += b.left + ((x0 + x1) / 2) * factor - (r.left + r.right) / 2;
+  d.scrollTop += b.top + (it.box.y + it.box.h / 2) * factor - (r.top + r.bottom - 140) / 2;
+}
+
 function centreOn(it) {
   if (!it.el) return;
   const d = $('doc'), r = d.getBoundingClientRect(), b = it.el.getBoundingClientRect();
@@ -1591,7 +1605,7 @@ function addItem(it, focus) {
   commit(before);
   select(it.id, !focus);
   // on a phone the page is too small to see the ink on its line: go in close to where it landed
-  if (phone.matches && it.snapped && zoom === 1) { setZoom(2.5); centreOn(it); }
+  if (phone.matches && it.snapped) zoomToRow(it);
   else revealItem(it);
   live(describe(it) + (it.snapped ? ' placed on its line.' : ' added.'));
   delete it.snapped;
