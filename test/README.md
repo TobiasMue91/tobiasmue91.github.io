@@ -1632,6 +1632,7 @@ npm run test:base64         # Image to Base64 Converter suite (plain Node, no se
 npm run test:colorextractor # Image Color Extractor suite (plain Node, no server or browser)
 npm run test:pdfmerger      # PDF Merger suite (plain Node; its inspect and merge suites need pdf-lib installed)
 npm run test:pdftoimage     # PDF to Image Converter suite (core in Node; browser suites need Chromium, pdfjs-dist and pdf-lib)
+npm run test:pdfsign        # Sign PDF suite (core in Node; geometry/write need pdf-lib, pdfjs-dist and poppler; browser needs Chromium)
 npm run test:cropper        # Image Cropper suite (plain Node, no server or browser)
 npm run test:wordexplainer  # Word Explainer suite (plain Node, no server or browser)
 npm run test:names          # Baby Name Generator suite (plain Node, no server or browser)
@@ -2319,6 +2320,21 @@ at the same size (skipped without it), a single PNG and a ZIP of JPEGs downloade
 transparent background, copy to clipboard, the messages for a PNG, an empty file, a text file and a cut-off PDF, a locked PDF
 (`test/fixtures/pdf_to_image/locked-secret.pdf`, password `secret`), a 300-page file, settings that survive a reload, the
 phone layout, and that no request but pdf.js's own leaves the page. Run it after touching the page.
+
+`test/pdf_sign.mjs` checks `tools/pdf_sign.html` (Sign PDF), whose promise is that a signature lands in the signed file
+exactly where the person put it on screen, and that the file is otherwise the same PDF: same pages, sizes and /Rotate, its text
+still selectable. The core suites run its DOM-free `<script id="core">` block in Node: what a file that is not a PDF is, signed
+file names, the locale's default date format and the six offered ones (leap day), WinAnsi encoding for real Helvetica text (and
+which text must go in as a picture), the ink outline (a tap is not a signature, polygons wound one way so nonzero fill unions
+them, speed thins and stylus pressure thickens the line), lifting the paper off a photo of a signature, the item matrices for
+/Rotate 0/90/180/270, and finding "Signature:"/"Date:" labels to place things on. The geometry suite checks the page formulas
+against pdf.js's own viewports; the write suite signs six awkward pages (each /Rotate, an offset MediaBox with a CropBox, a
+negative origin, all with content that leaves the graphics state skewed) with pdf-lib and checks with poppler that the ink sits in
+the chosen box and `pdftotext` still finds the words. The browser suite (in `test/pdf_sign_browser.mjs`) drives the real page in
+headless Chromium with the CDNs answered from node_modules (`npm i --no-save pdf-lib@1.17.1 pdfjs-dist@6.5.438`): wrong files,
+drawing, dragging and resizing, text, dates, ticks, undo/redo, a two-page download checked with poppler, a reload that keeps the
+work, a remembered signature, password-locked and change-locked files (made with `pypdf`, skipped without it), the phone layout,
+and that no request but the libraries' and Google Fonts' leaves the page. Run it after touching the page.
 
 `test/image_comparison_slider.mjs` runs the DOM-free `<script id="core">` block of `tools/image_comparison_slider.html` (Image
 Comparison Slider), whose promise is that the two images line up the way the page says and that "x % of pixels differ",
