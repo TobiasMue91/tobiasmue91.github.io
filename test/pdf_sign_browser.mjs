@@ -282,7 +282,7 @@ for name, user, owner in (('locked.pdf', 'secret', 'owner1'), ('restricted.pdf',
     const baseline = it.box.y + it.box.h - 0.25 * 11;
     check(it.page === 1 && Math.abs(it.box.x - 203) < 4 && baseline < 792 - 378 && baseline > 792 - 386,
       'Date goes onto the date rule, its baseline just above it', JSON.stringify(it));
-    check(it.box.w <= 70.5 && /^\d\d\/\d\d\/\d{4}$/.test(it.text), 'a 70 pt rule gets the date in figures, and it fits', JSON.stringify(it));
+    check(it.box.w <= 70.5 && /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/.test(it.text), 'a 70 pt rule gets the month cut short (never all figures), and it fits', JSON.stringify(it));
     await page.waitForTimeout(900); // the page glides to what was placed
     await page.click('#tText');
     await page.keyboard.type('Ada Lovelace');

@@ -207,11 +207,14 @@ dialog::backdrop{background:rgba(20,20,22,.45)}
   .phonefile b{font-weight:600;white-space:nowrap;color:var(--text)}
   .phonefile svg{width:14px;height:14px}
   .doc{padding:10px 10px 150px}
+  #credit{padding-right:52px}
   .zoom{right:12px;bottom:calc(72px + env(safe-area-inset-bottom));width:44px;height:44px}
   body.selecting .zoom{bottom:calc(128px + env(safe-area-inset-bottom))}
   .ctx{position:fixed;left:0;right:0;bottom:calc(61px + env(safe-area-inset-bottom));z-index:11;background:var(--raise);border-top:1px solid var(--line);padding:8px 10px;box-shadow:0 -4px 14px rgba(0,0,0,.08)}
   .ctx input[type=text]{flex:1;width:auto}
   .ctx label.f span{display:none}
+  .ctx .hint{flex:1}
+  .item .x{display:none!important} /* on a phone the bar below has Remove; one way is enough */
   .status{left:0;right:0;top:57px;bottom:auto;max-width:none;border-radius:0;min-height:31px;padding:0 4px 0 12px;font-size:13px;box-shadow:none}
   .status .lnk{padding:4px 8px}
   .status .nm{white-space:nowrap}
@@ -641,7 +644,7 @@ dialog::backdrop{background:rgba(20,20,22,.45)}
 
   // ---- dates -------------------------------------------------------------------------------------
   const pad = n => String(n).padStart(2, '0');
-  C.DATE_FORMATS = ['YYYY-MM-DD', 'DD.MM.YYYY', 'DD/MM/YYYY', 'MM/DD/YYYY', 'D MMMM YYYY', 'MMMM D, YYYY'];
+  C.DATE_FORMATS = ['D MMMM YYYY', 'MMMM D, YYYY', 'D MMM YYYY', 'MMM D, YYYY', 'DD/MM/YYYY', 'MM/DD/YYYY', 'DD.MM.YYYY', 'YYYY-MM-DD'];
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
   // A calendar date (as a person writes it where they sign: local date, no time zone) in a fixed format.
@@ -652,12 +655,15 @@ dialog::backdrop{background:rgba(20,20,22,.45)}
       case 'MM/DD/YYYY': return `${pad(m)}/${pad(d)}/${y}`;
       case 'D MMMM YYYY': return `${d} ${MONTHS[m - 1]} ${y}`;
       case 'MMMM D, YYYY': return `${MONTHS[m - 1]} ${d}, ${y}`;
+      case 'D MMM YYYY': return `${d} ${MONTHS[m - 1].slice(0, 3)} ${y}`;
+      case 'MMM D, YYYY': return `${MONTHS[m - 1].slice(0, 3)} ${d}, ${y}`;
       default: return `${y}-${pad(m)}-${pad(d)}`;
     }
   };
 
-  // When a date does not fit its blank: the same order, in figures.
-  C.SHORTER_DATE = {'MMMM D, YYYY': 'MM/DD/YYYY', 'D MMMM YYYY': 'DD/MM/YYYY'};
+  // When a date does not fit its blank: the same order with the month cut short, never all figures (12/01 is
+  // read two ways; "1 Dec" is not).
+  C.SHORTER_DATE = {'MMMM D, YYYY': 'MMM D, YYYY', 'D MMMM YYYY': 'D MMM YYYY'};
 
   // The default for a locale: unambiguous for its readers. English gets the month spelled out (01/05 means
   // different days in London and New York); locales with one settled numeric order get that order.
@@ -1543,15 +1549,15 @@ async function blankBox(w, h) {
     const ink = new Array(gw * gh);
     const raw = new Uint8Array(gw * gh);
     for (let i = 0; i < gw * gh; i++) raw[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11 < 247 ? 1 : 0;
-    // keep a cell's breadth (4 pt) of white between what is printed and what is placed
+    // keep two cells (8 pt) of white between what is printed and what is placed
     for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
       let v = false;
-      for (let dy = -1; dy <= 1 && !v; dy++) for (let dx = -1; dx <= 1 && !v; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < gw && Y < gh && raw[Y * gw + X]) v = true; }
+      for (let dy = -2; dy <= 2 && !v; dy++) for (let dx = -2; dx <= 2 && !v; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < gw && Y < gh && raw[Y * gw + X]) v = true; }
       ink[y * gw + x] = v;
     }
     for (const it of items) if (it.page === p.i) {
-      for (let y = Math.max(0, Math.floor((it.box.y - 3) / cell)); y < Math.min(gh, Math.ceil((it.box.y + it.box.h + 3) / cell)); y++)
-        for (let x = Math.max(0, Math.floor((it.box.x - 3) / cell)); x < Math.min(gw, Math.ceil((it.box.x + it.box.w + 3) / cell)); x++) ink[y * gw + x] = true;
+      for (let y = Math.max(0, Math.floor((it.box.y - 24) / cell)); y < Math.min(gh, Math.ceil((it.box.y + it.box.h + 24) / cell)); y++)
+        for (let x = Math.max(0, Math.floor((it.box.x - 24) / cell)); x < Math.min(gw, Math.ceil((it.box.x + it.box.w + 24) / cell)); x++) ink[y * gw + x] = true;
     }
     const [top, bot] = visibleBand(p);
     const cy = ((top + bot) / 2) / cell, cx = p.w / 2 / cell;
@@ -1561,10 +1567,19 @@ async function blankBox(w, h) {
   } catch (e) { return fallback; }
 }
 
+function centreOn(it) {
+  if (!it.el) return;
+  const d = $('doc'), r = d.getBoundingClientRect(), b = it.el.getBoundingClientRect();
+  const bottom = r.bottom - (phone.matches ? 140 : 0);
+  d.scrollLeft += b.left + b.width / 2 - (r.left + r.right) / 2;
+  d.scrollTop += b.top + b.height / 2 - (r.top + bottom) / 2;
+}
+
 function revealItem(it) {
   if (!it.el) return;
   const r = $('doc').getBoundingClientRect(), b = it.el.getBoundingClientRect();
   const bottom = r.bottom - (phone.matches ? 140 : 0);
+  if (b.left < r.left + 8 || b.right > r.right - 8) { centreOn(it); return; }
   if (b.top < r.top + 8 || b.bottom > bottom - 8) $('doc').scrollBy({top: b.top - (r.top + bottom) / 2 + b.height / 2, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
 }
 
@@ -1575,7 +1590,9 @@ function addItem(it, focus) {
   renderItem(it, true);
   commit(before);
   select(it.id, !focus);
-  revealItem(it);
+  // on a phone the page is too small to see the ink on its line: go in close to where it landed
+  if (phone.matches && it.snapped && zoom === 1) { setZoom(2.5); centreOn(it); }
+  else revealItem(it);
   live(describe(it) + (it.snapped ? ' placed on its line.' : ' added.'));
   delete it.snapped;
   if (focus === 'text') {
@@ -1843,7 +1860,8 @@ function ctxBar() {
   $('ctxFmtWrap').classList.toggle('hide', it.role !== 'date');
   $('ctxMark').classList.toggle('hide', it.role !== 'mark');
   $('ctxSize').classList.toggle('hide', it.role !== 'mark');
-  $('ctxHint').classList.toggle('hide', it.role !== 'mark');
+  $('ctxHint').classList.toggle('hide', it.role !== 'mark' && it.role !== 'sig');
+  $('ctxHint').textContent = it.role === 'mark' ? 'Tap where it goes' : 'Drag to move · corner to resize';
   $('ctxColor').classList.toggle('hide', it.kind === 'image');
   if (isText && document.activeElement !== $('ctxText')) $('ctxText').value = it.text;
   if (it.role === 'date') {
@@ -2341,6 +2359,17 @@ async function download() {
     // on a phone the next step is usually mail or a messenger: hand the file straight to the share sheet
     if (canShare) $('share').onclick = () => navigator.share({files: [file], title: name}).catch(() => {});
     live(`Saved ${name}.`);
+    emptyLines(d).then(left => {
+      if (!left.length || doc !== d || $('status').hidden) return;
+      const first = left[0];
+      const msg = left.length === 1 ? `A signature line on page ${first.page + 1} is still empty.` : `${left.length} signature lines are still empty (first on page ${first.page + 1}).`;
+      const note = notice('info', `<b>${msg}</b> If it is yours, sign it and download again. <button class="btn" type="button" data-go>Show it</button>`);
+      note.querySelector('[data-go]').onclick = () => {
+        note.remove();
+        const p = d.pages[first.page], r = $('doc').getBoundingClientRect(), b = p.el.getBoundingClientRect();
+        $('doc').scrollTop += b.top + first.base * factor - (r.top + r.height / 3);
+      };
+    });
   } catch (e) {
     if (job && job.cancelled || String(e.message) === 'cancelled') return;
     job = null;
@@ -2349,6 +2378,19 @@ async function download() {
   }
 }
 $('dlBtn').onclick = download;
+
+// Signature lines (found by their labels) with no ink anywhere near them, in the first 60 pages.
+async function emptyLines(d) {
+  const left = [];
+  for (const p of d.pages.slice(0, 60)) {
+    const spots = C.labelSpots(await pageTexts(p.i), 'sig');
+    for (const sp of spots) {
+      const signed = items.some(it => it.page === p.i && it.role === 'sig' && it.box.y < sp.base + sp.size && it.box.y + it.box.h > sp.base - sp.size * 3 && it.box.x < sp.x + 260 && it.box.x + it.box.w > sp.x - 40);
+      if (!signed) left.push({page: p.i, base: sp.base});
+    }
+  }
+  return left;
+}
 
 // ---------------------------------------------------------------- keeping work across a reload (this tab only)
 // The open PDF and what was added to it are kept in IndexedDB under an id that lives in sessionStorage, so a

@@ -103,6 +103,9 @@ if (suites.includes('dates')) {
   eq(C.formatDate(2026, 12, 31, 'D MMMM YYYY'), '31 December 2026', 'long, day first');
   eq(C.formatDate(2026, 7, 4, 'MMMM D, YYYY'), 'July 4, 2026', 'long, month first');
   eq(C.formatDate(999, 1, 1, 'YYYY-MM-DD'), '999-01-01', 'odd year passes through');
+  eq(C.formatDate(2026, 9, 3, 'D MMM YYYY'), '3 Sep 2026', 'short month, day first');
+  eq(C.formatDate(2026, 9, 3, 'MMM D, YYYY'), 'Sep 3, 2026', 'short month, month first');
+  check(Object.values(C.SHORTER_DATE).every(f => /MMM/.test(f) && C.DATE_FORMATS.includes(f)), 'a shortened date keeps its month in letters and is an offered format');
   eq(C.defaultDateFormat('en-US'), 'MMMM D, YYYY', 'en-US: month spelled out, 01/05 is ambiguous');
   eq(C.defaultDateFormat('en'), 'MMMM D, YYYY', 'bare en (browsers on US defaults)');
   eq(C.defaultDateFormat('en-GB'), 'D MMMM YYYY', 'en-GB');
