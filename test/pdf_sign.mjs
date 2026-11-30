@@ -31,7 +31,7 @@ import zlib from 'zlib';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
-const PAGE = join(ROOT, 'tools', 'pdf_sign.html');
+const PAGE = process.env.PDF_SIGN_PAGE || join(ROOT, 'tools', 'pdf_sign.html');
 const CORE_SUITES = ['sniff', 'names', 'dates', 'text', 'ink', 'lift', 'content', 'labels'];
 const ALL = [...CORE_SUITES, 'geometry', 'write', 'browser'];
 const picked = process.argv.slice(2).filter(a => !a.startsWith('--'));
@@ -189,6 +189,25 @@ if (suites.includes('lift')) {
   check(cover > 0.04 && cover < 0.25, 'coverage reported', String(cover));
   const bounds = C.alphaBounds(px, w, h, 128);
   eq(bounds, {x: 20, y: 18, w: 61, h: 4}, 'the trimmed box is the stroke');
+  // a hard shadow: the right half of the sheet in shade (paper 200 -> 95), a stroke running through both halves,
+  // and a dark table showing along the top edge
+  {
+    const W = 160, H = 60, q = new Uint8ClampedArray(W * H * 4);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4;
+      let v = y < 4 ? 35 : 200 - (x > 80 ? 105 * Math.min(1, (x - 80) / 20) : 0) + (rnd() * 10 - 5);
+      if (y >= 28 && y <= 31 && x >= 20 && x <= 140) v = (y < 4 ? v : (x > 80 ? 30 : 55));
+      q[i] = q[i + 1] = q[i + 2] = v; q[i + 3] = 255;
+    }
+    C.lift(q, W, H, [0, 0, 0]);
+    const A = (x, y) => q[(y * W + x) * 4 + 3];
+    check(A(130, 15) < 30, 'shaded paper stays paper', 'alpha ' + A(130, 15));
+    check(A(130, 29) > 200, 'pen in the shade is still ink', 'alpha ' + A(130, 29));
+    check(A(40, 29) > 200, 'pen in the light is ink', 'alpha ' + A(40, 29));
+    check(A(60, 2) < 60, 'a dark strip along the edge (the table) is not ink', 'alpha ' + A(60, 2));
+    const bb = C.alphaBounds(q, W, H, 128);
+    check(bb && bb.y >= 26 && bb.y + bb.h <= 34 && bb.x >= 18 && bb.x + bb.w <= 143, 'trimmed to the pen alone', JSON.stringify(bb));
+  }
   const blank = new Uint8ClampedArray(20 * 20 * 4).fill(230);
   C.lift(blank, 20, 20);
   eq(C.alphaBounds(blank, 20, 20), null, 'a blank sheet has no ink');
@@ -233,6 +252,18 @@ if (suites.includes('labels')) {
   eq(at([T('Updated', 60, 300)], 'date'), [], 'words ending in "date" do not count');
   eq(at([T('Signature:', 60, 600), T('Signature:', 60, 300)], 'sig').map(p => p[1]), [300, 600], 'spots in reading order');
   eq(at([], 'sig'), [], 'no text');
+  eq(at([T('Name of child:', 72, 420, 11.5, 70), T('Parent / guardian signature:', 72, 470, 11.5, 140), T('Date:', 450, 470, 11.5, 26)], 'text'), [[148, 420, true]],
+    'a text box goes to a free label with a colon, never to the signature or date label');
+  eq(at([T('Westbrook Primary School visit to the museum', 72, 200)], 'text'), [], 'an ordinary line is not a label');
+  // rules: a 60 x 6 strip with text-like specks, then a rule from x = 25 on row 3
+  const g = new Uint8Array(60 * 6).fill(255);
+  for (const x of [2, 3, 6, 9, 10]) g[1 * 60 + x] = 40;
+  for (let x = 25; x < 60; x++) g[3 * 60 + x] = 60;
+  eq(C.ruleStart(g, 60, 6, 20), {x: 25, y: 3}, 'a rule is found where it starts, past the glyph specks');
+  eq(C.ruleStart(g, 60, 6, 40), null, 'shorter than the minimum is no rule');
+  const u = new Uint8Array(30 * 2).fill(255);
+  for (let x = 0; x < 30; x += 3) { u[30 + x] = 0; u[30 + x + 1] = 0; }
+  eq(C.ruleStart(u, 30, 2, 10), null, 'a dotted line with gaps is not taken for a solid rule');
 }
 
 // ---------------------------------------------------------------------------------------------------
