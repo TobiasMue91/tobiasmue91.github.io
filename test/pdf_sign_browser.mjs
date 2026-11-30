@@ -46,6 +46,18 @@ export async function run({PDFLib, ROOT, TMP, check, eq, skip, inkBox, pdftotext
   fx['Contract.docx'] = Buffer.from('PK\x03\x04\x14\x00word/document.xml', 'latin1');
   fx['empty.pdf'] = Buffer.alloc(0);
   fx['cut.pdf'] = fx['Lease agreement.pdf'].subarray(0, 400);
+  // a form: page 1 has no place to sign, page 2 has "Name:", "Signature:" and "Date:" with rules that start well after the labels
+  {
+    const d = await PDFDocument.create(), f = await d.embedFont(StandardFonts.Helvetica);
+    d.addPage([612, 792]).drawText('Terms and conditions', {x: 60, y: 700, size: 14, font: f});
+    const p = d.addPage([612, 792]);
+    for (const [label, y, x0, x1] of [['Name:', 500, 200, 420], ['Signature:', 440, 200, 420], ['Date:', 380, 200, 320]]) {
+      p.drawText(label, {x: 60, y, size: 11, font: f});
+      p.drawLine({start: {x: x0, y: y - 2}, end: {x: x1, y: y - 2}, thickness: 0.8, color: rgb(0, 0, 0)});
+    }
+    p.drawRectangle({x: 60, y: 300, width: 12, height: 12, borderWidth: 1, borderColor: rgb(0, 0, 0)});
+    fx['form.pdf'] = Buffer.from(await d.save());
+  }
   for (const [k, v] of Object.entries(fx)) writeFileSync(join(TMP, k), v);
   const one = await makePdf([{w: 595, h: 842, words: 'Locked words'}]);
   writeFileSync(join(TMP, 'plain-one.pdf'), one);
@@ -248,6 +260,72 @@ for name, user, owner in (('locked.pdf', 'secret', 'owner1'), ('restricted.pdf',
       && !/^https:\/\/(cdn\.jsdelivr\.net\/npm\/pdfjs-dist@6\.5\.438\/|unpkg\.com\/pdf-lib@1\.17\.1\/|fonts\.(googleapis|gstatic)\.com\/)/.test(u));
     eq(foreign, [], 'no request leaves for anywhere but the libraries and fonts');
     eq(errors, [], 'no console errors');
+    await ctx.close();
+  }
+
+  // ---- placing things where a form wants them
+  {
+    const {ctx, page, errors} = await fresh();
+    await open(page, 'form.pdf');
+    await page.click('#tSign');
+    await page.waitForSelector('#sigDlg[open]');
+    await drawSignature(page);
+    await page.click('#sigOk');
+    await page.waitForFunction(() => window.__pdfSign.items.length === 1);
+    let it = (await items(page))[0];
+    // display y of a baseline = 792 - y; the rule starts at x = 200
+    check(it.page === 1 && Math.abs(it.box.x - 203) < 4 && Math.abs(it.box.y + it.box.h * 0.82 - (792 - 438)) < 4,
+      'Signature from page 1 lands on page 2, where its rule starts', JSON.stringify(it));
+    await page.click('#tDate');
+    await page.waitForFunction(() => window.__pdfSign.items.length === 2);
+    it = (await items(page))[1];
+    const baseline = it.box.y + it.box.h - 0.25 * 11;
+    check(it.page === 1 && Math.abs(it.box.x - 203) < 4 && baseline < 792 - 378 && baseline > 792 - 386,
+      'Date goes onto the date rule, its baseline just above it', JSON.stringify(it));
+    await page.waitForTimeout(900); // the page glides to what was placed
+    await page.click('#tText');
+    await page.keyboard.type('Ada Lovelace');
+    await page.waitForFunction(() => window.__pdfSign.items.length === 3);
+    it = (await items(page))[2];
+    check(it.page === 1 && Math.abs(it.box.x - 203) < 4 && Math.abs(it.box.y + it.box.h - (792 - 498)) < 8, 'a text box goes to the visible "Name:" blank', JSON.stringify(it));
+    eq(it.text, 'Ada Lovelace', 'what was typed while the box appeared is kept');
+    await page.keyboard.press('Escape');
+    // aim a tick: tap the checkbox, then Tick
+    const pb = await (await page.$('.page[data-i="1"]')).boundingBox();
+    const f = await page.evaluate(() => window.__pdfSign.factor);
+    await page.mouse.click(pb.x + 66 * f, pb.y + (792 - 306) * f);
+    await page.click('#tTick');
+    it = (await items(page))[3];
+    check(it.page === 1 && Math.abs(it.box.x + it.box.w / 2 - 66) < 2 && Math.abs(it.box.y + it.box.h / 2 - 486) < 2, 'Tick lands where the page was tapped', JSON.stringify(it));
+    // a selected tick follows a tap
+    await page.mouse.click(pb.x + 300 * f, pb.y + 200 * f);
+    it = (await items(page))[3];
+    check(Math.abs(it.box.x + it.box.w / 2 - 300) < 2 && Math.abs(it.box.y + it.box.h / 2 - 200) < 2, 'a selected tick jumps to the next tap', JSON.stringify(it));
+
+    // a photo of a signature with a hard shadow and a dark table along one edge
+    const photo = join(TMP, 'sig-photo.png');
+    const py2 = spawnSync('python3', ['-c', `
+from PIL import Image, ImageDraw
+import sys
+W, H = 900, 500
+im = Image.new('RGB', (W, H), (205, 200, 190)); d = ImageDraw.Draw(im)
+for x in range(600, W): d.line([(x, 0), (x, H)], fill=(max(90, 205 - (x - 600)), max(88, 200 - (x - 600)), max(80, 190 - (x - 600))))
+d.rectangle([0, 0, W, 30], fill=(40, 30, 25))
+d.line([(120, 300), (300, 180), (420, 320), (560, 190), (780, 300)], fill=(30, 35, 70), width=9)
+im.save(sys.argv[1])
+`, photo]);
+    if (py2.status !== 0) skip('PIL not available: photo test');
+    else {
+      await page.click('#tSign');
+      await page.click('#tabUp');
+      const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#upPick')]);
+      await fc.setFiles(photo);
+      await page.waitForSelector('#upPrev:not(.hide)');
+      const dims = await page.$eval('#upImg', im => new Promise(r => { const f = () => r([im.naturalWidth, im.naturalHeight]); im.complete ? f() : (im.onload = f); }));
+      check(dims[0] > 600 && dims[0] < 720 && dims[1] > 130 && dims[1] < 190, 'photo: trimmed to the pen, the shadow and the table dropped', JSON.stringify(dims));
+      await page.click('#sigCancel');
+    }
+    eq(errors, [], 'placing: no console errors');
     await ctx.close();
   }
 

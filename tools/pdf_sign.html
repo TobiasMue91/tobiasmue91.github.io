@@ -92,6 +92,8 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .page .layer{position:absolute;inset:0}
 .pageno{font-size:12px;color:var(--muted);text-align:center;margin:6px 0 0;font-variant-numeric:tabular-nums}
 .item{position:absolute;touch-action:none;cursor:grab;border-radius:2px}
+/* a fingertip-sized grip around small things (a tick in a checkbox is a few pixels on a phone) */
+.item::before{content:"";position:absolute;inset:-12px}
 .item svg,.item img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
 .item img{object-fit:fill}
 .item:focus{outline:none}
@@ -680,11 +682,13 @@ dialog::backdrop{background:rgba(20,20,22,.45)}
   const SIG_RE = /(signature|signed\b|sign here|signatory|unterschrift|unterzeichnet|firma\b|handtekening|podpis|assinatura|signatur)/i;
   const DATE_RE = /(^|[\s,(])(date|datum|fecha|data|dated)\s*[:.]?\s*$/i;
   C.labelSpots = function (texts, kind) {
-    const re = kind === 'date' ? DATE_RE : SIG_RE;
+    // kind 'text': any other short label that ends in a colon or carries a blank ("Name of child:", "Address ____")
+    const re = kind === 'date' ? DATE_RE : kind === 'sig' ? SIG_RE : /([:：]|_{3,})\s*$/;
     const out = [];
     for (const t of texts || []) {
       const s = String(t.s || '').trim();
       if (!s || s.length > (kind === 'date' ? 30 : 48) || !re.test(s)) continue;
+      if (kind === 'text' && (SIG_RE.test(s) || DATE_RE.test(s))) continue;
       if (kind === 'sig' && /^\s*(date|datum)/i.test(s)) continue;
       const blank = s.search(/_{3,}/);
       const after = /[:：]\s*$/.test(s);
@@ -696,29 +700,101 @@ dialog::backdrop{background:rgba(20,20,22,.45)}
     return out.sort((a, b) => a.base - b.base || a.x - b.x);
   };
 
+  // Where a printed rule starts: gray is a w x h luminance raster of the strip just under a label's baseline,
+  // to its right. A rule is a row with a dark run at least minRun long; the earliest start over all rows wins.
+  // Returns {x, y} in raster pixels, or null.
+  C.ruleStart = function (gray, w, h, minRun, dark) {
+    dark = dark == null ? 150 : dark;
+    let best = null;
+    for (let y = 0; y < h; y++) {
+      let run = 0;
+      for (let x = 0; x < w; x++) {
+        if (gray[y * w + x] < dark) {
+          if (++run >= minRun) { const sx = x - run + 1; if (!best || sx < best.x) best = {x: sx, y}; break; }
+        } else run = 0;
+      }
+    }
+    return best;
+  };
+
   // ---- photos of signatures --------------------------------------------------------------------
   // A phone photo of a signature on paper: make the paper transparent and the pen one colour.
-  // Paper is the bright end of the picture (90th percentile of luminance), ink the dark end (2nd);
-  // alpha ramps between them so edges stay soft. Works in place on RGBA bytes; returns ink coverage 0..1.
+  // Paper is judged locally, the way scanner apps flatten a page: the picture is cut into cells, each cell's
+  // paper brightness is its 85th percentile (pen covers far less of a cell than that), smoothed over its
+  // neighbours and interpolated per pixel. A pixel is ink by how much darker it is than the paper around it,
+  // so a shadow across the sheet, a dark table at its edge or a grey cast stay paper. Alpha ramps so edges
+  // stay soft. Works in place on RGBA bytes; returns ink coverage 0..1.
   C.lift = function (rgba, w, h, color) {
-    const n = w * h, lum = new Uint8Array(n), hist = new Uint32Array(256);
+    const n = w * h, lum = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       const a = rgba[i * 4 + 3] / 255;
-      const L = Math.round((0.2126 * rgba[i * 4] + 0.7152 * rgba[i * 4 + 1] + 0.0722 * rgba[i * 4 + 2]) * a + 255 * (1 - a));
-      lum[i] = L; hist[L]++;
+      lum[i] = (0.2126 * rgba[i * 4] + 0.7152 * rgba[i * 4 + 1] + 0.0722 * rgba[i * 4 + 2]) * a + 255 * (1 - a);
     }
-    const pct = q => { let acc = 0; const target = q * n; for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= target) return v; } return 255; };
-    const paper = pct(0.9), ink = pct(0.02);
-    const span = paper - ink;
-    const lo = ink + span * 0.25, hi = paper - span * 0.18;
-    let cover = 0;
+    const cs = Math.max(6, Math.round(Math.max(w, h) / 20));
+    const gw = Math.ceil(w / cs), gh = Math.ceil(h / cs);
+    const cell = new Float32Array(gw * gh);
+    const hist = new Uint32Array(256);
+    for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+      hist.fill(0);
+      let cnt = 0;
+      for (let y = gy * cs; y < Math.min(h, gy * cs + cs); y++) for (let x = gx * cs; x < Math.min(w, gx * cs + cs); x++) { hist[Math.min(255, Math.round(lum[y * w + x]))]++; cnt++; }
+      let acc = 0, v = 0;
+      for (; v < 256; v++) { acc += hist[v]; if (acc >= 0.85 * cnt) break; }
+      cell[gy * gw + gx] = v;
+    }
+    // a cell the pen happens to fill takes the median of its neighbours (a median keeps a shadow's edge where it is)
+    const bg = new Float32Array(gw * gh);
+    for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+      const nb = [];
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const X = gx + dx, Y = gy + dy;
+        if (X >= 0 && Y >= 0 && X < gw && Y < gh) nb.push(cell[Y * gw + X]);
+      }
+      nb.sort((p, q) => p - q);
+      bg[gy * gw + gx] = Math.max(16, Math.max(cell[gy * gw + gx], nb[nb.length >> 1]));
+    }
+    const at = (x, y) => {
+      const fx = Math.max(0, Math.min(gw - 1, x / cs - 0.5)), fy = Math.max(0, Math.min(gh - 1, y / cs - 0.5));
+      const x0 = Math.floor(fx), y0 = Math.floor(fy), x1 = Math.min(gw - 1, x0 + 1), y1 = Math.min(gh - 1, y0 + 1), tx = fx - x0, ty = fy - y0;
+      return (bg[y0 * gw + x0] * (1 - tx) + bg[y0 * gw + x1] * tx) * (1 - ty) + (bg[y1 * gw + x0] * (1 - tx) + bg[y1 * gw + x1] * tx) * ty;
+    };
     const [r, g, b] = (color || [0, 0, 0]).map(v => Math.round(v * 255));
-    for (let i = 0; i < n; i++) {
-      let a = span < 24 ? 0 : (hi - lum[i]) / Math.max(1, hi - lo);
-      a = Math.max(0, Math.min(1, a));
+    const HI = 0.8, LO = 0.5; // darker than 80 % of the local paper starts to be ink; 50 % is solid ink
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const ratio = lum[i] / at(x, y);
+      const a = Math.max(0, Math.min(1, (HI - ratio) / (HI - LO)));
       rgba[i * 4] = r; rgba[i * 4 + 1] = g; rgba[i * 4 + 2] = b; rgba[i * 4 + 3] = Math.round(a * 255);
-      cover += a;
     }
+    // what is dark along the photo's edge and runs along much of it is the table or the sheet's border; what is only
+    // faintly darker (a tilted sheet's edge, a vignette) or a few pixels large is not the pen either
+    const seen = new Uint8Array(n), stack = [];
+    const sweep = start => {
+      const comp = [];
+      let x0 = w, x1 = -1, y0 = h, y1 = -1;
+      stack.push(start); seen[start] = 1;
+      while (stack.length) {
+        const i = stack.pop(); comp.push(i);
+        const x = i % w, y = (i - x) / w;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1]) {
+          if (j >= 0 && !seen[j] && rgba[j * 4 + 3] > 24) { seen[j] = 1; stack.push(j); }
+        }
+      }
+      const spanX = (x1 - x0 + 1) / w, spanY = (y1 - y0 + 1) / h;
+      const thin = (y0 === 0 || y1 === h - 1) && spanX > 0.3 && (y1 - y0 + 1) < h * 0.2 || (x0 === 0 || x1 === w - 1) && spanY > 0.3 && (x1 - x0 + 1) < w * 0.2;
+      let sum = 0;
+      for (const i of comp) sum += rgba[i * 4 + 3];
+      const faint = sum / comp.length < 0.45 * 255; // a pen line is solid; a tilted sheet's edge or a vignette is not
+      const border = x0 === 0 || y0 === 0 || x1 === w - 1 || y1 === h - 1;
+      const speck = comp.length < Math.max(6, n * 2e-5); // sensor noise and paper fibres
+      if ((border && thin) || faint || speck) for (const i of comp) rgba[i * 4 + 3] = 0;
+    };
+    for (let x = 0; x < w; x++) for (const y of [0, h - 1]) { const i = y * w + x; if (!seen[i] && rgba[i * 4 + 3] > 24) sweep(i); }
+    for (let y = 0; y < h; y++) for (const x of [0, w - 1]) { const i = y * w + x; if (!seen[i] && rgba[i * 4 + 3] > 24) sweep(i); }
+    for (let i = 0; i < n; i++) if (!seen[i] && rgba[i * 4 + 3] > 24) sweep(i);
+    let cover = 0;
+    for (let i = 0; i < n; i++) cover += rgba[i * 4 + 3] / 255;
     return cover / Math.max(1, n);
   };
 
@@ -1288,27 +1364,78 @@ async function pageTexts(pi) {
   return out;
 }
 
-// The labelled spot on the page in view that is visible and still free, or null.
-async function spotBox(kind, w, h) {
-  const pi = currentPage();
+// A picture of page pi to look for printed rules in: the on-screen canvas when it is there, else a small render.
+const bitmapCache = new Map();
+async function pageBitmap(pi) {
   const p = doc.pages[pi];
-  const spots = C.labelSpots(await pageTexts(pi), kind);
-  if (!spots.length) return null;
-  const r = $('doc').getBoundingClientRect(), b = p.el.getBoundingClientRect();
-  const visTop = (Math.max(r.top, b.top) - b.top) / factor, visBot = (Math.min(r.bottom - (phone.matches ? 140 : 0), b.bottom) - b.top) / factor;
-  const others = items.filter(it => it.page === pi).map(it => it.box);
-  const free = bx => !others.some(o => bx.x < o.x + o.w && o.x < bx.x + bx.w && bx.y < o.y + o.h && o.y < bx.y + bx.h);
-  const boxes = spots.map(sp => {
-    let W = w, H = h;
-    if (kind === 'sig' && H > sp.size * 3.4) { H = sp.size * 3.4; W = w * H / h; }
-    // ink crosses the rule a little, as a pen does; typed text sits just clear of it
-    const y = kind === 'sig' ? sp.base - H * 0.82 : sp.base - Math.max(1.5, sp.size * 0.15) - (H - C.TEXT_BASE * (H / C.TEXT_LINE));
-    const x = sp.x + (kind === 'sig' && sp.after ? sp.size : 0);
-    return C.fitBox({x, y, w: W, h: H}, p.w, p.h);
-  }).filter(free);
-  const seen = boxes.filter(bx => bx.y + bx.h > visTop && bx.y < visBot);
-  const pick = seen[0] || null;
-  return pick && {page: pi, box: pick, size: spots.length ? null : null};
+  if (p.rendered && p.canvas.width) return {c: p.canvas, k: p.canvas.width / p.w};
+  const key = doc.name + '|' + pi;
+  if (bitmapCache.has(key)) return bitmapCache.get(key);
+  const pdfjs = await loadPdfjs();
+  const page = await doc.pdf.getPage(pi + 1);
+  const vp = page.getViewport({scale: 1.5});
+  const c = document.createElement('canvas');
+  c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+  const ctx = c.getContext('2d', {alpha: false});
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  await page.render({canvas: null, canvasContext: ctx, viewport: vp, annotationMode: pdfjs.AnnotationMode.ENABLE}).promise;
+  const out = {c, k: c.width / p.w};
+  if (bitmapCache.size > 4) bitmapCache.clear();
+  bitmapCache.set(key, out);
+  return out;
+}
+
+// The rule a label points at: to the right of "Date:", or the line above "Tenant signature". Moves the spot onto it.
+async function onRule(pi, sp) {
+  try {
+    const {c, k} = await pageBitmap(pi);
+    const x0 = Math.max(0, sp.after ? sp.x : sp.x - 10), x1 = Math.min(doc.pages[pi].w, x0 + 260);
+    const y0 = Math.max(0, sp.base - sp.size * (sp.after ? 0.3 : 0.9)), y1 = Math.min(doc.pages[pi].h, sp.base + sp.size * (sp.after ? 0.7 : 0.9));
+    const X = Math.round(x0 * k), Y = Math.round(y0 * k), W = Math.round((x1 - x0) * k), H = Math.round((y1 - y0) * k);
+    if (W < 4 || H < 1) return sp;
+    const d = c.getContext('2d').getImageData(X, Y, W, H).data;
+    const g = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) g[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) | 0;
+    const r = C.ruleStart(g, W, H, Math.round(36 * k));
+    if (!r) return sp;
+    return Object.assign({}, sp, {x: x0 + r.x / k + (sp.after ? 3 : 2), base: y0 + r.y / k, rule: true});
+  } catch (e) { return sp; }
+}
+
+// A labelled spot that is still free: on the page in view (a visible one first), else on the nearest page that
+// has one, so "Signature" finds the signature line even when it is two pages further on. null if there is none.
+async function spotBox(kind, w, h, visibleOnly) {
+  const cur = currentPage();
+  // a text box only goes to a blank the person can see: "Name:" two pages on is rarely the one they meant
+  const order = doc.pages.map(p => p.i).filter(i => visibleOnly ? i === cur : Math.abs(i - cur) <= 30).sort((a, b) => Math.abs(a - cur) - Math.abs(b - cur) || a - b);
+  for (const pi of order) {
+    const p = doc.pages[pi];
+    const spots = C.labelSpots(await pageTexts(pi), kind);
+    if (!spots.length) continue;
+    const others = items.filter(it => it.page === pi).map(it => it.box);
+    const free = bx => !others.some(o => bx.x < o.x + o.w && o.x < bx.x + bx.w && bx.y < o.y + o.h && o.y < bx.y + bx.h);
+    const boxes = [];
+    for (const sp0 of spots) {
+      const sp = await onRule(pi, sp0);
+      let W = w, H = h;
+      if (kind === 'sig' && H > sp.size * 3.4) { H = sp.size * 3.4; W = w * H / h; }
+      // ink crosses the rule a little, as a pen does; typed text sits just clear of it
+      const y = kind === 'sig' ? sp.base - H * 0.82 : sp.base - Math.max(1.5, sp.size * 0.15) - (H - C.TEXT_BASE * (H / C.TEXT_LINE));
+      const x = sp.x + (kind === 'sig' && sp.after && !sp.rule ? sp.size : 0);
+      const bx = C.fitBox({x, y, w: W, h: H}, p.w, p.h);
+      if (free(bx)) boxes.push(bx);
+    }
+    if (!boxes.length) continue;
+    let pick = boxes[0];
+    if (pi === cur) {
+      const r = $('doc').getBoundingClientRect(), b = p.el.getBoundingClientRect();
+      const visTop = (Math.max(r.top, b.top) - b.top) / factor, visBot = (Math.min(r.bottom - (phone.matches ? 140 : 0), b.bottom) - b.top) / factor;
+      pick = boxes.find(bx => bx.y + bx.h > visTop && bx.y < visBot) || (visibleOnly ? null : pick);
+      if (!pick) return null;
+    }
+    return {page: pi, box: pick};
+  }
+  return null;
 }
 
 function revealItem(it) {
@@ -1328,7 +1455,11 @@ function addItem(it, focus) {
   revealItem(it);
   live(describe(it) + (it.snapped ? ' placed on its line.' : ' added.'));
   delete it.snapped;
-  if (focus === 'text') { $('ctxText').focus(); $('ctxText').select(); }
+  if (focus === 'text') {
+    // what was typed while the box was being placed belongs to it
+    if ($('ctxText').value) { it.text = $('ctxText').value; const b = textBox(it); it.box.w = b.w; renderItem(it); }
+    if (document.activeElement !== $('ctxText')) $('ctxText').focus();
+  }
   return it;
 }
 
@@ -1358,19 +1489,30 @@ async function addText(role) {
     it.text = C.formatDate(...it.ymd, it.fmt);
   }
   const b = textBox(it);
-  const spot = role === 'date' ? await spotBox('date', b.w, b.h) : null;
-  const at = spot || placeBox(b.w, b.h);
+  const tap = tappedSpot(b.w, b.h, false);
+  const spot = tap ? null : await spotBox(role === 'date' ? 'date' : 'text', b.w, b.h, role === 'text');
+  const at = tap || spot || placeBox(b.w, b.h);
   it.page = at.page; it.box = at.box; it.snapped = !!spot;
   addItem(it, role === 'text' ? 'text' : false);
 }
 
 function addMark() {
   if (!doc) return;
-  const at = placeBox(14, 14);
+  const at = tappedSpot(12, 12, true) || placeBox(12, 12);
   addItem({kind: 'ink', role: 'mark', mark: 'check', page: at.page, box: at.box, ink: C.MARKS.check, color: 'black'});
 }
 
-$('tText').onclick = () => addText('text');
+$('tText').onclick = () => {
+  if (!doc) return;
+  // focus the text field inside the tap itself, or a phone will not open its keyboard; the box follows a moment later
+  select(null);
+  $('ctxText').value = '';
+  $('ctx').classList.add('on');
+  for (const id of ['ctxFmtWrap', 'ctxMark', 'ctxColor']) $(id).classList.add('hide');
+  $('ctxTextWrap').classList.remove('hide');
+  $('ctxText').focus();
+  addText('text');
+};
 $('tDate').onclick = () => addText('date');
 $('tTick').onclick = addMark;
 
@@ -1477,7 +1619,7 @@ function dragTo(it, cx, cy, grab) {
 
 function scaleItem(it, k) {
   const p = pageOf(it);
-  const min = Math.max(6 / it.box.h, 10 / it.box.w);
+  const min = it.role === 'mark' ? 5 / it.box.w : Math.max(6 / it.box.h, 10 / it.box.w);
   const max = Math.min((p.w - it.box.x) / it.box.w, (p.h - it.box.y) / it.box.h);
   k = Math.max(min, Math.min(max, k));
   if (it.kind === 'text') {
@@ -1497,8 +1639,45 @@ function resizeTo(it, start, dx, dy) {
   renderItem(it);
 }
 
-// a tap on the page itself (not an item) deselects
-$('pages').addEventListener('pointerdown', e => { if (!e.target.closest('.item')) select(null); });
+// A tap on the page itself (not on an item): a selected tick jumps there (that is how people aim at a checkbox);
+// anything else is deselected, and the spot is remembered so the next tick or text box lands on it.
+let lastTap = null;
+$('pages').addEventListener('pointerdown', e => {
+  if (e.target.closest('.item')) return;
+  const pg = e.target.closest('.page');
+  dismissInfo();
+  if (!pg || !doc) { select(null); return; }
+  const p = doc.pages[+pg.dataset.i], r = pg.getBoundingClientRect();
+  const at = {page: p.i, x: (e.clientX - r.left) / factor, y: (e.clientY - r.top) / factor, t: performance.now(), sx: e.clientX, sy: e.clientY};
+  const it = byId(selId);
+  if (it && it.role === 'mark') {
+    const up = ev => {
+      pg.removeEventListener('pointerup', up);
+      if (Math.hypot(ev.clientX - at.sx, ev.clientY - at.sy) > 8) return; // that was a scroll
+      const before = snap();
+      it.page = p.i;
+      it.box = C.fitBox({x: at.x - it.box.w / 2, y: at.y - it.box.h / 2, w: it.box.w, h: it.box.h}, p.w, p.h);
+      renderItem(it); select(it.id); commit(before);
+      live(describe(it) + ' moved.');
+    };
+    pg.addEventListener('pointerup', up);
+    return;
+  }
+  lastTap = at;
+  select(null);
+});
+// the spot tapped in the last 20 seconds, if it is on the page in view
+function tappedSpot(w, h, centred) {
+  if (!lastTap || performance.now() - lastTap.t > 20000) return null;
+  const p = doc.pages[lastTap.page];
+  if (!p) return null;
+  const b = p.el.getBoundingClientRect(), r = $('doc').getBoundingClientRect();
+  if (b.bottom < r.top || b.top > r.bottom) return null;
+  const t = lastTap; lastTap = null;
+  return {page: p.i, box: C.fitBox({x: centred ? t.x - w / 2 : t.x, y: t.y - h / 2, w, h}, p.w, p.h)};
+}
+function dismissInfo() { for (const n of document.querySelectorAll('.notice:not(.err)')) if (!n.querySelector('input')) n.remove(); }
+for (const id of ['tSign', 'tText', 'tDate', 'tTick']) $(id).addEventListener('click', dismissInfo);
 
 // ---------------------------------------------------------------- context bar
 function swatches(host, current, onPick) {
@@ -1774,7 +1953,7 @@ async function typedPng(name, font, color) {
 async function trimToPng(c) {
   const ctx = c.getContext('2d');
   const data = ctx.getImageData(0, 0, c.width, c.height);
-  const b = C.alphaBounds(data.data, c.width, c.height, 8);
+  const b = C.alphaBounds(data.data, c.width, c.height, 40);
   if (!b) return null;
   const m = 4;
   const x = Math.max(0, b.x - m), y = Math.max(0, b.y - m), w = Math.min(c.width - x, b.w + 2 * m), h = Math.min(c.height - y, b.h + 2 * m);
@@ -1790,6 +1969,8 @@ $('upInput').onchange = async e => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
   $('dlgErr').textContent = '';
+  $('upDrop').setAttribute('aria-busy', 'true');
+  $('upPick').textContent = 'Reading the photo…';
   try {
     const bmp = await createImageBitmap(f, {imageOrientation: 'from-image'});
     const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
@@ -1797,11 +1978,15 @@ $('upInput').onchange = async e => {
     c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
     c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
     upResult = {src: c};
+    await new Promise(r => setTimeout(r, 20));
     await runLift();
+    $('upPick').textContent = 'Choose another photo';
   } catch (err) {
+    $('upPick').textContent = 'Choose photo';
     upResult = null; $('upPrev').classList.add('hide');
     $('dlgErr').textContent = `“${f.name}” could not be read as a picture. Choose a JPEG or PNG photo.`;
   }
+  $('upDrop').removeAttribute('aria-busy');
 };
 $('upLift').onchange = () => { if (upResult) runLift(); };
 async function runLift() {
@@ -1998,8 +2183,13 @@ async function download() {
     const save = () => { const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
     save();
     dirty = false;
-    status(`<svg class="i ok" aria-hidden="true"><use href="#i-tick"/></svg><span class="nm">Saved to your downloads as <b>${esc(name)}</b></span><button class="lnk" type="button" id="again">Download again</button>`, {hideAfter: 12000});
+    const file = typeof File === 'function' ? new File([blob], name, {type: 'application/pdf'}) : null;
+    const canShare = file && navigator.canShare && navigator.canShare({files: [file]});
+    status(`<svg class="i ok" aria-hidden="true"><use href="#i-tick"/></svg><span class="nm">Saved to your downloads as <b>${esc(name)}</b></span>` +
+      (canShare ? '<button class="lnk" type="button" id="share">Share</button>' : '') + '<button class="lnk" type="button" id="again">Download again</button>', {hideAfter: 15000});
     $('again').onclick = save;
+    // on a phone the next step is usually mail or a messenger: hand the file straight to the share sheet
+    if (canShare) $('share').onclick = () => navigator.share({files: [file], title: name}).catch(() => {});
     live(`Saved ${name}.`);
   } catch (e) {
     if (job && job.cancelled || String(e.message) === 'cancelled') return;
