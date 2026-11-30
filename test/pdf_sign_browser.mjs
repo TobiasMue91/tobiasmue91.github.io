@@ -51,7 +51,7 @@ export async function run({PDFLib, ROOT, TMP, check, eq, skip, inkBox, pdftotext
     const d = await PDFDocument.create(), f = await d.embedFont(StandardFonts.Helvetica);
     d.addPage([612, 792]).drawText('Terms and conditions', {x: 60, y: 700, size: 14, font: f});
     const p = d.addPage([612, 792]);
-    for (const [label, y, x0, x1] of [['Name:', 500, 200, 420], ['Signature:', 440, 200, 420], ['Date:', 380, 200, 320]]) {
+    for (const [label, y, x0, x1] of [['Name:', 500, 200, 420], ['Signature:', 440, 200, 420], ['Date:', 380, 200, 270]]) {
       p.drawText(label, {x: 60, y, size: 11, font: f});
       p.drawLine({start: {x: x0, y: y - 2}, end: {x: x1, y: y - 2}, thickness: 0.8, color: rgb(0, 0, 0)});
     }
@@ -282,6 +282,7 @@ for name, user, owner in (('locked.pdf', 'secret', 'owner1'), ('restricted.pdf',
     const baseline = it.box.y + it.box.h - 0.25 * 11;
     check(it.page === 1 && Math.abs(it.box.x - 203) < 4 && baseline < 792 - 378 && baseline > 792 - 386,
       'Date goes onto the date rule, its baseline just above it', JSON.stringify(it));
+    check(it.box.w <= 70.5 && /^\d\d\/\d\d\/\d{4}$/.test(it.text), 'a 70 pt rule gets the date in figures, and it fits', JSON.stringify(it));
     await page.waitForTimeout(900); // the page glides to what was placed
     await page.click('#tText');
     await page.keyboard.type('Ada Lovelace');
@@ -325,6 +326,13 @@ im.save(sys.argv[1])
       check(dims[0] > 600 && dims[0] < 720 && dims[1] > 130 && dims[1] < 190, 'photo: trimmed to the pen, the shadow and the table dropped', JSON.stringify(dims));
       await page.click('#sigCancel');
     }
+    // zoom in to check, and back
+    const f1 = await page.evaluate(() => window.__pdfSign.factor);
+    await page.click('#zoomBtn');
+    const f2 = await page.evaluate(() => window.__pdfSign.factor);
+    check(f2 > f1 * 1.5, 'Zoom in enlarges the pages', `${f1} -> ${f2}`);
+    await page.click('#zoomBtn');
+    check(Math.abs(await page.evaluate(() => window.__pdfSign.factor) - f1) < 1e-6, 'and back to the width');
     eq(errors, [], 'placing: no console errors');
     await ctx.close();
   }
@@ -376,6 +384,17 @@ im.save(sys.argv[1])
     const db = await (await page.$('#sigDlg')).boundingBox();
     check(db.width <= 390 && db.y >= 0, 'phone: the signature sheet fits', JSON.stringify(db));
     eq(await page.$eval('#typeName', e => e.getAttribute('autocomplete')), 'name', 'phone: the name field offers the stored name');
+    await page.click('#sigCancel');
+    // a fresh tick is a few pixels wide on a phone: dragging from just beside it must move it, not resize it
+    await page.click('#tTick');
+    const t0 = (await items(page)).at(-1).box;
+    const tb2 = await (await page.$('.item.sel')).boundingBox();
+    await page.mouse.move(tb2.x + tb2.width + 6, tb2.y + tb2.height + 6);
+    await page.mouse.down();
+    await page.mouse.move(tb2.x + tb2.width + 6 + 40, tb2.y + tb2.height + 6 - 30, {steps: 6});
+    await page.mouse.up();
+    const t1 = (await items(page)).at(-1).box;
+    check(t1.x > t0.x + 20 && Math.abs(t1.w - t0.w) < 0.01, 'phone: a tiny tick is dragged from its grip, not resized', JSON.stringify([t0, t1]));
     eq(errors, [], 'phone: no console errors');
     await ctx.close();
   }

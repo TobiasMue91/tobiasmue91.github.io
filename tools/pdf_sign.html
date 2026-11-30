@@ -104,11 +104,20 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .item .x{display:none;position:absolute;right:-22px;top:-26px;width:30px;height:30px;padding:0;border:0;background:none;align-items:center;justify-content:center}
 .item .x span{width:22px;height:22px;border-radius:50%;background:#1d3c8f;color:#fff;font-size:15px;line-height:22px;text-align:center;display:block}
 .item.sel .h,.item.sel .x{display:flex}
+.item.mark .h{display:none!important}
+.ctx .hint{font-size:13px;color:var(--muted);white-space:nowrap}
+.ctx .seg button{min-width:36px;justify-content:center;font-size:16px}
 .item.drag{cursor:grabbing}
 .item.arrive{animation:arrive .32s ease-out}
 @keyframes arrive{from{transform:scale(1.08);opacity:.35}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.item.arrive{animation:none}}
 .item.empty svg text{fill-opacity:.45}
+
+/* zoom: to check that the ink sits on its line */
+.zoom{position:absolute;right:20px;bottom:20px;z-index:5;width:48px;height:48px;border-radius:50%;border:1px solid var(--line-2);background:var(--raise);box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center;padding:0}
+.zoom:hover{background:var(--hover)}
+.zoom[aria-pressed=true]{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
+#pages.zoomed .pagewrap{max-width:none;width:max-content;min-width:100%}
 
 /* notices float over the document so nothing below them moves */
 .notices{position:fixed;left:16px;bottom:72px;width:min(460px,calc(100vw - 32px));z-index:21;display:flex;flex-direction:column;gap:8px;align-items:stretch;pointer-events:none}
@@ -198,6 +207,8 @@ dialog::backdrop{background:rgba(20,20,22,.45)}
   .phonefile b{font-weight:600;white-space:nowrap;color:var(--text)}
   .phonefile svg{width:14px;height:14px}
   .doc{padding:10px 10px 150px}
+  .zoom{right:12px;bottom:calc(72px + env(safe-area-inset-bottom));width:44px;height:44px}
+  body.selecting .zoom{bottom:calc(128px + env(safe-area-inset-bottom))}
   .ctx{position:fixed;left:0;right:0;bottom:calc(61px + env(safe-area-inset-bottom));z-index:11;background:var(--raise);border-top:1px solid var(--line);padding:8px 10px;box-shadow:0 -4px 14px rgba(0,0,0,.08)}
   .ctx input[type=text]{flex:1;width:auto}
   .ctx label.f span{display:none}
@@ -229,6 +240,8 @@ dialog::backdrop{background:rgba(20,20,22,.45)}
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
   <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 7.5v5.5"/><path d="M12 16.5v.3"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-zoomin" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M10.5 7.5v6m-3-3h6"/></symbol>
+  <symbol id="i-zoomout" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M7.5 10.5h6"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><path d="M12 7.5v.3"/></symbol>
 </svg>
 
@@ -255,7 +268,9 @@ dialog::backdrop{background:rgba(20,20,22,.45)}
   <div class="ctx" id="ctx" role="toolbar" aria-label="Selected item">
     <label class="f hide" id="ctxTextWrap"><span>Text</span><input type="text" id="ctxText" autocomplete="off" enterkeyhint="done" aria-label="Text"></label>
     <label class="f hide" id="ctxFmtWrap"><span>Format</span><select id="ctxFmt" aria-label="Date format"></select></label>
+    <span class="hint hide" id="ctxHint">Tap where it goes</span>
     <div class="seg hide" id="ctxMark" role="group" aria-label="Mark"><button type="button" data-mark="check" aria-label="Tick">✓</button><button type="button" data-mark="cross" aria-label="Cross">✗</button></div>
+    <div class="seg hide" id="ctxSize" role="group" aria-label="Size"><button type="button" data-k="0.8" aria-label="Smaller">−</button><button type="button" data-k="1.25" aria-label="Larger">+</button></div>
     <div class="sw hide" id="ctxColor" role="group" aria-label="Ink colour"></div>
     <button class="iconbtn danger" id="ctxDel" type="button" aria-label="Remove from page" title="Remove (Delete)"><svg class="i"><use href="#i-trash"/></svg></button>
   </div>
@@ -263,6 +278,7 @@ dialog::backdrop{background:rgba(20,20,22,.45)}
 
 <div class="stage">
   <div class="notices" id="notices" aria-live="assertive"></div>
+  <button class="zoom" id="zoomBtn" type="button" aria-label="Zoom in" title="Zoom in" aria-pressed="false"><svg class="i"><use href="#i-zoomin"/></svg></button>
   <main class="doc" id="doc" tabindex="-1">
     <div class="example" id="example">
       <svg class="i" style="color:var(--ink)"><use href="#i-info"/></svg>
@@ -640,6 +656,9 @@ dialog::backdrop{background:rgba(20,20,22,.45)}
     }
   };
 
+  // When a date does not fit its blank: the same order, in figures.
+  C.SHORTER_DATE = {'MMMM D, YYYY': 'MM/DD/YYYY', 'D MMMM YYYY': 'DD/MM/YYYY'};
+
   // The default for a locale: unambiguous for its readers. English gets the month spelled out (01/05 means
   // different days in London and New York); locales with one settled numeric order get that order.
   C.defaultDateFormat = function (locale) {
@@ -702,7 +721,7 @@ dialog::backdrop{background:rgba(20,20,22,.45)}
 
   // Where a printed rule starts: gray is a w x h luminance raster of the strip just under a label's baseline,
   // to its right. A rule is a row with a dark run at least minRun long; the earliest start over all rows wins.
-  // Returns {x, y} in raster pixels, or null.
+  // Returns {x, y, len} in raster pixels (len: how far the rule runs inside the strip), or null.
   C.ruleStart = function (gray, w, h, minRun, dark) {
     dark = dark == null ? 150 : dark;
     let best = null;
@@ -710,9 +729,31 @@ dialog::backdrop{background:rgba(20,20,22,.45)}
       let run = 0;
       for (let x = 0; x < w; x++) {
         if (gray[y * w + x] < dark) {
-          if (++run >= minRun) { const sx = x - run + 1; if (!best || sx < best.x) best = {x: sx, y}; break; }
+          if (++run >= minRun) {
+            const sx = x - run + 1;
+            let ex = x;
+            while (ex + 1 < w && gray[y * w + ex + 1] < dark) ex++;
+            if (!best || sx < best.x) best = {x: sx, y, len: ex - sx + 1};
+            break;
+          }
         } else run = 0;
       }
+    }
+    return best;
+  };
+
+  // The nearest blank stretch of page for a w x h box: ink is a w x h-cell grid of booleans (true = something
+  // printed or placed there), cells are square; cx, cy is the preferred centre in cells. Returns {x, y} (top-left
+  // cell) or null.
+  C.blankSpot = function (ink, gw, gh, bw, bh, cx, cy) {
+    // summed-area table, so each candidate costs four lookups
+    const S = new Int32Array((gw + 1) * (gh + 1));
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) S[(y + 1) * (gw + 1) + x + 1] = (ink[y * gw + x] ? 1 : 0) + S[y * (gw + 1) + x + 1] + S[(y + 1) * (gw + 1) + x] - S[y * (gw + 1) + x];
+    const sum = (x, y) => S[(y + bh) * (gw + 1) + x + bw] - S[y * (gw + 1) + x + bw] - S[(y + bh) * (gw + 1) + x] + S[y * (gw + 1) + x];
+    let best = null, bd = Infinity;
+    for (let y = 0; y + bh <= gh; y++) for (let x = 0; x + bw <= gw; x++) {
+      const d = (x + bw / 2 - cx) ** 2 + (y + bh / 2 - cy) ** 2;
+      if (d < bd && sum(x, y) === 0) { bd = d; best = {x, y}; }
     }
     return best;
   };
@@ -960,6 +1001,8 @@ function notice(kind, html, opts) {
   const x = n.querySelector('.close');
   if (x) x.onclick = () => n.remove();
   box.appendChild(n);
+  // on a phone a note lies over the page: it goes by itself once read (errors and questions stay)
+  if (kind !== 'err' && !opts.sticky && phone.matches) setTimeout(() => n.remove(), 9000);
   return n;
 }
 const clearNotices = () => { $('notices').innerHTML = ''; };
@@ -979,9 +1022,11 @@ function status(html, opts) {
 
 // ---------------------------------------------------------------- layout
 let factor = 1; // CSS px per PDF point
+let zoom = 1;    // 1 = the page fits the width; more to check that ink sits on its line
 function layout() {
   if (!doc) return;
-  const avail = Math.min(780, $('doc').clientWidth - (phone.matches ? 20 : 32));
+  const avail = Math.min(780, $('doc').clientWidth - (phone.matches ? 20 : 32)) * zoom;
+  $('pages').classList.toggle('zoomed', zoom > 1);
   const maxW = Math.max(...doc.pages.map(p => p.w));
   factor = avail / maxW;
   for (const p of doc.pages) {
@@ -994,6 +1039,29 @@ function layout() {
 const dpr = () => Math.min(3, window.devicePixelRatio || 1);
 let resizeT = 0;
 addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(layout, 120); });
+
+function setZoom(z) {
+  if (!doc || z === zoom) return;
+  const d = $('doc'), r = d.getBoundingClientRect();
+  // keep what is selected (or the middle of the screen) where it is
+  const it = byId(selId);
+  let anchor;
+  if (it && it.el) { const b = it.el.getBoundingClientRect(); anchor = {page: it.page, x: it.box.x + it.box.w / 2, y: it.box.y + it.box.h / 2, sx: b.left + b.width / 2 - r.left, sy: b.top + b.height / 2 - r.top}; }
+  else {
+    const p = doc.pages[currentPage()], b = p.el.getBoundingClientRect();
+    anchor = {page: p.i, x: (r.left + r.width / 2 - b.left) / factor, y: (r.top + r.height / 2 - b.top) / factor, sx: r.width / 2, sy: r.height / 2};
+  }
+  zoom = z;
+  layout();
+  const b = doc.pages[anchor.page].el.getBoundingClientRect();
+  d.scrollLeft += b.left + anchor.x * factor - r.left - anchor.sx;
+  d.scrollTop += b.top + anchor.y * factor - r.top - anchor.sy;
+  $('zoomBtn').setAttribute('aria-pressed', String(z > 1));
+  $('zoomBtn').setAttribute('aria-label', z > 1 ? 'Fit the page to the width' : 'Zoom in');
+  $('zoomBtn').title = $('zoomBtn').getAttribute('aria-label');
+  $('zoomBtn').querySelector('use').setAttribute('href', z > 1 ? '#i-zoomout' : '#i-zoomin');
+}
+$('zoomBtn').onclick = () => setZoom(zoom > 1 ? 1 : (phone.matches ? 2.5 : 1.8));
 
 // ---------------------------------------------------------------- rendering pages (lazy)
 let io = null, renderBusy = false;
@@ -1048,7 +1116,7 @@ function currentPage() {
 let scrollRaf = 0;
 $('doc').addEventListener('scroll', () => {
   if (scrollRaf) return;
-  scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; fileLine(); queueRender(); });
+  scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; fileLine(); queueRender(); if (phone.matches) dismissInfo(); });
 }, {passive: true});
 
 function fileLine() {
@@ -1278,6 +1346,7 @@ function renderItem(it, arrive) {
   el.style.height = (b.h / p.h * 100) + '%';
   el.classList.toggle('sel', it.id === selId);
   el.classList.toggle('empty', it.kind === 'text' && !it.text);
+  el.classList.toggle('mark', it.role === 'mark');
   el.setAttribute('aria-label', describe(it) + '. Arrow keys move it, plus and minus resize, Delete removes.');
   el.setAttribute('aria-pressed', it.id === selId ? 'true' : 'false');
   if (arrive) { el.classList.remove('arrive'); void el.offsetWidth; el.classList.add('arrive'); }
@@ -1402,44 +1471,86 @@ async function onRule(pi, sp) {
     for (let i = 0; i < W * H; i++) g[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) | 0;
     const r = C.ruleStart(g, W, H, Math.round(36 * k));
     if (!r) return sp;
-    return Object.assign({}, sp, {x: x0 + r.x / k + (sp.after ? 3 : 2), base: y0 + r.y / k, rule: true});
+    return Object.assign({}, sp, {x: x0 + r.x / k + (sp.after ? 3 : 2), base: y0 + r.y / k, rule: true, ruleLen: r.len / k - 4});
   } catch (e) { return sp; }
 }
 
-// A labelled spot that is still free: on the page in view (a visible one first), else on the nearest page that
-// has one, so "Signature" finds the signature line even when it is two pages further on. null if there is none.
-async function spotBox(kind, w, h, visibleOnly) {
-  const cur = currentPage();
-  // a text box only goes to a blank the person can see: "Name:" two pages on is rarely the one they meant
-  const order = doc.pages.map(p => p.i).filter(i => visibleOnly ? i === cur : Math.abs(i - cur) <= 30).sort((a, b) => Math.abs(a - cur) - Math.abs(b - cur) || a - b);
-  for (const pi of order) {
+// Pages in the order to look on: those on screen (nearest the middle of the screen first), then the rest by distance.
+function pagesByNearness(limit) {
+  const r = $('doc').getBoundingClientRect(), mid = (r.top + r.bottom) / 2, cur = currentPage();
+  const vis = [], rest = [];
+  for (const p of doc.pages) {
+    if (Math.abs(p.i - cur) > limit) continue;
+    const b = p.el.getBoundingClientRect();
+    if (b.bottom > r.top && b.top < r.bottom - (phone.matches ? 140 : 0)) vis.push([Math.abs(Math.max(b.top, Math.min(mid, b.bottom)) - mid), p.i]);
+    else rest.push([Math.abs(p.i - cur), p.i]);
+  }
+  return {vis: vis.sort((x, y) => x[0] - y[0]).map(v => v[1]), rest: rest.sort((x, y) => x[0] - y[0]).map(v => v[1])};
+}
+function visibleBand(p) {
+  const r = $('doc').getBoundingClientRect(), b = p.el.getBoundingClientRect();
+  return [(Math.max(r.top, b.top) - b.top) / factor, (Math.min(r.bottom - (phone.matches ? 140 : 0), b.bottom) - b.top) / factor];
+}
+
+// A labelled spot that is still free: one in view first, else on the nearest page that has one, so "Signature"
+// finds the signature line even when it is two pages further on. fit(spot) may return a smaller {w, h} for a
+// spot whose rule is short. null if there is none.
+async function spotBox(kind, w, h, visibleOnly, fit) {
+  const {vis, rest} = pagesByNearness(30);
+  const tryPage = async (pi, mustSee) => {
     const p = doc.pages[pi];
     const spots = C.labelSpots(await pageTexts(pi), kind);
-    if (!spots.length) continue;
+    if (!spots.length) return null;
     const others = items.filter(it => it.page === pi).map(it => it.box);
     const free = bx => !others.some(o => bx.x < o.x + o.w && o.x < bx.x + bx.w && bx.y < o.y + o.h && o.y < bx.y + bx.h);
-    const boxes = [];
+    const [top, bot] = visibleBand(p);
     for (const sp0 of spots) {
+      if (mustSee && (sp0.base < top || sp0.base - sp0.size > bot)) continue;
       const sp = await onRule(pi, sp0);
       let W = w, H = h;
-      if (kind === 'sig' && H > sp.size * 3.4) { H = sp.size * 3.4; W = w * H / h; }
+      if (fit) ({w: W, h: H} = fit(sp));
+      if (kind === 'sig' && H > sp.size * 3.4) { W = W * sp.size * 3.4 / H; H = sp.size * 3.4; }
+      if (kind === 'sig' && sp.ruleLen && W > sp.ruleLen) { H = H * sp.ruleLen / W; W = sp.ruleLen; }
       // ink crosses the rule a little, as a pen does; typed text sits just clear of it
       const y = kind === 'sig' ? sp.base - H * 0.82 : sp.base - Math.max(1.5, sp.size * 0.15) - (H - C.TEXT_BASE * (H / C.TEXT_LINE));
       const x = sp.x + (kind === 'sig' && sp.after && !sp.rule ? sp.size : 0);
       const bx = C.fitBox({x, y, w: W, h: H}, p.w, p.h);
-      if (free(bx)) boxes.push(bx);
+      if (free(bx)) return {page: pi, box: bx, spot: sp};
     }
-    if (!boxes.length) continue;
-    let pick = boxes[0];
-    if (pi === cur) {
-      const r = $('doc').getBoundingClientRect(), b = p.el.getBoundingClientRect();
-      const visTop = (Math.max(r.top, b.top) - b.top) / factor, visBot = (Math.min(r.bottom - (phone.matches ? 140 : 0), b.bottom) - b.top) / factor;
-      pick = boxes.find(bx => bx.y + bx.h > visTop && bx.y < visBot) || (visibleOnly ? null : pick);
-      if (!pick) return null;
-    }
-    return {page: pi, box: pick};
-  }
+    return null;
+  };
+  for (const pi of vis) { const got = await tryPage(pi, true); if (got) return got; }
+  if (visibleOnly) return null;
+  for (const pi of vis.concat(rest)) { const got = await tryPage(pi, false); if (got) return got; }
   return null;
+}
+
+// No labelled spot: the blank stretch of the page in view nearest the middle of the screen, clear of printed
+// matter and of what is already placed, so nothing new lands on top of the text.
+async function blankBox(w, h) {
+  const fallback = placeBox(w, h);
+  try {
+    const p = doc.pages[fallback.page];
+    const {c, k} = await pageBitmap(p.i);
+    const cell = 4, gw = Math.floor(p.w / cell), gh = Math.floor(p.h / cell);
+    const t = document.createElement('canvas');
+    t.width = gw; t.height = gh;
+    const tctx = t.getContext('2d', {willReadFrequently: true});
+    tctx.imageSmoothingQuality = 'high';
+    tctx.drawImage(c, 0, 0, Math.round(gw * cell * k), Math.round(gh * cell * k), 0, 0, gw, gh);
+    const d = tctx.getImageData(0, 0, gw, gh).data;
+    const ink = new Array(gw * gh);
+    for (let i = 0; i < gw * gh; i++) ink[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11 < 247;
+    for (const it of items) if (it.page === p.i) {
+      for (let y = Math.max(0, Math.floor((it.box.y - 3) / cell)); y < Math.min(gh, Math.ceil((it.box.y + it.box.h + 3) / cell)); y++)
+        for (let x = Math.max(0, Math.floor((it.box.x - 3) / cell)); x < Math.min(gw, Math.ceil((it.box.x + it.box.w + 3) / cell)); x++) ink[y * gw + x] = true;
+    }
+    const [top, bot] = visibleBand(p);
+    const cy = ((top + bot) / 2) / cell, cx = p.w / 2 / cell;
+    const spot = C.blankSpot(ink, gw, gh, Math.ceil(w / cell) + 1, Math.ceil(h / cell) + 1, cx, cy);
+    if (!spot) return fallback;
+    return {page: p.i, box: C.fitBox({x: spot.x * cell + 2, y: spot.y * cell + 2, w, h}, p.w, p.h)};
+  } catch (e) { return fallback; }
 }
 
 function revealItem(it) {
@@ -1478,7 +1589,7 @@ async function placeSignature(sig) {
   if (!doc) return;
   const [w, h] = sig.kind === 'ink' ? sigSize(sig.ink.w, sig.ink.h) : sigSize(sig.w, sig.h);
   const spot = await spotBox('sig', w, h);
-  const at = spot || placeBox(w, h);
+  const at = spot || await blankBox(w, h);
   if (sig.kind === 'ink') addItem({kind: 'ink', role: 'sig', page: at.page, box: at.box, ink: sig.ink, color: sig.color || prefs.color, snapped: !!spot});
   else addItem({kind: 'image', role: 'sig', page: at.page, box: at.box, png: sig.png || (sig.png = dataUrlBytes(sig.dataUrl)), url: sig.url || (sig.url = blobUrl(sig.dataUrl)), iw: sig.w, ih: sig.h, snapped: !!spot});
 }
@@ -1494,15 +1605,30 @@ async function addText(role) {
   }
   const b = textBox(it);
   const tap = tappedSpot(b.w, b.h, false);
-  const spot = tap ? null : await spotBox(role === 'date' ? 'date' : 'text', b.w, b.h, role === 'text');
-  const at = tap || spot || placeBox(b.w, b.h);
+  // a date fits its rule: a shorter way of writing it first, then smaller type (not below 7 pt)
+  const fit = role !== 'date' ? null : sp => {
+    it.fmt = prefs.dateFormat;
+    it.size = Math.max(8, Math.min(12, sp.size || 11));
+    it.text = C.formatDate(...it.ymd, it.fmt);
+    if (sp.ruleLen) {
+      const short = C.SHORTER_DATE[it.fmt];
+      if (short && textBox(it).w > sp.ruleLen) { it.fmt = short; it.text = C.formatDate(...it.ymd, it.fmt); }
+      const tw = textBox(it).w;
+      if (tw > sp.ruleLen) it.size = Math.max(7, it.size * sp.ruleLen / tw);
+    }
+    return textBox(it);
+  };
+  const spot = tap ? null : await spotBox(role === 'date' ? 'date' : 'text', b.w, b.h, role === 'text', fit);
+  if (!spot && role === 'date') { it.size = 11; it.fmt = prefs.dateFormat; it.text = C.formatDate(...it.ymd, it.fmt); }
+  const bb = textBox(it);
+  const at = tap || spot || await blankBox(bb.w, bb.h);
   it.page = at.page; it.box = at.box; it.snapped = !!spot;
   addItem(it, role === 'text' ? 'text' : false);
 }
 
-function addMark() {
+async function addMark() {
   if (!doc) return;
-  const at = tappedSpot(12, 12, true) || placeBox(12, 12);
+  const at = tappedSpot(12, 12, true) || await blankBox(12, 12);
   addItem({kind: 'ink', role: 'mark', mark: 'check', page: at.page, box: at.box, ink: C.MARKS.check, color: 'black'});
 }
 
@@ -1708,6 +1834,8 @@ function ctxBar() {
   $('ctxTextWrap').classList.toggle('hide', !(isText && it.role === 'text'));
   $('ctxFmtWrap').classList.toggle('hide', it.role !== 'date');
   $('ctxMark').classList.toggle('hide', it.role !== 'mark');
+  $('ctxSize').classList.toggle('hide', it.role !== 'mark');
+  $('ctxHint').classList.toggle('hide', it.role !== 'mark');
   $('ctxColor').classList.toggle('hide', it.kind === 'image');
   if (isText && document.activeElement !== $('ctxText')) $('ctxText').value = it.text;
   if (it.role === 'date') {
@@ -1756,6 +1884,16 @@ for (const b of $('ctxMark').children) b.onclick = () => {
   const before = snap();
   it.mark = b.dataset.mark; it.ink = C.MARKS[it.mark];
   renderItem(it); commit(before); ctxBar();
+};
+for (const b of $('ctxSize').children) b.onclick = () => {
+  const it = byId(selId);
+  if (!it) return;
+  const before = snap();
+  const cx = it.box.x + it.box.w / 2, cy = it.box.y + it.box.h / 2;
+  scaleItem(it, +b.dataset.k);
+  const p = pageOf(it);
+  it.box = C.fitBox({x: cx - it.box.w / 2, y: cy - it.box.h / 2, w: it.box.w, h: it.box.h}, p.w, p.h);
+  renderItem(it); commit(before);
 };
 $('ctxDel').onclick = () => { if (selId != null) removeItem(selId); };
 
