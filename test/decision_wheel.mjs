@@ -250,7 +250,7 @@ if (suites.includes('page')) {
     const box = await p.locator('#spinBtn').boundingBox();
     check(box.y + box.height <= 844, 'arrival: the Spin button is on screen without scrolling', JSON.stringify(box));
     await p.fill('#entries', 'Anna\nBen\nAnna\nCarla\nAnna\nCarla');
-    eq(await p.textContent('#fair'), 'Repeated lines count again: Anna 3 in 6, Carla 2 in 6, every other line 1 in 6. Secure random, on your device.', 'odds for repeated lines');
+    eq(await p.textContent('#fair'), 'Each line is a ticket: Anna 3 in 6, Carla 2 in 6, others 1 in 6. Secure random, on your device.', 'odds for repeated lines');
     await p.fill('#entries', 'Coffee\nTea\nWater\nJuice');
     eq(await p.textContent('#fair'), 'Every entry has the same chance: 1 in 4. Picked by secure random, on your device.', 'the fairness line');
     for (let i = 0; i < 6; i++) {
@@ -299,7 +299,7 @@ if (suites.includes('page')) {
     await p.check('#optRemove');
     await p.click('#spinBtn'); await p.waitForSelector('#result.done', {timeout: 5000});
     const first = await p.textContent('#resName');
-    eq(await p.textContent('#resLabel'), 'Picked · leaves at the next spin', 'auto-remove: the winner is announced');
+    eq(await p.textContent('#resLabel'), 'Picked · off at next spin', 'auto-remove: the winner is announced');
     check((await p.inputValue('#entries')).split('\n').includes(first), 'auto-remove: still on the list until the next spin');
     await p.click('#spinBtn'); await p.waitForSelector('#result.done', {timeout: 5000});
     const second = await p.textContent('#resName');
