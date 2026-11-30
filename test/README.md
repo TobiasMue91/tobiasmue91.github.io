@@ -2306,6 +2306,22 @@ their %PDF- header rather than their type, a password-locked file is refused ins
 source files whose every page has its own size are read back page by page with pdf-lib (`npm i --no-save pdf-lib@1.17.1`).
 Run it after touching the core.
 
+`test/zip_extractor.mjs` runs the DOM-free `<script id="core">` block of `tools/zip_extractor.html` (Zip Extractor), whose promise
+is that every name it lists is the name the archive's author typed, that every file it hands back is the packed file byte for
+byte (checked against the CRC-32 or the AES code, never called intact when it is not), and that no name can climb out of the
+folder it is saved to. It needs no browser, server or dependency. The archives are in `test/zip_extractor.fixtures.json`, made
+by Info-ZIP, 7-Zip, Python's zipfile and tarfile and pyzipper, plus two of libarchive's own RAR test files; rebuild it with
+`python util/zip_extractor/make_fixtures.py` (its header lists the tools). Expected listings and SHA-256s come from the source
+files, not from the reader. Suites: `vectors` (CRC-32 check value, FIPS-197 AES-128/192/256, the JS inflater against zlib),
+`names` (code page 437, UTF-8 with and without bit 11, Shift_JIS when chosen, the 0x7075 Unicode Path extra), `paths` (`../`,
+absolute, drive letters, backslashes, control characters, names that differ only in case), `list` (folders, empty folders,
+UT timestamps, ZIP64, comments, a stub in front with and without adjusted offsets, 2000 entries), `extract` (progress, cancel,
+only the entry's own bytes read), `crypto` (ZipCrypto with and without a data descriptor, WinZip AES-128 and AES-256, wrong and
+empty passwords), `methods` (Deflate64, BZIP2 refused in words), `damage` (a flipped byte, broken Deflate, a cut-off zip
+recovered from its local headers, text, empty), `tar` (GNU and pax long names, .tar.gz, .gz with and without a stored name),
+`sniff` (RAR4, RAR5 and 7z handed to the page's libarchive.js), `write` (the zip "Save as .zip" writes, read back) and `format`.
+Run it after touching the core: `npm run test:zip`.
+
 `test/pdf_to_image_converter.mjs` checks `tools/pdf_to_image_converter.html` (PDF to Image Converter), whose promise is that
 each image has the pixel size its page says (page size in inches x dpi, rounded: A4 at 300 dpi is 2480 x 3508, Letter 2550 x
 3300, /Rotate and UserUnit applied, shrunk with its shape kept where Safari's 16.7-megapixel canvas ends), looks like the page,
