@@ -45,7 +45,8 @@ button{font:inherit;color:inherit}
 
 /* what is open, and the way to open another */
 .strip{position:relative;display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 12px 12px 14px;overflow:hidden}
-.strip.bad{border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}
+.strip.bad .boxicon{background:var(--bad-tint)}
+.strip.bad .boxicon svg{stroke:var(--bad)}
 .boxicon{flex:none;width:36px;height:36px;border-radius:8px;background:var(--box-tint);display:grid;place-items:center}
 .boxicon svg{width:22px;height:22px;stroke:var(--box);fill:none;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
 .arch{min-width:0;flex:1}
@@ -63,7 +64,7 @@ button{font:inherit;color:inherit}
 .btn.primary:hover{filter:brightness(1.08)}
 .btn.quiet{border-color:transparent;background:transparent;color:var(--muted);padding:9px 10px}
 .btn small{font-weight:500;opacity:.85}
-.btn:disabled,.btn.primary:disabled{background:var(--surface);border-color:var(--line2);color:var(--faint);opacity:1;cursor:default;filter:none}
+.btn:disabled,.btn.primary:disabled{background:var(--bg);border-style:dashed;border-color:var(--line2);color:var(--faint);opacity:1;cursor:default;filter:none}
 :focus-visible{outline:2px solid var(--box);outline-offset:2px}
 input[type=file]{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
 
@@ -149,7 +150,7 @@ select{font:inherit;padding:6px 8px;border:1px solid var(--line2);border-radius:
 .pv img{box-shadow:0 1px 3px rgba(0,0,0,.18)}
 .pv audio{width:90%}
 .pv iframe{width:100%;height:100%;border:0;background:#fff}
-.pv pre{margin:0;align-self:stretch;justify-self:stretch;overflow:auto;padding:12px 14px;font:12.5px/1.5 var(--mono);white-space:pre;tab-size:4;color:var(--ink);background:var(--surface)}
+.pv pre{margin:0;align-self:stretch;justify-self:stretch;overflow:auto;padding:12px 14px;font:12.5px/1.5 var(--mono);white-space:pre;padding-right:52px;tab-size:4;color:var(--ink);background:var(--surface)}
 .pv .big{display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--muted);font-size:13.5px;text-align:center;padding:0 20px}
 .pv .big .tag{width:56px;height:36px;font-size:13px;line-height:36px;border-radius:8px}
 .pv .big .folder{width:52px;height:42px}
@@ -1505,14 +1506,16 @@ function renderStatus() {
   var badList = a.files.filter(function (e) { return isBad(e.id); });
   var badBtn = c.bad ? '<button class="linkbtn bad" id="showbad" type="button">' + (c.bad === 1 ? '1 damaged: ' + esc(Z.baseName(badList[0].path)) : n(c.bad) + ' damaged') + '</button>' : '';
   var checking = S.job && S.job.kind === 'check';
-  if (checking) html = 'Checking ' + n(Math.min(c.done + 1, c.total)) + ' of ' + n(c.total) + '…' + (c.bad ? ' · ' + badBtn : '');
+  if (S.onlyBad) html = 'Showing only the damaged ' + (c.bad === 1 ? 'file' : 'files') + ' · <button class="linkbtn" id="showbad" type="button">Show all files</button>';
+  else if (S.job && S.job.entry != null && !c.done) html = 'Checking while unpacking…';
+  else if (checking) html = 'Checking ' + n(Math.min(c.done + 1, c.total)) + ' of ' + n(c.total) + '…' + (c.bad ? ' · ' + badBtn : '');
   else if (!c.done) html = 'Not checked yet · ' + check(c.total === 1 ? 'Check it' : 'Check all ' + plural(c.total, 'file'));
   else if (c.done < c.total) html = (c.bad ? SVG.bad.replace('class="st"', 'class="st" style="color:var(--bad)"') + ' ' + badBtn + ' · ' : '') + n(c.done) + ' of ' + n(c.total) + ' checked' + (c.bad ? '' : ', <b class="ok">' + (c.done === 1 ? 'intact' : 'all intact') + '</b>') + ' · ' + check('Check the rest');
   else if (c.bad) html = SVG.bad.replace('class="st"', 'class="st" style="color:var(--bad)"') + ' ' + badBtn + (intact ? ' · <span>the other ' + n(intact) + ' are intact</span>' : '');
   else html = SVG.ok + ' <b class="ok">' + (c.total === 1 ? 'Intact' : 'All ' + n(c.total) + ' files intact') + '</b> <span>· ' + (c.plain && !c.ok ? 'unpacked without errors' : 'identical to what was packed') + '</span>';
   el.innerHTML = html;
   var ca = $('checkall'); if (ca) ca.onclick = checkAll;
-  var sb = $('showbad'); if (sb) sb.onclick = function () { S.onlyBad = !S.onlyBad; buildRows(); renderRows(true); renderFoot(); };
+  var sb = $('showbad'); if (sb) sb.onclick = function () { S.onlyBad = !S.onlyBad; buildRows(); renderRows(true); renderFoot(); renderStatus(); var f = $('showbad'); if (f) f.focus(); };
 }
 function methodLine() {
   var f = S.arc.format;
@@ -1565,7 +1568,7 @@ async function unlock() {
   // pasted from a message, a password often brings spaces along: try it without them too
   var trimmed = false;
   if (!ok && pw.trim() !== pw && pw.trim()) { try { if (await S.engine.check(target, pw.trim())) { ok = true; pw = pw.trim(); trimmed = true; } } catch (e) {} }
-  if (!ok) { $('pw').setAttribute('aria-invalid', 'true'); $('pwerr').textContent = 'That password does not open these files. Passwords are case-sensitive; check Caps Lock.'; $('pw').select(); say('Wrong password.'); return; }
+  if (!ok) { $('pw').setAttribute('aria-invalid', 'true'); $('pwerr').textContent = 'That password does not open these files. Passwords are case-sensitive; check Caps Lock.'; $('pw').focus(); say('Wrong password.'); return; }
   S.password = pw; renderNotes(); renderStatus(); refreshVisible(); renderFoot(); say('Unlocked.'); setTimeout(autoCheck, 60); toast(trimmed ? 'Unlocked (the spaces around the password were left out)' : 'Unlocked');
   if (S.cur != null) openSheet(entryById(S.cur));
 }
@@ -1694,7 +1697,8 @@ function renderFoot() {
   var ids = selIds(), size = ids.reduce(function (s, id) { return s + entryById(id).size; }, 0);
   var nbad = a.files.filter(function (e) { return isBad(e.id) || e.damaged; }).length;
   var nsel0 = ids.length;
-  $('saveall').innerHTML = nsel0 ? (nsel0 === 1 ? 'Save selected' : 'Save ' + nsel0 + ' selected') : (window.showDirectoryPicker && a.files.length > 1 && !isPhone() ? 'Save all to a folder…' : 'Save all') + (nbad ? ' <small>(skips ' + nbad + ' damaged)</small>' : '');
+  $('saveall').innerHTML = nsel0 ? (nsel0 === 1 ? 'Save selected' : 'Save ' + nsel0 + ' as .zip') : (window.showDirectoryPicker && a.files.length > 1 && !isPhone() ? 'Save all to a folder…' : 'Save all') + (nbad && !isPhone() ? ' <small>(skips ' + nbad + ' damaged)</small>' : '');
+  $('saveall').classList.toggle('primary', nsel0 > 0);
   $('saveall').disabled = !a.files.length || !!S.job || (a.encrypted && !S.password);
   if (ids.length) {
     el.innerHTML = '<span>' + plural(ids.length, 'file') + ' selected · ' + Z.formatSize(size) + (ids.length > 1 ? ' · saved together as one .zip' : '') + '</span><span class="acts"><button class="btn quiet" type="button" id="clearsel">Clear selection</button></span>';
@@ -1772,6 +1776,7 @@ function startJob(label, kind, entry) {
   S.job = {label: label, kind: kind, cancelled: false, entry: entry == null ? null : entry};
   $('cancel').hidden = false; $('choose').hidden = true; $('saveall').disabled = true;
   progress(0, 0);
+  if (S.arc) renderStatus();
   return S.job;
 }
 function progress(done, total, label) {
@@ -1988,7 +1993,7 @@ async function renderSheet(e) {
   if (e.mtime) facts += '<dt>Modified</dt><dd>' + fmtDate(e.mtime) + '</dd>';
   if (S.arc.format === 'zip') {
     facts += '<dt>Packed</dt><dd>' + (e.method === 0 ? 'Stored (not compressed)' : esc(e.methodName) + ', ' + Z.formatSize(e.csize) + (e.size ? ' (' + Z.ratio(e) + ' % smaller)' : '')) + '</dd>';
-    if (e.encrypted) facts += '<dt>Locked</dt><dd>' + (e.aes ? 'AES-' + [0, 128, 192, 256][e.aes.strength] : 'ZipCrypto (weak)') + '</dd>';
+    if (e.encrypted) facts += '<dt>Locked</dt><dd>' + (e.aes ? 'AES-' + [0, 128, 192, 256][e.aes.strength] + (st && st.how === 'hmac' ? ' <span style="color:var(--ok)">· code matches</span>' : '') : 'ZipCrypto (weak)') + '</dd>';
     if (!(e.aes && e.aes.version === 2)) facts += '<dt>CRC-32</dt><dd class="mono">' + hex8(e.crc) + (st && st.state === 'ok' ? ' <span style="color:var(--ok);font-family:var(--ui)">matches</span>' : st && st.got != null ? ' <span style="font-family:var(--ui);color:var(--muted)">stored; the unpacked bytes give ' + hex8(st.got) + '</span>' : '') + '</dd>';
     if (e.comment) facts += '<dt>Comment</dt><dd>' + esc(e.comment) + '</dd>';
   } else if (S.arc.format === 'tar' && e.mode) facts += '<dt>Permissions</dt><dd class="mono">' + e.mode.toString(8).padStart(4, '0') + '</dd>';
@@ -1998,7 +2003,7 @@ async function renderSheet(e) {
   var verdict = '';
   if (e.damaged) verdict = '<div class="verdict bad">' + SVG.bad + '<span>This file is cut off in the archive, so it cannot be restored. Downloading the archive again may help.</span></div>';
   else if (st && st.state === 'bad') verdict = '<div class="verdict bad">' + SVG.bad + '<span><b>Damaged.</b> ' + esc(st.message) + '' + '</span></div>';
-  else if (st && st.state === 'ok') verdict = '<div class="verdict ok">' + SVG.ok + '<span>' + (st.how === 'lib' ? '<b>Intact:</b> unpacked without errors and checked by libarchive.' : '<b>Intact:</b> identical to what was packed (' + (st.how === 'hmac' ? 'AES code' : 'CRC-32') + ' matches).') + '</span></div>';
+  else if (st && st.state === 'ok') verdict = '<div class="verdict ok">' + SVG.ok + '<span>' + (st.how === 'lib' ? '<b>Intact:</b> unpacked without errors and checked by libarchive.' : '<b>Intact:</b> identical to what was packed.') + '</span></div>';
   else if (st && st.state === 'plain') verdict = '<div class="verdict">' + SVG.ok.replace('st ok', 'st ok" style="stroke:var(--muted)') + '<span>Unpacked. ' + (S.arc.format === 'tar' ? 'Tar files store no checksum, so its bytes could not be checked.' : 'This archive stores no checksum for it.') + '</span></div>';
   else if (locked) verdict = '<div class="verdict warn">' + SVG.lock + '<span>Password-protected. <button class="linkbtn" type="button" id="topw">Enter the password</button></span></div>';
   else if (!e.supported) verdict = '<div class="verdict warn">' + SVG.info.replace('class="ic"', 'class="st"') + '<span>Packed with ' + esc(e.methodName) + '. This page fetches a decoder for it when you save or preview it.</span></div>';
