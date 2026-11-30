@@ -30,7 +30,8 @@
   }
 }
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;overflow-x:clip}
+body{overflow-x:clip}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif}
 button,select,textarea,input{font:inherit;color:inherit}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -304,6 +305,26 @@ footer a{color:inherit}
     return out;
   }
 
+  // Colours after segment k leaves: everyone keeps their colour, so the room can follow who left; only a segment
+  // that would now touch its own colour takes another, one that differs from both neighbours.
+  function colorsAfterRemoval(cols, k, K) {
+    const out = cols.slice(); out.splice(k, 1);
+    const n = out.length;
+    if (n < 2) return n ? [out[0]] : [];
+    for (let pass = 0; pass < 2; pass++) for (let i = 0; i < n; i++) {
+      const a = out[(i - 1 + n) % n], b = out[(i + 1) % n];
+      if (out[i] === a || (n > 2 && out[i] === b) || (n === 2 && out[0] === out[1] && i === 1)) {
+        for (let c = 0; c < K; c++) if (c !== a && c !== b) { out[i] = c; break; }
+      }
+    }
+    return out;
+  }
+  // The rotation after segment k (of n) leaves, so that the gap it leaves closes where it was under the pointer.
+  function rotationAfterRemoval(rotation, k, n) {
+    const f = fractionAt(rotation, n);
+    return rotation + (k + f) * (TAU / n) - k * (TAU / (n - 1));
+  }
+
   // Text cut to at most `max` user-perceived characters, never splitting an emoji.
   function graphemes(s) {
     if (typeof Intl !== 'undefined' && Intl.Segmenter) return [...new Intl.Segmenter(undefined, {granularity: 'grapheme'}).segment(s)].map(x => x.segment);
@@ -377,7 +398,7 @@ footer a{color:inherit}
 
   const api = {TAU, MAX, DEFAULTS, DURATIONS, KEY, parseEntries, cleanLine, splitLine, removeLine, randomIndex, randomUnit, indexAt, fractionAt,
     landingRotation, planSpin, ease, segmentColors, graphemes, truncate, encodeShare, decodeShare, freshState, loadState, saveState, shuffle,
-    sortList, historyText, oddsText, odds};
+    sortList, historyText, oddsText, odds, colorsAfterRemoval, rotationAfterRemoval};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.WheelCore = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -402,6 +423,7 @@ footer a{color:inherit}
   const state = C.loadState(k => store.get(k));
   let parsed = null, entries = [], colors = [];
   let particles = [];
+  let keepColors = null, collapse = null;
   let rotation = 0, spin = null, winner = null, lastIdx = -1;
   let cache = null, size = 0, dpr = 1;
 
@@ -426,7 +448,8 @@ footer a{color:inherit}
     state.text = ta.value;
     parsed = C.parseEntries(ta.value);
     entries = parsed.entries;
-    colors = C.segmentColors(entries.length, PALETTE.length);
+    colors = keepColors && keepColors.length === entries.length ? keepColors : C.segmentColors(entries.length, PALETTE.length);
+    keepColors = null;
     cache = null;
     if (particles.length) { particles = []; stepParticles(0); }
     if (!spin) { winner = null; glow = 0; showIdle(); }
@@ -550,23 +573,46 @@ footer a{color:inherit}
   }
   // Labels go on every frame, along the radius, so that the ones on the left half can be turned over wherever the
   // wheel has stopped and none reads upside down. Too many entries to read: no labels, the list and result say it.
-  function drawLabels(g, R) {
-    const n = entries.length;
+  // A leaving entry narrows to nothing while the others widen to close the gap, keeping their colours.
+  function drawCollapse(g, R) {
+    const {list, cols, k, from, to} = collapse, e = C.ease(Math.min(1, collapse.t / collapse.dur));
+    const n = list.length, so = C.TAU / n, sn = C.TAU / (n - 1);
+    const wk = so * (1 - e), wo = (C.TAU - wk) / (n - 1);
+    const theta = from + (to - from) * e;
+    const starts = [], widths = [];
+    let a = 0;
+    for (let i = 0; i < n; i++) { const w = i === k ? wk : wo; starts.push(a); widths.push(w); a += w; }
+    // the angle where segment 0 starts drifts with theta, so that at e=1 the layout is the new one
+    g.save(); g.translate(R, R);
+    const rim = R * 0.985;
+    for (let i = 0; i < n; i++) {
+      if (widths[i] <= 1e-4) continue;
+      const a0 = -Math.PI / 2 + theta + starts[i];
+      g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, rim, a0, a0 + widths[i] + 0.002); g.closePath();
+      g.fillStyle = PALETTE[cols[i]]; g.globalAlpha = i === k ? 1 - e * 0.5 : 1; g.fill(); g.globalAlpha = 1;
+    }
+    drawLabels(g, R, list.map((x, i) => ({text: x.text, col: cols[i], a: -Math.PI / 2 + theta + starts[i] + widths[i] / 2, w: widths[i], gone: i === k})), Math.max(so, sn));
+    g.restore();
+  }
+  function drawLabels(g, R, items, sMax) {
+    const n = items ? items.length : entries.length;
     if (!n) return;
-    const s = C.TAU / n, rim = R * 0.985;
+    const s = sMax || C.TAU / n, rim = R * 0.985;
     const hub = R * 0.15, outer = rim - R * 0.11, room = outer - hub - R * 0.04;
     const chord = Math.sin(Math.min(s, Math.PI) / 2) * 2 * (hub + room * 0.55);
     const px = n === 1 ? R * 0.09 : Math.min(R * 0.085, chord * 0.62, 30 * dpr);
     if (px < 9 * dpr) return;
     g.textBaseline = 'middle';
     g.font = `650 ${px}px ${FONT}`;
-    if (n === 1) { g.textAlign = 'center'; g.fillStyle = TEXTON[colors[0]]; g.fillText(fitText(g, entries[0].text, rim * 1.5), 0, R * 0.45); return; }
+    if (n === 1 && !items) { g.textAlign = 'center'; g.fillStyle = TEXTON[colors[0]]; g.fillText(fitText(g, entries[0].text, rim * 1.5), 0, R * 0.45); return; }
     for (let i = 0; i < n; i++) {
-      const a = -Math.PI / 2 + (i + 0.5) * s + rotation, left = Math.cos(a) < -1e-9;
+      const it = items ? items[i] : null;
+      if (it && it.gone) continue;
+      const a = it ? it.a : -Math.PI / 2 + (i + 0.5) * s + rotation, left = Math.cos(a) < -1e-9;
       g.save(); g.rotate(left ? a + Math.PI : a);
-      g.fillStyle = TEXTON[colors[i]];
+      g.fillStyle = TEXTON[it ? it.col : colors[i]];
       g.textAlign = left ? 'left' : 'right';
-      g.fillText(fitText(g, entries[i].text, room), left ? -outer : outer, 0);
+      g.fillText(fitText(g, it ? it.text : entries[i].text, room), left ? -outer : outer, 0);
       g.restore();
     }
   }
@@ -595,11 +641,14 @@ footer a{color:inherit}
     const css = getComputedStyle(document.documentElement);
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, S, S);
-    g.save(); g.translate(R, R); g.rotate(rotation); g.drawImage(cache, -R, -R); g.restore();
-    g.save(); g.translate(R, R); drawLabels(g, R); g.restore();
+    if (collapse) drawCollapse(g, R);
+    else {
+      g.save(); g.translate(R, R); g.rotate(rotation); g.drawImage(cache, -R, -R); g.restore();
+      g.save(); g.translate(R, R); drawLabels(g, R); g.restore();
+    }
     const n = entries.length;
     // the winner: everything else dims a little
-    if (glow > 0 && winner && n > 1) {
+    if (glow > 0 && winner && n > 1 && !collapse) {
       const s = C.TAU / n, a0 = -Math.PI / 2 + winner.index * s + rotation;
       g.save(); g.translate(R, R);
       g.beginPath(); g.arc(0, 0, R * 0.985, 0, C.TAU); g.moveTo(0, 0); g.arc(0, 0, R * 0.985, a0 + s, a0, true); g.closePath();
@@ -698,12 +747,14 @@ footer a{color:inherit}
 
   // ---------- spinning ----------
   function startSpin() {
-    if (spin || entries.length < 2) return;
+    if (spin) return;
+    if (winner && state.removeWinner && entries.length > 2) removeWinner(true);
+    if (entries.length < 2) return;
     if (state.sound && !ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
     if (ac && ac.state === 'suspended') ac.resume();
     const secs = reduceMotion.matches ? Math.min(1, state.duration) : state.duration;
     const plan = C.planSpin(rotation, entries.length, secs, u32);
-    spin = {plan, secs, t: 0, list: entries.slice(), lastEdge: Math.floor(rotation / (C.TAU / entries.length))};
+    spin = {plan, secs, t: collapse ? -(collapse.dur - collapse.t) : 0, list: entries.slice(), lastEdge: Math.floor(rotation / (C.TAU / entries.length))};
     winner = null; glow = 0; lastIdx = -1; particles = [];
     ta.readOnly = true;
     result.className = 'result spinning';
@@ -730,7 +781,7 @@ footer a{color:inherit}
     result.className = 'result';
     void result.offsetWidth;
     result.className = 'result done';
-    $('resLabel').textContent = 'The wheel picked';
+    $('resLabel').textContent = state.removeWinner && list.length > 2 ? 'Picked · leaves at the next spin' : 'The wheel picked';
     state.history.unshift({e: entry.text, t: Date.now()});
     state.history = state.history.slice(0, 50);
     renderHistory(true);
@@ -739,7 +790,6 @@ footer a{color:inherit}
     if (state.confetti && !reduceMotion.matches) burst(PALETTE[colors[idx]]);
     renderCount();
     save();
-    if (state.removeWinner) removeWinner(true);
   }
 
   // ---------- confetti, on the frame clock ----------
@@ -771,7 +821,9 @@ footer a{color:inherit}
     raf = 0;
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     let more = false;
-    if (spin) {
+    if (collapse) { collapse.t += dt; if (collapse.t >= collapse.dur) collapse = null; else more = true; }
+    if (spin && spin.t < 0) { spin.t += dt; more = true; }
+    else if (spin) {
       spin.t += dt;
       const p = Math.min(1, spin.t / spin.secs), {from, to} = spin.plan;
       rotation = from + (to - from) * C.ease(p);
@@ -796,12 +848,24 @@ footer a{color:inherit}
     const cur = C.parseEntries(ta.value).entries;
     const hit = cur.find(e => e.line === entry.line && e.text === entry.text) || cur.find(e => e.text === entry.text);
     if (!hit) return;
-    const before = ta.value;
+    const before = ta.value, k = entries.indexOf(hit) >= 0 ? entries.indexOf(hit) : entries.findIndex(e => e.line === hit.line);
+    const n = entries.length;
+    if (k >= 0 && n > 1 && !reduceMotion.matches) {
+      collapse = {list: entries.slice(), cols: colors.slice(), k, t: 0, dur: 0.4, from: rotation, to: C.rotationAfterRemoval(rotation, k, n)};
+      keepColors = C.colorsAfterRemoval(colors, k, PALETTE.length);
+      rotation = collapse.to;
+    } else if (k >= 0 && n > 1) {
+      keepColors = C.colorsAfterRemoval(colors, k, PALETTE.length);
+      rotation = C.rotationAfterRemoval(rotation, k, n);
+    }
     ta.value = C.removeLine(ta.value, hit.line);
     winner = null; glow = 0;
     onEntries();
-    toast(`Took “${C.truncate(entry.text, 28)}” off the wheel`, () => { ta.value = before; onEntries(); });
-    if (!auto) $('spinBtn').focus();
+    loop();
+    if (!auto) {
+      toast(`Took “${C.truncate(entry.text, 28)}” off the wheel`, () => { if (!spin) { ta.value = before; onEntries(); } });
+      $('spinBtn').focus();
+    }
   }
   $('removeBtn').onclick = () => removeWinner(false);
   $('splitBtn').onclick = () => parsed.split && setText(parsed.split.join('\n'), 'Split into separate lines');

@@ -110,6 +110,13 @@ if (suites.includes('wheel')) {
   eq(badTurns, 0, 'turns whole times plus less than one more, always clockwise');
   // landing from far-off rotations stays exact
   for (const cur of [0, 1e6, -1e6, 123456.789]) eq(W.indexAt(W.landingRotation(cur, 3, 7, 5, 0.5), 7), 3, `landing from rotation ${cur}`);
+  // removing the segment under the pointer: the gap closes at the pointer, so the neighbours meet there
+  for (const [n, k, f] of [[6, 2, 0.5], [5, 0, 0.3], [10, 9, 0.8], [3, 1, 0.2]]) {
+    const rot = W.landingRotation(1.7, k, n, 3, f);
+    const after = W.rotationAfterRemoval(rot, k, n);
+    eq(W.indexAt(after + 1e-9, n - 1), k === n - 1 ? n - 2 : k - 1 < 0 ? n - 2 : k - 1, `n=${n}, k=${k}: the gap closes under the pointer (previous neighbour just before it)`);
+    eq(W.indexAt(after - 1e-9, n - 1), k === n - 1 ? 0 : k, `n=${n}, k=${k}: next neighbour just after it`);
+  }
   eq(W.ease(0), 0, 'ease(0) = 0'); eq(W.ease(1), 1, 'ease(1) = 1'); eq(W.ease(2), 1, 'ease clamps above'); eq(W.ease(-1), 0, 'ease clamps below');
   let mono = true; for (let i = 1; i <= 1000; i++) if (W.ease(i / 1000) < W.ease((i - 1) / 1000)) mono = false;
   check(mono, 'ease never goes back');
@@ -163,6 +170,17 @@ if (suites.includes('colors')) {
   }
   eq(bad, [], 'no neighbours share a colour, n = 1…400');
   eq(W.segmentColors(2, 8), [0, 1], 'two segments');
+  // after a removal everyone keeps their colour unless they would touch their own
+  const rnd = mulberry(3); let badR = [], moved = 0, total = 0;
+  for (let t = 0; t < 5000; t++) {
+    const n = 2 + (rnd() % 60), k = rnd() % n, cols = W.segmentColors(n, 8);
+    const out = Array.from(W.colorsAfterRemoval(cols, k, 8)), m = out.length;
+    for (let i = 0; i < m; i++) if (m > 1 && out[i] === out[(i + 1) % m] && !(m === 2 && i === 1)) badR.push(`${n}/${k}`);
+    const kept = cols.filter((_, i) => i !== k);
+    for (let i = 0; i < m; i++) { total++; if (out[i] !== kept[i]) moved++; }
+  }
+  eq(badR.slice(0, 5), [], 'after a removal no neighbours share a colour, 5,000 removals');
+  check(moved / total < 0.05, 'after a removal almost every segment keeps its colour', `${moved} of ${total} changed`);
 }
 
 if (suites.includes('text')) {
@@ -254,6 +272,7 @@ if (suites.includes('page')) {
     const chip = under.chip.match(/\d+/g).map(Number);
     check(under.px.every((v, i) => Math.abs(v - chip[i]) < 6), 'the segment under the pointer is the winner\'s colour', JSON.stringify(under));
     eq(await p.textContent('#histCount'), '6', 'six results');
+    eq(await p.evaluate(() => document.documentElement.scrollWidth), 390, 'no sideways scrolling on a phone');
     // remove with undo
     const win = await p.textContent('#resName');
     await p.click('#removeBtn');
@@ -275,6 +294,17 @@ if (suites.includes('page')) {
     eq(await p.textContent('#resName'), 'Add two or more entries', 'empty list says what to do');
     check(p.errors.length === 0, 'no console errors', p.errors.join(' | '));
     check(p.outside.length === 0, 'no request leaves the site', p.outside.join(' '));
+    // take each winner off: the winner is shown first, and leaves when the next spin starts
+    await p.fill('#entries', 'Mia\nJonas\nLea\nFinn');
+    await p.click('#opts summary'); await p.check('#optRemove'); await p.click('#opts summary');
+    await p.click('#spinBtn'); await p.waitForSelector('#result.done', {timeout: 5000});
+    const first = await p.textContent('#resName');
+    eq(await p.textContent('#resLabel'), 'Picked · leaves at the next spin', 'auto-remove: the winner is announced');
+    check((await p.inputValue('#entries')).split('\n').includes(first), 'auto-remove: still on the list until the next spin');
+    await p.click('#spinBtn'); await p.waitForSelector('#result.done', {timeout: 5000});
+    const second = await p.textContent('#resName');
+    check(!(await p.inputValue('#entries')).split('\n').includes(first) && first !== second, 'auto-remove: the first winner left before the second spin', `${first} / ${second}`);
+    await p.click('#opts summary'); await p.uncheck('#optRemove'); await p.click('#opts summary');
     // shared link
     const q = await newPage();
     await q.goto(URL_BASE + '#entries=' + encodeURIComponent('Rock\nPaper\nScissors'));
