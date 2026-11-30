@@ -259,11 +259,17 @@ if (suites.includes('labels')) {
   const g = new Uint8Array(60 * 6).fill(255);
   for (const x of [2, 3, 6, 9, 10]) g[1 * 60 + x] = 40;
   for (let x = 25; x < 60; x++) g[3 * 60 + x] = 60;
-  eq(C.ruleStart(g, 60, 6, 20), {x: 25, y: 3}, 'a rule is found where it starts, past the glyph specks');
+  eq(C.ruleStart(g, 60, 6, 20), {x: 25, y: 3, len: 35}, 'a rule is found where it starts, past the glyph specks, with its length');
   eq(C.ruleStart(g, 60, 6, 40), null, 'shorter than the minimum is no rule');
   const u = new Uint8Array(30 * 2).fill(255);
   for (let x = 0; x < 30; x += 3) { u[30 + x] = 0; u[30 + x + 1] = 0; }
   eq(C.ruleStart(u, 30, 2, 10), null, 'a dotted line with gaps is not taken for a solid rule');
+  // blank spots: a 10 x 6 grid with text in rows 0-2 and a placed item at (6..9, 4..5)
+  const grid = new Array(60).fill(false);
+  for (let y = 0; y < 3; y++) for (let x = 0; x < 10; x++) grid[y * 10 + x] = true;
+  for (let y = 4; y < 6; y++) for (let x = 6; x < 10; x++) grid[y * 10 + x] = true;
+  eq(C.blankSpot(grid, 10, 6, 3, 2, 8, 2), {x: 3, y: 3}, 'the blank place nearest the wanted centre, clear of text and of what is placed');
+  eq(C.blankSpot(grid, 10, 6, 3, 4, 5, 3), null, 'no room: null');
 }
 
 // ---------------------------------------------------------------------------------------------------
