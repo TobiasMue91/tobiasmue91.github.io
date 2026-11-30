@@ -3329,3 +3329,27 @@ from jsDelivr (it fails if the installed version differs from the page's pin), u
 | `summary` | the one-line history rows never show a password or account number and keep a fake link's verdict |
 | `decode` | pixels to text and back: non-ASCII, 1500 characters, inverted codes, two codes in one image, a blank image |
 
+
+## Decision Wheel
+
+```sh
+npm run test:decisionwheel                  # or: node test/decision_wheel.mjs
+node test/decision_wheel.mjs wheel parse    # named suites only
+npx http-server -p 8099                     # the page suite needs it, and is skipped without it
+```
+
+`decision_wheel.mjs` runs the DOM-free `<script id="core">` of `tools/decision_wheel.html` in Node's `vm`. The page
+promises a fair pick: every line has the same chance, the name it announces is the one under the pointer, and the list
+a person typed is never lost. Uniformity is checked with chi-squared tests from a seeded generator (the page itself
+draws from `crypto.getRandomValues`), and the absence of modulo bias with a generator crafted to hit the rejected range.
+
+| suite | what it checks |
+| --- | --- |
+| `random` | rejection sampling rejects exactly the biased top values; chi-squared for n = 2, 3, 7, 10, 37 and over whole planned spins |
+| `wheel` | 40,000 planned spins of 1 to 500 segments: the planned winner is the segment under the pointer, the pointer stops at least a fifth of a segment from any line, turns are whole and clockwise; easing is monotone |
+| `parse` | one entry per line: CRLF, CR, U+2028, no-break and zero-width spaces, emoji, duplicates kept and reported, the 1,000-entry cap, the offer to split a one-line `a, b, c` or a spreadsheet row, a million lines in under a second |
+| `colors` | no two neighbouring segments share a colour, the wrap-around included, n = 1 to 400 |
+| `text` | label cutting never splits an emoji or flag; natural, accent-insensitive sort; shuffle keeps every entry |
+| `share` | `#entries=` links round-trip `&`, `#`, `%`, `+` and unicode; broken links are ignored |
+| `state` | the `decisionWheel` key round-trips; the old page's `wheelSegments`, `wheelHistory`, `spinDuration`, `soundEnabled`, `confettiEnabled` migrate; corrupt JSON and a throwing `localStorage` fall back to the example |
+| `page` | (Chromium) the real page at phone size: example on arrival, Spin above the fold, six spins whose winner tops Results and whose colour is the pixel under the pointer, remove and undo, the split offer, reload, a shared link, the old page's saved list, no console errors, no outside request |
