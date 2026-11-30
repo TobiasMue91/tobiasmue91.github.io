@@ -211,12 +211,12 @@ if (suites.includes('state')) {
   section('state');
   const mk = o => k => (k in o ? o[k] : null);
   const fresh = W.loadState(mk({}));
-  eq([fresh.text, fresh.duration, fresh.sound, fresh.confetti, fresh.removeWinner, fresh.history.length], ['Coffee\nTea\nWater\nJuice', 4, true, true, false, 0], 'first visit: the example list');
+  eq([fresh.text, fresh.duration, fresh.sound, fresh.confetti, fresh.removeWinner, fresh.history.length], ['Coffee\nTea\nWater\nJuice', 4, true, false, false, 0], 'first visit: the example list');
   const st = Object.assign(W.freshState(), {text: 'A\n\nB\n', history: [{e: 'A', t: 5}], duration: 10, sound: false, removeWinner: true});
   const back = W.loadState(mk({decisionWheel: W.saveState(st)}));
   eq([back.text, back.history, back.duration, back.sound, back.removeWinner], ['A\n\nB\n', [{e: 'A', t: 5}], 10, false, true], 'saved state round-trips, blank lines kept');
-  const old = W.loadState(mk({wheelSegments: '["Pizza","Sushi","Tacos"]', wheelHistory: '["Sushi","Pizza"]', spinDuration: '6', soundEnabled: 'false', confettiEnabled: 'false'}));
-  eq([old.text, old.history, old.duration, old.sound, old.confetti], ['Pizza\nSushi\nTacos', [{e: 'Sushi', t: null}, {e: 'Pizza', t: null}], 6, false, false], 'the old page\'s keys migrate');
+  const old = W.loadState(mk({wheelSegments: '["Pizza","Sushi","Tacos"]', wheelHistory: '["Sushi","Pizza"]', spinDuration: '6', soundEnabled: 'false', confettiEnabled: 'true'}));
+  eq([old.text, old.history, old.duration, old.sound, old.confetti], ['Pizza\nSushi\nTacos', [{e: 'Sushi', t: null}, {e: 'Pizza', t: null}], 6, false, true], 'the old page\'s keys migrate (confetti kept by someone who switched it on)');
   eq(W.loadState(mk({spinDuration: '3'})).duration, 4, 'an old duration outside the list goes to the nearest');
   eq(W.loadState(mk({spinDuration: '30'})).duration, 10, 'a long old duration becomes 10 s');
   eq(W.loadState(mk({wheelSegments: '{broken'})).text, 'Coffee\nTea\nWater\nJuice', 'corrupt old list: the example');
@@ -296,7 +296,7 @@ if (suites.includes('page')) {
     check(p.outside.length === 0, 'no request leaves the site', p.outside.join(' '));
     // take each winner off: the winner is shown first, and leaves when the next spin starts
     await p.fill('#entries', 'Mia\nJonas\nLea\nFinn');
-    await p.click('#opts summary'); await p.check('#optRemove'); await p.click('#opts summary');
+    await p.check('#optRemove');
     await p.click('#spinBtn'); await p.waitForSelector('#result.done', {timeout: 5000});
     const first = await p.textContent('#resName');
     eq(await p.textContent('#resLabel'), 'Picked · leaves at the next spin', 'auto-remove: the winner is announced');
@@ -304,7 +304,7 @@ if (suites.includes('page')) {
     await p.click('#spinBtn'); await p.waitForSelector('#result.done', {timeout: 5000});
     const second = await p.textContent('#resName');
     check(!(await p.inputValue('#entries')).split('\n').includes(first) && first !== second, 'auto-remove: the first winner left before the second spin', `${first} / ${second}`);
-    await p.click('#opts summary'); await p.uncheck('#optRemove'); await p.click('#opts summary');
+    await p.uncheck('#optRemove');
     // shared link
     const q = await newPage();
     await q.goto(URL_BASE + '#entries=' + encodeURIComponent('Rock\nPaper\nScissors'));
