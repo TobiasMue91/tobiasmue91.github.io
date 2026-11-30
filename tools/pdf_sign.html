@@ -1475,7 +1475,7 @@ async function onRule(pi, sp) {
   } catch (e) { return sp; }
 }
 
-// Pages in the order to look on: those on screen (nearest the middle of the screen first), then the rest by distance.
+// Pages in the order to look on: those on screen, then the rest by distance.
 function pagesByNearness(limit) {
   const r = $('doc').getBoundingClientRect(), mid = (r.top + r.bottom) / 2, cur = currentPage();
   const vis = [], rest = [];
@@ -1485,7 +1485,8 @@ function pagesByNearness(limit) {
     if (b.bottom > r.top && b.top < r.bottom - (phone.matches ? 140 : 0)) vis.push([Math.abs(Math.max(b.top, Math.min(mid, b.bottom)) - mid), p.i]);
     else rest.push([Math.abs(p.i - cur), p.i]);
   }
-  return {vis: vis.sort((x, y) => x[0] - y[0]).map(v => v[1]), rest: rest.sort((x, y) => x[0] - y[0]).map(v => v[1])};
+  // pages on screen in reading order: with the foot of page 1 and the head of page 2 in view, page 1 comes first
+  return {vis: vis.sort((x, y) => x[1] - y[1]).map(v => v[1]), rest: rest.sort((x, y) => x[0] - y[0]).map(v => v[1])};
 }
 function visibleBand(p) {
   const r = $('doc').getBoundingClientRect(), b = p.el.getBoundingClientRect();
@@ -1540,7 +1541,14 @@ async function blankBox(w, h) {
     tctx.drawImage(c, 0, 0, Math.round(gw * cell * k), Math.round(gh * cell * k), 0, 0, gw, gh);
     const d = tctx.getImageData(0, 0, gw, gh).data;
     const ink = new Array(gw * gh);
-    for (let i = 0; i < gw * gh; i++) ink[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11 < 247;
+    const raw = new Uint8Array(gw * gh);
+    for (let i = 0; i < gw * gh; i++) raw[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11 < 247 ? 1 : 0;
+    // keep a cell's breadth (4 pt) of white between what is printed and what is placed
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+      let v = false;
+      for (let dy = -1; dy <= 1 && !v; dy++) for (let dx = -1; dx <= 1 && !v; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < gw && Y < gh && raw[Y * gw + X]) v = true; }
+      ink[y * gw + x] = v;
+    }
     for (const it of items) if (it.page === p.i) {
       for (let y = Math.max(0, Math.floor((it.box.y - 3) / cell)); y < Math.min(gh, Math.ceil((it.box.y + it.box.h + 3) / cell)); y++)
         for (let x = Math.max(0, Math.floor((it.box.x - 3) / cell)); x < Math.min(gw, Math.ceil((it.box.x + it.box.w + 3) / cell)); x++) ink[y * gw + x] = true;
