@@ -3389,3 +3389,31 @@ hand from Anki's published rules (start ease 2.5, floor 1.3, Hard ×1.2, Easy ×
 | `huge` | 100,000 lines, 30,000 unclosed quotes and a 400 kB line in bounded time |
 | `page` | (Chromium) the real page at phone size: example above the fold, typing over it, undo, a study round with Again/undo/finish, keys dead on the finish screen, reload, a shared link with Undo, a damaged link, the old page's storage (with stored HTML) migrating, corrupt storage, no console errors, no outside request |
 | `page` | (Chromium) the real page at phone size: a real 2 s spin schedules its clicks on the original rhythm (within 40 ms) up to the stop, and none with sound off; example on arrival, Spin above the fold, six spins whose winner tops Results and whose colour is the pixel under the pointer, remove and undo, the split offer, reload, a shared link, the old page's saved list, no console errors, no outside request |
+
+
+## Pixel Art Animator
+
+```sh
+npm run test:pixelanimator                    # or: node test/pixel_art_animator.mjs
+node test/pixel_art_animator.mjs gif project  # named suites only
+npx http-server -p 8099                       # the page suite needs it, and is skipped without it
+```
+
+`pixel_art_animator.mjs` runs the DOM-free `<script id="core">` of `tools/pixel_art_animator.html` in Node's `vm`. The
+page promises that the GIF and sprite sheet it downloads are the drawing its preview plays: same pixels, same
+transparency, same timing. Its GIF encoder is hand-written (no CDN), so every GIF is decoded by Pillow and by
+ImageMagick and compared cell by cell; ImageMagick is the strict reader (Pillow forgives an LZW code-size slip that
+ImageMagick and ffmpeg reject). Needs python3 with Pillow; ImageMagick is used when installed.
+
+| suite | what it checks |
+| --- | --- |
+| `color` | hex in 3/4/6/8 digits, with or without `#`, `rgb()`/`rgba()`, spaces and capitals; names and malformed values refused |
+| `draw` | Bresenham lines (ends included, no gaps or repeats, same both ways), rectangles, ellipses symmetric in both axes, clipping, mirror |
+| `fill` | 4-connected (a diagonal gap is a wall), closed rings, same-colour no-op, a 256 × 256 fill without stack overflow |
+| `transform` | flips, wrap-around shift, resize at every anchor (crop and extend, never stretch), alpha threshold on import, upscaling |
+| `timing` | GIF delays in whole centiseconds with a floor of 2 (8 fps is 13 cs), holds multiply the rounded length, fps from text and decimal comma |
+| `sheet` | sheet size and positions with columns, scale and gap; Aseprite-format JSON; slicing an imported sheet |
+| `gif` | one pixel, three frames at ×8 with transparency, disposal (no frame shows through the next), flattening, LZW past 4096 codes, over 256 colours reduced and flagged, exactly 256 lossless, 1 × 1, all-transparent, per-frame delays, progress |
+| `project` | save and reopen exactly (pixels, palette, fps, holds), run-length size, hostile files refused, short data padded |
+| `history` | undo, redo, the cap, a new action dropping the redo branch |
+| `page` | (Chromium) the real page: example on arrival, gap-free strokes, undo/redo, a rectangle, the downloaded GIF equal to the frames pixel for pixel at 256 px, sheet + JSON, reload restores, undo across a resize, a selection moved by exactly 3, an asset-pack strip cut into frames, a non-image refused, no console error, no outside request, the phone layout without scrolling |
