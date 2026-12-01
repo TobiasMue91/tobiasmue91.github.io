@@ -109,6 +109,8 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:20px;
 .input .head{display:flex;justify-content:space-between;align-items:end;gap:10px;margin-bottom:6px}
 .input label.lab{font-weight:650;font-size:15px}
 .input .head .sub{font-size:13px;color:var(--ink3);font-weight:400;margin-left:6px}
+.headbtns{display:flex;gap:14px}
+.studyline .linkbtn{padding:0;font-size:13.5px}
 .linkbtn{background:none;border:0;padding:6px 2px;color:var(--accent);font-weight:550;font-size:14px;display:inline-flex;gap:6px;align-items:center}
 textarea#src{width:100%;height:340px;resize:vertical;border:1px solid var(--line2);border-radius:8px;background:var(--card);padding:12px 12px;font:14.5px/1.6 var(--mono);tab-size:4;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;display:block}
 textarea#src:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
@@ -189,6 +191,9 @@ dialog#study::backdrop{background:var(--bg)}
   .wrap,.toast,dialog,#logo,a.logo{display:none!important}
   #print{display:block}
   .sheet{width:190mm;height:256mm;margin:10mm auto 0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,1fr);break-after:page;page-break-after:always}
+  .pwrap{break-after:page;page-break-after:always}
+  .pwrap .sheet{break-after:auto;page-break-after:auto}
+  .pnote{width:190mm;margin:3mm auto 0;font:7.5pt/1.3 var(--sans);color:#666}
   .sheet:last-child{break-after:auto;page-break-after:auto}
   .pc{border:.3mm dashed #999;margin:-.15mm;display:flex;align-items:center;justify-content:center;text-align:center;padding:7mm 8mm;font-family:var(--serif);color:#000;position:relative;overflow:hidden;white-space:pre-line;overflow-wrap:anywhere}
   .pc small{position:absolute;top:3mm;left:4mm;font:7.5pt var(--sans);color:#666}
@@ -260,7 +265,7 @@ dialog#study::backdrop{background:var(--bg)}
             <button type="button" role="menuitem" data-x="quizlet">Copy for Quizlet<small>Paste into Quizlet’s Import box</small></button>
             <button type="button" role="menuitem" data-x="csv">Spreadsheet (.csv)<small>Front, Back, Category columns</small></button>
             <button type="button" role="menuitem" data-x="json">Backup with progress (.json)<small>Open it here again later</small></button>
-            <button type="button" role="menuitem" data-x="link">Copy share link<small>The cards travel inside the link</small></button>
+            <button type="button" role="menuitem" data-x="link">Share as a link<small>The cards travel inside the link</small></button>
           </div>
         </details>
       </div>
@@ -283,7 +288,8 @@ dialog#study::backdrop{background:var(--bg)}
     <section class="input">
       <div class="head">
         <label class="lab" for="src">Your cards<span class="sub">one per line: front - back</span></label>
-        <button class="linkbtn" id="openBtn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Open file</button>
+        <span class="headbtns"><button class="linkbtn" id="clearBtn" type="button">Clear</button>
+        <button class="linkbtn" id="openBtn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Open file</button></span>
         <input type="file" id="file" accept=".txt,.csv,.tsv,.json,.tab,text/plain,text/csv,text/tab-separated-values,application/json" hidden>
       </div>
       <textarea id="src" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="parsedCount problems fmt"></textarea>
@@ -318,7 +324,7 @@ dialog#study::backdrop{background:var(--bg)}
     </div>
     <div class="answer" id="sAnswer"></div>
     <div class="done" id="sDone" hidden></div>
-    <p class="method" id="sMethod">Spaced repetition: “Good” waits longer each time you know it, “Again” brings it back in a few cards.</p>
+    <p class="method" id="sMethod">Didn’t know it: <b>Again</b>. Knew it: <b>Good</b>. Each Good waits longer before the card comes back (spaced repetition, as in Anki).</p>
   </div>
 </dialog>
 
@@ -560,11 +566,12 @@ dialog#study::backdrop{background:var(--bg)}
     return JSON.stringify(cards.map(c => {
       const p = progress[key(c)] || {};
       const o = {front: c.front, back: c.back, category: c.cat || '', difficulty: difficultyOf(p), created: p.created || nowIso, lastStudied: p.lastIso || null};
+      if (p.miss) o.missed = p.miss;
       if (p.due) { o.due = p.due; o.interval = p.ivl || 0; o.ease = p.ease || 2.5; o.reps = p.reps || 0; o.lapses = p.lapses || 0; o.box = boxOf(p.ivl || 0); }
       return o;
     }), null, 2);
   }
-  const difficultyOf = p => !p.last ? 2 : p.last <= 2 ? 3 : p.last === 4 ? 1 : 2;
+  const difficultyOf = p => p.miss ? 3 : !p.last ? 2 : p.last === 4 ? 1 : 2;
   const BOX_DAYS = [0, 1, 3, 7, 14, 30];
   const boxOf = ivl => { let b = 0; BOX_DAYS.forEach((d, i) => { if (ivl >= d) b = i; }); return b; };
 
@@ -662,7 +669,8 @@ dialog#study::backdrop{background:var(--bg)}
       if (typeof o.reps === 'number' && o.reps >= 0) p.reps = o.reps | 0;
       if (typeof o.lapses === 'number' && o.lapses >= 0) p.lapses = o.lapses | 0;
       if (dueD && (p.ivl || last)) { p.due = dueD; p.ivl = p.ivl || 1; p.reps = p.reps || 1; }
-      if (+o.difficulty === 3) p.last = 2; else if (+o.difficulty === 1 && last) p.last = 4; else if (last) p.last = 3;
+      if (+o.difficulty === 3) p.miss = typeof o.missed === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.missed) ? o.missed : (last ? dateOf(last) : today) || today;
+      if (+o.difficulty === 1 && last) p.last = 4; else if (last) p.last = 3;
       if (Object.keys(p).length) { const k = key(c); progress[k] = Object.assign(progress[k] || {}, p); }
     }
     return {cards, progress, skipped};
@@ -714,9 +722,12 @@ dialog#study::backdrop{background:var(--bg)}
     const ease = typeof p.ease === 'number' && p.ease >= MIN_EASE ? p.ease : START_EASE;
     const ivl = p.reps && p.ivl > 0 ? p.ivl : 0;
     p.last = grade;
+    // A miss sticks until the card is answered right on a later day: the repeat in the same session does not clear it.
+    if (grade === 1) p.miss = today;
+    else if (p.miss && p.miss < today) delete p.miss;
     // Practising a card that is not due yet: requeue on a miss, keep the schedule otherwise.
     if (opts.early) {
-      if (grade === 1) { p.missed = (p.missed || 0) + 1; return {p, again: 3}; }
+      if (grade === 1) return {p, again: 3};
       if (grade === 2) return {p, again: 6};
       return {p, again: 0};
     }
@@ -799,7 +810,7 @@ dialog#study::backdrop{background:var(--bg)}
       if (isNew(p)) fresh++;
       else if (isDue(p, today)) due++;
       else if (!next || p.due < next) { next = p.due; nextN = 1; } else if (p.due === next) nextN++;
-      if (p && p.last && p.last <= 2) missed++;
+      if (p && p.miss) missed++;
     }
     return {due, fresh, missed, total: cards.length, next, nextN};
   }
@@ -960,7 +971,8 @@ dialog#study::backdrop{background:var(--bg)}
     pc.classList.toggle('zero', !n || !!parsed.problems.length);
     // separator select
     const sel = $('sep'), det = C.SEP[parsed.sep];
-    sel.replaceChildren(...[['auto', `Auto: ${(parsed.used || [det.name]).join(', ')}`], ...C.SEPS.map(s => [s.id, s.label])].map(([v, t]) => new Option(t, v, false, v === (st.sep || 'auto'))));
+    const usedN = parsed.used || [det.name];
+    sel.replaceChildren(...[['auto', usedN.length > 2 && matchMedia('(max-width:820px)').matches ? `Auto: ${usedN[0]} +${usedN.length - 1}` : `Auto: ${usedN.join(', ')}`], ...C.SEPS.map(s => [s.id, s.label])].map(([v, t]) => new Option(t, v, false, v === (st.sep || 'auto'))));
     // problems
     const pr = $('problems');
     pr.replaceChildren();
@@ -1065,9 +1077,9 @@ dialog#study::backdrop{background:var(--bg)}
     $('listH').parentElement.hidden = !cards.length;
   }
   function statusOf(p, t) {
-    if (C.isNew(p)) return ['new', ''];
+    if (C.isNew(p)) return [p && p.miss ? 'missed' : 'new', p && p.miss ? 'miss' : ''];
+    if (p.miss) return ['missed · ' + (C.isDue(p, t) ? 'due' : C.relDay(p.due, t).replace(/^in /, '')), 'miss'];
     if (C.isDue(p, t)) return ['due', 'due'];
-    if (p.last && p.last <= 2) return ['missed · ' + C.relDay(p.due, t).replace(/^in /, ''), 'miss'];
     return [C.relDay(p.due, t).replace(/^in /, ''), ''];
   }
   $('rows').addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (li) { show(+li.dataset.i); if (matchMedia('(max-width:820px)').matches) $('card').scrollIntoView({block: 'nearest', behavior: 'smooth'}); } });
@@ -1076,7 +1088,7 @@ dialog#study::backdrop{background:var(--bg)}
     const t = today(), o = st.opts;
     let list = parsed.cards.map((c, i) => i).filter(i => !o.cat || parsed.cards[i].cat === o.cat);
     const P = i => st.progress[C.key(parsed.cards[i])];
-    if (o.pool === 'missed') list = list.filter(i => { const p = P(i); return p && p.last && p.last <= 2; });
+    if (o.pool === 'missed') list = list.filter(i => { const p = P(i); return p && p.miss; });
     else if (o.pool === 'due') list = list.filter(i => C.isNew(P(i)) || C.isDue(P(i), t));
     return list;
   }
@@ -1098,13 +1110,14 @@ dialog#study::backdrop{background:var(--bg)}
       if (cc.fresh && cc.fresh < cc.total) bits.push(`<span><span class="num">${cc.fresh}</span> not studied yet</span>`);
       if (cc.due) bits.push(`<span><span class="num">${cc.due}</span> due today</span>`);
       if (!cc.due && cc.next) bits.push(`<span>Next review ${C.relDay(cc.next, t)} (${cc.nextN})</span>`);
-      if (cc.missed) bits.push(`<span><span class="num">${cc.missed}</span> missed</span>`);
+      if (cc.missed) bits.push(`<button type="button" class="linkbtn" id="studyMissed">Practise the ${cc.missed} missed</button>`);
       const s = st.stats || {};
       const tdc = s.day === t ? s.count : 0, sk = C.streakNow(s, t);
       if (tdc) bits.push(`<span><span class="num">${tdc}</span> answered today</span>`);
       if (sk > 1) bits.push(`<span><span class="num">${sk}</span>-day streak</span>`);
     }
     line.innerHTML = bits.join('');
+    const sm = $('studyMissed'); if (sm) sm.onclick = () => startStudy(parsed.cards.map((c, i) => i).filter(i => { const p = st.progress[C.key(parsed.cards[i])]; return p && p.miss && (!st.opts.cat || parsed.cards[i].cat === st.opts.cat); }));
   }
 
   // ---------- text editing helpers (keep native undo) ----------
@@ -1164,8 +1177,14 @@ dialog#study::backdrop{background:var(--bg)}
     if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && src.selectionStart === src.selectionEnd) {
       // Tab types a tab only in the middle of a line (a separator); at a line start it leaves the box
       const before = src.value.slice(0, src.selectionStart);
-      if (before && !before.endsWith('\n')) { e.preventDefault(); replaceText('\t', src.selectionStart, src.selectionEnd); }
+      if (parsed.sep === 'tab' && before && !before.endsWith('\n')) { e.preventDefault(); replaceText('\t', src.selectionStart, src.selectionEnd); }
     }
+  });
+  $('clearBtn').addEventListener('click', () => {
+    if (!src.value) { src.focus(); return; }
+    const n = parsed.cards.length;
+    replaceText(''); st.example = false; show(0);
+    toast(n ? `Cleared ${n} card${n === 1 ? '' : 's'}.` : 'Cleared.', 'Undo', () => { src.focus(); document.execCommand('undo'); onText(); });
   });
   $('sep').addEventListener('change', e => { st.sep = e.target.value; onText(); });
   $('card').addEventListener('click', () => { if (!parsed.cards.length) { src.focus(); return; } viewFlipped = !viewFlipped; $('fliphint').classList.add('gone'); renderCard(false); });
@@ -1242,6 +1261,9 @@ dialog#study::backdrop{background:var(--bg)}
         const code = await C.encodeShare(src.value);
         const url = location.origin + location.pathname + '#d=' + code;
         if (url.length > 60000) { toast('This deck is too long for a link. Save a file and send that instead.', null, null, 6000); break; }
+        if (navigator.share && matchMedia('(pointer:coarse)').matches) {
+          try { await navigator.share({title: 'Flashcards', text: `${what} to study`, url}); break; } catch (err) { if (err && err.name === 'AbortError') break; }
+        }
         toast(await copy(url) ? `Link copied. It holds all ${what}; anyone who opens it gets a copy.` : 'Could not reach the clipboard.', null, null, 6000);
         break;
       }
@@ -1257,14 +1279,19 @@ dialog#study::backdrop{background:var(--bg)}
     if (!cards.length) { toast('There are no cards to print yet.'); return; }
     const out = $('print'); out.replaceChildren();
     const psz = s => { const n = [...s].length + (s.split('\n').length - 1) * 30; return n <= 30 ? 'p1' : n <= 90 ? 'p2' : n <= 260 ? 'p3' : 'p4'; };
-    const cell = (text, cat) => { const d = document.createElement('div'); if (text == null) { d.className = 'pc'; return d; } d.className = 'pc ' + psz(text); if (cat) d.append(Object.assign(document.createElement('small'), {textContent: cat})); d.append(text); return d; };
+    // one text size per side of a sheet, set by its longest card, so the cards look like a set
+    const sheetSz = texts => texts.filter(t => t != null).map(psz).sort().pop() || 'p1';
+    const cell = (text, cat, sz) => { const d = document.createElement('div'); if (text == null) { d.className = 'pc'; return d; } d.className = 'pc ' + sz; if (cat) d.append(Object.assign(document.createElement('small'), {textContent: cat})); d.append(text); return d; };
     for (let i = 0; i < cards.length; i += 8) {
       const chunk = cards.slice(i, i + 8);
       const f = document.createElement('div'), b = document.createElement('div');
       f.className = b.className = 'sheet';
-      for (let k = 0; k < 8; k++) f.append(cell(chunk[k] ? chunk[k].front : null, chunk[k] && chunk[k].cat));
-      for (let r = 0; r < 4; r++) for (const col of [1, 0]) { const c = chunk[r * 2 + col]; b.append(cell(c ? c.back : null)); }
-      out.append(f, b);
+      const fs = sheetSz(chunk.map(c => c.front)), bs = sheetSz(chunk.map(c => c.back));
+      for (let k = 0; k < 8; k++) f.append(cell(chunk[k] ? chunk[k].front : null, chunk[k] && chunk[k].cat, fs));
+      for (let r = 0; r < 4; r++) for (const col of [1, 0]) { const c = chunk[r * 2 + col]; b.append(cell(c ? c.back : null, null, bs)); }
+      const note = Object.assign(document.createElement('p'), {className: 'pnote', textContent: `Fronts ${i / 8 + 1} of ${Math.ceil(cards.length / 8)}. Print double-sided, flipping on the long edge, then cut along the dashed lines. No duplex printer: print the odd pages, put the stack back in, then print the even pages.`});
+      const fw = document.createElement('div'); fw.className = 'pwrap'; fw.append(f, note);
+      out.append(fw, b);
     }
     window.print();
   });
@@ -1376,6 +1403,7 @@ dialog#study::backdrop{background:var(--bg)}
     d.append(Object.assign(document.createElement('p'), {textContent: `${n} card${n === 1 ? '' : 's'} in ${dur}` + (m ? `, ${m} needed another go.` : ', none missed.')}));
     const nx = cc.due + cc.fresh ? `${cc.due + cc.fresh} card${cc.due + cc.fresh === 1 ? ' is' : 's are'} still waiting.` : cc.next ? `Next review ${C.relDay(cc.next, t)} (${cc.nextN} card${cc.nextN === 1 ? '' : 's'}).` : '';
     if (nx) d.append(Object.assign(document.createElement('p'), {textContent: nx}));
+    if (m) d.append(Object.assign(document.createElement('p'), {textContent: `The ${m === 1 ? 'one' : m} you missed stay${m === 1 ? 's' : ''} marked as missed until you get ${m === 1 ? 'it' : 'them'} right on another day.`}));
     $('sWhere').textContent = 'Finished';
     const row = document.createElement('div'); row.className = 'row';
     if (m) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = `Practise the ${m} I missed`; const ks = new Set(S.missed); b.onclick = () => startStudy(parsed.cards.map((c, i) => i).filter(i => ks.has(C.key(parsed.cards[i])))); row.append(b); }

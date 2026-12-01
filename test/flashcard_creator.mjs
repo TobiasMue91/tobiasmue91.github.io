@@ -61,9 +61,9 @@ if (suites.includes('parse')) {
     ['a,b\nc, d e', 'comma', [['a', 'b'], ['c', 'd e']]],
     ['q, w, e', 'comma', [['q', 'w, e']]],
     ['Paris\tFrance\nBerlin\tGermany', 'tab', [['Paris', 'France'], ['Berlin', 'Germany']]],
-    ['  spaced   -   out  \n nbsp - x ', 'dash', [['spaced', 'out'], ['nbsp', 'x']]],
-    ['zero​ - width​', 'dash', [['zero', 'width']]],
-    ['﻿bom - x\r\nwin - y\rmac - z ls - w', 'dash', [['bom', 'x'], ['win', 'y'], ['mac', 'z'], ['ls', 'w']]],
+    ['  spaced   -   out  \n\u00a0nbsp\u00a0-\u00a0x\u00a0', 'dash', [['spaced', 'out'], ['nbsp', 'x']]],
+    ['zero\u200b - width\u200b', 'dash', [['zero', 'width']]],
+    ['\ufeffbom - x\r\nwin - y\rmac - z\u2028ls - w', 'dash', [['bom', 'x'], ['win', 'y'], ['mac', 'z'], ['ls', 'w']]],
     ['😀 - smile\n👨‍👩‍👧 - family', 'dash', [['😀', 'smile'], ['👨‍👩‍👧', 'family']]],
     ['مرحبا - hello\nПривет - hi', 'dash', [['مرحبا', 'hello'], ['Привет', 'hi']]],
     ['<b>x</b> - <img src=x onerror=alert(1)>', 'dash', [['<b>x</b>', '<img src=x onerror=alert(1)>']]],
@@ -141,12 +141,12 @@ if (suites.includes('files')) {
   eq(back.cards.map(c => [c.front, c.back, c.cat]), [['new', 'card', ''], ['123', 'number front', ''], ['Q é 😀', 'A', 'Spanish'], ['hard one', 'x', 'Spanish'], ['cat with "quotes", commas', 'b', 'c,"q"']], 'old JSON: text reads back to the same cards, grouped by category');
   eq(back.problems, [], 'old JSON text has no problems');
   const pg = r.progress;
-  eq(pg['Q é 😀␞A'].ivl, 7, 'box 3 -> 7-day interval');
-  check(/^\d{4}-\d{2}-\d{2}$/.test(pg['Q é 😀␞A'].due), 'due becomes a local date', pg['Q é 😀␞A'].due);
-  eq(pg['Q é 😀␞A'].last, 4, 'difficulty 1 studied -> last Easy');
-  eq(pg['hard one␞x'].last, 2, 'difficulty 3 -> counted as missed');
-  check(C.isDue(pg['hard one␞x'], T), 'garbage due date -> due now (old page: never due)');
-  check(!pg['new␞card'] || C.isNew(pg['new␞card']), 'never-studied card stays new');
+  eq(pg['Q é 😀\u241eA'].ivl, 7, 'box 3 -> 7-day interval');
+  check(/^\d{4}-\d{2}-\d{2}$/.test(pg['Q é 😀\u241eA'].due), 'due becomes a local date', pg['Q é 😀\u241eA'].due);
+  eq(pg['Q é 😀\u241eA'].last, 4, 'difficulty 1 studied -> last Easy');
+  eq(pg['hard one\u241ex'].miss, '2026-11-30', 'difficulty 3 -> missed, dated by when it was last studied');
+  check(C.isDue(pg['hard one\u241ex'], T), 'garbage due date -> due now (old page: never due)');
+  check(!pg['new\u241ecard'] || C.isNew(pg['new\u241ecard']), 'never-studied card stays new');
   // errors
   eq(C.fromFile('x.json', '{not json', T).error, 'This .json file is not valid JSON.', 'bad JSON');
   eq(C.fromFile('x.json', '{"front":"a","back":"b"}', T).error.slice(0, 26), 'This JSON has no list of c', 'object, not array');
@@ -172,10 +172,10 @@ if (suites.includes('files')) {
 if (suites.includes('export')) {
   section('export');
   const cards = [{front: 'hola', back: 'hello', cat: 'Spanish 1'}, {front: 'a, "b"', back: 'multi\nline', cat: ''}, {front: ' lead', back: 'tab\there', cat: ''}];
-  eq(C.toCSV(cards), '﻿Front,Back,Category\r\nhola,hello,Spanish 1\r\n"a, ""b""","multi\nline",\r\n" lead",tab\there,\r\n', 'CSV: RFC 4180 quoting, BOM for Excel, CRLF');
+  eq(C.toCSV(cards), '\ufeffFront,Back,Category\r\nhola,hello,Spanish 1\r\n"a, ""b""","multi\nline",\r\n" lead",tab\there,\r\n', 'CSV: RFC 4180 quoting, BOM for Excel, CRLF');
   eq(C.toAnki(cards), '#separator:tab\n#html:false\n#columns:Front\tBack\tTags\nhola\thello\tSpanish_1\n"a, ""b"""\t"multi\nline"\t\n lead\t"tab\there"\t\n', 'Anki: headers, quoted tabs/newlines, category as tag');
   eq(C.toQuizlet(cards), 'hola\thello\na, "b"\tmulti / line\n lead\ttab here', 'Quizlet: tab between, newlines flattened');
-  const js = JSON.parse(C.toJSON(cards.slice(0, 1), {'hola␞hello': {ivl: 7, ease: 2.6, reps: 3, lapses: 1, due: '2026-12-08', last: 3, created: '2026-11-01T00:00:00.000Z', lastIso: '2026-12-01T09:00:00.000Z'}}, '2026-12-01T10:00:00.000Z'));
+  const js = JSON.parse(C.toJSON(cards.slice(0, 1), {'hola\u241ehello': {ivl: 7, ease: 2.6, reps: 3, lapses: 1, due: '2026-12-08', last: 3, created: '2026-11-01T00:00:00.000Z', lastIso: '2026-12-01T09:00:00.000Z'}}, '2026-12-01T10:00:00.000Z'));
   eq(js, [{front: 'hola', back: 'hello', category: 'Spanish 1', difficulty: 2, created: '2026-11-01T00:00:00.000Z', lastStudied: '2026-12-01T09:00:00.000Z', due: '2026-12-08', interval: 7, ease: 2.6, reps: 3, lapses: 1, box: 3}], 'JSON keeps the old shape plus SM-2 fields');
   eq(JSON.parse(C.toJSON(cards.slice(0, 1), {}, 'NOW')), [{front: 'hola', back: 'hello', category: 'Spanish 1', difficulty: 2, created: 'NOW', lastStudied: null}], 'JSON for an unstudied card');
 }
@@ -186,8 +186,8 @@ if (suites.includes('roundtrip')) {
   // random awkward cards: export and read back must give the same cards, in every format
   let seed = 7;
   const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
-  const ALPH = ['a', 'b', 'Z', ' ', '-', ' - ', ',', ';', ':', '"', "'", '\t', '\n', '#', '# ', '=', '|', 'é', '😀', '中', ' x', '->', '""'];
-  const word = () => { let s = ''; const n = 1 + Math.floor(rnd() * 6); for (let i = 0; i < n; i++) s += ALPH[Math.floor(rnd() * ALPH.length)]; return s.replace(/^[\s ]+|[\s ]+$/g, '') || 'w'; };
+  const ALPH = ['a', 'b', 'Z', ' ', '-', ' - ', ',', ';', ':', '"', "'", '\t', '\n', '#', '# ', '=', '|', 'é', '😀', '中', '\u00a0x', '->', '""'];
+  const word = () => { let s = ''; const n = 1 + Math.floor(rnd() * 6); for (let i = 0; i < n; i++) s += ALPH[Math.floor(rnd() * ALPH.length)]; return s.replace(/^[\s\u00a0]+|[\s\u00a0]+$/g, '') || 'w'; };
   let bad = {text: 0, anki: 0, csv: 0, json: 0};
   for (let k = 0; k < 400; k++) {
     const n = 1 + Math.floor(rnd() * 6);
@@ -206,12 +206,12 @@ if (suites.includes('roundtrip')) {
   const cats = [{front: 'a', back: 'b', cat: 'X'}, {front: 'c', back: 'd', cat: ''}, {front: 'e', back: 'f', cat: 'Y'}];
   eq(P(C.toText(cats)).cards.map(c => [c.front, c.cat]), [['c', ''], ['a', 'X'], ['e', 'Y']], 'categories survive toText');
   // progress survives a JSON round trip
-  const pg = {'a␞b': {ivl: 9, ease: 2.2, reps: 4, lapses: 1, due: '2026-12-10', last: 3}};
-  const back = C.fromFile('x.json', C.toJSON([{front: 'a', back: 'b', cat: ''}], pg, 'n'), T).progress['a␞b'];
-  eq([back.ivl, back.ease, back.reps, back.lapses, back.due], [9, 2.2, 4, 1, '2026-12-10'], 'schedule survives JSON export and import');
+  const pg = {'a\u241eb': {ivl: 9, ease: 2.2, reps: 4, lapses: 1, due: '2026-12-10', last: 3, miss: '2026-11-29'}};
+  const back = C.fromFile('x.json', C.toJSON([{front: 'a', back: 'b', cat: ''}], pg, 'n'), T).progress['a\u241eb'];
+  eq([back.ivl, back.ease, back.reps, back.lapses, back.due, back.miss], [9, 2.2, 4, 1, '2026-12-10', '2026-11-29'], 'schedule and missed mark survive JSON export and import');
   // relink: an edited back keeps the front's progress, and the reverse
-  const rl = C.relink([{front: 'a', back: 'B!'}, {front: 'x2', back: 'y'}, {front: 'n', back: 'm'}], {'a␞b': {ivl: 3}, 'x␞y': {ivl: 5}, 'gone␞gone': {ivl: 1}});
-  eq(plain(rl.progress), {'a␞B!': {ivl: 3}, 'x2␞y': {ivl: 5}}, 'relink by front or by back');
+  const rl = C.relink([{front: 'a', back: 'B!'}, {front: 'x2', back: 'y'}, {front: 'n', back: 'm'}], {'a\u241eb': {ivl: 3}, 'x\u241ey': {ivl: 5}, 'gone\u241egone': {ivl: 1}});
+  eq(plain(rl.progress), {'a\u241eB!': {ivl: 3}, 'x2\u241ey': {ivl: 5}}, 'relink by front or by back');
   eq(rl.moved, 2, 'relink count');
 }
 
@@ -259,7 +259,7 @@ if (suites.includes('sched')) {
   eq(A(rv(30000, 2.5), 3).p.ivl, 36500, 'interval capped at 100 years');
   // lapses
   const lapse = A(rv(20, 2.5), 1);
-  eq(lapse, {p: {ivl: 1, ease: 2.3, reps: 3, due: T, last: 1, lapses: 1}, again: 3}, 'review Again: lapse, ease -0.2, relearn this session');
+  eq(lapse, {p: {ivl: 1, ease: 2.3, reps: 3, due: T, last: 1, miss: T, lapses: 1}, again: 3}, 'review Again: lapse, ease -0.2, relearn this session');
   eq(A(rv(20, 1.4), 1).p.ease, 1.3, 'ease floor 1.3');
   eq(A(lapse.p, 3, {learning: true}).p.due, '2026-12-02', 'relearned card Good -> tomorrow');
   eq(A(lapse.p, 1, {learning: true}).p.lapses, 1, 'a second Again in the same session is not a second lapse');
@@ -272,7 +272,15 @@ if (suites.includes('sched')) {
     eq([r.p.ivl, r.p.due, r.p.ease, r.p.reps], [9, '2026-12-08', 2.5, 4], `early practice grade ${g} keeps the schedule`);
   }
   eq(A(fut, 1, {early: true}).again, 3, 'early Again requeues');
-  eq(A(fut, 1, {early: true}).p.last, 1, 'early Again marks missed');
+  eq(A(fut, 1, {early: true}).p.miss, T, 'early Again marks missed');
+  // a miss sticks through the same day's repeat and clears on a later day's pass
+  const m1 = A(null, 1).p;
+  eq(m1.miss, T, 'Again marks the card missed today');
+  const m2 = A(m1, 3, {learning: true}).p;
+  eq(m2.miss, T, 'getting it right on the repeat the same day keeps it missed (tester: "Only ones I missed" was empty)');
+  eq(plain(C.answer(m2, 3, '2026-12-02')).p.miss, undefined, 'right on a later day clears it');
+  eq(plain(C.answer(m2, 3, '2026-12-02', {early: true})).p.miss, undefined, 'right in practice on a later day clears it too');
+  eq(plain(C.answer(m2, 2, '2026-12-01', {early: true})).p.miss, T, 'Hard the same day keeps it');
   // button previews
   eq(plain(C.preview(null, T)), ['in 3 cards', 'in 6 cards', '1 d', '4 d'], 'preview new');
   eq(plain(C.preview(rv(10, 2.5), T)), ['in 3 cards', '12 d', '25 d', '1 mo'], 'preview review');
@@ -302,7 +310,7 @@ if (suites.includes('stats')) {
   const m = C.recordReview({day: '2026-02-28', count: 4, streak: 9, streakDay: '2026-02-28'}, '2026-03-01');
   eq(m.streak, 10, 'streak across a month end');
   const cards = [{front: 'a', back: '1'}, {front: 'b', back: '2'}, {front: 'c', back: '3'}, {front: 'd', back: '4'}, {front: 'e', back: '5'}];
-  const pg = {'b␞2': {reps: 2, ivl: 3, due: '2026-11-30', last: 2}, 'c␞3': {reps: 1, ivl: 1, due: '2026-12-03', last: 3}, 'd␞4': {reps: 1, ivl: 1, due: '2026-12-03', last: 3}, 'e␞5': {reps: 2, ivl: 9, due: '2026-12-09', last: 1}};
+  const pg = {'b\u241e2': {reps: 2, ivl: 3, due: '2026-11-30', last: 2, miss: '2026-11-28'}, 'c\u241e3': {reps: 1, ivl: 1, due: '2026-12-03', last: 3}, 'd\u241e4': {reps: 1, ivl: 1, due: '2026-12-03', last: 3}, 'e\u241e5': {reps: 2, ivl: 9, due: '2026-12-09', last: 3, miss: '2026-12-01'}};
   eq(plain(C.counts(cards, pg, '2026-12-01')), {due: 1, fresh: 1, missed: 2, total: 5, next: '2026-12-03', nextN: 2}, 'counts');
 }
 
@@ -396,6 +404,10 @@ if (suites.includes('page')) {
       const stored = await p.evaluate(() => JSON.parse(localStorage.flashcardCreator));
       eq(Object.values(stored.progress).map(x => x.due).sort(), [C.addDays(C.ymd(new Date()), 1), C.addDays(C.ymd(new Date()), 1)], 'both cards due tomorrow');
       eq(await p.textContent('#studyBtn'), 'Practise all 2', 'nothing due -> practice');
+      check((await p.textContent('#studyline')).includes('Practise the 1 missed'), 'the card missed and then repeated right stays missed');
+      await p.click('#opts summary'); await p.selectOption('#optPool', 'missed');
+      eq(await p.textContent('#studyBtn'), 'Study 1 card', '"Only ones I missed" finds it');
+      await p.selectOption('#optPool', 'due');
       // reload keeps everything
       await p.reload(); await p.waitForTimeout(100);
       eq(await p.inputValue('#src'), 'perro - dog\ngato: cat', 'text survives reload');
