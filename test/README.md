@@ -1633,6 +1633,7 @@ npm run test:colorextractor # Image Color Extractor suite (plain Node, no server
 npm run test:pdfmerger      # PDF Merger suite (plain Node; its inspect and merge suites need pdf-lib installed)
 npm run test:pdftoimage     # PDF to Image Converter suite (core in Node; browser suites need Chromium, pdfjs-dist and pdf-lib)
 npm run test:pdfsplitter    # PDF Splitter suite (plain Node; its inspect and split suites need pdf-lib installed)
+npm run test:pdfsign        # Sign PDF suite (core in Node; geometry/write need pdf-lib, pdfjs-dist and poppler; browser needs Chromium)
 npm run test:cropper        # Image Cropper suite (plain Node, no server or browser)
 npm run test:wordexplainer  # Word Explainer suite (plain Node, no server or browser)
 npm run test:names          # Baby Name Generator suite (plain Node, no server or browser)
@@ -2313,6 +2314,21 @@ grammar (each comma a file, "+" joins pages into one, "every 3 pages", "in 3 par
 (the print-dialog ranges of PDF Merger plus odd/even), errors that name each wrong entry and suggest a fix that keeps what was
 right, cuts made by tapping a page and undone by tapping it again, file names, and splits of a source whose every page has its
 own size and rotation read back page by page with pdf-lib (`npm i --no-save pdf-lib@1.17.1`). Run it after touching the core.
+`test/zip_extractor.mjs` runs the DOM-free `<script id="core">` block of `tools/zip_extractor.html` (Zip Extractor), whose promise
+is that every name it lists is the name the archive's author typed, that every file it hands back is the packed file byte for
+byte (checked against the CRC-32 or the AES code, never called intact when it is not), and that no name can climb out of the
+folder it is saved to. It needs no browser, server or dependency. The archives are in `test/zip_extractor.fixtures.json`, made
+by Info-ZIP, 7-Zip, Python's zipfile and tarfile and pyzipper, plus two of libarchive's own RAR test files; rebuild it with
+`python util/zip_extractor/make_fixtures.py` (its header lists the tools). Expected listings and SHA-256s come from the source
+files, not from the reader. Suites: `vectors` (CRC-32 check value, FIPS-197 AES-128/192/256, the JS inflater against zlib),
+`names` (code page 437, UTF-8 with and without bit 11, Shift_JIS when chosen, the 0x7075 Unicode Path extra), `paths` (`../`,
+absolute, drive letters, backslashes, control characters, names that differ only in case), `list` (folders, empty folders,
+UT timestamps, ZIP64, comments, a stub in front with and without adjusted offsets, 2000 entries), `extract` (progress, cancel,
+only the entry's own bytes read), `crypto` (ZipCrypto with and without a data descriptor, WinZip AES-128 and AES-256, wrong and
+empty passwords), `methods` (Deflate64, BZIP2 refused in words), `damage` (a flipped byte, broken Deflate, a cut-off zip
+recovered from its local headers, text, empty), `tar` (GNU and pax long names, .tar.gz, .gz with and without a stored name),
+`sniff` (RAR4, RAR5 and 7z handed to the page's libarchive.js), `write` (the zip "Save as .zip" writes, read back) and `format`.
+Run it after touching the core: `npm run test:zip`.
 
 `test/pdf_to_image_converter.mjs` checks `tools/pdf_to_image_converter.html` (PDF to Image Converter), whose promise is that
 each image has the pixel size its page says (page size in inches x dpi, rounded: A4 at 300 dpi is 2480 x 3508, Letter 2550 x
@@ -2327,6 +2343,21 @@ at the same size (skipped without it), a single PNG and a ZIP of JPEGs downloade
 transparent background, copy to clipboard, the messages for a PNG, an empty file, a text file and a cut-off PDF, a locked PDF
 (`test/fixtures/pdf_to_image/locked-secret.pdf`, password `secret`), a 300-page file, settings that survive a reload, the
 phone layout, and that no request but pdf.js's own leaves the page. Run it after touching the page.
+
+`test/pdf_sign.mjs` checks `tools/pdf_sign.html` (Sign PDF), whose promise is that a signature lands in the signed file
+exactly where the person put it on screen, and that the file is otherwise the same PDF: same pages, sizes and /Rotate, its text
+still selectable. The core suites run its DOM-free `<script id="core">` block in Node: what a file that is not a PDF is, signed
+file names, the locale's default date format and the six offered ones (leap day), WinAnsi encoding for real Helvetica text (and
+which text must go in as a picture), the ink outline (a tap is not a signature, polygons wound one way so nonzero fill unions
+them, speed thins and stylus pressure thickens the line), lifting the paper off a photo of a signature, the item matrices for
+/Rotate 0/90/180/270, and finding "Signature:"/"Date:" labels to place things on. The geometry suite checks the page formulas
+against pdf.js's own viewports; the write suite signs six awkward pages (each /Rotate, an offset MediaBox with a CropBox, a
+negative origin, all with content that leaves the graphics state skewed) with pdf-lib and checks with poppler that the ink sits in
+the chosen box and `pdftotext` still finds the words. The browser suite (in `test/pdf_sign_browser.mjs`) drives the real page in
+headless Chromium with the CDNs answered from node_modules (`npm i --no-save pdf-lib@1.17.1 pdfjs-dist@6.5.438`): wrong files,
+drawing, dragging and resizing, text, dates, ticks, undo/redo, a two-page download checked with poppler, a reload that keeps the
+work, a remembered signature, password-locked and change-locked files (made with `pypdf`, skipped without it), the phone layout,
+and that no request but the libraries' and Google Fonts' leaves the page. Run it after touching the page.
 
 `test/image_comparison_slider.mjs` runs the DOM-free `<script id="core">` block of `tools/image_comparison_slider.html` (Image
 Comparison Slider), whose promise is that the two images line up the way the page says and that "x % of pixels differ",
@@ -3305,3 +3336,28 @@ from jsDelivr (it fails if the installed version differs from the page's pin), u
 | `summary` | the one-line history rows never show a password or account number and keep a fake link's verdict |
 | `decode` | pixels to text and back: non-ASCII, 1500 characters, inverted codes, two codes in one image, a blank image |
 
+
+## Decision Wheel
+
+```sh
+npm run test:decisionwheel                  # or: node test/decision_wheel.mjs
+node test/decision_wheel.mjs wheel parse    # named suites only
+npx http-server -p 8099                     # the page suite needs it, and is skipped without it
+```
+
+`decision_wheel.mjs` runs the DOM-free `<script id="core">` of `tools/decision_wheel.html` in Node's `vm`. The page
+promises a fair pick: every line has the same chance, the name it announces is the one under the pointer, and the list
+a person typed is never lost. Uniformity is checked with chi-squared tests from a seeded generator (the page itself
+draws from `crypto.getRandomValues`), and the absence of modulo bias with a generator crafted to hit the rejected range.
+
+| suite | what it checks |
+| --- | --- |
+| `random` | rejection sampling rejects exactly the biased top values; chi-squared for n = 2, 3, 7, 10, 37 and over whole planned spins |
+| `wheel` | 40,000 planned spins of 1 to 500 segments: the planned winner is the segment under the pointer, the pointer stops at least a fifth of a segment from any line, turns are whole and clockwise; easing is monotone; removing a winner closes the gap under the pointer |
+| `sound` | the click rhythm is the original page's, click for click: its `setTimeout` loop replayed with a perfect clock gives the same times for 1, 2, 4, 6 and 10 s spins (40/30/25 clicks a second slowing to one, none after the stop); spins turn 3–5, 5–8 or 8–12 times with the original cubic ease-out |
+| `parse` | one entry per line: CRLF, CR, U+2028, no-break and zero-width spaces, emoji, duplicates kept and reported, the 1,000-entry cap, the offer to split a one-line `a, b, c` or a spreadsheet row, a million lines in under a second |
+| `colors` | no two neighbouring segments share a colour, the wrap-around included, n = 1 to 400 |
+| `text` | label cutting never splits an emoji or flag; natural, accent-insensitive sort; shuffle keeps every entry |
+| `share` | `#entries=` links round-trip `&`, `#`, `%`, `+` and unicode; broken links are ignored |
+| `state` | the `decisionWheel` key round-trips; the old page's `wheelSegments`, `wheelHistory`, `spinDuration`, `soundEnabled`, `confettiEnabled` migrate; corrupt JSON and a throwing `localStorage` fall back to the example |
+| `page` | (Chromium) the real page at phone size: a real 2 s spin schedules its clicks on the original rhythm (within 40 ms) up to the stop, and none with sound off; example on arrival, Spin above the fold, six spins whose winner tops Results and whose colour is the pixel under the pointer, remove and undo, the split offer, reload, a shared link, the old page's saved list, no console errors, no outside request |
