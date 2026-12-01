@@ -200,6 +200,7 @@ if (suites.includes('sheet')) {
   eq([...S.data.slice(0, 4)], [255, 0, 0, 255], 'sheet first cell'); eq(S.data[(0 * 4 + 3) * 4 + 3], 0, 'transparent cell stays transparent');
   const J = C.sheetJSON(S.layout, 2, 2, [100, 250], 'a.png');
   eq(J.frames[1].frame, {x: 2, y: 0, w: 2, h: 2}, 'json frame rect'); eq(J.frames[1].duration, 250, 'json duration'); eq(J.meta.size, {w: 4, h: 2}, 'json size');
+  eq(J.meta.frameTags, [{name: 'animation', from: 0, to: 1, direction: 'forward'}], 'one tag spans the animation');
   const sheet = new Uint32Array(6 * 2); sheet.fill(R, 0, 2); sheet.fill(R, 6, 8); sheet[2] = G;
   const parts = C.sliceSheet(sheet, 6, 2, 2, 2);
   eq(parts.length, 2, 'empty trailing cells dropped'); eq(parts[1][0], G, 'second cell');

@@ -67,6 +67,11 @@ h1{font-size:16px;font-weight:650;margin:0 auto 0 4px;white-space:nowrap;overflo
 .status.err{color:var(--danger);border-color:var(--danger)}
 .status .x{border:0;background:none;font-size:17px;line-height:16px;padding:0 2px;color:var(--muted);margin-left:auto}
 .status:not(.show){pointer-events:none}
+.exnote{position:absolute;left:8px;bottom:8px;z-index:3;display:flex;flex-wrap:nowrap;white-space:nowrap;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:5px 6px 5px 10px;font-size:12.5px;box-shadow:0 1px 3px #0002;width:max-content;max-width:calc(100% - 170px)}
+.exnote[hidden]{display:none}
+.exnote button{height:28px;padding:0 9px;border:1px solid var(--line2);border-radius:6px;background:var(--panel);font-size:12.5px}
+.exnote #exBlank{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.exnote .x{border:0;width:26px;padding:0;font-size:16px;color:var(--muted)}
 .coords{position:absolute;left:8px;bottom:8px;font-size:12px;color:#fff;text-shadow:0 1px 2px #000a;z-index:2;pointer-events:none}
 
 /* timeline */
@@ -104,6 +109,7 @@ h1{font-size:16px;font-weight:650;margin:0 auto 0 4px;white-space:nowrap;overflo
 .primary:hover{filter:brightness(1.15)}
 .dlt{display:flex;flex-direction:column;align-items:flex-start;line-height:1.15}
 .dlt small{font-weight:400;font-size:11.5px;opacity:.75}
+.primary[aria-busy=true] small{display:none}
 .primary .bar{position:absolute;left:0;bottom:0;height:3px;background:var(--panel);opacity:.6;width:0}
 .sec{height:44px;width:44px;border:1px solid var(--line2);border-radius:var(--r);background:var(--panel);display:grid;place-items:center}
 .sec:hover{background:var(--hover)}
@@ -158,6 +164,7 @@ dialog::backdrop{background:#0006}
 .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .acts button{height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line2);background:var(--panel)}
 .acts button:disabled{opacity:.4;cursor:default}
+.acts .left{margin-right:auto}
 .acts .go{background:var(--ink);color:var(--panel);border-color:var(--ink);font-weight:600}
 .hint{font-size:12px;color:var(--muted);margin:0}
 .fmt{display:grid;grid-template-columns:1fr 1fr;gap:6px}
@@ -213,6 +220,7 @@ dialog::backdrop{background:#0006}
   .over.tr .ib,.over.br .ib{min-width:34px;height:34px}
   .zoomv{min-width:34px;font-size:10.5px;padding:0!important}
   .coords{display:none}
+  .exnote{max-width:calc(100% - 64px);font-size:12px}
 }
 .mfps{display:none;align-items:center;border:1px solid var(--line2);border-radius:var(--r);height:44px;background:var(--panel)}
 .mfps button{width:34px;height:42px;border:0;background:none;font-size:18px}
@@ -258,6 +266,7 @@ dialog::backdrop{background:#0006}
       <button class="ib" id="zoomIn" aria-label="Zoom in" title="Zoom in (+)"><svg viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></svg></button>
     </div>
     <div class="coords" id="coords"></div>
+    <div class="exnote" id="exNote" hidden><span>Example<span class="dsk"> — draw on it, or</span></span><button id="exBlank">Start blank</button><button id="exOpen">Open a file</button><button class="x" id="exX" aria-label="Hide this note">×</button></div>
   </section>
 
   <section class="time panel" aria-label="Frames">
@@ -564,7 +573,8 @@ dialog::backdrop{background:#0006}
         spriteSourceSize: {x: 0, y: 0, w: p.w, h: p.h}, sourceSize: {w: p.w, h: p.h}, duration: durationsMs[i]
       })),
       meta: {app: 'https://www.gptgames.dev/tools/pixel_art_animator.html', version: '2', image, format: 'RGBA8888',
-        size: {w: layout.width, h: layout.height}, scale: '1', frameTags: []}
+        size: {w: layout.width, h: layout.height}, scale: '1',
+        frameTags: [{name: 'animation', from: 0, to: layout.frames.length - 1, direction: 'forward'}]}
     };
   }
 
@@ -735,9 +745,9 @@ const TOOLS = {b: 'pencil', e: 'eraser', g: 'fill', i: 'picker', l: 'line', u: '
 
 // ---------- state ----------
 let doc, cur = 0, tool = 'pencil', color = P.rgba(0, 0, 0);
-let prefs = {grid: true, onion: false, mirror: false, playing: true, exp: {fmt: 'gif', scale: 0, bg: 'clear', cols: '', pad: 0, json: false}};
+let prefs = {grid: true, onion: false, mirror: false, playing: true, exp: {fmt: 'sheet', scale: 0, sheetScale: 1, bg: 'clear', cols: '', pad: 0, json: true}, shapeFill: false};
 const hist = new P.History(100);
-let sel = null, float = null, ghost = null, clip = null;
+let sel = null, float = null, ghost = null, clip = null, isExample = false;
 
 const snapshot = () => ({w: doc.w, h: doc.h, frames: doc.frames.slice(), holds: doc.holds.slice(), cur});
 function restore(s) { doc.w = s.w; doc.h = s.h; doc.frames = s.frames.slice(); doc.holds = s.holds.slice(); cur = Math.min(s.cur, doc.frames.length - 1); }
@@ -746,6 +756,7 @@ function restore(s) { doc.w = s.w; doc.h = s.h; doc.frames = s.frames.slice(); d
 function begin(copyCurrent) { hist.push(snapshot()); if (copyCurrent) doc.frames[cur] = doc.frames[cur].slice(); }
 function abandon() { const s = hist.past.pop(); if (s) restore(s); }
 function changed(structure) {
+  if (isExample) showExampleNote(false);
   if (structure) { buildStrip(); fitIfNeeded(); }
   else drawThumb(cur);
   buildPalette();
@@ -776,6 +787,7 @@ function example() {
   });
   return {w, h, fps: 8, frames, holds: frames.map(() => 1), palette: DEFAULT_PALETTE.slice()};
 }
+function showExampleNote(on) { if (isExample !== on) { isExample = on; scheduleSave(); } $('exNote').hidden = !on; }
 function blank(w, h) { return {w, h, fps: doc ? doc.fps : 8, frames: [new Uint32Array(w * h)], holds: [1], palette: doc ? doc.palette : DEFAULT_PALETTE.slice()}; }
 
 // ---------- persistence ----------
@@ -785,7 +797,7 @@ function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNo
 let saveWorker = null, saveSeq = 0;
 function saveNow(sync) {
   clearTimeout(saveTimer);
-  const meta = {cur, tool, color: P.hex(color), prefs};
+  const meta = {cur, tool, color: P.hex(color), prefs, example: isExample};
   if (!sync && doc.w * doc.h * doc.frames.length > 1e6) {
     try {
       if (!saveWorker) { saveWorker = new Worker(workerURL()); saveWorker.onmessage = e => { if (e.data.json && e.data.seq === saveSeq) store(() => e.data.json); }; }
@@ -821,10 +833,11 @@ function load() {
       if (Object.values(TOOLS).includes(s.tool)) tool = s.tool;
       color = P.parseColor(s.color) ?? color;
       if (s.prefs) prefs = {...prefs, ...s.prefs, exp: {...prefs.exp, ...(s.prefs.exp || {})}};
+      isExample = s.example === true;
       return;
     } catch {}
   }
-  doc = example(); color = P.parseColor('#2f6f30');
+  doc = example(); color = P.parseColor('#2f6f30'); isExample = true;
 }
 
 // ---------- view ----------
@@ -966,7 +979,7 @@ view.addEventListener('pointerdown', e => {
   if (e.altKey && ['pencil', 'eraser', 'fill', 'line', 'rect', 'ellipse'].includes(t)) t = 'picker';
   if (e.button === 2) { if (t === 'pencil') t = 'eraser'; else erase = true; }
   if (t !== 'select') commitFloat();
-  stroke = {tool: t, start: p, last: p, color: (t === 'eraser' || erase) ? 0 : color, n: 0, filled: e.ctrlKey || e.metaKey};
+  stroke = {tool: t, start: p, last: p, color: (t === 'eraser' || erase) ? 0 : color, n: 0, filled: prefs.shapeFill !== (e.ctrlKey || e.metaKey)};
   if (t === 'pencil' || t === 'eraser') { begin(true); stroke.n += P.plot(frame(), doc.w, doc.h, [[p.x, p.y]], stroke.color, prefs.mirror); live(); }
   else if (t === 'fill') { begin(true); stroke.n = inside(p) ? P.fill(frame(), doc.w, doc.h, p.x, p.y, stroke.color) : 0; if (prefs.mirror && inside(p)) stroke.n += P.fill(frame(), doc.w, doc.h, doc.w - 1 - p.x, p.y, stroke.color); live(); }
   else if (t === 'picker') pick(p);
@@ -992,7 +1005,7 @@ view.addEventListener('pointermove', e => {
   } else if (s.tool === 'picker') pick(p);
   else if (s.tool === 'line' || s.tool === 'rect' || s.tool === 'ellipse') {
     const b = e.shiftKey ? constrain(s.start, p, s.tool) : p;
-    ghost = {pts: shapePts(s.tool, s.start, b, s.filled || e.ctrlKey || e.metaKey), color: s.color, mirror: prefs.mirror}; s.end = b; live(true);
+    ghost = {pts: shapePts(s.tool, s.start, b, s.filled), color: s.color, mirror: prefs.mirror}; s.end = b; live(true);
   } else if (s.tool === 'select') {
     if (s.selecting) sel = clampRect(s.start, p);
     else if (s.move) { float.x = s.move.x + p.x - s.start.x; float.y = s.move.y + p.y - s.start.y; live(true); }
@@ -1203,7 +1216,15 @@ function setTool(t) {
   tool = t; document.querySelectorAll('.tool').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === t));
   view.style.cursor = t === 'select' ? 'default' : 'crosshair'; draw(); scheduleSave();
 }
-$('tools').addEventListener('click', e => { const b = e.target.closest('.tool'); if (b) setTool(b.dataset.tool); });
+// Tapping the rectangle or ellipse tool again switches between outline and filled (Ctrl inverts it while drawing).
+$('tools').addEventListener('click', e => { const b = e.target.closest('.tool'); if (!b) return; const t = b.dataset.tool;
+  if (t === tool && (t === 'rect' || t === 'ellipse')) { prefs.shapeFill = !prefs.shapeFill; markShapes(); say(prefs.shapeFill ? 'Shapes are filled — tap again for outlines.' : 'Shapes are outlines — tap again for filled.'); scheduleSave(); return; }
+  setTool(t); });
+function markShapes() {
+  document.querySelectorAll('[data-tool=rect] svg > :first-child, [data-tool=ellipse] svg > :first-child').forEach(el => el.style.fill = prefs.shapeFill ? 'currentColor' : 'none');
+  document.querySelectorAll('[data-tool=rect] .tlab, [data-tool=ellipse] .tlab').forEach(el => { el.textContent = (el.parentNode.dataset.tool === 'rect' ? 'Rect' : 'Ellipse'); });
+  ['rect', 'ellipse'].forEach(t => document.querySelector(`[data-tool=${t}]`).setAttribute('aria-label', `${t === 'rect' ? 'Rectangle' : 'Ellipse'}, ${prefs.shapeFill ? 'filled' : 'outline'} (tap again to switch)`));
+}
 function setColor(c, fromHex) {
   color = c; $('curSw').style.background = P.hex(c); $('picker').value = P.hex(c);
   if (!fromHex) { $('hex').value = P.hex(c); hexError(''); }
@@ -1216,9 +1237,10 @@ $('picker').addEventListener('input', () => setColor(P.parseColor($('picker').va
 $('picker').addEventListener('change', () => addToPalette(P.parseColor($('picker').value)));
 function addToPalette(c) { if (c == null || doc.palette.includes(c)) return; doc.palette.push(c); buildPalette(true); scheduleSave(); }
 // The colours already in the drawing come first, so touching up a sprite starts with its own colours.
-let palKey = '';
+let palKey = '', usedOrder = [];
 function buildPalette(force) {
-  const used = P.colorsUsed(doc.frames).slice(0, 32), rest = doc.palette.filter(c => !used.includes(c));
+  const now = new Set(P.colorsUsed(doc.frames)); usedOrder = usedOrder.filter(c => now.has(c)); for (const c of now) if (!usedOrder.includes(c)) usedOrder.push(c);
+  const used = usedOrder.slice(0, 32), rest = doc.palette.filter(c => !used.includes(c));
   const key = used.join() + '|' + rest.join(); if (!force && key === palKey) return markSwatch(); palKey = key;
   const pal = $('pal'); pal.textContent = '';
   const sep = () => { const d = document.createElement('span'); d.className = 'psep'; d.setAttribute('aria-hidden', 'true'); pal.appendChild(d); };
@@ -1278,7 +1300,7 @@ function pngBlob(data, w, h) {
 }
 function flatten(data, bg) { if (bg == null) return data; const r = bg >>> 24, g = (bg >>> 16) & 255, b = (bg >>> 8) & 255; for (let i = 0; i < data.length; i += 4) if (!data[i + 3]) { data[i] = r; data[i + 1] = g; data[i + 2] = b; data[i + 3] = 255; } return data; }
 async function exportSheet(cols, pad, json) {
-  const frames = frameData(), s = scaleOf(prefs.exp.scale), {layout, data} = P.sheetRGBA(frames, doc.w, doc.h, s, cols, pad), name = baseName() + '-sheet.png';
+  const frames = frameData(), s = scaleOf(prefs.exp.sheetScale), {layout, data} = P.sheetRGBA(frames, doc.w, doc.h, s, cols, pad), name = baseName() + '-sheet.png';
   if (layout.width > 16384 || layout.height > 16384 || layout.width * layout.height > 1.2e8) { say('That sheet would be too large for a browser to save — use fewer columns or a smaller size.', true); return; }
   const blob = await pngBlob(flatten(data, bgColor()), layout.width, layout.height); download(blob, name);
   if (json) download(new Blob([JSON.stringify(P.sheetJSON(layout, doc.w, doc.h, delays(), name), null, 1)], {type: 'application/json'}), baseName() + '-sheet.json');
@@ -1304,14 +1326,14 @@ function renderExport() {
   const e = prefs.exp;
   document.querySelectorAll('#fmt button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === e.fmt));
   const seg = $('scaleSeg'); seg.textContent = '';
-  const a = autoScale();
+  const a = autoScale(), key = e.fmt === 'sheet' ? 'sheetScale' : 'scale';
   [[0, `Auto · ${doc.w * a}×${doc.h * a}`], ...[1, 2, 4, 8, 16].filter(k => Math.max(doc.w, doc.h) * k <= 4096).map(k => [k, `×${k}`])].forEach(([k, t]) => {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', e.scale === k);
-    b.title = `${doc.w * scaleOf(k)} × ${doc.h * scaleOf(k)} px`; b.onclick = () => { e.scale = k; renderExport(); updateChrome(); scheduleSave(); }; seg.appendChild(b);
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', e[key] === k);
+    b.title = `${doc.w * scaleOf(k)} × ${doc.h * scaleOf(k)} px`; b.onclick = () => { e[key] = k; renderExport(); updateChrome(); scheduleSave(); }; seg.appendChild(b);
   });
   document.querySelectorAll('#bgSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.bg === e.bg));
   $('scaleF').hidden = e.fmt === 'project'; $('bgF').hidden = e.fmt === 'project'; $('sheetF').hidden = e.fmt !== 'sheet';
-  const s = scaleOf(e.scale);
+  const s = scaleOf(e[key]);
   let hint = '';
   if (e.fmt === 'gif') hint = `${baseName()}.gif · ${doc.w * s} × ${doc.h * s} px · ${doc.frames.length} frames${e.bg === 'clear' ? ' · see-through where nothing is drawn' : ''}`;
   else if (e.fmt === 'sheet') { const v = sheetInputs(); if (v) { const L = P.sheetLayout(doc.frames.length, doc.w, doc.h, s, v.cols, v.pad); hint = `${baseName()}-sheet.png · ${L.cols} × ${L.rows} frames · ${L.width} × ${L.height} px`; } }
@@ -1467,7 +1489,7 @@ function openSize(mode) {
   $('sizeTitle').textContent = mode === 'new' ? 'New animation' : 'Canvas size';
   $('anchorWrap').style.display = mode === 'new' ? 'none' : '';
   $('sizeOk').style.display = mode === 'new' ? 'none' : '';
-  $('sizeNew').className = 'go'; $('sizeNew').style.display = mode === 'new' ? '' : 'none';
+  $('sizeNew').className = mode === 'new' ? 'go' : 'left';
   $('sizeHint').textContent = mode === 'new' ? 'One blank frame. Undo brings back what you had.' : 'Resizing crops or extends every frame; nothing is stretched. Undo goes back.';
   hideSay(); sizeDlg.showModal(); (mode === 'new' ? $('sizeNew') : $('wIn')).focus();
 }
@@ -1569,7 +1591,8 @@ load();
 cur = Math.min(cur, doc.frames.length - 1);
 readTheme();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readTheme(); draw(); });
-buildPalette(); setColor(color); setTool(tool);
+buildPalette(); setColor(color); setTool(tool); markShapes(); showExampleNote(isExample);
+$('exBlank').addEventListener('click', () => openSize('new')); $('exOpen').addEventListener('click', () => fileIn.click()); $('exX').addEventListener('click', () => showExampleNote(false));
 $('onionBtn').setAttribute('aria-pressed', prefs.onion); $('gridBtn').setAttribute('aria-pressed', prefs.grid); $('mirrorBtn').setAttribute('aria-pressed', prefs.mirror);
 setFps(doc.fps); lastW = doc.w; lastH = doc.h;
 new ResizeObserver(() => { sizeView(); sizePreview(); draw(); }).observe(stage);
