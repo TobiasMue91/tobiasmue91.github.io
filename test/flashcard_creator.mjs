@@ -282,9 +282,9 @@ if (suites.includes('sched')) {
   eq(plain(C.answer(m2, 3, '2026-12-02', {early: true})).p.miss, undefined, 'right in practice on a later day clears it too');
   eq(plain(C.answer(m2, 2, '2026-12-01', {early: true})).p.miss, T, 'Hard the same day keeps it');
   // button previews
-  eq(plain(C.preview(null, T)), ['in 3 cards', 'in 6 cards', '1 d', '4 d'], 'preview new');
-  eq(plain(C.preview(rv(10, 2.5), T)), ['in 3 cards', '12 d', '25 d', '1 mo'], 'preview review');
-  eq(plain(C.preview(fut, T, {early: true})), ['in 3 cards', 'in 6 cards', 'no change', 'no change'], 'preview practice');
+  eq(plain(C.preview(null, T)), ['in 3 cards', 'later on', 'tomorrow', 'in 4 days'], 'preview new');
+  eq(plain(C.preview(rv(10, 2.5), T)), ['in 3 cards', 'in 12 days', 'in 25 days', 'in 1 month'], 'preview review');
+  eq(plain(C.preview(fut, T, {early: true})), ['in 3 cards', 'later on', 'no change', 'no change'], 'preview practice');
   // shuffle is a permutation and roughly uniform
   let s = 1;
   const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -380,7 +380,7 @@ if (suites.includes('page')) {
       await p.click('#src'); await p.waitForTimeout(50);
       await p.keyboard.type('perro - dog\ngato: cat\nnothing here');
       await p.waitForTimeout(80);
-      eq(await p.textContent('#parsedCount'), '2 cards · 1 line skipped', 'typing over the example');
+      eq(await p.textContent('#parsedCount'), '2 cards · 1 skipped', 'typing over the example');
       check((await p.textContent('#problems')).includes('Line 3'), 'problem names the line');
       // undo brings the example back
       await p.keyboard.press('Control+z'); await p.waitForTimeout(80);
