@@ -8,6 +8,9 @@
 //            bias), and a chi-squared test over 200,000 seeded draws for n = 2, 3, 7, 10, 37
 //   wheel    the angle a spin ends on puts the chosen segment under the pointer, for n = 1…500 and random start angles,
 //            inside the segment and away from its edges; whole turns; easing starts at 0, ends at 1, never goes back
+//   sound    the click rhythm is the original page's, click for click: its setTimeout loop replayed without jitter
+//            gives the same times for every spin length; 40/30/25 clicks a second slowing to one, none after the stop;
+//            spins turn 3–5, 5–8 or 8–12 times with the cubic ease-out the wheel always had
 //   parse    one entry per line: blank lines, stray and no-break spaces, CRLF, emoji, 1,000-entry cap, duplicates,
 //            a one-line "a, b, c" paste offered for splitting, a spreadsheet row, a million lines in under a second
 //   colors   no two neighbouring segments share a colour, the wrap-around included, for every n up to 400
@@ -31,7 +34,7 @@ import vm from 'vm';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
-const ALL = ['random', 'wheel', 'parse', 'colors', 'text', 'share', 'state', 'page'];
+const ALL = ['random', 'wheel', 'sound', 'parse', 'colors', 'text', 'share', 'state', 'page'];
 const picked = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const suites = picked.length ? picked : ALL;
 const URL_BASE = 'http://localhost:8099/tools/decision_wheel.html';
@@ -120,7 +123,44 @@ if (suites.includes('wheel')) {
   eq(W.ease(0), 0, 'ease(0) = 0'); eq(W.ease(1), 1, 'ease(1) = 1'); eq(W.ease(2), 1, 'ease clamps above'); eq(W.ease(-1), 0, 'ease clamps below');
   let mono = true; for (let i = 1; i <= 1000; i++) if (W.ease(i / 1000) < W.ease((i - 1) / 1000)) mono = false;
   check(mono, 'ease never goes back');
-  const p = W.planSpin(0, 10, 1, u32); check(p.turns >= 2, 'a 1-second spin still turns twice');
+
+}
+
+if (suites.includes('sound')) {
+  section('sound');
+  // The original page (until 2026-11): SpinningWheelSound.spin(duration ms, initialSpeed) clicked, then waited
+  // 1000 / (initialSpeed * (1 / initialSpeed) ^ (elapsed / duration)) ms, until elapsed > duration. Replayed here with
+  // a perfect clock, in milliseconds as it was written:
+  const original = (durationMs, initialSpeed) => {
+    const out = []; let elapsed = 0;
+    for (;;) {
+      if (elapsed > durationMs) break;
+      out.push(elapsed);
+      const progress = elapsed / durationMs;
+      elapsed += 1000 / (initialSpeed * Math.pow(1 / initialSpeed, progress));
+    }
+    return out;
+  };
+  for (const [secs, speed] of [[1, 40], [2, 40], [4, 30], [6, 25], [10, 25]]) {
+    eq(W.clickRate(secs), speed, `${secs} s spin starts at ${speed} clicks a second, as before`);
+    const got = Array.from(W.clickTimes(secs)), want = original(secs * 1000, speed).map(x => x / 1000);
+    check(got.length === want.length && got.every((x, i) => Math.abs(x - want[i]) < 1e-9), `${secs} s: the same ${want.length} clicks at the same times as the original`, `got ${got.length}, want ${want.length}`);
+    check(got.every(x => x <= secs), `${secs} s: no click after the wheel stops`);
+    const gaps = got.slice(1).map((x, i) => x - got[i]);
+    check(gaps.every((g, i) => i === 0 || g >= gaps[i - 1] - 1e-12), `${secs} s: the clicks only ever slow down`);
+    check(Math.abs(gaps[0] - 1 / speed) < 1e-12, `${secs} s: first gap 1/${speed} s`);
+    check(got[got.length - 1] > secs * 0.75, `${secs} s: clicks carry on into the last quarter of the spin`, `last at ${got[got.length - 1].toFixed(2)} s`);
+  }
+  eq(W.clickTimes(4).length, 36, 'a normal 4 s spin has 36 clicks');
+  // the spin's turns and easing, as they always were
+  for (const [secs, lo, hi] of [[1, 3, 5], [2, 3, 5], [4, 5, 8], [6, 8, 12], [10, 8, 12]]) {
+    eq(Array.from(W.turnRange(secs)), [lo, hi], `${secs} s: ${lo}–${hi} turns`);
+    let bad = 0, min = Infinity, max = -Infinity;
+    for (let i = 0; i < 3000; i++) { const p = W.planSpin(Math.random() * 50, 7, secs, u32); const turns = (p.to - p.from) / TAU; min = Math.min(min, turns); max = Math.max(max, turns); if (turns < lo || turns >= hi) bad++; }
+    check(bad === 0, `${secs} s: every spin turns between ${lo} and ${hi} times`, `${min.toFixed(2)}…${max.toFixed(2)}`);
+    check(max - min > (hi - lo) * 0.9, `${secs} s: and uses the whole range`, `${min.toFixed(2)}…${max.toFixed(2)}`);
+  }
+  eq(W.ease(0.5), 0.875, 'cubic ease-out: halfway through time, 7/8 of the way round');
 }
 
 if (suites.includes('parse')) {
@@ -211,7 +251,7 @@ if (suites.includes('state')) {
   section('state');
   const mk = o => k => (k in o ? o[k] : null);
   const fresh = W.loadState(mk({}));
-  eq([fresh.text, fresh.duration, fresh.sound, fresh.confetti, fresh.removeWinner, fresh.history.length], ['Coffee\nTea\nWater\nJuice', 4, true, false, false, 0], 'first visit: the example list');
+  eq([fresh.text, fresh.duration, fresh.sound, fresh.confetti, fresh.removeWinner, fresh.history.length], ['Coffee\nTea\nWater\nJuice', 4, true, true, false, 0], 'first visit: the example list');
   const st = Object.assign(W.freshState(), {text: 'A\n\nB\n', history: [{e: 'A', t: 5}], duration: 10, sound: false, removeWinner: true});
   const back = W.loadState(mk({decisionWheel: W.saveState(st)}));
   eq([back.text, back.history, back.duration, back.sound, back.removeWinner], ['A\n\nB\n', [{e: 'A', t: 5}], 10, false, true], 'saved state round-trips, blank lines kept');
@@ -234,7 +274,7 @@ if (suites.includes('page')) {
   let up = false;
   if (chromium) { try { up = (await fetch(URL_BASE)).ok; } catch (e) {} if (!up) console.log('  skipped: start `npx http-server -p 8099` first'); }
   if (chromium && up) {
-    const browser = await chromium.launch();
+    const browser = await chromium.launch({args: ['--autoplay-policy=no-user-gesture-required']});
     const newPage = async (opts = {}) => {
       const c = await browser.newContext({viewport: {width: 390, height: 844}, reducedMotion: 'reduce', ...opts});
       const p = await c.newPage();
@@ -310,6 +350,40 @@ if (suites.includes('page')) {
     await q.goto(URL_BASE + '#entries=' + encodeURIComponent('Rock\nPaper\nScissors'));
     eq(await q.inputValue('#entries'), 'Rock\nPaper\nScissors', 'a shared link opens its list');
     check(!(await q.evaluate(() => location.hash)), 'the hash is cleared so a reload keeps later edits');
+    // the sound: a real 2-second spin schedules the original clicks, evenly, right up to the stop
+    const a = await newPage({reducedMotion: 'no-preference'});
+    await a.addInitScript(() => {
+      window.__clicks = [];
+      const AC = window.AudioContext;
+      const orig = AC.prototype.createOscillator;
+      AC.prototype.createOscillator = function () {
+        const o = orig.call(this), start = o.start.bind(o), ctx = this;
+        o.start = t => { window.__clicks.push({at: t, f: o.frequency.value}); return start(t); };
+        return o;
+      };
+    });
+    await a.goto(URL_BASE);
+    await a.click('#opts summary'); await a.selectOption('#dur', '2'); await a.click('#opts summary');
+    await a.click('#spinBtn');
+    await a.waitForSelector('#result.done', {timeout: 6000});
+    await a.waitForTimeout(300);
+    const clicks = (await a.evaluate(() => window.__clicks)).map(c => c.at);
+    const want = W.clickTimes(2);
+    check(Math.abs(clicks.length - want.length) <= 2, `a 2 s spin plays its ${want.length} clicks`, `heard ${clicks.length}`);
+    if (clicks.length > 5) {
+      const rel = clicks.map(x => x - clicks[0]);
+      check(rel[rel.length - 1] > 1.5, 'clicks go on until the wheel stops', `last ${rel[rel.length - 1].toFixed(2)} s after the first`);
+      // each heard click sits where the original rhythm puts it (allowing one frame of drift)
+      let worst = 0;
+      for (let i = 0; i < Math.min(rel.length, want.length); i++) worst = Math.max(worst, Math.abs(rel[i] - want[i]));
+      check(worst < 0.04, 'every click lands on the original rhythm', `worst ${(worst * 1000).toFixed(1)} ms off`);
+    }
+    // sound off: silence
+    await a.click('#opts summary'); await a.uncheck('#optSound'); await a.click('#opts summary');
+    await a.evaluate(() => { window.__clicks = []; });
+    await a.click('#spinBtn'); await a.waitForSelector('#result.done', {timeout: 6000});
+    eq(await a.evaluate(() => window.__clicks.length), 0, 'sound off: no clicks');
+    check(a.errors.length === 0, 'no console errors while spinning with sound', a.errors.join(' | '));
     // the old page's saved list
     const o = await newPage();
     await o.goto(URL_BASE.replace(/tools\/.*/, 'sitemap.xml'));     // same origin, without the new page saving anything

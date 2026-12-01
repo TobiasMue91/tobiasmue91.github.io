@@ -1632,6 +1632,7 @@ npm run test:base64         # Image to Base64 Converter suite (plain Node, no se
 npm run test:colorextractor # Image Color Extractor suite (plain Node, no server or browser)
 npm run test:pdfmerger      # PDF Merger suite (plain Node; its inspect and merge suites need pdf-lib installed)
 npm run test:pdftoimage     # PDF to Image Converter suite (core in Node; browser suites need Chromium, pdfjs-dist and pdf-lib)
+npm run test:pdfsplitter    # PDF Splitter suite (plain Node; its inspect and split suites need pdf-lib installed)
 npm run test:pdfsign        # Sign PDF suite (core in Node; geometry/write need pdf-lib, pdfjs-dist and poppler; browser needs Chromium)
 npm run test:cropper        # Image Cropper suite (plain Node, no server or browser)
 npm run test:wordexplainer  # Word Explainer suite (plain Node, no server or browser)
@@ -2307,6 +2308,12 @@ their %PDF- header rather than their type, a password-locked file is refused ins
 source files whose every page has its own size are read back page by page with pdf-lib (`npm i --no-save pdf-lib@1.17.1`).
 Run it after touching the core.
 
+`test/pdf_splitter.mjs` runs the DOM-free `<script id="core">` block of `tools/pdf_splitter.html` (PDF Splitter), whose promise
+is that every file it hands back holds exactly the pages the screen showed for it, in that order, copied untouched: the split
+grammar (each comma a file, "+" joins pages into one, "every 3 pages", "in 3 parts", "half", "odd, even"), the extract grammar
+(the print-dialog ranges of PDF Merger plus odd/even), errors that name each wrong entry and suggest a fix that keeps what was
+right, cuts made by tapping a page and undone by tapping it again, file names, and splits of a source whose every page has its
+own size and rotation read back page by page with pdf-lib (`npm i --no-save pdf-lib@1.17.1`). Run it after touching the core.
 `test/zip_extractor.mjs` runs the DOM-free `<script id="core">` block of `tools/zip_extractor.html` (Zip Extractor), whose promise
 is that every name it lists is the name the archive's author typed, that every file it hands back is the packed file byte for
 byte (checked against the CRC-32 or the AES code, never called intact when it is not), and that no name can climb out of the
@@ -3346,7 +3353,8 @@ draws from `crypto.getRandomValues`), and the absence of modulo bias with a gene
 | suite | what it checks |
 | --- | --- |
 | `random` | rejection sampling rejects exactly the biased top values; chi-squared for n = 2, 3, 7, 10, 37 and over whole planned spins |
-| `wheel` | 40,000 planned spins of 1 to 500 segments: the planned winner is the segment under the pointer, the pointer stops at least a fifth of a segment from any line, turns are whole and clockwise; easing is monotone |
+| `wheel` | 40,000 planned spins of 1 to 500 segments: the planned winner is the segment under the pointer, the pointer stops at least a fifth of a segment from any line, turns are whole and clockwise; easing is monotone; removing a winner closes the gap under the pointer |
+| `sound` | the click rhythm is the original page's, click for click: its `setTimeout` loop replayed with a perfect clock gives the same times for 1, 2, 4, 6 and 10 s spins (40/30/25 clicks a second slowing to one, none after the stop); spins turn 3–5, 5–8 or 8–12 times with the original cubic ease-out |
 | `parse` | one entry per line: CRLF, CR, U+2028, no-break and zero-width spaces, emoji, duplicates kept and reported, the 1,000-entry cap, the offer to split a one-line `a, b, c` or a spreadsheet row, a million lines in under a second |
 | `colors` | no two neighbouring segments share a colour, the wrap-around included, n = 1 to 400 |
 | `text` | label cutting never splits an emoji or flag; natural, accent-insensitive sort; shuffle keeps every entry |
@@ -3380,3 +3388,4 @@ hand from Anki's published rules (start ease 2.5, floor 1.3, Hard ×1.2, Easy ×
 | `share` | `#d=` links (deflate + base64url) round-trip unicode and long decks; damaged links throw |
 | `huge` | 100,000 lines, 30,000 unclosed quotes and a 400 kB line in bounded time |
 | `page` | (Chromium) the real page at phone size: example above the fold, typing over it, undo, a study round with Again/undo/finish, keys dead on the finish screen, reload, a shared link with Undo, a damaged link, the old page's storage (with stored HTML) migrating, corrupt storage, no console errors, no outside request |
+| `page` | (Chromium) the real page at phone size: a real 2 s spin schedules its clicks on the original rhythm (within 40 ms) up to the stop, and none with sound off; example on arrival, Spin above the fold, six spins whose winner tops Results and whose colour is the pixel under the pointer, remove and undo, the split offer, reload, a shared link, the old page's saved list, no console errors, no outside request |
