@@ -20,7 +20,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden}
-body{background:var(--bg);color:var(--ink);font:14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font:14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;font-feature-settings:'calt' 0;-webkit-tap-highlight-color:transparent;overflow:hidden}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
@@ -211,7 +211,10 @@ dialog::backdrop{background:#0006}
   .export{grid-area:export;flex-direction:row;align-items:center}
   .export .meta{display:none}
   .dsk{display:none}
-  .toast{top:auto;bottom:calc(var(--below, 300px) + 10px)}
+  .pvn{font-size:10px;left:4px;top:3px}
+  .toast{top:calc(var(--stop, 52px) + 6px);left:14px;right:60px;transform:none;width:auto;max-width:none}
+  .toast .status{font-size:11.5px;padding:3px 7px;line-height:1.3}
+  .toast .status .x{font-size:15px}
   h1{min-width:0}
   .dlt small{white-space:nowrap}
   #sizeLbl{font-size:12.5px}
@@ -1168,7 +1171,11 @@ function sizePreview() {
   const fitPx = Math.min(box.width - 8, box.height - 8) / m;
   const s = k * m <= box.width - 8 ? k : fitPx;
   pv.style.width = doc.w * s + 'px'; pv.style.height = doc.h * s + 'px';
+  // Say how the preview relates to the file: at 100% it is the GIF, pixel for pixel.
+  const pct = Math.round(s / scaleOf(prefs.exp.scale) * 100); pvScale = innerWidth <= 820 ? `${Math.min(100, pct)}%` : `GIF at ${Math.min(100, pct)}%`;
+  if ($('pvN')) $('pvN').textContent = `${Math.min(pi, doc.frames.length - 1) + 1}/${doc.frames.length} · ${pvScale}`;
 }
+let pvScale = '';
 function tick(t) {
   const dt = Math.min(250, t - (lastT || t)); lastT = t;
   const n = doc.frames.length; if (pi >= n) pi = 0;
@@ -1176,7 +1183,7 @@ function tick(t) {
     const d = delays(); acc += dt;
     while (acc >= d[pi]) { acc -= d[pi]; pi = (pi + 1) % n; }
   } else { pi = cur; acc = 0; }
-  if (shownPi !== pi || dirtyPreview) { $('pvN').textContent = `${pi + 1}/${n}`; paint(pv, pctx, pi === cur ? composite(true) : doc.frames[pi], doc.w, doc.h); shownPi = pi; dirtyPreview = false; }
+  if (shownPi !== pi || dirtyPreview) { $('pvN').textContent = `${pi + 1}/${n} · ${pvScale}`; paint(pv, pctx, pi === cur ? composite(true) : doc.frames[pi], doc.w, doc.h); shownPi = pi; dirtyPreview = false; }
   if (sel || float) { antsOffset = reduceMotion ? 0 : -(t / 60 | 0) % (8 * dpr); if (!reduceMotion) draw(); }
   requestAnimationFrame(tick);
 }
@@ -1215,7 +1222,7 @@ function updateChrome() {
 }
 let sayTimer = 0;
 const hideSay = () => $('status').classList.remove('show');
-function say(msg, err) { const st = document.getElementById('stage').getBoundingClientRect(); document.documentElement.style.setProperty('--below', Math.round(innerHeight - st.bottom) + 'px'); const s = $('status'); $('statusT').textContent = msg; s.classList.toggle('err', !!err); s.classList.add('show'); clearTimeout(sayTimer); sayTimer = setTimeout(() => s.classList.remove('show'), err ? 7000 : 3500); }
+function say(msg, err) { const st = document.getElementById('stage').getBoundingClientRect(); document.documentElement.style.setProperty('--stop', Math.round(st.top) + 'px'); const s = $('status'); $('statusT').textContent = msg; s.classList.toggle('err', !!err); s.classList.add('show'); clearTimeout(sayTimer); sayTimer = setTimeout(() => s.classList.remove('show'), err ? 7000 : 2600); }
 const srLive = Object.assign(document.createElement('div'), {className: 'sr'}); srLive.setAttribute('aria-live', 'polite'); document.body.appendChild(srLive);
 function announce(t) { srLive.textContent = t; }
 
@@ -1227,7 +1234,7 @@ function setTool(t) {
 }
 // Tapping the rectangle or ellipse tool again switches between outline and filled (Ctrl inverts it while drawing).
 $('tools').addEventListener('click', e => { const b = e.target.closest('.tool'); if (!b) return; const t = b.dataset.tool;
-  if (t === tool && (t === 'rect' || t === 'ellipse')) { prefs.shapeFill = !prefs.shapeFill; markShapes(); say(prefs.shapeFill ? 'Shapes are filled — tap again for outlines.' : 'Shapes are outlines — tap again for filled.'); scheduleSave(); return; }
+  if (t === tool && (t === 'rect' || t === 'ellipse')) { prefs.shapeFill = !prefs.shapeFill; markShapes(); announce(prefs.shapeFill ? 'Shapes filled' : 'Shapes outlined'); scheduleSave(); return; }
   setTool(t); });
 function markShapes() {
   document.querySelectorAll('[data-tool=rect] svg > :first-child, [data-tool=ellipse] svg > :first-child').forEach(el => el.style.fill = prefs.shapeFill ? 'currentColor' : 'none');
@@ -1336,15 +1343,17 @@ function renderExport() {
   document.querySelectorAll('#fmt button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === e.fmt));
   const seg = $('scaleSeg'); seg.textContent = '';
   const a = autoScale(), key = e.fmt === 'sheet' ? 'sheetScale' : 'scale';
-  [[0, `Auto (×${a})`], ...[1, 2, 4, 8, 16].filter(k => Math.max(doc.w, doc.h) * k <= 4096).map(k => [k, `×${k}`])].forEach(([k, t]) => {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', e[key] === k);
-    b.title = `${doc.w * scaleOf(k)} × ${doc.h * scaleOf(k)} px`; b.onclick = () => { e[key] = k; renderExport(); updateChrome(); scheduleSave(); }; seg.appendChild(b);
+  const ks = [...new Set([1, 2, 4, 8, 16, a])].filter(k => Math.max(doc.w, doc.h) * k <= 4096).sort((x, y) => x - y);
+  ks.forEach(k => {
+    const auto = k === a && key === 'scale', t = `×${k}${auto ? ' · auto' : ''}`;
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', scaleOf(e[key]) === k);
+    b.title = `${doc.w * scaleOf(k)} × ${doc.h * scaleOf(k)} px`; b.onclick = () => { e[key] = k === a && key === 'scale' ? 0 : k; renderExport(); updateChrome(); scheduleSave(); }; seg.appendChild(b);
   });
   document.querySelectorAll('#bgSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.bg === e.bg));
   $('scaleF').hidden = e.fmt === 'project'; $('bgF').hidden = e.fmt === 'project'; $('sheetF').hidden = e.fmt !== 'sheet';
   const s = scaleOf(e[key]);
   let hint = '';
-  if (e.fmt === 'gif') hint = `${baseName()}.gif · ${doc.w * s} × ${doc.h * s} px · ${doc.frames.length} frames${e.bg === 'clear' ? ' · see-through where nothing is drawn' : ''}`;
+  if (e.fmt === 'gif') hint = `${baseName()}.gif · ${doc.w * s} × ${doc.h * s} px · ${doc.frames.length} frames${e.bg === 'clear' ? ' · transparent where nothing is drawn' : ''}`;
   else if (e.fmt === 'sheet') { const v = sheetInputs(); if (v) { const L = P.sheetLayout(doc.frames.length, doc.w, doc.h, s, v.cols, v.pad); hint = `${baseName()}-sheet.png · ${L.cols} × ${L.rows} frames · ${L.width} × ${L.height} px`; } }
   else if (e.fmt === 'png') hint = `${baseName()}-frame${cur + 1}.png · ${doc.w * s} × ${doc.h * s} px`;
   else hint = `${baseName()}.json · every frame, the palette and the speed. Open it here later to keep editing.`;
@@ -1512,7 +1521,7 @@ $('sizeOk').addEventListener('click', () => {
 });
 $('sizeNew').addEventListener('click', () => {
   const v = validSize(); if (!v) return; sizeDlg.close(); commitFloat(); sel = null; begin();
-  const b = blank(v.w, v.h); doc.w = b.w; doc.h = b.h; doc.frames = b.frames; doc.holds = b.holds; cur = 0; fit(); changed(true);
+  const b = blank(v.w, v.h); doc.w = b.w; doc.h = b.h; doc.frames = b.frames; doc.holds = b.holds; cur = 0; setColor(P.rgba(0, 0, 0)); fit(); changed(true);
   say(`New ${v.w} × ${v.h} animation. Undo brings back the previous one.`);
 });
 $('sizeForm').addEventListener('submit', e => e.preventDefault());
