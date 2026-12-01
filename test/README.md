@@ -1632,6 +1632,7 @@ npm run test:base64         # Image to Base64 Converter suite (plain Node, no se
 npm run test:colorextractor # Image Color Extractor suite (plain Node, no server or browser)
 npm run test:pdfmerger      # PDF Merger suite (plain Node; its inspect and merge suites need pdf-lib installed)
 npm run test:pdftoimage     # PDF to Image Converter suite (core in Node; browser suites need Chromium, pdfjs-dist and pdf-lib)
+npm run test:pdfsplitter    # PDF Splitter suite (plain Node; its inspect and split suites need pdf-lib installed)
 npm run test:pdfsign        # Sign PDF suite (core in Node; geometry/write need pdf-lib, pdfjs-dist and poppler; browser needs Chromium)
 npm run test:cropper        # Image Cropper suite (plain Node, no server or browser)
 npm run test:wordexplainer  # Word Explainer suite (plain Node, no server or browser)
@@ -2307,6 +2308,12 @@ their %PDF- header rather than their type, a password-locked file is refused ins
 source files whose every page has its own size are read back page by page with pdf-lib (`npm i --no-save pdf-lib@1.17.1`).
 Run it after touching the core.
 
+`test/pdf_splitter.mjs` runs the DOM-free `<script id="core">` block of `tools/pdf_splitter.html` (PDF Splitter), whose promise
+is that every file it hands back holds exactly the pages the screen showed for it, in that order, copied untouched: the split
+grammar (each comma a file, "+" joins pages into one, "every 3 pages", "in 3 parts", "half", "odd, even"), the extract grammar
+(the print-dialog ranges of PDF Merger plus odd/even), errors that name each wrong entry and suggest a fix that keeps what was
+right, cuts made by tapping a page and undone by tapping it again, file names, and splits of a source whose every page has its
+own size and rotation read back page by page with pdf-lib (`npm i --no-save pdf-lib@1.17.1`). Run it after touching the core.
 `test/zip_extractor.mjs` runs the DOM-free `<script id="core">` block of `tools/zip_extractor.html` (Zip Extractor), whose promise
 is that every name it lists is the name the archive's author typed, that every file it hands back is the packed file byte for
 byte (checked against the CRC-32 or the AES code, never called intact when it is not), and that no name can climb out of the
@@ -3354,3 +3361,59 @@ draws from `crypto.getRandomValues`), and the absence of modulo bias with a gene
 | `share` | `#entries=` links round-trip `&`, `#`, `%`, `+` and unicode; broken links are ignored |
 | `state` | the `decisionWheel` key round-trips; the old page's `wheelSegments`, `wheelHistory`, `spinDuration`, `soundEnabled`, `confettiEnabled` migrate; corrupt JSON and a throwing `localStorage` fall back to the example |
 | `page` | (Chromium) the real page at phone size: a real 2 s spin with seeded random numbers plays a tick within 30 ms of each peg passing the pointer in the spin the suite plans for the same seed, picks the entry it planned, and plays none with sound off; example on arrival, Spin above the fold, six spins whose winner tops Results and whose colour is the pixel under the pointer, remove and undo, the split offer, reload, a shared link, the old page's saved list, no console errors, no outside request |
+
+## Flashcard Maker
+
+```sh
+npm run test:flashcards                     # or: node test/flashcard_creator.mjs
+node test/flashcard_creator.mjs parse sched # named suites only
+npx http-server -p 8099                     # the page suite needs it, and is skipped without it
+```
+
+`flashcard_creator.mjs` runs the DOM-free `<script id="core">` of `tools/flashcard_creator.html` in Node's `vm`. The
+page promises that a pasted list becomes exactly the cards a person meant, that every export reads back to the same
+cards, and that the schedule is Anki's SM-2 variant counted in local calendar days. Scheduling values were worked out by
+hand from Anki's published rules (start ease 2.5, floor 1.3, Hard ×1.2, Easy ×1.3, half the lateness credited on Good).
+
+| suite | what it checks |
+| --- | --- |
+| `parse` | separator guessed from the whole text (tab, dash family, `=`, `:`, `;`, `|`, `,`, blank-line paragraphs), a line without it falling back to another one, `# ` headings as categories, hyphenated words, CRLF/CR/U+2028, BOM, no-break and zero-width spaces, emoji, RTL, HTML kept as text, unsplittable lines reported by line number |
+| `quoting` | spreadsheet quoting: cells with tabs, commas, newlines and `""`, unclosed quotes left as text |
+| `files` | the old page's JSON (junk entries, numeric fronts, garbage due dates, Leitner boxes), CSV with a header row, German `;` CSV, TSV, Anki text exports with headers, HTML and tags; empty and malformed files refused without touching the deck |
+| `export` | CSV (RFC 4180, BOM, CRLF), Anki file headers and quoting, Quizlet paste format, JSON in the old page's shape plus SM-2 fields |
+| `roundtrip` | 400 random awkward decks through editor text, Anki, CSV and JSON and back; progress follows an edited card |
+| `dates` | leap days, year ends, DST weeks, relative wording |
+| `sched` | new/review/lapse/relearn intervals, ease bounds, lateness, the 100-year cap, practice of cards not yet due changing nothing, button previews, an unbiased shuffle |
+| `stats` | reviews per day and a streak that breaks after a missed day |
+| `share` | `#d=` links (deflate + base64url) round-trip unicode and long decks; damaged links throw |
+| `huge` | 100,000 lines, 30,000 unclosed quotes and a 400 kB line in bounded time |
+| `page` | (Chromium) the real page at phone size: example above the fold, typing over it, undo, a study round with Again/undo/finish, keys dead on the finish screen, reload, a shared link with Undo, a damaged link, the old page's storage (with stored HTML) migrating, corrupt storage, no console errors, no outside request |
+| `page` | (Chromium) the real page at phone size: a real 2 s spin schedules its clicks on the original rhythm (within 40 ms) up to the stop, and none with sound off; example on arrival, Spin above the fold, six spins whose winner tops Results and whose colour is the pixel under the pointer, remove and undo, the split offer, reload, a shared link, the old page's saved list, no console errors, no outside request |
+
+
+## Pixel Art Animator
+
+```sh
+npm run test:pixelanimator                    # or: node test/pixel_art_animator.mjs
+node test/pixel_art_animator.mjs gif project  # named suites only
+npx http-server -p 8099                       # the page suite needs it, and is skipped without it
+```
+
+`pixel_art_animator.mjs` runs the DOM-free `<script id="core">` of `tools/pixel_art_animator.html` in Node's `vm`. The
+page promises that the GIF and sprite sheet it downloads are the drawing its preview plays: same pixels, same
+transparency, same timing. Its GIF encoder is hand-written (no CDN), so every GIF is decoded by Pillow and by
+ImageMagick and compared cell by cell; ImageMagick is the strict reader (Pillow forgives an LZW code-size slip that
+ImageMagick and ffmpeg reject). Needs python3 with Pillow; ImageMagick is used when installed.
+
+| suite | what it checks |
+| --- | --- |
+| `color` | hex in 3/4/6/8 digits, with or without `#`, `rgb()`/`rgba()`, spaces and capitals; names and malformed values refused |
+| `draw` | Bresenham lines (ends included, no gaps or repeats, same both ways), rectangles, ellipses symmetric in both axes, clipping, mirror |
+| `fill` | 4-connected (a diagonal gap is a wall), closed rings, same-colour no-op, a 256 × 256 fill without stack overflow |
+| `transform` | flips, wrap-around shift, resize at every anchor (crop and extend, never stretch), alpha threshold on import, upscaling |
+| `timing` | GIF delays in whole centiseconds with a floor of 2 (8 fps is 13 cs), holds multiply the rounded length, fps from text and decimal comma |
+| `sheet` | sheet size and positions with columns, scale and gap; Aseprite-format JSON; slicing an imported sheet |
+| `gif` | one pixel, three frames at ×8 with transparency, disposal (no frame shows through the next), flattening, LZW past 4096 codes, over 256 colours reduced and flagged, exactly 256 lossless, 1 × 1, all-transparent, per-frame delays, progress |
+| `project` | save and reopen exactly (pixels, palette, fps, holds), run-length size, hostile files refused, short data padded |
+| `history` | undo, redo, the cap, a new action dropping the redo branch |
+| `page` | (Chromium) the real page: example on arrival, gap-free strokes, undo/redo, a rectangle, the downloaded GIF equal to the frames pixel for pixel at 256 px, sheet + JSON, reload restores, undo across a resize, a selection moved by exactly 3, an asset-pack strip cut into frames, a non-image refused, no console error, no outside request, the phone layout without scrolling |
