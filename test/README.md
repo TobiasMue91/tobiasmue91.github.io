@@ -3354,13 +3354,13 @@ draws from `crypto.getRandomValues`), and the absence of modulo bias with a gene
 | --- | --- |
 | `random` | rejection sampling rejects exactly the biased top values; chi-squared for n = 2, 3, 7, 10, 37 and over whole planned spins |
 | `wheel` | 40,000 planned spins of 1 to 500 segments: the planned winner is the segment under the pointer, the pointer stops at least a fifth of a segment from any line, turns are whole and clockwise; easing is monotone; removing a winner closes the gap under the pointer |
-| `sound` | the click rhythm is the original page's, click for click: its `setTimeout` loop replayed with a perfect clock gives the same times for 1, 2, 4, 6 and 10 s spins (40/30/25 clicks a second slowing to one, none after the stop); spins turn 3–5, 5–8 or 8–12 times with the original cubic ease-out |
+| `sound` | every tick is a peg on the rim reaching the pointer: 400 random spins run forward through the eased motion land on a peg at each tick time; ticks never closer than 60 ms, none after the stop, exactly one per peg without the gap rule; the synthesized tick decays about 12 dB in 16 ms and has the energy per band of a recorded prize-wheel tick (within 4 points); spins turn 3–5, 5–8 or 8–12 times with cubic ease-out |
 | `parse` | one entry per line: CRLF, CR, U+2028, no-break and zero-width spaces, emoji, duplicates kept and reported, the 1,000-entry cap, the offer to split a one-line `a, b, c` or a spreadsheet row, a million lines in under a second |
 | `colors` | no two neighbouring segments share a colour, the wrap-around included, n = 1 to 400 |
 | `text` | label cutting never splits an emoji or flag; natural, accent-insensitive sort; shuffle keeps every entry |
 | `share` | `#entries=` links round-trip `&`, `#`, `%`, `+` and unicode; broken links are ignored |
 | `state` | the `decisionWheel` key round-trips; the old page's `wheelSegments`, `wheelHistory`, `spinDuration`, `soundEnabled`, `confettiEnabled` migrate; corrupt JSON and a throwing `localStorage` fall back to the example |
-| `page` | (Chromium) the real page at phone size: example on arrival, Spin above the fold, six spins whose winner tops Results and whose colour is the pixel under the pointer, remove and undo, the split offer, reload, a shared link, the old page's saved list, no console errors, no outside request |
+| `page` | (Chromium) the real page at phone size: a real 2 s spin with seeded random numbers plays a tick within 30 ms of each peg passing the pointer in the spin the suite plans for the same seed, picks the entry it planned, and plays none with sound off; example on arrival, Spin above the fold, six spins whose winner tops Results and whose colour is the pixel under the pointer, remove and undo, the split offer, reload, a shared link, the old page's saved list, no console errors, no outside request |
 
 ## Flashcard Maker
 
