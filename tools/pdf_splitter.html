@@ -40,6 +40,7 @@ header{display:flex;align-items:baseline;gap:6px 12px;flex-wrap:wrap;padding:14p
 h1{font-size:20px;margin:0;letter-spacing:-.01em}
 .tag{color:var(--muted);font-size:13.5px}
 .tag b{color:var(--ok);font-weight:600}
+@media (max-width:720px){.tag b{display:block}}
 
 /* the source file */
 #src{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
@@ -83,7 +84,7 @@ h1{font-size:20px;margin:0;letter-spacing:-.01em}
 #work{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--muted);min-height:46px;min-width:210px}
 #work progress{width:140px;height:6px;accent-color:var(--accent)}
 #work button{border:1px solid var(--line);background:none;border-radius:6px;padding:0 10px;min-height:34px}
-#done{flex-basis:100%;margin:0;min-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13.5px;color:var(--ok);font-weight:600}
+#done{flex-basis:100%;margin:0;min-height:20px;font-size:13.5px;color:var(--ok);font-weight:600}
 #done.bad{color:var(--bad)}
 #done.idle{color:var(--muted);font-weight:400}
 .fn em{font-style:normal;color:#1d6b3a;font-weight:600}
@@ -615,6 +616,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', 
 
 async function openFile(file, note) {
   srcError('');
+  if (doc) { msg = {sig: '', text: '', bad: false}; saved = new Set(); render(); }
   $('#loading').hidden = false;
   let bytes;
   try { bytes = new Uint8Array(await file.arrayBuffer()); }
@@ -738,10 +740,13 @@ function render(announce) {
   const n = parts.length;
   const totalPages = parts.reduce((s, p) => s + p.length, 0);
   const sum = $('#sum');
-  if (mode === 'split' && doc.pages === 1) {
-    sum.innerHTML = 'This PDF has one page<small>There is nothing to split. Choose another PDF.</small>';
+  if (changed) { if (built && built.sig !== sig) built = null; if (msg.sig !== sig) { msg = {sig: '', text: '', bad: false}; saved = new Set(); } }
+  if (doc.pages === 1) {
+    sum.innerHTML = 'This PDF has one page<small>There is nothing to split or extract. Choose another PDF.</small>';
+  } else if (msg.head && msg.sig === sig) {
+    sum.innerHTML = msg.head;
   } else if (!planOk && !lastEmpty) {
-    sum.innerHTML = n ? `${mode === 'split' ? `${n} file${n === 1 ? '' : 's'}` : `1 PDF of ${totalPages} page${totalPages === 1 ? '' : 's'}`} so far<small>Download unlocks when the entry in red is fixed.</small>` : `Nothing to download yet<small>Download unlocks when the entry in red is fixed.</small>`;
+    sum.innerHTML = n ? `${mode === 'split' ? `${n} file${n === 1 ? '' : 's'}` : `1 PDF of ${totalPages} page${totalPages === 1 ? '' : 's'}`} so far<small>What’s right is shown below.</small>` : `Nothing to download yet<small>Nothing valid typed so far.</small>`;
   } else if (!n) {
     sum.innerHTML = mode === 'split' ? `No files yet<small>Type where to split, or ${TAP.toLowerCase()} a page.</small>` : `No pages picked<small>${TAP} the pages you want, or type them above.</small>`;
   } else if (mode === 'split') {
@@ -752,14 +757,16 @@ function render(announce) {
   }
   // download button
   const dl = $('#dl');
-  dl.disabled = !planOk || !n || !!busy || building || (mode === 'split' && doc.pages === 1);
+  dl.disabled = !planOk || !n || !!busy || building || doc.pages === 1;
+  dl.hidden = doc.pages === 1 || building;
+  $('#how').hidden = doc.pages === 1;
+  document.querySelector('.trust').hidden = doc.pages === 1; $('#done').hidden = doc.pages === 1;
   dl.classList.toggle('quiet', !!doc.example);
-  dl.innerHTML = !planOk ? (n > 1 ? `Download ${n} files (ZIP)` : 'Download PDF') : n > 1 ? `Download ${n} files (ZIP)` : 'Download PDF';
-  if (changed) { if (built && built.sig !== sig) built = null; if (msg.sig !== sig) { msg = {sig: '', text: '', bad: false}; saved = new Set(); } }
+  dl.innerHTML = !planOk ? 'Download' : n > 1 ? `Download ${n} files (ZIP)` : 'Download PDF';
   const d = $('#done');
-  const idle = !planOk || !n || (mode === 'split' && doc.pages === 1) ? '' : doc.example ? 'This is the example. Choose your PDF to split it the same way.'
-    : n > 1 ? `${n} PDFs in one ZIP, or save any one with its ↓ button.` : `One PDF of ${totalPages} page${totalPages === 1 ? '' : 's'}.`;
-  d.textContent = msg.text || idle; d.title = d.textContent;
+  const idle = doc.pages === 1 ? '' : !planOk && !lastEmpty ? 'Fix the entry in red above to download.' : !n ? '' : doc.example ? 'Only an example. Choose your PDF above.'
+    : n > 1 ? 'Or save any one file with its ↓ button.' : 'One PDF, pages in the order shown.';
+  d.textContent = msg.text || idle;
   d.className = msg.text ? (msg.bad ? 'bad' : '') : 'idle';
 
   // file list
@@ -774,7 +781,7 @@ function render(announce) {
   ul.innerHTML = parts.slice(0, limit).map((p, i) => (badAt[i] ? badAt[i].join('') : '') + (() => {
     const k = JSON.stringify(p);
     const size = built && built.sig === sig && built.outs[i] ? ' · ' + C.bytesLabel(built.outs[i].length) : '';
-    return `<li data-k="${esc(k)}" style="--c:${COLORS[i % 8]}" class="${before.size && !before.has(k) ? ' fresh' : ''}"><div class="fn"><b title="${esc(plan.names[i])}">${esc(plan.names[i])}</b><span>${esc(disp(C.label(p)))} · ${p.length} page${p.length === 1 ? '' : 's'}${size}${saved.has(i) || saved.has('all') ? ' · <em>✓ saved</em>' : ''}</span></div>${n > 1 && planOk ? `<button type="button" data-i="${i}" aria-label="Download ${esc(plan.names[i])}" ${busy || building ? 'disabled' : ''}>${DL}</button>` : ''}</li>`;
+    return `<li data-k="${esc(k)}" style="--c:${COLORS[i % 8]}" class="${before.size && !before.has(k) ? ' fresh' : ''}"><div class="fn"><b title="${esc(plan.names[i])}">${esc(plan.names[i])}</b><span>${esc(disp(C.label(p)))} · ${p.length} page${p.length === 1 ? '' : 's'}${size}${saved.has(i) ? ' · <em>✓ saved</em>' : saved.has('zip') ? ' · <em>in the ZIP</em>' : ''}</span></div>${n > 1 && planOk && !doc.example ? `<button type="button" data-i="${i}" aria-label="Download ${esc(plan.names[i])}" ${busy || building ? 'disabled' : ''}>${DL}</button>` : ''}</li>`;
   })()).join('') + tail;
   $('#more').hidden = n <= cap + 1;
   $('#more').textContent = showAll ? 'Show fewer' : `Show all ${n} files`;
@@ -785,7 +792,7 @@ function render(announce) {
   const pos = mode === 'extract' && parts[0] ? parts[0] : null;
   const cells = $('#pages').children;
   const starts = new Set();
-  if (mode === 'split') for (let i = 0; i + 1 < parts.length; i++) if (parts[i][parts[i].length - 1] + 1 === parts[i + 1][0]) starts.add(parts[i + 1][0]);
+  if (mode === 'split' && parts.length <= 100) for (let i = 0; i + 1 < parts.length; i++) if (parts[i][parts[i].length - 1] + 1 === parts[i + 1][0]) starts.add(parts[i + 1][0]);
   const fresh = [];
   for (let g = 0; g < cells.length; g++) {
     const li = cells[g], w = where.get(g) || [];
@@ -817,6 +824,12 @@ function render(announce) {
     ? (outCount && n ? `${outCount} page${outCount === 1 ? ' is' : 's are'} in no file (faded).` : '')
     : `${TAP} a page to keep or drop it.`;
   if (announce && changed && planOk) $('#live').textContent = n ? (mode === 'split' ? `${n} file${n === 1 ? '' : 's'}: ${parts.slice(0, 6).map(p => C.label(p)).join('; ')}${n > 6 ? '; and more' : ''}` : `One PDF, ${C.label(parts[0])}`) : '';
+  // phone strip: when the plan changes, bring its first page into view (extract: the page that comes out first)
+  if (changed && n && matchMedia('(max-width:720px)').matches) {
+    const strip = $('#pages'), cell = cells[parts[0][0]];
+    if (cell && (cell.offsetLeft < strip.scrollLeft || cell.offsetLeft + cell.offsetWidth > strip.scrollLeft + strip.clientWidth))
+      strip.scrollTo({left: Math.max(0, cell.offsetLeft - 24), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+  }
   prevSig = sig;
 }
 const whyShort = it => { const w = it.why.replace(`“${it.text}” `, '').replace(/ \(in “[^”]*”\)$/, ''); return w[0].toUpperCase() + w.slice(1); };
@@ -919,9 +932,9 @@ async function build(only) {
   try {
     const r = await job({cmd: 'split', bytes: doc.bytes.slice(), parts: want, names: only != null ? [names[only]] : names, zip: only == null && many}, null, d => {
       if (d.zipping != null) setProgress(0.95 + d.zipping * 0.05, 'Packing the ZIP…');
-      else setProgress(d.progress * 0.95, `Copying page ${d.done} of ${d.total}…`);
+      else setProgress(d.progress * 0.95, `Page ${d.done} of ${d.total}…`);
     });
-    if (only != null) { save(r.outs[0], names[only], 'application/pdf'); saved.add(only); doneMsg(`✓ Saved “${names[only]}” · ${C.bytesLabel(r.outs[0].length)} · in your Downloads`); }
+    if (only != null) { save(r.outs[0], names[only], 'application/pdf'); saved.add(only); doneMsg('', false, `✓ Saved “${esc(names[only])}”<small>${C.bytesLabel(r.outs[0].length)} · the other files are still waiting below</small>`); }
     else { built = {sig, outs: r.outs, zip: r.zip}; finish(null, names, zipName); }
   } catch (e) {
     if (!e.cancelled) doneMsg('Couldn’t build the files: ' + e.message + '. Your PDF and settings are untouched; try again.', true);
@@ -930,13 +943,12 @@ async function build(only) {
   }
 }
 function finish(only, names, zipName) {
-  if (only != null) { save(built.outs[only], names[only], 'application/pdf'); saved.add(only); doneMsg(`✓ Saved “${names[only]}” · ${C.bytesLabel(built.outs[only].length)} · in your Downloads`); return; }
-  saved.add('all');
-  if (built.outs.length > 1) { save(built.zip, zipName, 'application/zip'); doneMsg(`✓ Saved “${zipName}” · ${built.outs.length} PDFs · ${C.bytesLabel(built.zip.length)} · in your Downloads`); }
-  else { save(built.outs[0], names[0], 'application/pdf'); doneMsg(`✓ Saved “${names[0]}” · ${C.bytesLabel(built.outs[0].length)} · in your Downloads`); }
+  if (only != null) { save(built.outs[only], names[only], 'application/pdf'); saved.add(only); doneMsg('', false, `✓ Saved “${esc(names[only])}”<small>${C.bytesLabel(built.outs[only].length)} · the other files are still waiting below</small>`); return; }
+  if (built.outs.length > 1) { saved.add('zip'); save(built.zip, zipName, 'application/zip'); doneMsg('', false, `✓ Saved ${built.outs.length} files in one ZIP<small>${esc(zipName)} · ${C.bytesLabel(built.zip.length)}</small>`); }
+  else { saved.add(0); save(built.outs[0], names[0], 'application/pdf'); doneMsg('', false, `✓ Saved “${esc(names[0])}”<small>${built.outs[0] ? C.bytesLabel(built.outs[0].length) : ''}</small>`); }
 }
 function setProgress(v, t) { $('#prog').value = v; $('#workT').textContent = t; }
-function doneMsg(t, bad) { msg = {sig: sigOf(), text: t, bad: !!bad}; render(); }
+function doneMsg(t, bad, head) { msg = {sig: sigOf(), text: t, bad: !!bad, head: head || ''}; render(); }
 $('#dl').onclick = () => build();
 $('#files').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) build(+b.dataset.i); });
 $('#cancel').onclick = () => { if (busy) busy.cancel(); building = false; doneMsg('Cancelled. Nothing was saved.'); };
