@@ -3360,4 +3360,32 @@ draws from `crypto.getRandomValues`), and the absence of modulo bias with a gene
 | `text` | label cutting never splits an emoji or flag; natural, accent-insensitive sort; shuffle keeps every entry |
 | `share` | `#entries=` links round-trip `&`, `#`, `%`, `+` and unicode; broken links are ignored |
 | `state` | the `decisionWheel` key round-trips; the old page's `wheelSegments`, `wheelHistory`, `spinDuration`, `soundEnabled`, `confettiEnabled` migrate; corrupt JSON and a throwing `localStorage` fall back to the example |
+| `page` | (Chromium) the real page at phone size: example on arrival, Spin above the fold, six spins whose winner tops Results and whose colour is the pixel under the pointer, remove and undo, the split offer, reload, a shared link, the old page's saved list, no console errors, no outside request |
+
+## Flashcard Maker
+
+```sh
+npm run test:flashcards                     # or: node test/flashcard_creator.mjs
+node test/flashcard_creator.mjs parse sched # named suites only
+npx http-server -p 8099                     # the page suite needs it, and is skipped without it
+```
+
+`flashcard_creator.mjs` runs the DOM-free `<script id="core">` of `tools/flashcard_creator.html` in Node's `vm`. The
+page promises that a pasted list becomes exactly the cards a person meant, that every export reads back to the same
+cards, and that the schedule is Anki's SM-2 variant counted in local calendar days. Scheduling values were worked out by
+hand from Anki's published rules (start ease 2.5, floor 1.3, Hard ×1.2, Easy ×1.3, half the lateness credited on Good).
+
+| suite | what it checks |
+| --- | --- |
+| `parse` | separator guessed from the whole text (tab, dash family, `=`, `:`, `;`, `|`, `,`, blank-line paragraphs), a line without it falling back to another one, `# ` headings as categories, hyphenated words, CRLF/CR/U+2028, BOM, no-break and zero-width spaces, emoji, RTL, HTML kept as text, unsplittable lines reported by line number |
+| `quoting` | spreadsheet quoting: cells with tabs, commas, newlines and `""`, unclosed quotes left as text |
+| `files` | the old page's JSON (junk entries, numeric fronts, garbage due dates, Leitner boxes), CSV with a header row, German `;` CSV, TSV, Anki text exports with headers, HTML and tags; empty and malformed files refused without touching the deck |
+| `export` | CSV (RFC 4180, BOM, CRLF), Anki file headers and quoting, Quizlet paste format, JSON in the old page's shape plus SM-2 fields |
+| `roundtrip` | 400 random awkward decks through editor text, Anki, CSV and JSON and back; progress follows an edited card |
+| `dates` | leap days, year ends, DST weeks, relative wording |
+| `sched` | new/review/lapse/relearn intervals, ease bounds, lateness, the 100-year cap, practice of cards not yet due changing nothing, button previews, an unbiased shuffle |
+| `stats` | reviews per day and a streak that breaks after a missed day |
+| `share` | `#d=` links (deflate + base64url) round-trip unicode and long decks; damaged links throw |
+| `huge` | 100,000 lines, 30,000 unclosed quotes and a 400 kB line in bounded time |
+| `page` | (Chromium) the real page at phone size: example above the fold, typing over it, undo, a study round with Again/undo/finish, keys dead on the finish screen, reload, a shared link with Undo, a damaged link, the old page's storage (with stored HTML) migrating, corrupt storage, no console errors, no outside request |
 | `page` | (Chromium) the real page at phone size: a real 2 s spin schedules its clicks on the original rhythm (within 40 ms) up to the stop, and none with sound off; example on arrival, Spin above the fold, six spins whose winner tops Results and whose colour is the pixel under the pointer, remove and undo, the split offer, reload, a shared link, the old page's saved list, no console errors, no outside request |
