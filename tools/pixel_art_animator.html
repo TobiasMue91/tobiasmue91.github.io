@@ -1172,8 +1172,8 @@ function sizePreview() {
   const s = k * m <= box.width - 8 ? k : fitPx;
   pv.style.width = doc.w * s + 'px'; pv.style.height = doc.h * s + 'px';
   // Say how the preview relates to the file: at 100% it is the GIF, pixel for pixel.
-  const pct = Math.round(s / scaleOf(prefs.exp.scale) * 100); pvScale = innerWidth <= 820 ? `${Math.min(100, pct)}%` : `GIF at ${Math.min(100, pct)}%`;
-  if ($('pvN')) $('pvN').textContent = `${Math.min(pi, doc.frames.length - 1) + 1}/${doc.frames.length} · ${pvScale}`;
+  const pct = Math.round(s / scaleOf(prefs.exp.scale) * 100); pvScale = innerWidth <= 820 ? (pct >= 100 ? 'GIF size' : `${Math.min(100, pct)}% of GIF`) : `GIF at ${Math.min(100, pct)}%`;
+  if ($('pvN')) $('pvN').textContent = innerWidth <= 820 ? pvScale : `${Math.min(pi, doc.frames.length - 1) + 1}/${doc.frames.length} · ${pvScale}`;
 }
 let pvScale = '';
 function tick(t) {
@@ -1183,7 +1183,7 @@ function tick(t) {
     const d = delays(); acc += dt;
     while (acc >= d[pi]) { acc -= d[pi]; pi = (pi + 1) % n; }
   } else { pi = cur; acc = 0; }
-  if (shownPi !== pi || dirtyPreview) { $('pvN').textContent = `${pi + 1}/${n} · ${pvScale}`; paint(pv, pctx, pi === cur ? composite(true) : doc.frames[pi], doc.w, doc.h); shownPi = pi; dirtyPreview = false; }
+  if (shownPi !== pi || dirtyPreview) { $('pvN').textContent = innerWidth <= 820 ? pvScale : `${pi + 1}/${n} · ${pvScale}`; paint(pv, pctx, pi === cur ? composite(true) : doc.frames[pi], doc.w, doc.h); shownPi = pi; dirtyPreview = false; }
   if (sel || float) { antsOffset = reduceMotion ? 0 : -(t / 60 | 0) % (8 * dpr); if (!reduceMotion) draw(); }
   requestAnimationFrame(tick);
 }
@@ -1292,13 +1292,13 @@ function workerURL() {
   return workerURL.u;
 }
 function exportGIF() {
-  if (busy) { cancelExport(); return; }
+  if (busy) return; // a second tap never throws the work away: Cancel is the button beside it
   const frames = frameData(), s = scaleOf(prefs.exp.scale), name = baseName() + '.gif';
   const job = {w: doc.w, h: doc.h, frames: frames.map(f => f.buffer), delays: delays(), scale: s, loop: 0, background: bgColor()};
   const t0 = performance.now();
   busy = {t0}; $('dlGif').setAttribute('aria-busy', 'true');
-  const showProg = p => { if (performance.now() - t0 > 150) { $('dlLbl').textContent = `Cancel · ${Math.round(p * 100)}%`; $('dlBar').style.width = p * 100 + '%'; } };
-  const finish = () => { busy = null; $('dlGif').removeAttribute('aria-busy'); $('dlLbl').textContent = 'Download GIF'; $('dlBar').style.width = 0; };
+  const showProg = p => { if (performance.now() - t0 > 150) { $('dlLbl').textContent = `Making GIF ${Math.round(p * 100)}%`; setCancel(true); $('dlBar').style.width = p * 100 + '%'; } };
+  const finish = () => { setCancel(false); busy = null; $('dlGif').removeAttribute('aria-busy'); $('dlLbl').textContent = 'Download GIF'; $('dlBar').style.width = 0; };
   const done = (bytes, reduced) => { finish(); download(new Blob([bytes], {type: 'image/gif'}), name); say(`Downloaded ${name} · ${doc.w * s} × ${doc.h * s} px · ${kb(bytes.length)}${reduced ? ' · over 256 colours, reduced to the closest 256' : ''}`); };
   try {
     worker = new Worker(workerURL());
@@ -1308,7 +1308,8 @@ function exportGIF() {
   } catch { inline(); }
   function inline() { try { const r = P.encodeGIF({...job, frames}); done(r.bytes, r.reduced); } catch (err) { finish(); say('The GIF could not be made: ' + err.message, true); } }
 }
-function cancelExport() { if (worker) { worker.terminate(); worker = null; } busy = null; $('dlGif').removeAttribute('aria-busy'); $('dlLbl').textContent = 'Download GIF'; $('dlBar').style.width = 0; say('Export cancelled.'); }
+function setCancel(on) { const b = $('expBtn'); b.innerHTML = on ? 'Cancel<small>stop export</small>' : 'More<small>PNG · sheet</small>'; b.dataset.cancel = on ? '1' : ''; }
+function cancelExport() { setCancel(false); if (worker) { worker.terminate(); worker = null; } busy = null; $('dlGif').removeAttribute('aria-busy'); $('dlLbl').textContent = 'Download GIF'; $('dlBar').style.width = 0; say('Export cancelled.'); }
 function pngBlob(data, w, h) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
   x.putImageData(new ImageData(data, w, h), 0, 0);
@@ -1345,7 +1346,7 @@ function renderExport() {
   const a = autoScale(), key = e.fmt === 'sheet' ? 'sheetScale' : 'scale';
   const ks = [...new Set([1, 2, 4, 8, 16, a])].filter(k => Math.max(doc.w, doc.h) * k <= 4096).sort((x, y) => x - y);
   ks.forEach(k => {
-    const auto = k === a && key === 'scale', t = `×${k}${auto ? ' · auto' : ''}`;
+    const auto = k === a && key === 'scale', t = `×${k}${auto ? ' (default)' : ''}`;
     const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', scaleOf(e[key]) === k);
     b.title = `${doc.w * scaleOf(k)} × ${doc.h * scaleOf(k)} px`; b.onclick = () => { e[key] = k === a && key === 'scale' ? 0 : k; renderExport(); updateChrome(); scheduleSave(); }; seg.appendChild(b);
   });
@@ -1378,7 +1379,7 @@ $('expGo').addEventListener('click', async () => {
   if (f === 'sheet') { const v = sheetInputs(); if (!v) return; expDlg.close(); await exportSheet(v.cols, v.pad, prefs.exp.json); }
   else { expDlg.close(); if (f === 'gif') exportGIF(); else if (f === 'png') exportPNG(); else saveProject(); }
 });
-$('expBtn').addEventListener('click', openExport);
+$('expBtn').addEventListener('click', () => $('expBtn').dataset.cancel ? cancelExport() : openExport());
 
 // ---------- open / import ----------
 const fileIn = $('fileIn');
@@ -1604,7 +1605,7 @@ addEventListener('keydown', e => {
 });
 
 $('statusX').addEventListener('click', hideSay);
-view.addEventListener('pointerdown', () => { if (!$('status').classList.contains('err')) return; hideSay(); });
+view.addEventListener('pointerdown', hideSay);
 // ---------- start ----------
 load();
 cur = Math.min(cur, doc.frames.length - 1);
