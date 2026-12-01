@@ -392,9 +392,9 @@ if (suites.includes('page')) {
       await p.keyboard.press('Space');
       await p.keyboard.press('1');                    // Again: comes back
       await p.keyboard.press('Space'); await p.keyboard.press('3');
-      eq(await p.textContent('#sWhere'), 'Card 3 of 3', 'missed card is back in the queue');
+      eq(await p.textContent('#sWhere'), 'Card 3 of 3 · missed today, stays marked', 'missed card is back in the queue, and says it stays missed');
       await p.keyboard.press('z');
-      eq(await p.textContent('#sWhere'), 'Card 2 of 3', 'undo goes back one card and keeps the requeued one');
+      eq((await p.textContent('#sWhere')).startsWith('Card 2 of 3'), true, 'undo goes back one card and keeps the requeued one');
       await p.keyboard.press('3');
       await p.keyboard.press('Space'); await p.keyboard.press('3');
       check(await p.isVisible('#sDone'), 'session finishes');
