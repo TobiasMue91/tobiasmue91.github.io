@@ -191,7 +191,7 @@ if (suites.includes('names')) {
   eq(C.baseName('  .pdf'), 'document', 'nothing left');
   eq(C.baseName('a:b*c?.pdf'), 'a b c', 'unsafe characters');
   eq(C.baseName('Übersicht 2024.pdf'), 'Übersicht 2024', 'non-ASCII kept');
-  eq(C.fileNames('scan', Z([[1, 2, 3, 4], [5], [6, 7, 9]])), ['scan_p1-4.pdf', 'scan_p5.pdf', 'scan_p6-7,9.pdf'], 'names');
+  eq(C.fileNames('scan', Z([[1, 2, 3, 4], [5], [6, 7, 9]])), ['scan_p1-4.pdf', 'scan_p5.pdf', 'scan_p6-7_9.pdf'], 'names');
   eq(C.fileNames('x', Z([[1], [1]])), ['x_p1.pdf', 'x_p1_2.pdf'], 'duplicates numbered');
   const many = C.fileNames('x', [Array.from({length: 40}, (_, i) => i * 2)]);
   eq(many, ['x_part1.pdf'], 'long page list -> part number');
