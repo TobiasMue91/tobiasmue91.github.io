@@ -289,15 +289,32 @@ footer a{color:inherit}
     const delta = (((want - current) % TAU) + TAU) % TAU;      // clockwise distance to it, [0, 2π)
     return current + turns * TAU + delta;
   }
-  // A spin, decided before the wheel moves: who wins, and the angle it ends on.
+  // How far a spin turns, as the wheel always has: 3–5 turns up to 2 s, 5–8 up to 4 s, 8–12 beyond.
+  function turnRange(seconds) { return seconds <= 2 ? [3, 5] : seconds <= 4 ? [5, 8] : [8, 12]; }
+  // A spin, decided before the wheel moves: who wins, and the angle it ends on. Whole turns from the range, plus the
+  // part-turn that brings the winner under the pointer, keeps the total inside the range.
   function planSpin(current, n, seconds, u32) {
     const index = randomIndex(n, u32);
     const frac = 0.2 + 0.6 * randomUnit(u32);                 // never on a line between two entries
-    const turns = Math.max(2, Math.round(seconds * 1.1 + 1)) + Math.floor(randomUnit(u32) * 2);
+    const [lo, hi] = turnRange(seconds);
+    const turns = lo + Math.floor(randomUnit(u32) * (hi - lo));
     return {index, frac, turns, from: current, to: landingRotation(current, index, n, turns, frac)};
   }
-  // Fast at first, slowing to a stop: the last quarter-turn takes a good share of the time, so the room can watch it.
-  function ease(t) { t = Math.min(1, Math.max(0, t)); return 1 - Math.pow(1 - t, 4); }
+  // Cubic ease-out: fast at first, slowing to a stop (the wheel's motion since its first version).
+  function ease(t) { t = Math.min(1, Math.max(0, t)); return 1 - Math.pow(1 - t, 3); }
+
+  // The ratchet: when each click of a spin sounds, in seconds from its start. This is the wheel's original sound
+  // design, unchanged: 40, 30 or 25 clicks a second at first (short, normal, long spins), slowing exponentially to one
+  // a second at the end; each gap is set by the rate at the moment of the click before it.
+  function clickRate(seconds) { return seconds <= 2 ? 40 : seconds <= 4 ? 30 : 25; }
+  function clickTimes(seconds) {
+    const D = seconds, r0 = clickRate(seconds), out = [];
+    for (let t = 0; t <= D && out.length < 10000;) {
+      out.push(t);
+      t += 1 / (r0 * Math.pow(1 / r0, t / D));
+    }
+    return out;
+  }
 
   // Colours for n segments from a palette of k, never the same colour on two neighbours, wrap-around included.
   function segmentColors(n, k) {
@@ -351,7 +368,7 @@ footer a{color:inherit}
 
   // Saved state. Version 1 lives under one key; the page before it used five loose keys, which are read once.
   const KEY = 'decisionWheel';
-  function freshState() { return {v: 1, text: DEFAULTS.join('\n'), history: [], duration: 4, sound: true, confetti: false, removeWinner: false}; }
+  function freshState() { return {v: 1, text: DEFAULTS.join('\n'), history: [], duration: 4, sound: true, confetti: true, removeWinner: false}; }
   function loadState(get) {
     const st = freshState();
     let raw = null;
@@ -378,7 +395,7 @@ footer a{color:inherit}
     const d = parseInt(old('spinDuration'), 10);
     if (d > 0) st.duration = DURATIONS.reduce((b, x) => (Math.abs(x - d) < Math.abs(b - d) ? x : b), 4);
     if (old('soundEnabled') === 'false') st.sound = false;
-    if (old('confettiEnabled') === 'true') st.confetti = true;
+    if (old('confettiEnabled') === 'false') st.confetti = false;
     return st;
   }
   function saveState(st) { return JSON.stringify({v: 1, text: st.text, history: st.history.slice(0, 50), duration: st.duration, sound: st.sound, confetti: st.confetti, removeWinner: st.removeWinner}); }
@@ -401,7 +418,7 @@ footer a{color:inherit}
 
   const api = {TAU, MAX, DEFAULTS, DURATIONS, KEY, parseEntries, cleanLine, splitLine, removeLine, randomIndex, randomUnit, indexAt, fractionAt,
     landingRotation, planSpin, ease, segmentColors, graphemes, truncate, encodeShare, decodeShare, freshState, loadState, saveState, shuffle,
-    sortList, historyText, oddsText, odds, colorsAfterRemoval, rotationAfterRemoval};
+    sortList, historyText, oddsText, odds, colorsAfterRemoval, rotationAfterRemoval, turnRange, clickRate, clickTimes};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.WheelCore = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -563,10 +580,11 @@ footer a{color:inherit}
       g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = Math.max(1, S / 500);
       for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + i * s; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * rim, Math.sin(a) * rim); g.stroke(); }
     }
+    drawLabels(g, R);
     return c;
   }
-  // Labels go on every frame, along the radius, so that the ones on the left half can be turned over wherever the
-  // wheel has stopped and none reads upside down. Too many entries to read: no labels, the list and result say it.
+  // Labels are printed on the wheel: along the radius, read from the hub outwards, and they turn with it rigidly.
+  // Too many entries to read: no labels; the result card names every entry that passes the pointer.
   // A leaving entry narrows to nothing while the others widen to close the gap, keeping their colours.
   function drawCollapse(g, R) {
     const {list, cols, k, from, to} = collapse, e = C.ease(Math.min(1, collapse.t / collapse.dur));
@@ -598,15 +616,15 @@ footer a{color:inherit}
     if (px < 9 * dpr) return;
     g.textBaseline = 'middle';
     g.font = `650 ${px}px ${FONT}`;
-    if (n === 1 && !items) { g.textAlign = 'center'; g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--ink2').trim(); g.fillText(fitText(g, entries[0].text, rim * 1.5), 0, R * 0.45); return; }
+    if (n === 1 && !items) return;
     for (let i = 0; i < n; i++) {
       const it = items ? items[i] : null;
       if (it && it.gone) continue;
-      const a = it ? it.a : -Math.PI / 2 + (i + 0.5) * s + rotation, left = Math.cos(a) < -1e-9;
-      g.save(); g.rotate(left ? a + Math.PI : a);
+      const a = it ? it.a : -Math.PI / 2 + (i + 0.5) * s;
+      g.save(); g.rotate(a);
       g.fillStyle = TEXTON[it ? it.col : colors[i]];
-      g.textAlign = left ? 'left' : 'right';
-      g.fillText(fitText(g, it ? it.text : entries[i].text, room), left ? -outer : outer, 0);
+      g.textAlign = 'right';
+      g.fillText(fitText(g, it ? it.text : entries[i].text, room), outer, 0);
       g.restore();
     }
   }
@@ -638,7 +656,10 @@ footer a{color:inherit}
     if (collapse) drawCollapse(g, R);
     else {
       g.save(); g.translate(R, R); g.rotate(rotation); g.drawImage(cache, -R, -R); g.restore();
-      g.save(); g.translate(R, R); drawLabels(g, R); g.restore();
+    }
+    if (entries.length === 1 && !collapse) {
+      g.save(); g.translate(R, R); g.font = `650 ${R * 0.09}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = css.getPropertyValue('--ink2').trim(); g.fillText(fitText(g, entries[0].text, R * 1.5), 0, R * 0.45); g.restore();
     }
     const n = entries.length;
     // the winner: everything else dims a little
@@ -709,33 +730,37 @@ footer a{color:inherit}
   }
 
   // ---------- sound ----------
-  let ac = null, lastTick = 0;
-  function tick(strength) {
-    if (!state.sound) return;
-    try {
-      if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
-      if (ac.state === 'suspended') ac.resume();
-      const t = ac.currentTime;
-      if (t - lastTick < 0.035) return;
-      lastTick = t;
-      const o = ac.createOscillator(), gn = ac.createGain(), f = ac.createBiquadFilter();
-      o.type = 'triangle'; o.frequency.setValueAtTime(1800, t); o.frequency.exponentialRampToValueAtTime(600, t + 0.03);
-      f.type = 'highpass'; f.frequency.value = 400;
-      gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(0.14 * strength + 0.04, t + 0.002); gn.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
-      o.connect(f); f.connect(gn); gn.connect(ac.destination); o.start(t); o.stop(t + 0.05);
-    } catch (e) {}
+  // The click is the wheel's original one, note for note: a 2800 → 800 Hz chirp through a 400 Hz high-pass, 3 ms
+  // attack, gone in 60 ms. Clicks follow clickTimes() on the spin's own clock and are handed to the audio clock a
+  // little ahead, so their rhythm stays even when a frame is late, and they stop when the wheel stops.
+  let ac = null;
+  function audio() {
+    if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; } }
+    if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
+    return ac;
   }
-  function chime() {
-    if (!state.sound || !ac) return;
-    try {
-      const t = ac.currentTime;
-      [659.25, 987.77].forEach((fq, k) => {
-        const o = ac.createOscillator(), gn = ac.createGain();
-        o.type = 'sine'; o.frequency.value = fq;
-        gn.gain.setValueAtTime(0.0001, t + k * 0.09); gn.gain.exponentialRampToValueAtTime(0.12, t + k * 0.09 + 0.01); gn.gain.exponentialRampToValueAtTime(0.0001, t + k * 0.09 + 0.5);
-        o.connect(gn); gn.connect(ac.destination); o.start(t + k * 0.09); o.stop(t + k * 0.09 + 0.55);
-      });
-    } catch (e) {}
+  function click(t) {
+    const o = ac.createOscillator(), gn = ac.createGain(), f = ac.createBiquadFilter();
+    o.frequency.setValueAtTime(2800, t);
+    o.frequency.exponentialRampToValueAtTime(800, t + 0.015);
+    f.type = 'highpass'; f.frequency.value = 400;
+    gn.gain.setValueAtTime(0, t);
+    gn.gain.linearRampToValueAtTime(0.4, t + 0.003);
+    gn.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+    o.connect(f).connect(gn).connect(ac.destination);
+    o.start(t); o.stop(t + 0.06);
+  }
+  const LOOKAHEAD = 0.12;
+  function scheduleClicks(sp) {
+    if (!state.sound || !ac || ac.state !== 'running' || sp.t < 0) return;
+    const now = ac.currentTime;
+    // one anchor between the spin's clock and the audio clock; set again only if they drift apart (a hidden tab)
+    if (sp.anchor === undefined || Math.abs(now - sp.t - sp.anchor) > 0.05) sp.anchor = now - sp.t;
+    while (sp.next < sp.clicks.length && sp.clicks[sp.next] <= sp.t + LOOKAHEAD) {
+      const ct = sp.clicks[sp.next++];
+      if (ct < sp.t - 0.03) continue;                       // already past: skip it rather than bunch it up
+      try { click(Math.max(now, sp.anchor + ct)); } catch (e) {}
+    }
   }
 
   // ---------- spinning ----------
@@ -743,11 +768,11 @@ footer a{color:inherit}
     if (spin) return;
     if (winner && state.removeWinner && entries.length > 2) removeWinner(true);
     if (entries.length < 2) return;
-    if (state.sound && !ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
-    if (ac && ac.state === 'suspended') ac.resume();
+    if (state.sound) audio();
     const secs = reduceMotion.matches ? Math.min(1, state.duration) : state.duration;
     const plan = C.planSpin(rotation, entries.length, secs, u32);
-    spin = {plan, secs, t: collapse ? -(collapse.dur - collapse.t) : 0, list: entries.slice(), lastEdge: Math.floor(rotation / (C.TAU / entries.length))};
+    spin = {plan, secs, t: collapse ? -(collapse.dur - collapse.t) : 0, list: entries.slice(), lastEdge: Math.floor(rotation / (C.TAU / entries.length)),
+      clicks: C.clickTimes(secs), next: 0};
     winner = null; glow = 0; lastIdx = -1; particles = [];
     ta.readOnly = true;
     result.className = 'result spinning';
@@ -785,7 +810,6 @@ footer a{color:inherit}
     state.history = state.history.slice(0, 50);
     renderHistory(true);
     $('announce').textContent = `The wheel picked ${entry.text}.`;
-    chime();
     if (state.confetti && !reduceMotion.matches) burst(PALETTE[colors[idx]]);
     renderCount();
     save();
@@ -828,7 +852,8 @@ footer a{color:inherit}
       rotation = from + (to - from) * C.ease(p);
       const n = spin.list.length, s = C.TAU / n;
       const edge = Math.floor(rotation / s);
-      if (edge !== spin.lastEdge) { spin.lastEdge = edge; pointerKick = 1; tick(1 - p); }
+      if (edge !== spin.lastEdge) { spin.lastEdge = edge; pointerKick = 1; }
+      scheduleClicks(spin);
       showPassing(C.indexAt(rotation, n));
       if (p >= 1) finish(); else more = true;
     }
@@ -914,7 +939,7 @@ footer a{color:inherit}
     $('optSum').textContent = `spin ${state.duration} s${state.sound ? '' : ' · silent'}`;
   }
   dur.onchange = () => { state.duration = +dur.value; renderOpts(); save(); };
-  oS.onchange = () => { state.sound = oS.checked; renderOpts(); save(); };
+  oS.onchange = () => { state.sound = oS.checked; if (oS.checked) audio(); renderOpts(); save(); };
   oC.onchange = () => { state.confetti = oC.checked; renderOpts(); save(); };
   oR.onchange = () => { state.removeWinner = oR.checked; renderOpts(); save(); };
   $('shareBtn').onclick = () => {
