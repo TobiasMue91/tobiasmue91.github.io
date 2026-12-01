@@ -404,7 +404,7 @@ if (suites.includes('page')) {
       const stored = await p.evaluate(() => JSON.parse(localStorage.flashcardCreator));
       eq(Object.values(stored.progress).map(x => x.due).sort(), [C.addDays(C.ymd(new Date()), 1), C.addDays(C.ymd(new Date()), 1)], 'both cards due tomorrow');
       eq(await p.textContent('#studyBtn'), 'Practise all 2', 'nothing due -> practice');
-      check((await p.textContent('#studyline')).includes('Practise the 1 missed'), 'the card missed and then repeated right stays missed');
+      check((await p.textContent('#studyline')).includes('Practise the missed card'), 'the card missed and then repeated right stays missed');
       await p.click('#opts summary'); await p.selectOption('#optPool', 'missed');
       eq(await p.textContent('#studyBtn'), 'Study 1 card', '"Only ones I missed" finds it');
       await p.selectOption('#optPool', 'due');
@@ -422,6 +422,14 @@ if (suites.includes('page')) {
       eq(await p.inputValue('#src'), 'perro - dog\ngato: cat', 'Undo restores own cards');
       await p.goto('about:blank'); await p.goto(URL + '#d=zAAAA'); await p.waitForTimeout(150);
       check((await p.textContent('#toastMsg')).includes('damaged'), 'damaged link explained');
+      // delete a card from the list, then undo
+      await p.fill('#src', 'a - 1\n"multi\nline"\t"x"\nb - 2'); await p.waitForTimeout(80);
+      await p.click('#rows li[data-i="0"] .del'); await p.waitForTimeout(80);
+      eq(await p.inputValue('#src'), '"multi\nline"\t"x"\nb - 2', 'row × deletes its line');
+      await p.click('#rows li[data-i="0"] .del'); await p.waitForTimeout(80);
+      eq(await p.inputValue('#src'), 'b - 2', 'row × deletes a card spanning two lines');
+      await p.click('#toastBtn'); await p.waitForTimeout(80);
+      eq(await p.inputValue('#src'), '"multi\nline"\t"x"\nb - 2', 'Undo brings it back');
       eq(errors, [], 'no console errors');
       eq(outside, [], 'no request leaves localhost');
       await c.close();
@@ -438,7 +446,7 @@ if (suites.includes('page')) {
       check(!(await p.evaluate(() => window.pwn)), 'old HTML in a card is shown as text, not run');
       check((await p.textContent('#studyline')).includes('4 answered today'), 'studied-today migrated');
       check((await p.textContent('#studyline')).includes('3-day streak'), 'streak migrated');
-      check((await p.textContent('#studyline')).includes('1 missed'), 'old difficulty 3 counted as missed');
+      check((await p.textContent('#studyline')).includes('Practise the missed card'), 'old difficulty 3 counted as missed');
       eq(await p.textContent('#studyBtn'), 'Study 1 card', 'future-due card not due; new card is');
       eq(errors, [], 'no console errors after migration');
       await c.close();
