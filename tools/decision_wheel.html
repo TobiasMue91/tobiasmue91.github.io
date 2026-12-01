@@ -303,16 +303,62 @@ footer a{color:inherit}
   // Cubic ease-out: fast at first, slowing to a stop (the wheel's motion since its first version).
   function ease(t) { t = Math.min(1, Math.max(0, t)); return 1 - Math.pow(1 - t, 3); }
 
-  // The ratchet: when each click of a spin sounds, in seconds from its start. This is the wheel's original sound
-  // design, unchanged: 40, 30 or 25 clicks a second at first (short, normal, long spins), slowing exponentially to one
-  // a second at the end; each gap is set by the rate at the moment of the click before it.
-  function clickRate(seconds) { return seconds <= 2 ? 40 : seconds <= 4 ? 30 : 25; }
-  function clickTimes(seconds) {
-    const D = seconds, r0 = clickRate(seconds), out = [];
-    for (let t = 0; t <= D && out.length < 10000;) {
-      out.push(t);
-      t += 1 / (r0 * Math.pow(1 / r0, t / D));
+  // The ticking comes from the wheel itself, as on a real prize wheel: pegs stand on the rim at every boundary between
+  // two entries (split further when there are few entries, so a short list still ticks like a wheel), and the pointer
+  // ticks each time one passes under it. A pointer cannot tick more than ~16 times a second, so on a fast or crowded
+  // wheel some pegs pass in one tick, as they would in the hand.
+  const MIN_TICK_GAP = 0.06;
+  function pegCount(n) { return n < 1 ? 0 : n >= 12 ? n : n * Math.ceil(12 / n); }
+  // When each tick of a spin sounds, in seconds from its start: the moments the eased rotation from `from` to `to`
+  // reaches a peg (peg k sits at rotation k·2π/pegs), keeping only ticks at least `gap` apart. The motion is
+  // ease(t / seconds), so the moment for a rotation r is seconds · (1 − (1 − x)^(1/3)) with x the share of the way.
+  function pegTimes(from, to, pegs, seconds, gap = MIN_TICK_GAP) {
+    const out = [];
+    if (!(pegs > 0) || !(to > from) || !(seconds > 0)) return out;
+    const step = TAU / pegs, span = to - from;
+    let k = Math.floor(from / step + 1e-9) + 1, last = -Infinity;
+    for (; k * step <= to + 1e-12 && out.length < 20000; k++) {
+      const x = Math.min(1, (k * step - from) / span);
+      const t = seconds * (1 - Math.cbrt(1 - x));
+      if (t - last >= gap - 1e-12) { out.push(t); last = t; }
     }
+    return out;
+  }
+  // One tick, as samples: the flapper touching a peg and, 3 ms later, striking it. Each contact is a burst of
+  // band-limited noise (around 2.4 and 4.6 kHz, gone in ~6 ms) over a short wooden body ringing at 520, 742 and 905 Hz
+  // with brighter modes at 2.1 and 3.9 kHz. The numbers were fitted to the spectrum and decay of a recorded prize-wheel
+  // tick: per band within two points of its energy share, and the same fall of about 12 dB in 16 ms. The noise is
+  // seeded, so the samples are the same every time; the page varies pitch and level a touch per tick.
+  const TICK = {pre: 0.00313, preg: 0.248, n1f: 2410, n1q: 0.804, n2f: 4570, n2q: 1.66, a1: 2.85, a2: 2.19, s1: 0.00606, s2: 0.00414,
+    modes: [[520, 0.486, 0.0255], [742, 0.151, 0.0189], [905, 0.194, 0.017], [2120, 0.487, 0.00798], [3900, 0.156, 0.00362]]};
+  function tickSamples(rate) {
+    const P = TICK, n = Math.round(rate * 0.09), out = new Float32Array(n);
+    let s = 0x9e3779b9;
+    const rnd = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 * 2 - 1; };
+    // RBJ band-pass biquads for the two noise bands
+    const bp = (fc, Q) => {
+      const w = 2 * Math.PI * fc / rate, al = Math.sin(w) / (2 * Q), a0 = 1 + al;
+      const b0 = al / a0, b2 = -al / a0, a1 = -2 * Math.cos(w) / a0, a2 = (1 - al) / a0;
+      let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+      return x => { const y = b0 * x + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; };
+    };
+    const f1 = bp(P.n1f, P.n1q), f2 = bp(P.n2f, P.n2q);
+    for (let i = 0; i < n; i++) {
+      const t = i / rate, noise = rnd(), a = f1(noise), b = f2(noise);
+      let v = 0;
+      for (const [gain, tt] of [[P.preg, t], [1, t - P.pre]]) {
+        if (tt < 0) continue;
+        const attack = tt < 0.0004 ? 0.5 - 0.5 * Math.cos(Math.PI * tt / 0.0004) : 1;
+        let body = 0;
+        for (const [f, am, tau] of P.modes) body += am * Math.sin(2 * Math.PI * f * tt + 0.3) * Math.exp(-tt / tau);
+        v += gain * attack * (body + P.a1 * a * Math.exp(-tt / P.s1) + P.a2 * b * Math.exp(-tt / P.s2));
+      }
+      out[i] = v;
+    }
+    let peak = 0;
+    for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(out[i]));
+    const fade = Math.round(rate * 0.004);
+    for (let i = 0; i < n; i++) { out[i] *= 0.9 / peak; if (i > n - fade) out[i] *= (n - i) / fade; }
     return out;
   }
 
@@ -418,7 +464,7 @@ footer a{color:inherit}
 
   const api = {TAU, MAX, DEFAULTS, DURATIONS, KEY, parseEntries, cleanLine, splitLine, removeLine, randomIndex, randomUnit, indexAt, fractionAt,
     landingRotation, planSpin, ease, segmentColors, graphemes, truncate, encodeShare, decodeShare, freshState, loadState, saveState, shuffle,
-    sortList, historyText, oddsText, odds, colorsAfterRemoval, rotationAfterRemoval, turnRange, clickRate, clickTimes};
+    sortList, historyText, oddsText, odds, colorsAfterRemoval, rotationAfterRemoval, turnRange, MIN_TICK_GAP, pegCount, pegTimes, tickSamples};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.WheelCore = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -581,6 +627,16 @@ footer a{color:inherit}
       for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + i * s; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * rim, Math.sin(a) * rim); g.stroke(); }
     }
     drawLabels(g, R);
+    // the pegs the pointer ticks on, where the spacing leaves room to see them
+    const P = C.pegCount(n), gapPx = (C.TAU * rim * 0.95) / P / dpr;
+    if (n > 1 && gapPx >= 7) {
+      const pr = Math.max(1.6 * dpr, Math.min(R * 0.014, gapPx * dpr * 0.18)), pd = rim - R * 0.035;
+      for (let k = 0; k < P; k++) {
+        const a = -Math.PI / 2 + k * C.TAU / P, x = Math.cos(a) * pd, y = Math.sin(a) * pd;
+        g.beginPath(); g.arc(x, y + pr * 0.25, pr, 0, C.TAU); g.fillStyle = 'rgba(0,0,0,.28)'; g.fill();
+        g.beginPath(); g.arc(x, y, pr, 0, C.TAU); g.fillStyle = '#fffdf9'; g.fill();
+      }
+    }
     return c;
   }
   // Labels are printed on the wheel: along the radius, read from the hub outwards, and they turn with it rigidly.
@@ -730,36 +786,43 @@ footer a{color:inherit}
   }
 
   // ---------- sound ----------
-  // The click is the wheel's original one, note for note: a 2800 → 800 Hz chirp through a 400 Hz high-pass, 3 ms
-  // attack, gone in 60 ms. Clicks follow clickTimes() on the spin's own clock and are handed to the audio clock a
-  // little ahead, so their rhythm stays even when a frame is late, and they stop when the wheel stops.
-  let ac = null;
+  // Each tick is the moment a peg passes the pointer (pegTimes), so the sound slows exactly as the wheel does and its
+  // last tick is the last peg before the stop. Ticks are handed to the audio clock a little ahead, so their rhythm stays
+  // true when a frame is late. The tick itself is tickSamples(), rendered once.
+  let ac = null, tickBuf = null, tickOut = null;
   function audio() {
-    if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; } }
+    if (!ac) {
+      try {
+        ac = new (window.AudioContext || window.webkitAudioContext)();
+        const d = C.tickSamples(ac.sampleRate);
+        tickBuf = ac.createBuffer(1, d.length, ac.sampleRate);
+        tickBuf.getChannelData(0).set(d);
+        tickOut = ac.createGain(); tickOut.gain.value = 0.5; tickOut.connect(ac.destination);
+      } catch (e) { ac = null; }
+    }
     if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
     return ac;
   }
-  function click(t) {
-    const o = ac.createOscillator(), gn = ac.createGain(), f = ac.createBiquadFilter();
-    o.frequency.setValueAtTime(2800, t);
-    o.frequency.exponentialRampToValueAtTime(800, t + 0.015);
-    f.type = 'highpass'; f.frequency.value = 400;
-    gn.gain.setValueAtTime(0, t);
-    gn.gain.linearRampToValueAtTime(0.4, t + 0.003);
-    gn.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
-    o.connect(f).connect(gn).connect(ac.destination);
-    o.start(t); o.stop(t + 0.06);
+  function playTick(t, loud) {
+    const src = ac.createBufferSource(), g = ac.createGain();
+    src.buffer = tickBuf;
+    src.playbackRate.value = 0.97 + Math.random() * 0.06;           // no two pegs sound quite alike
+    g.gain.value = loud * (0.9 + Math.random() * 0.1);
+    src.connect(g).connect(tickOut);
+    src.start(t);
   }
   const LOOKAHEAD = 0.12;
-  function scheduleClicks(sp) {
+  function scheduleTicks(sp) {
     if (!state.sound || !ac || ac.state !== 'running' || sp.t < 0) return;
     const now = ac.currentTime;
     // one anchor between the spin's clock and the audio clock; set again only if they drift apart (a hidden tab)
     if (sp.anchor === undefined || Math.abs(now - sp.t - sp.anchor) > 0.05) sp.anchor = now - sp.t;
-    while (sp.next < sp.clicks.length && sp.clicks[sp.next] <= sp.t + LOOKAHEAD) {
-      const ct = sp.clicks[sp.next++];
-      if (ct < sp.t - 0.03) continue;                       // already past: skip it rather than bunch it up
-      try { click(Math.max(now, sp.anchor + ct)); } catch (e) {}
+    while (sp.next < sp.ticks.length && sp.ticks[sp.next] <= sp.t + LOOKAHEAD) {
+      const tt = sp.ticks[sp.next++];
+      if (tt < sp.t - 0.03) continue;                       // already past: skip it rather than bunch it up
+      // a fast pointer only grazes the pegs; the slow last ones it strikes fully
+      const speed = 1 - tt / sp.secs, loud = 0.75 + 0.25 * (1 - speed * speed);
+      try { playTick(Math.max(now, sp.anchor + tt), loud); } catch (e) {}
     }
   }
 
@@ -771,8 +834,8 @@ footer a{color:inherit}
     if (state.sound) audio();
     const secs = reduceMotion.matches ? Math.min(1, state.duration) : state.duration;
     const plan = C.planSpin(rotation, entries.length, secs, u32);
-    spin = {plan, secs, t: collapse ? -(collapse.dur - collapse.t) : 0, list: entries.slice(), lastEdge: Math.floor(rotation / (C.TAU / entries.length)),
-      clicks: C.clickTimes(secs), next: 0};
+    spin = {plan, secs, t: collapse ? -(collapse.dur - collapse.t) : 0, list: entries.slice(), 
+      ticks: C.pegTimes(plan.from, plan.to, C.pegCount(entries.length), secs), next: 0, kick: 0};
     winner = null; glow = 0; lastIdx = -1; particles = [];
     ta.readOnly = true;
     result.className = 'result spinning';
@@ -850,10 +913,10 @@ footer a{color:inherit}
       spin.t += dt;
       const p = Math.min(1, spin.t / spin.secs), {from, to} = spin.plan;
       rotation = from + (to - from) * C.ease(p);
-      const n = spin.list.length, s = C.TAU / n;
-      const edge = Math.floor(rotation / s);
-      if (edge !== spin.lastEdge) { spin.lastEdge = edge; pointerKick = 1; }
-      scheduleClicks(spin);
+      const n = spin.list.length;
+      // the pointer flicks on the same pegs it ticks on
+      while (spin.kick < spin.ticks.length && spin.ticks[spin.kick] <= spin.t) { spin.kick++; pointerKick = 1; }
+      scheduleTicks(spin);
       showPassing(C.indexAt(rotation, n));
       if (p >= 1) finish(); else more = true;
     }

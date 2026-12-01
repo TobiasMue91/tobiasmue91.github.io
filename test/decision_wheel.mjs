@@ -8,9 +8,9 @@
 //            bias), and a chi-squared test over 200,000 seeded draws for n = 2, 3, 7, 10, 37
 //   wheel    the angle a spin ends on puts the chosen segment under the pointer, for n = 1…500 and random start angles,
 //            inside the segment and away from its edges; whole turns; easing starts at 0, ends at 1, never goes back
-//   sound    the click rhythm is the original page's, click for click: its setTimeout loop replayed without jitter
-//            gives the same times for every spin length; 40/30/25 clicks a second slowing to one, none after the stop;
-//            spins turn 3–5, 5–8 or 8–12 times with the cubic ease-out the wheel always had
+//   sound    every tick is a peg on the rim reaching the pointer (checked by running the eased motion forward, 400 spins),
+//            never closer than a pointer can tick, none after the stop; the synthesized tick has the decay and the
+//            energy per band of a recorded prize-wheel tick; spins turn 3–5, 5–8 or 8–12 times, cubic ease-out
 //   parse    one entry per line: blank lines, stray and no-break spaces, CRLF, emoji, 1,000-entry cap, duplicates,
 //            a one-line "a, b, c" paste offered for splitting, a spreadsheet row, a million lines in under a second
 //   colors   no two neighbouring segments share a colour, the wrap-around included, for every n up to 400
@@ -128,30 +128,58 @@ if (suites.includes('wheel')) {
 
 if (suites.includes('sound')) {
   section('sound');
-  // The original page (until 2026-11): SpinningWheelSound.spin(duration ms, initialSpeed) clicked, then waited
-  // 1000 / (initialSpeed * (1 / initialSpeed) ^ (elapsed / duration)) ms, until elapsed > duration. Replayed here with
-  // a perfect clock, in milliseconds as it was written:
-  const original = (durationMs, initialSpeed) => {
-    const out = []; let elapsed = 0;
-    for (;;) {
-      if (elapsed > durationMs) break;
-      out.push(elapsed);
-      const progress = elapsed / durationMs;
-      elapsed += 1000 / (initialSpeed * Math.pow(1 / initialSpeed, progress));
+  // Ticks are pegs passing the pointer. Pegs: one per boundary, split further below 12 entries.
+  eq([1, 2, 3, 4, 5, 7, 11, 12, 13, 50].map(n => W.pegCount(n)), [12, 12, 12, 12, 15, 14, 22, 12, 13, 50], 'peg counts: at least 12, always a multiple of the entries');
+  check([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].every(n => W.pegCount(n) % n === 0), 'every boundary between two entries has a peg');
+  // every tick is the moment the eased rotation reaches a peg, checked by running the motion forward
+  const rnd = mulberry(11);
+  let off = 0, gapBad = 0, late = 0, missed = 0, total = 0;
+  for (let k = 0; k < 400; k++) {
+    const n = 1 + (rnd() % 40), secs = [1, 2, 4, 6, 10][k % 5];
+    const p = W.planSpin((rnd() / 4294967296) * 30, Math.max(2, n), secs, rnd);
+    const P = W.pegCount(Math.max(2, n)), step = TAU / P;
+    const T = Array.from(W.pegTimes(p.from, p.to, P, secs));
+    total += T.length;
+    for (let i = 0; i < T.length; i++) {
+      const r = p.from + (p.to - p.from) * W.ease(T[i] / secs);
+      off = Math.max(off, Math.abs(r / step - Math.round(r / step)) * step);
+      if (i && T[i] - T[i - 1] < W.MIN_TICK_GAP - 1e-9) gapBad++;
+      if (T[i] > secs + 1e-9) late++;
     }
-    return out;
-  };
-  for (const [secs, speed] of [[1, 40], [2, 40], [4, 30], [6, 25], [10, 25]]) {
-    eq(W.clickRate(secs), speed, `${secs} s spin starts at ${speed} clicks a second, as before`);
-    const got = Array.from(W.clickTimes(secs)), want = original(secs * 1000, speed).map(x => x / 1000);
-    check(got.length === want.length && got.every((x, i) => Math.abs(x - want[i]) < 1e-9), `${secs} s: the same ${want.length} clicks at the same times as the original`, `got ${got.length}, want ${want.length}`);
-    check(got.every(x => x <= secs), `${secs} s: no click after the wheel stops`);
-    const gaps = got.slice(1).map((x, i) => x - got[i]);
-    check(gaps.every((g, i) => i === 0 || g >= gaps[i - 1] - 1e-12), `${secs} s: the clicks only ever slow down`);
-    check(Math.abs(gaps[0] - 1 / speed) < 1e-12, `${secs} s: first gap 1/${speed} s`);
-    check(got[got.length - 1] > secs * 0.75, `${secs} s: clicks carry on into the last quarter of the spin`, `last at ${got[got.length - 1].toFixed(2)} s`);
+    // with the gap rule switched off, there is exactly one tick per peg crossed
+    const all = W.pegTimes(p.from, p.to, P, secs, 0);
+    if (all.length !== Math.floor(p.to / step + 1e-9) - Math.floor(p.from / step + 1e-9)) missed++;
   }
-  eq(W.clickTimes(4).length, 36, 'a normal 4 s spin has 36 clicks');
+  check(off < 1e-9, 'each tick is the moment a peg reaches the pointer (400 spins)', `worst ${off}`);
+  eq(gapBad, 0, 'ticks are never closer than the pointer can tick');
+  eq(late, 0, 'no tick after the wheel stops');
+  eq(missed, 0, 'without the gap rule, one tick for every peg crossed');
+  // a 4-entry, 4 s spin: quick at first, slowing to single ticks, the last one where the last peg passes
+  const p4 = W.planSpin(0, 4, 4, mulberry(5));
+  const T4 = Array.from(W.pegTimes(p4.from, p4.to, W.pegCount(4), 4));
+  const g4 = T4.slice(1).map((x, i) => x - T4[i]);
+  check(T4.length >= 25 && T4.length <= 60, '4 entries, 4 s: a full ratchet, not a handful of ticks', `${T4.length} ticks`);
+  check(g4.slice(-5).every((g, i, a) => i === 0 || g > a[i - 1]), 'the last ticks only slow down', g4.slice(-5).map(g => g.toFixed(3)).join(' '));
+  check(g4[g4.length - 1] > 0.2, 'the last ticks are far apart, as the wheel creeps', g4[g4.length - 1].toFixed(3));
+  eq(W.pegTimes(0, 0, 12, 4), [], 'no movement, no tick');
+  eq(W.pegTimes(0, 10, 0, 4), [], 'no pegs, no tick');
+  // the tick: a short strike with a wooden body, shaped like a recorded prize-wheel tick
+  const rate = 48000, x = W.tickSamples(rate);
+  eq(x.length, Math.round(rate * 0.09), 'the tick lasts 90 ms');
+  const peak = x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  check(Math.abs(peak - 0.9) < 1e-6, 'peak at 0.9, never clipping', peak);
+  check(Math.abs(x[0]) < 1e-3 && Math.abs(x[x.length - 1]) < 1e-3, 'starts and ends in silence (no click of its own)');
+  const rms = (a, b) => { let s = 0; for (let i = Math.round(a * rate); i < Math.round(b * rate); i++) s += x[i] * x[i]; return Math.sqrt(s / ((b - a) * rate)); };
+  const db = (a, b) => 20 * Math.log10(rms(a, b) / rms(0.003, 0.007));
+  check(db(0.019, 0.023) < -8 && db(0.019, 0.023) > -16, 'about 12 dB down 16 ms after the strike', db(0.019, 0.023).toFixed(1));
+  check(db(0.06, 0.08) < -22, 'and nearly gone after 60 ms', db(0.06, 0.08).toFixed(1));
+  // energy per band in the first 30 ms (DFT), against the recorded tick's shares
+  const L = Math.round(rate * 0.03), band = (lo, hi) => { let e = 0; for (let f = lo; f < hi; f += 25) { let re = 0, im = 0; for (let i = 0; i < L; i++) { const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (L - 1)), ph = 2 * Math.PI * f * i / rate; re += x[i] * w * Math.cos(ph); im -= x[i] * w * Math.sin(ph); } e += re * re + im * im; } return e; };
+  const B = [[25, 300], [300, 800], [800, 1500], [1500, 3000], [3000, 6000], [6000, 12000], [12000, 20000]].map(([lo, hi]) => band(lo, hi));
+  const tot = B.reduce((a, b) => a + b, 0), share = B.map(b => b / tot), want = [0.01, 0.35, 0.09, 0.21, 0.22, 0.11, 0.0];
+  check(share.every((v, i) => Math.abs(v - want[i]) < 0.04), 'energy per band within 4 points of the recorded tick', share.map(v => v.toFixed(2)).join(' '));
+  eq(Array.from(W.tickSamples(rate).slice(0, 50)), Array.from(x.slice(0, 50)), 'the same samples every time');
+  check(W.tickSamples(44100).length === Math.round(44100 * 0.09), 'renders at 44.1 kHz too');
   // the spin's turns and easing, as they always were
   for (const [secs, lo, hi] of [[1, 3, 5], [2, 3, 5], [4, 5, 8], [6, 8, 12], [10, 8, 12]]) {
     eq(Array.from(W.turnRange(secs)), [lo, hi], `${secs} s: ${lo}–${hi} turns`);
@@ -350,15 +378,17 @@ if (suites.includes('page')) {
     await q.goto(URL_BASE + '#entries=' + encodeURIComponent('Rock\nPaper\nScissors'));
     eq(await q.inputValue('#entries'), 'Rock\nPaper\nScissors', 'a shared link opens its list');
     check(!(await q.evaluate(() => location.hash)), 'the hash is cleared so a reload keeps later edits');
-    // the sound: a real 2-second spin schedules the original clicks, evenly, right up to the stop
+    // the sound: with the page's random numbers seeded, a real 2-second spin is one the suite can plan too, and every
+    // tick it plays must be a peg passing the pointer in that spin, on time, right up to the last peg before the stop
     const a = await newPage({reducedMotion: 'no-preference'});
     await a.addInitScript(() => {
-      window.__clicks = [];
-      const AC = window.AudioContext;
-      const orig = AC.prototype.createOscillator;
-      AC.prototype.createOscillator = function () {
-        const o = orig.call(this), start = o.start.bind(o), ctx = this;
-        o.start = t => { window.__clicks.push({at: t, f: o.frequency.value}); return start(t); };
+      let s = 99;
+      crypto.getRandomValues = arr => { for (let i = 0; i < arr.length; i++) { s |= 0; s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; arr[i] = (t ^ (t >>> 14)) >>> 0; } return arr; };
+      window.__ticks = [];
+      const AC = window.AudioContext, orig = AC.prototype.createBufferSource;
+      AC.prototype.createBufferSource = function () {
+        const o = orig.call(this), start = o.start.bind(o);
+        o.start = t => { window.__ticks.push(t); return start(t); };
         return o;
       };
     });
@@ -367,22 +397,22 @@ if (suites.includes('page')) {
     await a.click('#spinBtn');
     await a.waitForSelector('#result.done', {timeout: 6000});
     await a.waitForTimeout(300);
-    const clicks = (await a.evaluate(() => window.__clicks)).map(c => c.at);
-    const want = W.clickTimes(2);
-    check(Math.abs(clicks.length - want.length) <= 2, `a 2 s spin plays its ${want.length} clicks`, `heard ${clicks.length}`);
-    if (clicks.length > 5) {
-      const rel = clicks.map(x => x - clicks[0]);
-      check(rel[rel.length - 1] > 1.5, 'clicks go on until the wheel stops', `last ${rel[rel.length - 1].toFixed(2)} s after the first`);
-      // each heard click sits where the original rhythm puts it (allowing one frame of drift)
+    const heard = await a.evaluate(() => window.__ticks);
+    const plan = W.planSpin(0, 4, 2, mulberry(99));
+    const want = Array.from(W.pegTimes(plan.from, plan.to, W.pegCount(4), 2));
+    check(Math.abs(heard.length - want.length) <= 1, `a 2 s spin of 4 entries plays its ${want.length} ticks`, `heard ${heard.length}`);
+    if (heard.length > 5) {
+      const rel = heard.map(x => x - heard[0]);
       let worst = 0;
-      for (let i = 0; i < Math.min(rel.length, want.length); i++) worst = Math.max(worst, Math.abs(rel[i] - want[i]));
-      check(worst < 0.04, 'every click lands on the original rhythm', `worst ${(worst * 1000).toFixed(1)} ms off`);
+      for (let i = 0; i < Math.min(rel.length, want.length); i++) worst = Math.max(worst, Math.abs(rel[i] - (want[i] - want[0])));
+      check(worst < 0.03, 'every tick lands when its peg passes the pointer', `worst ${(worst * 1000).toFixed(1)} ms off`);
     }
+    eq(await a.textContent('#resName'), ['Coffee', 'Tea', 'Water', 'Juice'][plan.index], 'and the seeded spin picks the entry the suite planned');
     // sound off: silence
     await a.click('#opts summary'); await a.uncheck('#optSound'); await a.click('#opts summary');
-    await a.evaluate(() => { window.__clicks = []; });
+    await a.evaluate(() => { window.__ticks = []; });
     await a.click('#spinBtn'); await a.waitForSelector('#result.done', {timeout: 6000});
-    eq(await a.evaluate(() => window.__clicks.length), 0, 'sound off: no clicks');
+    eq(await a.evaluate(() => window.__ticks.length), 0, 'sound off: no ticks');
     check(a.errors.length === 0, 'no console errors while spinning with sound', a.errors.join(' | '));
     // the old page's saved list
     const o = await newPage();
