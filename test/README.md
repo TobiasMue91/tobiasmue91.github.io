@@ -2753,6 +2753,32 @@ which the suite runs in Node with the page's own kit.
 When a box ships, append its id to `SHIPPED` at the top of the suite. A box whose rules can break quietly
 gets a suite of its own here, named after its id.
 
+## Image Placeholder Generator
+
+```sh
+npm run test:placeholder                               # or: node test/image_placeholder_generator.mjs
+node test/image_placeholder_generator.mjs parse links  # named suites only
+npx http-server -p 8099                                # the page suite needs it, and is skipped without it
+```
+
+`image_placeholder_generator.mjs` runs the DOM-free `<script id="core">` block of `tools/image_placeholder_generator.html`
+in Node's `vm`, the same text the page hands its encoding worker. The page promises an image of exactly the size typed,
+in the format picked, that looks like its preview, from input as people paste it, and that links written by the old page
+still open what they described.
+
+| suite | what it checks |
+| --- | --- |
+| `parse` | one side as typed: px, spaces, thousands marks in four styles, decimals rounded and said so, other scripts' digits, zero, negative, junk, empty, above 16,384; a pasted pair (`300 x 250px`, `1920,1080`, `1920 by 1080`) split; the side and area limits at 1×, 2× and 3× |
+| `color` | hex of every length with and without `#`, CSS names against the CSS Color 4 table, `rgb()`/`rgba()`, alpha, junk; WCAG contrast against published pairs |
+| `label` | the size label (`1200 × 630`), blank text, line breaks, the 1,000-character cap, file names, byte sizes |
+| `layout` | auto text size with a fake font: lines inside 80 % of the width, the block inside 62 % of the height, the largest such size, words kept whole while they fit, nothing lost; fixed size wraps and reports overflow; 1 × 1 to 16384 × 16384 |
+| `svg` | well-formed, sized, escaped, gradients and alpha as SVG understands them, a data URL that decodes back and is safe inside CSS `url()` with either quote |
+| `links` | every key the old page wrote (`w h bg1 bg2 txt text fs gt`) and its odd values, new keys (`fmt scale`), new links round-tripping with defaults left out, damaged saved settings |
+| `page` | in Chromium at phone size: the example on arrival with Download on the first screen, typing and pasting a pair, errors by their field without a layout jump, presets with Undo and Ctrl+Z, PNG/JPG/WebP/SVG downloaded and decoded at the right size with real magic bytes, SVG and PNG agreeing pixel for pixel away from the text, @2x, transparent JPG on white, an old link, reload, copied link and data URL, dark mode, no console errors, no request leaving the site |
+
+The colour names were read once from Chromium's canvas and spot-checked here against the specification's table; the
+layout checks use a fake font so they do not depend on the machine's fonts.
+
 ## Aspect Ratio Calculator
 
 ```sh
