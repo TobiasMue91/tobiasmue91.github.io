@@ -101,6 +101,7 @@ header p { margin: 0; color: var(--muted); font-size: 14px; }
 .row { display: grid; gap: 6px; min-width: 0; }
 .settings { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .dock-toggle { display: none; }
+.speed-chip { display: none; }
 .row > label, .lbl { font-size: 12.5px; font-weight: 600; color: var(--muted); display: flex; justify-content: space-between; align-items: baseline; }
 .row output { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 .voice-line { display: flex; gap: 8px; min-width: 0; }
@@ -141,6 +142,8 @@ kbd { font: 11.5px var(--ui); border: 1px solid var(--rule2); border-bottom-widt
   .dock-toggle::after { content: ''; width: 7px; height: 7px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(-135deg) translate(-2px, -2px); flex: none; }
   .deck.open .dock-toggle::after { transform: rotate(45deg) translate(-2px, -2px); }
   .deck:not(.open) .settings { display: none; }
+  .speed-chip { display: grid; width: 44px; height: 44px; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .speed-chip.spacer { visibility: hidden; }
   .deck.open .dock-toggle { order: 9; }
   .deck.open #trust { display: none; }
   header { gap: 2px 10px; padding: 0 4px; }
@@ -163,7 +166,7 @@ kbd { font: 11.5px var(--ui); border: 1px solid var(--rule2); border-bottom-widt
 <div class="wrap" id="wrap">
   <header>
     <h1>Text to Speech</h1>
-    <p>Read any text aloud with the voices on your device.<span class="long"> Nothing is uploaded.</span></p>
+    <p>Read any text aloud with the voices on your device. Nothing is uploaded.</p>
   </header>
 
   <section class="sheet" aria-label="Your text">
@@ -188,9 +191,11 @@ kbd { font: 11.5px var(--ui); border: 1px solid var(--rule2); border-bottom-widt
       <span id="tAll">0:00</span>
     </div>
     <div class="transport">
+      <button class="round speed-chip" id="speedChip" type="button" aria-label="Speed 1×, tap to change">1×</button>
       <button class="round" id="backBtn" type="button" aria-label="Previous sentence" title="Previous sentence (←)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
       <button class="round play" id="playBtn" type="button" aria-label="Play" title="Play (Ctrl+Enter)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" id="playIcon"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></button>
       <button class="round" id="fwdBtn" type="button" aria-label="Next sentence" title="Next sentence (→)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button>
+      <span class="speed-chip spacer" aria-hidden="true"></span>
     </div>
     <div class="where" id="where"></div>
     <div id="alert"></div>
@@ -327,16 +332,22 @@ kbd { font: 11.5px var(--ui); border: 1px solid var(--rule2); border-bottom-widt
   // ---- what the voice is given -------------------------------------------------------------------------------------
   // Same length as the input, so a boundary event's charIndex is also an index into the page's text.
   // Links become "link", markdown marks and decorative runs become spaces; nothing else changes.
+  // The word a link is read as, in the language of the text.
+  const LINK = {de: 'Link', fr: 'lien', es: 'enlace', it: 'link', pt: 'link', nl: 'link', sv: 'l\u00e4nk', da: 'link', nb: 'lenke',
+    pl: 'link', cs: 'odkaz', tr: 'ba\u011flant\u0131', ru: '\u0441\u0441\u044b\u043b\u043a\u0430', uk: '\u043f\u043e\u0441\u0438\u043b\u0430\u043d\u043d\u044f',
+    ja: '\u30ea\u30f3\u30af', zh: '\u94fe\u63a5', ko: '\ub9c1\ud06c', fi: 'linkki', hu: 'link', ro: 'link', id: 'tautan', vi: 'li\u00ean k\u1ebft'};
   function spoken(t, opts) {
     opts = opts || {};
     if (opts.raw) return t;
+    const word = LINK[primary(opts.lang)] || 'link';
     const pad = (w, n) => w.length >= n ? w.slice(0, n) : w + ' '.repeat(n - w.length);
     return t
-      .replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, (m, label) => ' ' + label + ' '.repeat(m.length - label.length - 1))
-      .replace(/\b(?:https?:\/\/|www\.)[^\s<>"')\]]+[^\s<>"')\].,;:!?]/gi, m => pad('link', m.length))
+      .replace(/\[([^\]\n]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g, (m, label) => ' ' + label + ' '.repeat(m.length - label.length - 1))
+      .replace(/\b(?:https?:\/\/|www\.)[^\s<>"')\]]+[^\s<>"')\].,;:!?]/gi, m => pad(word, m.length))
       .replace(/^(\s*)(#{1,6}|>+|[-*+\u2022]|\d+[.)])(?=\s)/, (m, sp, mark) => sp + ' '.repeat(mark.length))
       .replace(/(\*\*|__|\*|~~|`)(?=\S)([^\n]*?\S)\1/g, (m, mk, inner) => ' '.repeat(mk.length) + inner + ' '.repeat(mk.length))
-      .replace(/([=_*~#\-\u2013\u2014.\u00b7\u2022])\1{2,}/g, m => ' '.repeat(m.length));
+      .replace(/([=_*~#\-\u2013\u2014.\u00b7\u2022\u22ef\u2026|])\1{2,}|\u22ef+|\u2026{2,}/g, m => ' '.repeat(m.length))
+      .replace(/(^|\s)[|\u00a6](?=\s|$)/g, (m, sp) => sp + ' ');
   }
 
   // ---- language ------------------------------------------------------------------------------------------------
@@ -521,7 +532,7 @@ kbd { font: 11.5px var(--ui); border: 1px solid var(--rule2); border-bottom-widt
   const $ = id => document.getElementById(id);
   const ta = $('text'), reader = $('reader'), page = $('page');
   const synth = window.speechSynthesis;
-  const EXAMPLE = 'Press play to hear this text read aloud. The highlight follows each word, so you can listen and read along at the same time.\n\nClick any sentence to jump to it, or change the speed while it plays; most people soon prefer 1.25× or faster. Paste your own text over this example; it stays on this device and is kept for when you come back.';
+  const EXAMPLE = 'Press play to hear this text read aloud. The highlight follows each word, so you can listen and read along at the same time.\n\nClick any sentence to jump to it, or change the speed while it plays; most people soon prefer 1.25× or faster. Select a part to hear only that. Paste your own text over this example; it stays on this device, and your place is kept for when you come back.';
   const KEY_TEXT = 'tts:text', KEY_SET = 'tts:settings', KEY_POS = 'tts:pos';
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -538,6 +549,7 @@ kbd { font: 11.5px var(--ui); border: 1px solid var(--rule2); border-bottom-widt
   let mode = 'idle';         // idle | playing | paused | done
   let gen = 0, utter = null, curChunk = -1, word = null, lang = {lang: 'en', sure: false};
   let followHold = 0;
+  let endAt = Infinity;      // reading a selection stops here
 
   function text() { return ta.value; }
   function isExample() { return ta.value === EXAMPLE; }
@@ -640,7 +652,7 @@ kbd { font: 11.5px var(--ui); border: 1px solid var(--rule2); border-bottom-widt
     let from = off - c.start;
     // start on a word: back up to the beginning of the word the offset falls in
     while (from > 0 && /[\p{L}\p{N}\p{M}'’]/u.test(shown[from - 1])) from--;
-    const say = T.spoken(shown, {raw}).slice(from);
+    const say = T.spoken(shown, {raw, lang: lang.lang}).slice(from, endAt > c.start && endAt < c.end ? endAt - c.start : undefined);
     if (!/[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(say)) { next(i, my); return; }
     const u = new SpeechSynthesisUtterance(say);
     const v = chosenVoice();
@@ -670,20 +682,26 @@ kbd { font: 11.5px var(--ui); border: 1px solid var(--rule2); border-bottom-widt
   }
   function next(i, my) {
     const L = list;
-    if (i + 1 < L.length) { curChunk = i + 1; pos = L[i + 1].start; paintChunk(i + 1); markWord(pos, null); progress(); sayChunk(i + 1, pos, my); }
-    else { mode = 'done'; pos = ta.value.length; curChunk = -1; utter = null; paintChunk(-1); markWord(-1); progress(); renderState(); store.del(KEY_POS); announce('Finished reading.'); }
+    if (i + 1 < L.length && L[i + 1].start < endAt) { curChunk = i + 1; pos = L[i + 1].start; paintChunk(i + 1); markWord(pos, null); progress(); sayChunk(i + 1, pos, my); }
+    else { mode = 'done'; endAt = Infinity; pos = ta.value.length; curChunk = -1; utter = null; paintChunk(-1); markWord(-1); progress(); renderState(); store.del(KEY_POS); announce('Finished reading.'); }
   }
   function pause() {
     if (mode !== 'playing') return;
     gen++; synth.cancel(); utter = null; mode = 'paused'; renderState(); savePos(); announce('Paused');
   }
   function stop() {
-    gen++; if (synth && (synth.speaking || synth.pending)) synth.cancel(); utter = null;
+    gen++; if (synth && (synth.speaking || synth.pending)) synth.cancel(); utter = null; endAt = Infinity;
     mode = 'idle'; curChunk = -1; pos = 0; showReader(false); markWord(-1); progress(); renderState(); store.del(KEY_POS);
   }
   function restartHere() { if (mode === 'playing') speakFrom(pos); }
   function toggle() {
     if (!synth) return;
+    // text selected in the field: read just that
+    if (reader.hidden && (document.activeElement === ta || Date.now() - taBlur < 1500)) {
+      const a = ta.selectionStart, b = ta.selectionEnd;
+      if (b > a && /[\p{L}\p{N}]/u.test(ta.value.slice(a, b))) { endAt = b; mode = 'idle'; speakFrom(a); return; }
+    }
+    endAt = Infinity;
     if (mode === 'playing') pause();
     else if (mode === 'paused') speakFrom(pos);
     else if (mode === 'done') speakFrom(0);
@@ -722,7 +740,7 @@ kbd { font: 11.5px var(--ui); border: 1px solid var(--rule2); border-bottom-widt
     const c = list[i];
     nDone.data = t.slice(0, c.start); nAhead.data = t.slice(c.end);
     // inside the sentence being read, what the voice skips (link addresses, markdown marks) is dimmed
-    const shown = t.slice(c.start, c.end), say = raw ? shown : T.spoken(shown);
+    const shown = t.slice(c.start, c.end), say = raw ? shown : T.spoken(shown, {lang: lang.lang});
     curEl.textContent = ''; curNodes = [];
     let k = 0;
     while (k < shown.length) {
@@ -792,9 +810,8 @@ kbd { font: 11.5px var(--ui); border: 1px solid var(--rule2); border-bottom-widt
     const L = chunkList(); if (!L.length) return;
     const i = T.chunkAt(L, off);
     followHold = 0;
-    pos = L[i].start;
-    if (mode === 'playing') speakFrom(pos);
-    else { mode = 'paused'; curChunk = i; paintChunk(i); markWord(pos, null); progress(); renderState(); }
+    pos = L[i].start; endAt = Infinity;
+    speakFrom(pos);
   });
   reader.addEventListener('dblclick', () => edit());
   function edit() { if (mode === 'playing') pause(); showReader(false); mode = mode === 'done' ? 'idle' : mode; renderState(); ta.focus(); try { ta.setSelectionRange(pos, pos); } catch (e) { /* ignore */ } }
@@ -820,7 +837,7 @@ kbd { font: 11.5px var(--ui); border: 1px solid var(--rule2); border-bottom-widt
     const narrow = matchMedia('(max-width: 820px)').matches;
     speakable = !!t.trim() && (t.length > 50000 ? /[\p{L}\p{N}]/u.test(t) : chunkList().length > 0);
     $('meta').textContent = !t.trim() ? 'No text yet' : !speakable ? '0 words' :
-      n.words.toLocaleString() + (n.words === 1 ? ' word' : ' words') + (narrow ? '' : ' · ' + n.chars.toLocaleString() + ' characters') + ' · ' + (narrow ? '' : 'about ') + T.about(total) + (narrow ? '' : ' at ' + fmtRate(S.rate));
+      (narrow ? '' : 'About ') + T.about(total) + (narrow ? '' : ' at ' + fmtRate(S.rate)) + ' · ' + n.words.toLocaleString() + (n.words === 1 ? ' word' : ' words') + (narrow ? '' : ' · ' + n.chars.toLocaleString() + ' characters');
     dockSum();
     progress();
   }
@@ -833,7 +850,8 @@ kbd { font: 11.5px var(--ui); border: 1px solid var(--rule2); border-bottom-widt
     $('tNow').textContent = T.clock(done); $('tAll').textContent = T.clock(total);
     const L = list, i = curChunk >= 0 ? curChunk : (mode === 'paused' ? T.chunkAt(L, pos) : -1);
     const tt = ta.value;
-    $('where').textContent = !tt.trim() ? 'Paste or type text to start' : !speakable ? 'Nothing to read: only symbols' : mode === 'done' ? 'Finished' : i >= 0 && L.length ? 'Sentence ' + (i + 1).toLocaleString() + ' of ' + L.length.toLocaleString()
+    const sa = ta.selectionStart, sb = ta.selectionEnd, sel = reader.hidden && sb > sa && document.activeElement === ta && /[\p{L}\p{N}]/u.test(tt.slice(sa, sb));
+    $('where').textContent = sel ? 'Play reads the selected text' : !tt.trim() ? 'Paste or type text to start' : !speakable ? 'Nothing to read: only symbols' : mode === 'done' ? 'Finished' : i >= 0 && L.length ? 'Sentence ' + (i + 1).toLocaleString() + ' of ' + L.length.toLocaleString()
       : L.length && listText === ta.value ? L.length.toLocaleString() + (L.length === 1 ? ' sentence' : ' sentences') + (lang.lang ? ' of ' + langName(lang.lang) + ' text' : '') : '';
   }
   const ICON_PLAY = '<path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/>';
@@ -877,6 +895,9 @@ kbd { font: 11.5px var(--ui); border: 1px solid var(--rule2); border-bottom-widt
     renderState();
   }
   ta.addEventListener('input', onText);
+  document.addEventListener('selectionchange', () => { if (document.activeElement === ta) progress(); });
+  let taBlur = 0;
+  ta.addEventListener('blur', () => { taBlur = Date.now(); setTimeout(progress, 200); });
   // pasting over the untouched example replaces it, and Ctrl+Z still brings it back
   ta.addEventListener('paste', () => { if (isExample()) ta.select(); });
   ta.addEventListener('focus', () => { if (isExample() && matchMedia('(pointer: coarse)').matches) ta.select(); });
@@ -956,9 +977,12 @@ kbd { font: 11.5px var(--ui); border: 1px solid var(--rule2); border-bottom-widt
     let onPreset = false;
     document.querySelectorAll('#speeds button').forEach(b => { const on = +b.dataset.r === S.rate; onPreset = onPreset || on; b.setAttribute('aria-pressed', String(on)); });
     $('rateOut').hidden = onPreset;
+    $('speedChip').textContent = fmtRate(S.rate); $('speedChip').setAttribute('aria-label', 'Speed ' + fmtRate(S.rate) + ', tap to change');
     counts();
     clearTimeout(setRate.t); setRate.t = setTimeout(restartHere, from === 'range' ? 300 : 0);
   }
+  const CYCLE = [1, 1.25, 1.5, 2, 0.75];
+  $('speedChip').onclick = () => { const k = CYCLE.indexOf(S.rate); setRate(CYCLE[(k + 1) % CYCLE.length]); announce('Speed ' + fmtRate(S.rate)); };
   $('speeds').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setRate(+b.dataset.r); });
   $('rate').addEventListener('input', e => setRate(+e.target.value, 'range'));
   $('pitch').addEventListener('input', e => { S.pitch = T.settings({pitch: e.target.value}).pitch; $('pitchOut').textContent = S.pitch.toFixed(2).replace(/0$/, ''); saveSettings(); clearTimeout(setRate.t); setRate.t = setTimeout(restartHere, 300); });

@@ -148,6 +148,11 @@ if (suites.includes('spoken')) {
   eq(T.spoken('5 * 3 = 15 and 2 - 1'), '5 * 3 = 15 and 2 - 1', 'arithmetic kept');
   eq(T.spoken('snake_case_name'), 'snake_case_name', 'underscores inside a word kept');
   eq(T.spoken('Visit https://x.io now', {raw: true}), 'Visit https://x.io now', 'raw changes nothing');
+  eq(T.spoken('Mehr: www.example-bahn.de/streik', {lang: 'de'}), 'Mehr: Link                      ', 'a link is read in the text\'s language');
+  eq(T.spoken('voir https://exemple.fr/a', {lang: 'fr-CA'}), 'voir lien                ', '... French');
+  eq(T.spoken('[Drucken](javascript:print())'), ' Drucken                     ', 'a markdown link whose address has brackets');
+  eq(T.spoken('Teilen  |  Drucken  ⋯⋯⋯'), 'Teilen     Drucken     ', 'separators and ellipsis runs are silent');
+  eq(T.spoken('a|b and x — y, wait… what'), 'a|b and x — y, wait… what', 'a single | inside a word, a dash and an ellipsis kept');
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -289,7 +294,7 @@ async function pageSuite(chromium) {
   const ex = await p.inputValue('#text');
   check(/Press play/.test(ex), 'the example text is there on arrival');
   check(!(await p.isDisabled('#playBtn')), 'Play is ready on arrival');
-  check(/words · .* characters · about/.test(await p.textContent('#meta')), 'counts and listening time shown', await p.textContent('#meta'));
+  check(/^About .* · .* words · .* characters/.test(await p.textContent('#meta')), 'listening time and counts shown', await p.textContent('#meta'));
   check(/Samantha/.test(await p.textContent('#trust')) && /Nothing leaves/.test(await p.textContent('#trust')), 'the voice and "nothing leaves" are named near the controls');
 
   // every sentence, in order, once
@@ -324,13 +329,26 @@ async function pageSuite(chromium) {
   // click to jump
   await p.click('#playBtn'); // pause
   const pt = await p.evaluate(() => { const tw = document.createTreeWalker(document.getElementById('reader'), NodeFilter.SHOW_TEXT); let t; while ((t = tw.nextNode())) { const i = t.data.indexOf('Ten'); if (i >= 0) { const r = document.createRange(); r.setStart(t, i); r.setEnd(t, i + 3); const q = r.getBoundingClientRect(); return {x: q.x + 4, y: q.y + q.height / 2}; } } });
-  await p.mouse.click(pt.x, pt.y);
-  eq(await p.textContent('#where'), 'Sentence 4 of 4', 'a click on a sentence moves there');
   await p.evaluate(() => { window.__tts.length = 0; });
-  await p.click('#playBtn'); await p.waitForTimeout(60);
-  eq(await spoken(p), ['Ten eleven twelve?'], '... and play starts there');
+  await p.mouse.click(pt.x, pt.y); await p.waitForTimeout(60);
+  eq(await p.textContent('#where'), 'Sentence 4 of 4', 'a click on a sentence moves there');
+  eq(await spoken(p), ['Ten eleven twelve?'], '... and reads from there');
   await p.keyboard.press('Escape'); await p.waitForTimeout(50);
   check(await p.isVisible('#text') && (await label(p)) === 'Play', 'Esc stops and gives the text back for editing');
+
+  // a selection reads only itself
+  await p.evaluate(() => { window.__tts.length = 0; });
+  await p.focus('#text');
+  await p.evaluate(() => { const t = document.getElementById('text'); const a = t.value.indexOf('Four'), b = t.value.indexOf('nine!') + 5; t.setSelectionRange(a, b); document.dispatchEvent(new Event('selectionchange')); });
+  eq(await p.textContent('#where'), 'Play reads the selected text', 'a selection is announced under Play');
+  await p.keyboard.press('Control+Enter');
+  check(await until(p, () => document.getElementById('where').textContent === 'Finished'), 'reading the selection finishes');
+  eq(await spoken(p), ['Four five six.', 'Seven eight nine!'], 'only the selected sentences are read');
+  await p.keyboard.press('Escape');
+  await p.evaluate(() => { window.__tts.length = 0; const t = document.getElementById('text'); t.focus(); t.setSelectionRange(t.value.indexOf('five'), t.value.indexOf('six') + 3); });
+  await p.keyboard.press('Control+Enter'); await until(p, () => document.getElementById('where').textContent === 'Finished');
+  eq(await spoken(p), ['five six'], 'a selection inside a sentence reads just those words');
+  await p.keyboard.press('Escape');
 
   // back and forward
   await p.click('#fwdBtn'); await p.click('#fwdBtn');
@@ -441,6 +459,10 @@ async function pageSuite(chromium) {
   check(sw <= 360, 'phone: no sideways scroll', sw);
   const pb = await p.$eval('#playBtn', b => b.getBoundingClientRect().bottom);
   check(pb < 740, 'phone: Play is on screen without scrolling', pb);
+  check(await p.isVisible('#speedChip'), 'phone: speed is one tap away, next to Play');
+  await p.click('#speedChip');
+  eq(await p.textContent('#speedChip'), '1.25×', 'phone: the speed button steps up');
+  check(/Nothing is uploaded/.test(await p.textContent('header')), 'phone: "nothing is uploaded" is on the first screen');
   await c.close();
 
   eq(errors, [], 'no console errors');
