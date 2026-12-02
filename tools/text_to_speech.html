@@ -709,16 +709,28 @@ kbd { font: 11.5px var(--ui); border: 1px solid var(--rule2); border-bottom-widt
     mode = 'idle'; curChunk = -1; pos = 0; showReader(false); markWord(-1); progress(); renderState(); store.del(KEY_POS);
   }
   function restartHere() { if (mode === 'playing') speakFrom(pos); }
+  // the text the person has selected, in the field or in the reading view: [start, end] or null
+  function selected() {
+    if (reader.hidden) {
+      if (document.activeElement !== ta && Date.now() - taBlur > 1500) return null;
+      const a = ta.selectionStart, b = ta.selectionEnd;
+      return b > a && /[\p{L}\p{N}]/u.test(ta.value.slice(a, b)) ? [a, b] : null;
+    }
+    const sel = getSelection(); if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+    const r = sel.getRangeAt(0);
+    if (!reader.contains(r.commonAncestorContainer)) return null;
+    const at = (n, o) => { const h = nodes.find(x => x[0] === n); return h ? h[1] + o : -1; };
+    let a = at(r.startContainer, r.startOffset), b = at(r.endContainer, r.endOffset);
+    if (a < 0 || b < 0) return null;
+    return b > a && /[\p{L}\p{N}]/u.test(ta.value.slice(a, b)) ? [a, b] : null;
+  }
   function toggle() {
     if (!synth) return;
-    // text selected in the field: read just that
-    if (reader.hidden && (document.activeElement === ta || Date.now() - taBlur < 1500)) {
-      const a = ta.selectionStart, b = ta.selectionEnd;
-      if (b > a && /[\p{L}\p{N}]/u.test(ta.value.slice(a, b))) { endAt = b; mode = 'idle'; speakFrom(a); return; }
-    }
+    const sel = mode === 'playing' ? null : selected();
+    if (sel) { endAt = sel[1]; mode = 'idle'; const g = getSelection(); if (g && !reader.hidden) g.removeAllRanges(); speakFrom(sel[0]); return; }
     endAt = Infinity;
     if (mode === 'playing') pause();
-    else if (mode === 'paused') speakFrom(pos);
+    else if (mode === 'paused') { const L = chunkList(), i = T.chunkAt(L, pos); speakFrom(L[i] ? L[i].start : pos); }   // resume at the start of the sentence
     else if (mode === 'done') speakFrom(0);
     else speakFrom(pos);
   }
@@ -853,8 +865,11 @@ kbd { font: 11.5px var(--ui); border: 1px solid var(--rule2); border-bottom-widt
     if (hit) return hit[1] + off;
     return -1;
   }
+  // a press that only clears a selection, or ends a drag, does not move the reading
+  let hadSel = false;
+  reader.addEventListener('pointerdown', () => { const g = getSelection(); hadSel = !!(g && !g.isCollapsed); });
   reader.addEventListener('click', e => {
-    if (getSelection && String(getSelection()).length) return;
+    if (hadSel || (getSelection && String(getSelection()).length)) { hadSel = false; progress(); return; }
     const off = offsetAt(e.clientX, e.clientY); if (off < 0) return;
     const L = chunkList(); if (!L.length) return;
     const i = T.chunkAt(L, off);
@@ -904,7 +919,7 @@ kbd { font: 11.5px var(--ui); border: 1px solid var(--rule2); border-bottom-widt
     $('tNow').textContent = T.clock(done); $('tAll').textContent = T.clock(total);
     const L = list, i = curChunk >= 0 ? curChunk : (mode === 'paused' ? T.chunkAt(L, pos) : -1);
     const tt = ta.value;
-    const sa = ta.selectionStart, sb = ta.selectionEnd, sel = reader.hidden && sb > sa && document.activeElement === ta && /[\p{L}\p{N}]/u.test(tt.slice(sa, sb));
+    const sel = mode !== 'playing' && selected();
     $('where').textContent = sel ? 'Play reads the selected text' : !tt.trim() ? 'Paste or type text to start' : !speakable ? 'Nothing to read: only symbols' : mode === 'done' ? 'Finished' : i >= 0 && L.length ? (mode === 'paused' ? 'Paused at sentence ' : 'Sentence ') + (i + 1).toLocaleString() + ' of ' + L.length.toLocaleString()
       : L.length && listText === ta.value ? L.length.toLocaleString() + (L.length === 1 ? ' sentence' : ' sentences') + (lang.lang ? ' · ' + langName(lang.lang) : '') : '';
   }
@@ -951,7 +966,7 @@ kbd { font: 11.5px var(--ui); border: 1px solid var(--rule2); border-bottom-widt
     renderState();
   }
   ta.addEventListener('input', onText);
-  document.addEventListener('selectionchange', () => { if (document.activeElement === ta) progress(); });
+  document.addEventListener('selectionchange', () => { if (document.activeElement === ta || !reader.hidden) progress(); });
   let taBlur = 0;
   ta.addEventListener('blur', () => { taBlur = Date.now(); setTimeout(progress, 200); });
   // pasting over the untouched example replaces it, and Ctrl+Z still brings it back

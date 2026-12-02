@@ -317,9 +317,10 @@ async function pageSuite(chromium) {
   await p.evaluate(() => { window.__tts.length = 0; });
   await p.click('#playBtn'); await p.waitForTimeout(60);
   const res = await spoken(p);
-  check(res.length === 1 && /^(two|three)/.test(res[0]), 'resume carries on from the word it stopped at', JSON.stringify(res));
+  eq(res, ['One two three.'], 'resume starts again at the beginning of the sentence it stopped in');
 
   // speed change mid-sentence
+  await p.waitForTimeout(450);
   await p.evaluate(() => { window.__tts.length = 0; });
   await p.click('#speeds button[data-r="1.5"]'); await p.waitForTimeout(80);
   const sp = await p.evaluate(() => window.__tts.map(x => [x.text, x.rate]));
@@ -359,6 +360,18 @@ async function pageSuite(chromium) {
   await p.evaluate(() => { window.__tts.length = 0; const t = document.getElementById('text'); t.focus(); t.setSelectionRange(t.value.indexOf('five'), t.value.indexOf('six') + 3); });
   await p.keyboard.press('Control+Enter'); await until(p, () => document.getElementById('where').textContent === 'Finished');
   eq(await spoken(p), ['five six'], 'a selection inside a sentence reads just those words');
+  await p.keyboard.press('Escape');
+
+  // a selection in the reading view, after a full read
+  await p.evaluate(() => { window.__tts.length = 0; window.__ttsMsPerWord = 20; });
+  await p.click('#playBtn'); await until(p, () => document.getElementById('where').textContent === 'Finished');
+  await p.evaluate(() => { window.__tts.length = 0; });
+  const drag = await p.evaluate(() => { const tw = document.createTreeWalker(document.getElementById('reader'), NodeFilter.SHOW_TEXT); let t, a, b; const at = (w, end) => { const tw2 = document.createTreeWalker(document.getElementById('reader'), NodeFilter.SHOW_TEXT); let n; while ((n = tw2.nextNode())) { const i = n.data.indexOf(w); if (i >= 0) { const r = document.createRange(); r.setStart(n, end ? i + w.length - 1 : i); r.setEnd(n, end ? i + w.length : i + 1); const q = r.getBoundingClientRect(); return {x: end ? q.right - 1 : q.left + 1, y: q.y + q.height / 2}; } } }; return {a: at('Four'), b: at('six.', true)}; });
+  await p.mouse.move(drag.a.x, drag.a.y); await p.mouse.down(); await p.mouse.move(drag.b.x, drag.b.y, {steps: 5}); await p.mouse.up(); await p.waitForTimeout(50);
+  eq(await spoken(p), [], 'dragging across the reading view does not jump or play');
+  eq(await p.textContent('#where'), 'Play reads the selected text', 'a selection in the reading view is announced');
+  await p.click('#playBtn'); await until(p, () => document.getElementById('where').textContent === 'Finished');
+  eq(await spoken(p), ['Four five six.'], 'Play reads only the selection made in the reading view');
   await p.keyboard.press('Escape');
 
   // back and forward
