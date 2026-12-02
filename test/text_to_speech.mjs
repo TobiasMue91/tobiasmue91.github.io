@@ -342,7 +342,7 @@ async function pageSuite(chromium) {
   await p.fill('#text', '## Plan\nSee https://example.com/a?b=1 now. **Done** ⋯⋯⋯\n|'); await p.waitForTimeout(300);
   await p.click('#fwdBtn');
   const marks = await p.$$eval('#reader .skip, #reader .as', es => es.map(e => e.className + ':' + e.textContent + (e.dataset.say ? '>' + e.dataset.say : '')));
-  eq(marks, ['skip:##', 'as:https://example.com/a?b=1>link', 'skip:**', 'skip:** ⋯⋯⋯', 'skip:|'], 'the reading view hides what is not said and shows a link as "link"');
+  eq(marks, ['skip:## ', 'as:https://example.com/a?b=1>link', 'skip:**', 'skip:**', 'skip:⋯⋯⋯', 'skip:|'], 'the reading view hides what is not said and shows a link as "link"');
   check(await p.$eval('#reader .skip', e => e.getBoundingClientRect().width) < 1, '... hidden, not struck through');
   check(await p.isHidden('#clearBtn') && await p.isVisible('#editBtn'), 'reading view: Edit text, no Clear');
   await p.keyboard.press('Escape');
