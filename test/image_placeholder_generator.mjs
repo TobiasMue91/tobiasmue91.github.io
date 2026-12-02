@@ -102,9 +102,9 @@ function color() {
 // ---------------------------------------------------------------------------------------------------------------------
 function label() {
   const base = Object.assign({}, C.DEFAULTS);
-  eq(C.labelText(base), '1200 × 630', 'empty text shows the size with ×');
-  eq(C.labelText({...base, text: '   \n  '}), '1200 × 630', 'blank text shows the size');
-  eq(C.labelText({...base, w: 1, h: 16384}), '1 × 16384', 'extreme size');
+  eq(C.labelText(base), '1200\u00a0×\u00a0630', 'empty text shows the size, never split');
+  eq(C.labelText({...base, text: '   \n  '}), '1200\u00a0×\u00a0630', 'blank text shows the size');
+  eq(C.labelText({...base, w: 1, h: 16384}), '1\u00a0×\u00a016384', 'extreme size');
   eq(C.labelText({...base, text: 'Hero\r\nimage'}), 'Hero\nimage', 'CRLF becomes a line break');
   eq(C.labelText({...base, text: 'Grüße 日本 🎉'}), 'Grüße 日本 🎉', 'non-ASCII kept');
   eq(C.labelText({...base, text: 'x'.repeat(5000)}).length, C.MAX_TEXT, 'text capped');
@@ -144,6 +144,11 @@ function layout() {
     check(!fits || L.px >= capT - 0.25, `${t} on ${W}×${H}: largest size`, `px ${L.px}`);
     check(L.lines.every(l => l.split(' ').every(w => t.includes(w))), `${t}: words kept whole`);
   }
+  // the size label stays on one line at every shape
+  for (const [W, H] of [[16000, 16000], [16000, 9000], [64, 64], [300, 250], [1080, 1920], [90, 728]]) {
+    const L = C.layout(C.labelText({...C.DEFAULTS, w: W, h: H}), W, H, 'auto', measure);
+    eq(L.lines.length, 1, `size label one line on ${W}×${H}`);
+  }
   // long text wraps on several lines
   const long = ok('The quick brown fox jumps over the lazy dog and keeps on running', 800, 600);
   check(long.lines.length >= 2, 'long text wraps', J(long.lines));
@@ -162,6 +167,12 @@ function layout() {
   eq([f.px, f.lines, f.fits], [48, ['1200 × 630'], true], 'fixed 48 px');
   const g = C.layout('Spring sale up to fifty percent off', 300, 50, 60, measure);
   check(g.px === 60 && !g.fits, 'fixed size too large reports overflow', J(g));
+  // no text: a plain image
+  const n = C.layout('', 800, 600, 'auto', measure);
+  eq(n.lines, [], 'no text, no lines');
+  check(!C.svg({...C.DEFAULTS}, 800, 600, n).includes('<text'), 'plain SVG has no text element');
+  eq(C.readParams('?notext=1&text=hi'), {text: 'hi', notext: true}, 'notext link');
+  eq(C.writeParams({...C.DEFAULTS, notext: true, text: 'hi'}), '?w=1200&h=630&notext=1', 'notext link leaves the text out');
   // baselines centre the block
   const L2 = {px: 100, lineHeight: 120, lines: ['a', 'b']};
   const ys = C.baselines(L2, 600);
