@@ -465,9 +465,12 @@ async function pageSuite(chromium) {
 
   // only online voices, no voices, no speech at all
   ({c, p} = await open('window.__ttsVoices = [{name: "Google US English", lang: "en-US", localService: false}];'));
-  check(await p.isDisabled('#playBtn') && /only online ones/.test(await p.textContent('#alert')), 'only online voices: Play waits for consent', await p.textContent('#alert'));
-  await p.click('#alert [data-act="online"]');
-  check(!(await p.isDisabled('#playBtn')), '... and one click gives it');
+  check(/only online ones/.test(await p.textContent('#alert')), 'only online voices: said plainly', await p.textContent('#alert'));
+  await p.click('#playBtn'); await p.waitForTimeout(80);
+  eq(await p.evaluate(() => window.__tts.length), 0, '... Play sends nothing before consent');
+  check(await p.evaluate(() => document.activeElement && document.activeElement.dataset.act === 'online'), '... and puts the question in front of the person');
+  await p.click('#alert [data-act="online"]'); await p.click('#playBtn'); await p.waitForTimeout(80);
+  eq(await p.evaluate(() => window.__tts[0] && window.__tts[0].voice), 'Google US English', '... one click gives consent and it reads');
   await c.close();
   const c2 = await browser.newContext(); await c2.addInitScript('window.__ttsVoices = [];' + STUB);
   const p2 = await c2.newPage(); p2.on('pageerror', e => errors.push(String(e)));
