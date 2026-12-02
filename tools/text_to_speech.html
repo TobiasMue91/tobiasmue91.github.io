@@ -69,8 +69,10 @@ header p { margin: 0; color: var(--muted); font-size: 14px; }
 .sheet:has(textarea:focus-visible) { border-color: var(--faint); }
 .reader { position: relative; cursor: pointer; border-radius: 0 0 14px 14px; }
 .reader[hidden] { display: none; }
-.reader .skip { color: var(--faint); text-decoration: line-through; text-decoration-thickness: 1px; text-decoration-color: var(--faint); }
-.reader .as { color: var(--faint); text-decoration: underline dotted; text-underline-offset: 3px; }
+.reader .skip { font-size: 0; }
+.reader .as { font-size: 0; }
+.reader .as::before { content: attr(data-say); font: 600 13px/1 var(--ui); letter-spacing: .02em; color: var(--muted); background: var(--chip);
+  border: 1px solid var(--rule2); border-radius: 6px; padding: 3px 7px; vertical-align: 2px; display: inline-block; }
 .reader .done { color: var(--muted); }
 .reader .cur { background: var(--sent); border-radius: 3px; padding: .2em 0; box-decoration-break: clone; -webkit-box-decoration-break: clone; color: var(--ink); }
 .hl { position: absolute; left: 0; top: 0; width: 0; height: 0; border-radius: 4px; background: var(--word); pointer-events: none;
@@ -91,7 +93,8 @@ header p { margin: 0; color: var(--muted); font-size: 14px; }
   background: var(--sheet); border: 1px solid var(--rule); border-radius: 14px; box-shadow: var(--shadow); padding: 18px; }
 .prog { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .track { height: 6px; border-radius: 3px; background: var(--chip); position: relative; overflow: hidden; cursor: pointer; }
-.track i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--bar); border-radius: 3px; transition: width .25s linear; }
+.track i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--bar); border-radius: 3px; }
+.is-playing .track i { transition: width .25s linear; }
 .transport { display: flex; align-items: center; justify-content: center; gap: 14px; }
 .round { width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--chip); display: grid; place-items: center; cursor: pointer; flex: none; }
 .round:hover { background: var(--chip-h); }
@@ -145,7 +148,8 @@ kbd { font: 11.5px var(--ui); border: 1px solid var(--rule2); border-bottom-widt
   .dock-toggle span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dock-toggle::after { content: ''; width: 7px; height: 7px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(-135deg) translate(-2px, -2px); flex: none; }
   .deck.open .dock-toggle::after { transform: rotate(45deg) translate(-2px, -2px); }
-  .deck:not(.open) .settings { display: none; }
+  .deck:not(.open) .settings, .deck:not(.open) #alert { display: none; }
+  .dock-toggle.warned { background: var(--warn-bg); border-color: transparent; font-weight: 600; }
   .round.speed-chip { display: grid; width: 52px; height: 34px; border-radius: 17px; background: transparent; border: 1.5px solid var(--rule2); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .speed-chip:hover { background: var(--chip); }
   .speed-chip.spacer { visibility: hidden; }
@@ -212,7 +216,7 @@ kbd { font: 11.5px var(--ui); border: 1px solid var(--rule2); border-bottom-widt
       <label for="voice">Voice</label>
       <div class="voice-line">
         <select id="voice"><option value="">Automatic</option></select>
-        <button class="chip" id="tryBtn" type="button" title="Hear a short sample of this voice" aria-label="Hear a sample of this voice">Hear it</button>
+        <button class="chip" id="tryBtn" type="button" title="Hear a short sample of this voice" aria-label="Hear a sample of this voice">Sample</button>
       </div>
     </div>
     <div class="row">
@@ -538,7 +542,7 @@ kbd { font: 11.5px var(--ui); border: 1px solid var(--rule2); border-bottom-widt
   const $ = id => document.getElementById(id);
   const ta = $('text'), reader = $('reader'), page = $('page');
   const synth = window.speechSynthesis;
-  const EXAMPLE = 'Press play to hear this text read aloud. The highlight follows each word, so you can listen and read along at the same time.\n\nClick any sentence to jump to it, or change the speed while it plays; most people soon prefer 1.25× or faster. Select a part to hear only that. Links such as https://www.gptgames.dev are read as just "link". Paste your own text over this example; it stays on this device, and your place is kept for when you come back.';
+  const EXAMPLE = 'Press play to hear this text read aloud. The highlight follows each word, so you can listen and read along at the same time.\n\nTap any sentence to read from there, or change the speed while it plays; most people soon prefer 1.25× or faster. Select a part to hear only that. Links such as https://www.gptgames.dev are read as just "link". Paste your own text over this example; it stays on this device, and your place is kept for when you come back.';
   const KEY_TEXT = 'tts:text', KEY_SET = 'tts:settings', KEY_POS = 'tts:pos';
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -612,26 +616,31 @@ kbd { font: 11.5px var(--ui); border: 1px solid var(--rule2); border-bottom-widt
     if (v.length) { voices = v.slice(); voicesReady = true; fillVoices(); renderState(); }
   }
 
+  let alertShort = '';
   function describeVoice() {
-    if (typeof dockSum === 'function') try { dockSum(); } catch (e) { /* before init */ }
     const v = chosenVoice(), trust = $('trust'), al = $('alert');
+    const keep = S.voice; S.voice = ''; const autoV = voicesReady ? chosenVoice() : null; S.voice = keep;
     const dl = lang.lang ? langName(lang.lang) : '';
-    al.innerHTML = '';
+    al.innerHTML = ''; alertShort = '';
     if (!synth) {
+      alertShort = 'This browser cannot speak';
       al.innerHTML = '<p class="warn err">This browser cannot speak text. Chrome, Edge, Safari and Firefox can.</p>';
-      trust.textContent = ''; return;
+      trust.textContent = ''; try { dockSum(); } catch (e) { /* before init */ } return;
     }
     if (voicesReady && !usable().length) {
-      al.innerHTML = '<p class="warn">This browser only has online voices. <button type="button" data-act="online">Use online voices</button> (your text is sent to the voice\'s maker), or add a voice in your system\'s speech settings.</p>';
+      alertShort = 'Only online voices here';
+      al.innerHTML = '<p class="warn">This browser has no voice on this device, only online ones, which send your text to their maker. <button type="button" data-act="online">Use an online voice</button> or add a voice in your system\'s speech settings.</p>';
     } else if (voicesReady && v && lang.lang && lang.sure && T.primary(v.lang) !== T.primary(lang.lang)) {
       const hasOnline = !S.online && voices.some(x => x.localService === false && T.primary(x.lang) === T.primary(lang.lang));
+      alertShort = 'Not a ' + dl + ' voice';
       al.innerHTML = '<p class="warn">The text looks ' + esc(dl) + ', but no ' + esc(dl) + ' voice is ' + (S.voice ? 'selected' : 'on this device') + '. '
-        + (S.voice ? '<button type="button" data-act="auto">Use Automatic</button>' : hasOnline ? '<button type="button" data-act="online">Use an online ' + esc(dl) + ' voice</button>' : 'You can add one in your system\'s speech settings.') + '</p>';
+        + (S.voice ? (autoV && T.primary(autoV.lang) === T.primary(lang.lang) ? '<button type="button" data-act="auto">Switch to ' + esc(shortName(autoV)) + ' (' + esc(dl) + ')</button>' : '') : hasOnline ? '<button type="button" data-act="online">Use an online ' + esc(dl) + ' voice</button>' : 'You can add one in your system\'s speech settings.') + '</p>';
     }
     if (!voicesReady) trust.textContent = 'Spoken by your browser\'s default voice. Nothing leaves your browser.';
     else if (!v) trust.textContent = '';
     else if (v.localService === false) trust.innerHTML = '<b>' + esc(v.name) + '</b> is an online voice: your text is sent to its maker to be spoken.';
     else trust.innerHTML = 'Spoken by <b>' + esc(v.name) + '</b> (' + esc(v.lang) + ') on this device. Nothing leaves your browser.';
+    try { dockSum(); } catch (e) { /* before init */ }
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c])); }
 
@@ -770,7 +779,7 @@ kbd { font: 11.5px var(--ui); border: 1px solid var(--rule2); border-bottom-widt
       if (y <= k) continue; if (x >= b) break;
       if (x > k) { const n = document.createTextNode(t.slice(k, x)); el.appendChild(n); nodes.push([n, k]); k = x; }
       const e = Math.min(y, b), n = document.createTextNode(t.slice(k, e)), sp = document.createElement('span');
-      if (as) { sp.className = 'as'; sp.title = 'Read as "' + as + '"'; } else { sp.className = 'skip'; sp.title = 'Not read aloud'; } sp.appendChild(n); el.appendChild(sp); nodes.push([n, k]); k = e;
+      if (as) { sp.className = 'as'; sp.dataset.say = as; sp.title = t.slice(x, y); } else sp.className = 'skip'; sp.appendChild(n); el.appendChild(sp); nodes.push([n, k]); k = e;
     }
     if (k < b) { const n = document.createTextNode(t.slice(k, b)); el.appendChild(n); nodes.push([n, k]); }
   }
@@ -803,8 +812,11 @@ kbd { font: 11.5px var(--ui); border: 1px solid var(--rule2); border-bottom-widt
     if (b <= a) { hl.classList.remove('on'); return; }
     const A = locate(c.start + a), B = locate(c.start + b - 1); if (!A || !B) return;
     const r = document.createRange(); r.setStart(A[0], A[1]); r.setEnd(B[0], Math.min(B[1] + 1, B[0].data.length));
-    const rects = r.getClientRects(); if (!rects.length) return;
-    const box = reader.getBoundingClientRect(), q = rects[0];
+    let rects = r.getClientRects();
+    const chip = A[0].parentElement && A[0].parentElement.classList.contains('as') ? A[0].parentElement : null;
+    if (chip) rects = [chip.getBoundingClientRect()];   // a link is drawn as its chip
+    if (!rects.length) return;
+    const box = reader.getBoundingClientRect(), q = [...rects].find(x => x.width > 1) || rects[0];
     const x = q.left - box.left + reader.scrollLeft - 2, y = q.top - box.top + reader.scrollTop - 1;
     hl.style.transform = 'translate(' + x + 'px,' + y + 'px)';
     hl.style.width = (q.width + 4) + 'px'; hl.style.height = (q.height + 2) + 'px';
@@ -854,7 +866,7 @@ kbd { font: 11.5px var(--ui); border: 1px solid var(--rule2); border-bottom-widt
   function edit() { if (mode === 'playing') pause(); showReader(false); mode = mode === 'done' ? 'idle' : mode; renderState(); ta.focus(); try { ta.setSelectionRange(pos, pos); } catch (e) { /* ignore */ } }
   $('editBtn').onclick = edit;
   $('dockToggle').onclick = () => { const d = document.querySelector('.deck'), o = !d.classList.contains('open'); d.classList.toggle('open', o); $('dockToggle').setAttribute('aria-expanded', String(o)); dockSum(); };
-  function dockSum() { const v = chosenVoice(); if (document.querySelector('.deck').classList.contains('open')) { $('dockSum').textContent = 'Done'; return; } $('dockSum').textContent = 'Voice: ' + (v ? shortName(v) + ' (' + langName(T.primary(v.lang)) + ')' : 'browser default'); }
+  function dockSum() { const v = chosenVoice(); if (document.querySelector('.deck').classList.contains('open')) { $('dockSum').textContent = 'Done'; return; } $('dockToggle').classList.toggle('warned', !!alertShort); if (alertShort) { $('dockSum').textContent = '⚠ ' + alertShort; return; } $('dockSum').textContent = 'Voice: ' + (v ? shortName(v) + ' (' + langName(T.primary(v.lang)) + ')' : 'browser default'); }
 
   // the sheet grows with the text, from a comfortable minimum to the height of the window
   function fit() {
@@ -893,13 +905,14 @@ kbd { font: 11.5px var(--ui); border: 1px solid var(--rule2); border-bottom-widt
     const L = list, i = curChunk >= 0 ? curChunk : (mode === 'paused' ? T.chunkAt(L, pos) : -1);
     const tt = ta.value;
     const sa = ta.selectionStart, sb = ta.selectionEnd, sel = reader.hidden && sb > sa && document.activeElement === ta && /[\p{L}\p{N}]/u.test(tt.slice(sa, sb));
-    $('where').textContent = sel ? 'Play reads the selected text' : !tt.trim() ? 'Paste or type text to start' : !speakable ? 'Nothing to read: only symbols' : mode === 'done' ? 'Finished' : i >= 0 && L.length ? 'Sentence ' + (i + 1).toLocaleString() + ' of ' + L.length.toLocaleString()
-      : L.length && listText === ta.value ? L.length.toLocaleString() + (L.length === 1 ? ' sentence' : ' sentences') + (lang.lang ? ' of ' + langName(lang.lang) + ' text' : '') + linkNote(tt) : '';
+    $('where').textContent = sel ? 'Play reads the selected text' : !tt.trim() ? 'Paste or type text to start' : !speakable ? 'Nothing to read: only symbols' : mode === 'done' ? 'Finished' : i >= 0 && L.length ? (mode === 'paused' ? 'Paused at sentence ' : 'Sentence ') + (i + 1).toLocaleString() + ' of ' + L.length.toLocaleString()
+      : L.length && listText === ta.value ? L.length.toLocaleString() + (L.length === 1 ? ' sentence' : ' sentences') + (lang.lang ? ' · ' + langName(lang.lang) : '') : '';
   }
   const ICON_PLAY = '<path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/>';
   const ICON_PAUSE = '<rect x="6.5" y="5" width="4" height="14" rx="1"/><rect x="13.5" y="5" width="4" height="14" rx="1"/>';
   const ICON_AGAIN = '<path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/>';
   function renderState() {
+    document.body.classList.toggle('is-playing', mode === 'playing');
     const has = !!ta.value.trim() && speakable, btn = $('playBtn');
     btn.disabled = !synth || !has || (voicesReady && !usable().length);
     const lab = mode === 'playing' ? 'Pause' : mode === 'paused' ? 'Resume' : mode === 'done' ? 'Read again' : 'Play';
@@ -942,7 +955,11 @@ kbd { font: 11.5px var(--ui); border: 1px solid var(--rule2); border-bottom-widt
   let taBlur = 0;
   ta.addEventListener('blur', () => { taBlur = Date.now(); setTimeout(progress, 200); });
   // pasting over the untouched example replaces it, and Ctrl+Z still brings it back
-  ta.addEventListener('paste', () => { if (isExample()) ta.select(); });
+  ta.addEventListener('paste', () => {
+    if (isExample()) ta.select();
+    const whole = !ta.value || (ta.selectionStart === 0 && ta.selectionEnd === ta.value.length);
+    if (whole) setTimeout(() => { ta.scrollTop = 0; }, 0);
+  });
   ta.addEventListener('focus', () => { if (isExample() && matchMedia('(pointer: coarse)').matches) ta.select(); });
   function replaceText(s) {
     showReader(false);

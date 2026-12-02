@@ -339,10 +339,10 @@ async function pageSuite(chromium) {
   // what is not read aloud is shown as such
   await p.keyboard.press('Escape');
   await p.fill('#text', '## Plan\nSee https://example.com/a?b=1 now. **Done** ⋯⋯⋯\n|'); await p.waitForTimeout(300);
-  check(/links read as "link"/.test(await p.textContent('#where')), 'links are announced before playing', await p.textContent('#where'));
   await p.click('#fwdBtn');
-  const marks = await p.$$eval('#reader .skip, #reader .as', es => es.map(e => e.className + ':' + e.textContent));
-  eq(marks, ['skip:##', 'as:https://example.com/a?b=1', 'skip:**', 'skip:** ⋯⋯⋯', 'skip:|'], 'marks, links, symbol runs and stray separators are marked in the reading view');
+  const marks = await p.$$eval('#reader .skip, #reader .as', es => es.map(e => e.className + ':' + e.textContent + (e.dataset.say ? '>' + e.dataset.say : '')));
+  eq(marks, ['skip:##', 'as:https://example.com/a?b=1>link', 'skip:**', 'skip:** ⋯⋯⋯', 'skip:|'], 'the reading view hides what is not said and shows a link as "link"');
+  check(await p.$eval('#reader .skip', e => e.getBoundingClientRect().width) < 1, '... hidden, not struck through');
   check(await p.isHidden('#clearBtn') && await p.isVisible('#editBtn'), 'reading view: Edit text, no Clear');
   await p.keyboard.press('Escape');
   await p.fill('#text', TXT); await p.waitForTimeout(300);
@@ -363,9 +363,9 @@ async function pageSuite(chromium) {
 
   // back and forward
   await p.click('#fwdBtn'); await p.click('#fwdBtn');
-  eq(await p.textContent('#where'), 'Sentence 3 of 4', 'next sentence twice from the start');
+  eq(await p.textContent('#where'), 'Paused at sentence 3 of 4', 'next sentence twice from the start');
   await p.click('#backBtn');
-  eq(await p.textContent('#where'), 'Sentence 2 of 4', 'previous sentence');
+  eq(await p.textContent('#where'), 'Paused at sentence 2 of 4', 'previous sentence');
   await p.keyboard.press('Escape');
 
   // language and voices
@@ -379,6 +379,7 @@ async function pageSuite(chromium) {
   check(/German/.test(await p.$eval('#voice optgroup', g => g.label)), 'the matching language is listed first');
   await p.selectOption('#voice', 'Samantha'); await p.waitForTimeout(50);
   check(/looks German/.test(await p.textContent('#alert')), 'an English voice on German text is flagged', await p.textContent('#alert'));
+  check(/Switch to Anna \(German\)/.test(await p.textContent('#alert')), 'the fix names the voice it switches to');
   await p.click('#alert [data-act="auto"]');
   eq(await p.inputValue('#voice'), '', '"Use Automatic" goes back to Automatic');
   await p.click('#moreBox summary'); await p.check('#online'); await p.waitForTimeout(50);
@@ -425,7 +426,7 @@ async function pageSuite(chromium) {
   await p.reload(); await p.waitForTimeout(400);
   eq(await p.inputValue('#text'), 'Title\nPara one.\nPara two.', 'reload keeps the text');
   eq(await p.textContent('#rateOut2'), '1.25×', 'reload keeps the speed');
-  eq(await p.textContent('#where'), 'Sentence 2 of 3', 'reload keeps the place');
+  eq(await p.textContent('#where'), 'Paused at sentence 2 of 3', 'reload keeps the place');
   await c.close();
 
   // paste over the example replaces it
@@ -451,7 +452,7 @@ async function pageSuite(chromium) {
 
   // only online voices, no voices, no speech at all
   ({c, p} = await open('window.__ttsVoices = [{name: "Google US English", lang: "en-US", localService: false}];'));
-  check(await p.isDisabled('#playBtn') && /only has online voices/.test(await p.textContent('#alert')), 'only online voices: Play waits for consent', await p.textContent('#alert'));
+  check(await p.isDisabled('#playBtn') && /only online ones/.test(await p.textContent('#alert')), 'only online voices: Play waits for consent', await p.textContent('#alert'));
   await p.click('#alert [data-act="online"]');
   check(!(await p.isDisabled('#playBtn')), '... and one click gives it');
   await c.close();
