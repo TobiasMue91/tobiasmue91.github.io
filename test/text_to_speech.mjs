@@ -336,6 +336,17 @@ async function pageSuite(chromium) {
   await p.keyboard.press('Escape'); await p.waitForTimeout(50);
   check(await p.isVisible('#text') && (await label(p)) === 'Play', 'Esc stops and gives the text back for editing');
 
+  // what is not read aloud is shown as such
+  await p.keyboard.press('Escape');
+  await p.fill('#text', '## Plan\nSee https://example.com/a?b=1 now. **Done** ⋯⋯⋯\n|'); await p.waitForTimeout(300);
+  check(/links read as "link"/.test(await p.textContent('#where')), 'links are announced before playing', await p.textContent('#where'));
+  await p.click('#fwdBtn');
+  const marks = await p.$$eval('#reader .skip, #reader .as', es => es.map(e => e.className + ':' + e.textContent));
+  eq(marks, ['skip:##', 'as:https://example.com/a?b=1', 'skip:**', 'skip:** ⋯⋯⋯', 'skip:|'], 'marks, links, symbol runs and stray separators are marked in the reading view');
+  check(await p.isHidden('#clearBtn') && await p.isVisible('#editBtn'), 'reading view: Edit text, no Clear');
+  await p.keyboard.press('Escape');
+  await p.fill('#text', TXT); await p.waitForTimeout(300);
+
   // a selection reads only itself
   await p.evaluate(() => { window.__tts.length = 0; });
   await p.focus('#text');
@@ -369,7 +380,7 @@ async function pageSuite(chromium) {
   await p.selectOption('#voice', 'Samantha'); await p.waitForTimeout(50);
   check(/looks German/.test(await p.textContent('#alert')), 'an English voice on German text is flagged', await p.textContent('#alert'));
   await p.click('#alert [data-act="auto"]');
-  eq(await p.inputValue('#voice'), '', '"Choose automatically" goes back to Automatic');
+  eq(await p.inputValue('#voice'), '', '"Use Automatic" goes back to Automatic');
   await p.click('#moreBox summary'); await p.check('#online'); await p.waitForTimeout(50);
   check((await p.$$eval('#voice option', os => os.map(o => o.textContent))).some(o => /Google Deutsch · online/.test(o)), 'online voices listed and labelled once chosen');
   check(/online voice/.test(await p.textContent('#trust')) || /Anna/.test(await p.textContent('#trust')), 'the trust line tells which kind of voice speaks');
@@ -402,6 +413,10 @@ async function pageSuite(chromium) {
   // clear and undo, reload
   await p.click('#clearBtn');
   eq(await p.inputValue('#text'), '', 'clear');
+  check(/Text cleared/.test(await p.textContent('#textErr')), 'clear offers Undo');
+  await p.click('#textErr .act');
+  eq(await p.inputValue('#text'), 'Title\nPara one.\nPara two.', 'Undo button brings it back');
+  await p.click('#clearBtn');
   await p.keyboard.press('Control+z');
   eq(await p.inputValue('#text'), 'Title\nPara one.\nPara two.', 'undo brings it back');
   await p.click('#speeds button[data-r="1.25"]');
@@ -436,7 +451,7 @@ async function pageSuite(chromium) {
 
   // only online voices, no voices, no speech at all
   ({c, p} = await open('window.__ttsVoices = [{name: "Google US English", lang: "en-US", localService: false}];'));
-  check(await p.isDisabled('#playBtn') && /works online/.test(await p.textContent('#alert')), 'only online voices: Play waits for consent', await p.textContent('#alert'));
+  check(await p.isDisabled('#playBtn') && /only has online voices/.test(await p.textContent('#alert')), 'only online voices: Play waits for consent', await p.textContent('#alert'));
   await p.click('#alert [data-act="online"]');
   check(!(await p.isDisabled('#playBtn')), '... and one click gives it');
   await c.close();
