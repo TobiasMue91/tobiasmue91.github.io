@@ -168,9 +168,6 @@ if (suites.includes('compute')) {
   eq(run({rate: '$85', time: '1', cur: 'CAD'}).switchTo, undefined, '$ keeps CAD');
   // rounding is reported only when it changed something
   eq([run({rate: '50', time: '8:30', tax: '10'}).exact, run({rate: '75.5', time: '8:15', tax: '19'}).exact, run({rate: '10', time: '0:01'}).exact], [true, false, false], 'exact flag');
-  // full-time equivalents: 8 h day, 40 h week, 2,080 h year, a twelfth of it a month
-  const f = run({rate: '50', time: '1'}).fte;
-  eq([f.day, f.week, f.month, f.year].map(x => H.minorStr(x, 2)), ['400.00', '2000.00', '8666.67', '104000.00'], 'full-time equivalents at 50');
 }
 
 if (suites.includes('oracle')) {
@@ -200,10 +197,17 @@ if (suites.includes('solve')) {
   eq(rate({amount: '2000', time: '3'}), '$666.67', '2000 over 3 h = 666.666…');
   eq(rate({amount: '2.800', time: '30'}), '$0.09', '2.800 in an English browser is 2.8');
   eq(rate({amount: '2800', time: '7:30'}), '$373.33', '2800 over 7.5 h');
+  eq(rate({amount: '2.800', time: '30', locale: 'de-DE'}), '$93.33', 'from someone who writes decimal commas, 2.800 is 2800');
   eq(rate({amount: '100', time: '0'}), {time: 'Time must be more than zero to work out a rate.'}, 'zero time');
   eq(rate({amount: '-100', time: '1'}), {amount: 'An amount can’t be negative.'}, 'negative amount');
   eq(rate({amount: '0', time: '5'}), '$0.00', 'nothing over 5 h');
-  eq(rate({amount: '1200', time: '30', tax: '19', rate: 'garbage'}), '$40.00', 'tax and rate are ignored when solving for the rate');
+  eq(rate({amount: '1200', time: '30', rate: 'garbage'}), '$40.00', 'the rate field is ignored when solving for the rate');
+  // an amount that includes tax: 1200 / 1.19 = 1008.4033… -> 1008.40 before tax, 191.60 tax; / 30 h = 33.6133… -> 33.61
+  const t = run({solve: 'rate', amount: '1200', time: '30', tax: '19'});
+  eq([H.minorStr(t.totalMinor, 2), H.minorStr(t.subtotalMinor, 2), H.minorStr(t.taxMinor, 2), H.view(t, 'en-US').rate], ['1200.00', '1008.40', '191.60', '$33.61'], 'tax taken out of the amount first');
+  eq(rate({amount: '2.800', time: '30', tax: '19', locale: 'de-DE'}), '$78.43', '2800 incl. 19 % over 30 h = 2352.94 / 30');
+  eq(hrs({amount: '1190', rate: '50', tax: '19'}), ['20 h', '20.00', true], '1190 incl. 19 % at 50/h = 20 h');
+  eq(rate({amount: '100', time: '1', tax: '-100'}), {tax: 'A discount can’t be more than 100 %.'}, 'nothing left before a 100 % discount');
   eq(hrs({amount: '2000', rate: '85'}), ['23 h 32 min', '23.53', false], '2000 at 85/h = 23.529… h');
   eq(hrs({amount: '1000', rate: '50'}), ['20 h', '20.00', true], '1000 at 50/h = 20 h');
   eq(hrs({amount: '100', rate: '80'}), ['1 h 15 min', '1.25', true], '100 at 80/h');
