@@ -226,6 +226,10 @@ if (suites.includes('text')) {
     'values convert; selectors, comments, strings, url(), @media conditions and hairlines do not');
   eq([r.converted, r.media, r.hairlines], [9, 1, 2], '  counts: converted, left in @media, hairlines kept');
   eq(r.marks.map(m => r.text.slice(m[0], m[1])).slice(0, 3), ['1.5rem', '1rem', '-0.5rem'], '  marks point at the new values');
+  check(r.marks.every(m => m[2] === true), '  every value exact, so none marked rounded');
+  eq(T('15px\n10%', {to: 'rem'}).others, 1, 'a list line in a third unit is counted, so the page can say so');
+  eq(T('a{b:1px 3px}', {hairlines: false}).marks.map(m => m[2]), [true, true], 'marks carry whether the figure is exact');
+  eq(T('a{b:1px}', {to: 'vh', hairlines: false}).marks.map(m => m[2]), [false], '  or rounded');
   r = T(css, {hairlines: false, media: true});
   check(/border: 0\.0625rem/.test(r.text) && /min-width: 48rem/.test(r.text), 'both options off and on: hairlines and @media convert', r.text);
   eq(T('a { margin: var(--space-8px) 8px; grid-area: icon-2px }').text, 'a { margin: var(--space-8px) 0.5rem; grid-area: icon-2px }', 'names that end in a length stay names');
@@ -286,7 +290,7 @@ async function pageSuite(chromium) {
   eq(await page.inputValue('#to'), 'rem', '  rem');
   check(/Example/.test(await txt('#msg')), '  and says it is an example');
   eq(await txt('#how'), '24px ÷ 16px (root font size) = 1.5rem', '  with the working');
-  check(/16px.*root.*1920×1080/.test(await txt('#sum')), '  the assumptions in one line', await txt('#sum'));
+  check(/16px.*root.*390×844/.test(await txt('#sum')), '  the assumptions in one line, with a phone viewport on a phone', await txt('#sum'));
   check(await page.$eval('#val', e => e.inputMode === 'decimal'), '  number keyboard on phones');
   check(await page.$eval('#how', e => e.getBoundingClientRect().bottom < innerHeight), '  the result and its working without scrolling');
   eq(await page.evaluate(() => localStorage.getItem('cssUnitConverter.v1')), null, '  an untouched example is not stored');
@@ -339,7 +343,7 @@ async function pageSuite(chromium) {
   await page.click('#share');
   await page.waitForTimeout(100);
   const link = await clip();
-  check(/\?v=1440rem&to=px$/.test(link), 'Copy link carries value, unit and target', link);
+  check(/\?v=1440rem&to=px&vw=390&vh=844$/.test(link), 'Copy link carries value, unit, target and the viewport', link);
   await page.goto(URL_BASE + '?v=12pt&to=px&root=20');
   await page.waitForTimeout(150);
   eq([await txt('#num'), await rowv('rem')], ['16', '0.8'], 'a link opens on its value, unit and settings');

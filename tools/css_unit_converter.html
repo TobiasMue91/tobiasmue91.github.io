@@ -58,7 +58,7 @@ header h1{flex:1}
 .resrow{display:flex;align-items:center;gap:10px;margin-top:8px;min-height:64px}
 .big{display:flex;align-items:baseline;min-width:0;flex:1;gap:4px}
 .num{font:650 52px/1.1 var(--mono);flex:0 1 auto;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.num.dash{color:var(--mut)}
+.num.dash{color:var(--mut);font:500 17px/1.3 var(--sans);letter-spacing:0;white-space:normal}
 .num.l{font-size:36px}.num.xl{font-size:26px}
 .num .apx{font-size:.6em;color:var(--mut);margin-right:2px;letter-spacing:0}
 .big .sel{font-size:24px;padding:3px 30px 3px 8px;border-radius:6px;border:1px solid var(--line);flex:none}
@@ -120,10 +120,11 @@ h2{font-size:14px;margin:24px 0 8px;font-weight:650}
 .sheet>div{min-width:0;position:relative}
 .sheet>div+div{border-left:1px solid var(--line)}
 .sheet .lab{position:absolute;top:6px;right:10px;font-size:11px;margin:0;font-weight:500}
-textarea{display:block;width:100%;height:220px;font:13px/1.5 var(--mono);border:0;padding:10px 12px;resize:vertical;background:transparent;outline:0}
+textarea{display:block;width:100%;height:220px;max-height:420px;font:13px/1.5 var(--mono);border:0;padding:10px 12px;resize:vertical;background:transparent;outline:0}
 textarea:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
 pre{margin:0;padding:10px 12px;font:13px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;min-height:220px;max-height:420px;overflow:auto}
 pre mark{background:var(--tapeSoft);color:inherit;border-radius:2px;box-shadow:0 1px 0 var(--tape)}
+pre mark.rk,.rk{text-decoration:underline dotted var(--mut);text-underline-offset:3px}
 .sfoot{display:flex;gap:8px 12px;align-items:center;padding:9px 12px;border-top:1px solid var(--line);font-size:13px;color:var(--mut);flex-wrap:wrap;min-height:52px}
 .sfoot .grow{flex:1;min-width:180px}
 .sfoot ul{margin:4px 0 0;padding-left:18px;color:var(--err)}
@@ -202,13 +203,13 @@ footer a{color:inherit}
     <div class="f"><label for="pctOf">% is a share of</label><select id="pctOf"><option value="font">parent font</option><option value="width">container width</option></select></div>
     <div class="f" id="cont-f"><label for="container">Container width</label><div class="in"><input id="container" inputmode="decimal" autocomplete="off" aria-describedby="e-container">px</div><div class="e" id="e-container"></div></div>
     <div class="f"><label for="decimals">Decimals shown</label><select id="decimals"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
-    <div class="f" style="align-self:end"><button class="btn" id="reset" type="button">Reset to 16px · 1920×1080</button></div>
+    <div class="f" style="align-self:end"><button class="btn" id="reset" type="button">Reset settings</button></div>
   </div>
 </section>
 
 <h2 id="all-h">Every unit <span style="font-weight:400;color:var(--mut);font-size:12px">· tap a row to copy it</span></h2>
 <section class="card" aria-labelledby="all-h"><ul class="rows" id="rows"></ul></section>
-<p class="trust">Absolute units follow the CSS spec: 1in = 96px = 2.54cm, 1pt = 1/72in, whatever the screen. Rounded half away from zero; ≈ marks a rounded figure.</p>
+<p class="trust">Absolute units follow the CSS spec: 1in = 96px = 2.54cm, 1pt = 1/72in, whatever the screen. ≈ marks a figure rounded to the decimals shown.</p>
 
 <h2 id="sheet-h">Convert a list or stylesheet</h2>
 <section class="card" aria-labelledby="sheet-h">
@@ -482,7 +483,8 @@ function working(value, from, to, c, decimals) {
 // A list (one value per line, no CSS punctuation): every line that holds a length becomes `to`; a bare number counts
 // as `from`. A stylesheet or declarations: every `from` length in a property value becomes `to`; selectors, comments,
 // strings, url() and (unless opts.media) at-rule conditions such as @media (min-width: 768px) are left alone.
-// Returns {text, mode, converted, skipped:[{line, text, msg}], media, marks:[[start,end],...]}.
+// Returns {text, mode, converted, skipped:[{line, text, msg}], media, hairlines, others (list lines in a third unit),
+// marks:[[start, end, exact],...]}.
 function convertText(text, opts, onProgress) {
   opts = opts || {};
   var c = ctxOf(opts.ctx), from = opts.from || 'px', to = opts.to || 'rem', dec = opts.decimals === undefined ? c.decimals : opts.decimals;
@@ -492,7 +494,7 @@ function convertText(text, opts, onProgress) {
 }
 
 function convertList(text, from, to, c, dec, onProgress) {
-  var lines = text.split(/\r\n|\n|\r/), out = [], marks = [], skipped = [], converted = 0, pos = 0;
+  var lines = text.split(/\r\n|\n|\r/), out = [], marks = [], skipped = [], converted = 0, pos = 0, others = 0;
   var step = Math.max(1, Math.floor(lines.length / 50));
   for (var i = 0; i < lines.length; i++) {
     var L = lines[i];
@@ -500,15 +502,16 @@ function convertList(text, from, to, c, dec, onProgress) {
     if (!L.trim()) { out.push(L); pos += L.length + 1; continue; }
     var r = parseLength(L);
     if (r.ok) {
-      var s = fmt(convert(r.value, r.unit || from, to, c), dec).text + to;
-      marks.push([pos, pos + s.length]); out.push(s); pos += s.length + 1; converted++;
+      var fv = fmt(convert(r.value, r.unit || from, to, c), dec), s = fv.text + to;
+      if (r.unit && r.unit !== from && r.unit !== to) others++;
+      marks.push([pos, pos + s.length, fv.exact]); out.push(s); pos += s.length + 1; converted++;
     } else {
       skipped.push({line: i + 1, text: clip(L.trim()), msg: r.msg});
       out.push(L); pos += L.length + 1;
     }
   }
   if (onProgress) onProgress(1);
-  return {text: out.join('\n'), mode: 'list', converted: converted, skipped: skipped, media: 0, hairlines: 0, marks: marks};
+  return {text: out.join('\n'), mode: 'list', converted: converted, skipped: skipped, media: 0, hairlines: 0, others: others, marks: marks};
 }
 
 function esc(s) { return s.replace(/[.*+?^${}()|[\]\\%]/g, '\\$&'); }
@@ -568,9 +571,9 @@ function convertCss(text, from, to, c, dec, media, hair, onProgress) {
       out += seg.slice(p, mm2.index);
       var v = parseFloat(mm2[2]) * (mm2[1] === '-' ? -1 : 1);
       if (hair && v !== 0 && Math.abs(v) <= 1) { hairCount++; out += mm2[0]; p = mm2.index + mm2[0].length; continue; }  // 1px lines stay crisp
-      var s2 = (mm2[1] === '+' ? '+' : '') + fmt(convert(v, from, to, c), dec).text + to;
+      var f2 = fmt(convert(v, from, to, c), dec), s2 = (mm2[1] === '+' ? '+' : '') + f2.text + to;
       if (v === 0) s2 = (mm2[1] || '') + '0' + to;
-      marks.push([out.length, out.length + s2.length]); out += s2; converted++;
+      marks.push([out.length, out.length + s2.length, f2.exact]); out += s2; converted++;
       p = mm2.index + mm2[0].length;
     }
     out += seg.slice(p); last = b;
@@ -578,7 +581,7 @@ function convertCss(text, from, to, c, dec, media, hair, onProgress) {
   }
   out += text.slice(last);
   if (onProgress) onProgress(1);
-  return {text: out, mode: 'css', converted: converted, skipped: [], media: mediaCount, hairlines: hairCount, marks: marks};
+  return {text: out, mode: 'css', converted: converted, skipped: [], media: mediaCount, others: 0, hairlines: hairCount, marks: marks};
 }
 
 module.exports = {UNITS: UNITS, DEFAULTS: DEFAULTS, ctxOf: ctxOf, checkContext: checkContext, pxPer: pxPer, convert: convert,
@@ -598,6 +601,8 @@ var EXAMPLE_SHEET = '.card {\n  padding: 24px 16px;\n  margin: 0 auto -8px;\n  b
 var S = {val: '24', from: 'px', to: 'rem', root: 16, parent: 16, vw: 1920, vh: 1080, pctOf: 'font', container: 1200,
   decimals: 4, sheet: null, sfrom: 'px', sto: 'rem', hair: true, media: false};
 var example = true, store = null;
+// first visit: the viewport of the kind of device in hand (phone, tablet or desktop), stated in the line under the result
+if (innerWidth <= 560) { S.vw = 390; S.vh = 844; } else if (innerWidth <= 1024) { S.vw = 768; S.vh = 1024; }
 try { store = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { store = null; }
 if (store && typeof store === 'object') { example = false; for (var k in S) if (store[k] !== undefined && store[k] !== null) S[k] = store[k]; }
 // a shared link wins over what this browser remembers
@@ -673,7 +678,7 @@ function update() {
     setNum(f);
     $('how').textContent = C.working(r.value, from, to, c, S.decimals);
   } else {
-    $('num').textContent = '—';
+    $('num').textContent = bad ? 'No result yet' : r.ok ? 'Needs a setting' : 'Type a value';
     $('num').className = 'num dash'; $('num').style.fontSize = '';
     $('how').textContent = r.ok ? (needs(to) ? to : from) + ' needs a valid ' + dep(needs(to) ? to : from).map(function (k) { return LABEL[k]; }).join(' and ') + ' (see below)' : '';
   }
@@ -717,8 +722,10 @@ function summary(errs) {
   ['root', 'parent', 'vw', 'vh', 'container'].forEach(function (f) { var bad = k.indexOf(f) >= 0; $(f).setAttribute('aria-invalid', bad ? 'true' : 'false'); $('e-' + f).textContent = bad ? errs[f] : ''; });
   $('ctx').classList.toggle('bad', k.length > 0);
   if (k.length && $('set').hidden) toggleSet(true);
-  $('sum').innerHTML = 'Assumes <b>' + num(S.root) + 'px</b> root, <b>' + num(S.parent) + 'px</b> parent font, <b>' + num(S.vw) + '×' + num(S.vh) + '</b> viewport' +
-    (S.pctOf === 'width' ? ', % of <b>' + num(S.container) + 'px</b>' : '');
+  var sv = function (key, t) { return errs[key] ? '<b style="color:var(--err)">' + LABEL[key].split(' ')[0] + ' not set</b>' : '<b>' + t + '</b>'; };
+  $('sum').innerHTML = 'Assumes ' + sv('root', num(S.root) + 'px') + ' root, ' + sv('parent', num(S.parent) + 'px') + ' parent font, ' +
+    (errs.vw || errs.vh ? sv(errs.vw ? 'vw' : 'vh', '') : sv('vw', num(S.vw) + '×' + num(S.vh))) + ' viewport' +
+    (S.pctOf === 'width' ? ', % of ' + sv('container', num(S.container) + 'px') : '');
   Array.prototype.forEach.call($('pres').children, function (b) {
     var i = b.getAttribute('data-i'), p = i === 'screen' ? [0, innerWidth, innerHeight] : PRESETS[+i];
     b.setAttribute('aria-pressed', String(p[1] === S.vw && p[2] === S.vh));
@@ -730,19 +737,18 @@ function num(v) { return C.fmt(v, 2).text; }
 function ruler(px, to, c) {
   var R = $('ruler'), W = R.clientWidth, tape = $('tape');
   Array.prototype.slice.call(R.querySelectorAll('.tk')).forEach(function (t) { t.remove(); });
-  if (!W) return;
-  if (px === null || !isFinite(px)) px = 0;                                  // no result: the ruler stays, empty
+  var off = px === null || !isFinite(px);
+  R.style.visibility = off ? 'hidden' : ''; R.nextElementSibling.style.visibility = off ? 'hidden' : '';
+  if (!W || off) return;                                                     // no value: the ruler's space stays, empty
   var a = Math.abs(px), z = 1, label;
-  // actual size while it reads well; otherwise zoom by powers of two until the bar fills a third to three quarters
-  if (a === 0) z = 1;
-  else if (a > W * 0.8) { while (a * z > W * 0.75 && z > 1e-12) z /= 2; }
-  else if (a > 0 && a < W * 0.3) { while (a * z * 2 <= W * 0.75 && z < 4096) z *= 2; }
-  label = a === 0 ? '' : z === 1 ? 'Actual size on this screen' : z > 1 ? 'Drawn ' + z + '× actual size' : 'Drawn at 1/' + fmtInt(1 / z) + ' of actual size';
+  // the length at its real size on this screen; only what is wider than the screen is drawn smaller, by halves
+  while (a * z > W * 0.9 && z > 1e-12) z /= 2;
+  label = z === 1 ? 'Actual size on this screen' : 'Longer than this screen: drawn at 1/' + fmtInt(1 / z);
   tape.classList.toggle('neg', px < 0);
   tape.style.width = Math.max(a > 0 ? 2 : 0, a * z) + 'px';
   var unitPx = C.pxPer(to, c) * z, steps = [], m;
   for (var e = -6; e <= 24; e++) [1, 2, 5].forEach(function (s) { steps.push(s * Math.pow(10, e)); });
-  var k = steps.filter(function (s) { return s * unitPx >= 44; })[0] || 1;
+  var k = steps.filter(function (s) { return s * unitPx >= 30; })[0] || 1;
   var major = k * unitPx, minor = major / (String(k)[0] === '2' ? 4 : 5), frag = document.createDocumentFragment();
   if (minor < 4) minor = major;
   for (var x = 0, i = 0; x <= W + 0.5 && i < 400; i++, x = i * minor) {
@@ -833,6 +839,8 @@ $('pres').addEventListener('click', function (e) {
 $('reset').addEventListener('click', function () {
   var d = C.DEFAULTS;
   ['root', 'parent', 'vw', 'vh', 'container'].forEach(function (k) { S[k] = d[k]; $(k).value = String(d[k]); });
+  if (innerWidth <= 560) { S.vw = 390; S.vh = 844; } else if (innerWidth <= 1024) { S.vw = 768; S.vh = 1024; }
+  $('vw').value = String(S.vw); $('vh').value = String(S.vh);
   S.pctOf = 'font'; $('pctOf').value = 'font'; S.decimals = 4; $('decimals').value = '4'; contVis(); update(); sheetSoon();
 });
 
@@ -859,7 +867,8 @@ $('share').addEventListener('click', function () {
   var fu = r.ok && r.unit ? r.unit : S.from;
   if (r.ok) p.set('v', C.fmt(r.value, 10).text + fu);
   p.set('to', effTo(fu));
-  ['root', 'parent', 'vw', 'vh'].forEach(function (k) { if (S[k] !== d[k] && isFinite(S[k])) p.set(k, String(S[k])); });
+  ['root', 'parent'].forEach(function (k) { if (S[k] !== d[k] && isFinite(S[k])) p.set(k, String(S[k])); });
+  if (isFinite(S.vw) && isFinite(S.vh)) { p.set('vw', String(S.vw)); p.set('vh', String(S.vh)); }
   if (S.pctOf === 'width') { p.set('pct', 'width'); p.set('container', String(S.container)); }
   copyText(location.origin + location.pathname + '?' + p.toString(), $('share'), 'Link copied');
 });
@@ -877,7 +886,8 @@ $('theme').setAttribute('aria-pressed', String(document.documentElement.getAttri
 // ---- list or stylesheet -------------------------------------------------------------------------------------------
 var worker = null, wurl = null, sheetTimer = 0, last = null, job = 0;
 function sheetSoon() { clearTimeout(sheetTimer); sheetTimer = setTimeout(runSheet, $('sin').value.length > 20000 ? 250 : 60); }
-$('sin').addEventListener('input', function () { S.sheet = $('sin').value; sheetSoon(); save(); });
+$('sin').addEventListener('input', function () { S.sheet = $('sin').value; grow(); sheetSoon(); save(); });
+function grow() { var t = $('sin'); t.style.height = ''; t.style.height = Math.min(Math.max(t.scrollHeight + 2, innerWidth <= 560 ? 170 : 220), 420) + 'px'; }
 ['sfrom', 'sto'].forEach(function (k) { $(k).addEventListener('change', function () { S[k] = $(k).value; sheetSoon(); save(); }); });
 $('hair').addEventListener('change', function () { S.hair = $('hair').checked; sheetSoon(); save(); });
 $('media').addEventListener('change', function () { S.media = $('media').checked; sheetSoon(); save(); });
@@ -921,15 +931,16 @@ function show(r) {
   var t = r.text, cut = t.length > SHOWN, html = '', p = 0;
   var shown = cut ? t.slice(0, SHOWN) : t;
   for (var i = 0; i < r.marks.length && r.marks[i][0] < shown.length; i++) {
-    html += esc(shown.slice(p, r.marks[i][0])) + '<mark>' + esc(shown.slice(r.marks[i][0], r.marks[i][1])) + '</mark>'; p = r.marks[i][1];
+    html += esc(shown.slice(p, r.marks[i][0])) + (r.marks[i][2] ? '<mark>' : '<mark class="rk" title="rounded">') + esc(shown.slice(r.marks[i][0], r.marks[i][1])) + '</mark>'; p = r.marks[i][1];
   }
   html += esc(shown.slice(p)) + (cut ? '\n\n… ' + (t.length - SHOWN).toLocaleString('en') + ' more characters: Copy or Download gives all of it.' : '');
   $('sout').innerHTML = html;
   var bits = [];
   bits.push(r.converted ? '<b>' + r.converted.toLocaleString('en') + '</b> ' + (r.converted === 1 ? 'value' : 'values') + ' converted to ' + S.sto :
     r.mode === 'css' ? 'No ' + S.sfrom + ' values found in property values' : 'Nothing to convert');
-  if (r.converted) bits.push('rounded to ' + S.decimals + ' decimals');
-  if (r.hairlines) bits.push('1px lines kept as px: ' + r.hairlines);
+  if (r.converted) bits.push(r.marks.some(function (m) { return !m[2]; }) ? '<span class="rk">underlined</span> = rounded to ' + S.decimals + ' decimals' : 'all exact');
+  if (r.others) bits.push(r.others + (r.others === 1 ? ' line was' : ' lines were') + ' in another unit and converted from it');
+  if (r.hairlines) bits.push(r.hairlines + ' 1px ' + (r.hairlines === 1 ? 'hairline' : 'hairlines') + ' kept as px');
   if (r.media) bits.push(r.media + ' in @media left as ' + S.sfrom + ' (rem there means the browser’s 16px, not your root)');
   var h = bits.join(' · ');
   if (r.skipped.length) {
@@ -948,7 +959,7 @@ $('sdown').addEventListener('click', function () {
 });
 
 // ---- go -----------------------------------------------------------------------------------------------------------
-contVis(); drawHistory(); update(); runSheet();
+contVis(); drawHistory(); update(); grow(); runSheet();
 if (fromLink) $('val').focus();
 var rw = 0; addEventListener('resize', function () { clearTimeout(rw); rw = setTimeout(update, 120); });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(update);
