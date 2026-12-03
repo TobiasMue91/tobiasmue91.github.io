@@ -67,6 +67,9 @@ button,input,select{font:inherit;color:inherit}
 .inp{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 11px;min-height:44px}
 .inp:focus{border-color:var(--focus)}
 .inp[aria-invalid=true]{border-color:var(--err)}
+.inp[aria-invalid=true]:focus-visible,.inp[aria-invalid=true]:focus{outline-color:var(--err);border-color:var(--err)}
+.today{color:var(--coin);font-weight:650}
+
 .row{display:flex;gap:8px}
 .row>*{min-width:0}
 .date{position:relative;flex:1}
@@ -119,6 +122,8 @@ details.money[open] summary{margin-bottom:4px}
 @keyframes flash{0%{background:var(--coinbg)}100%{background:transparent}}
 @media (max-width:520px){main{padding:8px 12px 72px}.big b{font-size:3.4rem}.card{padding:14px}.res .acts{gap:6px}.res .acts .btn{flex:1 1 auto;padding:8px 10px;font-size:.88rem}.next .when{display:block}.next .when::before{content:""}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.res.none .tick,.res.none .how,.res.none .moneyl{visibility:hidden}
+.res.none .big b{font-size:1.7rem;font-weight:550;color:var(--soft);letter-spacing:0}
 </style>
 </head>
 <body>
@@ -148,14 +153,14 @@ details.money[open] summary{margin-bottom:4px}
   <div class="side">
   <section class="card form" aria-label="Your date">
     <div class="field">
-      <label for="date" id="datel">Sober since</label>
+      <div class="lrow"><label for="date" id="datel">Sober since</label><button class="link" id="addtime" type="button">+ time of day</button></div>
       <div class="row">
         <div class="date">
           <input class="inp num" id="date" type="text" autocomplete="off" spellcheck="false" maxlength="60" aria-describedby="dateh" placeholder="e.g. 15 Aug 2025">
           <span class="pick" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>
           <input type="date" id="picker" aria-label="Pick the date from a calendar" tabindex="-1">
         </div>
-        <input class="inp num time" id="time" type="text" inputmode="text" autocomplete="off" maxlength="12" placeholder="time" aria-label="Time, optional: starts the hours clock" aria-describedby="dateh">
+        <input class="inp num time" id="time" type="text" inputmode="text" autocomplete="off" maxlength="12" placeholder="21:30" aria-label="Time of day, optional: starts the hours clock" aria-describedby="dateh" hidden>
       </div>
       <p class="hint num" id="dateh"></p>
       <div class="saved"><span id="savedl"></span><button class="link" id="remove" type="button">Remove</button></div>
@@ -178,11 +183,6 @@ details.money[open] summary{margin-bottom:4px}
       <p class="hint num" id="amth"></p>
     </details>
   </section>
-  <section class="card" id="msc" aria-labelledby="msh">
-  <h2 id="msh">Milestones</h2>
-  <ul class="ms" id="ms"></ul>
-  <button class="link more" id="more" type="button" aria-expanded="false">Show all</button>
-</section>
   <section class="help card" aria-labelledby="helph">
   <strong id="helph">Need support right now?</strong>
   <ul>
@@ -198,6 +198,11 @@ details.money[open] summary{margin-bottom:4px}
   <p class="credit">A free tool from <a href="https://www.gptgames.dev/">gptgames.dev</a>.</p>
 </section>
   </div>
+  <section class="card" id="msc" aria-labelledby="msh">
+  <h2 id="msh">Milestones</h2>
+  <ul class="ms" id="ms"></ul>
+  <button class="link more" id="more" type="button" aria-expanded="false">Show all</button>
+</section>
 </div>
 
 
@@ -360,9 +365,11 @@ details.money[open] summary{margin-bottom:4px}
     if (money && money.amount != null && money.amount > 0 && PER_DAY[money.per]) {
       // by the same calendar as the count: whole months at the monthly figure, days at a day's share
       const a = money.amount, totM = out.ymd.y * 12 + out.ymd.m;
-      const v = money.per === 'month' ? totM * a + out.ymd.d * a * 12 / 365.2425 : out.days * a * PER_DAY[money.per];
+      // a day of a monthly cost is rounded to cents first, so the line on screen can be checked by hand
+      const dayRate = Math.round(a * 12 / 365.2425 * 100) / 100;
+      const v = money.per === 'month' ? totM * a + out.ymd.d * dayRate : out.days * a * PER_DAY[money.per];
       out.saved = Math.round(v * 100) / 100;
-      out.savedBasis = money.per === 'month' ? {months: totM, days: out.ymd.d} : {days: out.days};
+      out.savedBasis = money.per === 'month' ? {months: totM, days: out.ymd.d, dayRate} : {days: out.days};
     }
     return out;
   }
@@ -551,15 +558,16 @@ function render(fromTick) {
   }
   const tag = t.kind === 'example' ? '<span class="tag">Example</span><span class="exh">enter your date</span>' : t.kind === 'link' ? '<span class="tag">From a link</span>' : '';
   const k = $('kicker');
-  const kText = `${name(t)} · ${word(t)} for`;
+  const fut = last && last.future;
+  const kText = `${name(t)} · ${word(t)} ${fut ? 'from' : 'for'}`;
   if (k.dataset.k !== kText + tag) { k.innerHTML = tag; const s = document.createElement('span'); s.id = 'resl'; s.textContent = kText; k.prepend(s); k.dataset.k = kText + tag; }
   const ok = f.d.ok && f.tm.ok;
-  res.classList.toggle('stale', false); $('msc').classList.remove('stale'); $('msc').hidden = false; $('next').style.visibility = '';
+  res.classList.toggle('stale', false); res.classList.remove('none'); $('msc').classList.remove('stale'); $('msc').hidden = false; $('next').style.visibility = '';
   ['copy', 'cal', 'share'].forEach(id => $(id).disabled = !ok);
   if (!ok) {
-    last = null; $('how').textContent = ''; $('msc').hidden = true; $('next').style.visibility = 'hidden'; $('days').textContent = '–'; $('nlbl').textContent = 'Next milestone'; $('nwhen').textContent = 'appears with a valid date'; $('bari').style.width = '0'; $('bfrom').textContent = $('bto').textContent = ''; $('ms').textContent = ''; $('ms').dataset.sig = ''; $('unit').textContent = 'days';
-    $('ymd').textContent = f.d.ok || f.d.err !== 'empty' ? 'Waiting for a valid date.' : 'Waiting for your date.';
-    $('tick').textContent = ''; $('moneyl').hidden = true; res.classList.add('stale'); $('msc').classList.add('stale'); $('live').textContent = ''; lastAnnounce = '';
+    last = null; res.classList.add('none'); $('msc').hidden = true; $('next').style.visibility = 'hidden'; $('days').textContent = f.d.ok || f.d.err !== 'empty' ? 'Check the date' : 'Enter your date'; $('nlbl').textContent = 'Next milestone'; $('nwhen').textContent = 'appears with a valid date'; $('bari').style.width = '0'; $('bfrom').textContent = $('bto').textContent = ''; $('ms').textContent = ''; $('ms').dataset.sig = ''; $('unit').textContent = '';
+    $('ymd').textContent = f.d.ok || f.d.err !== 'empty' ? 'The count appears when it is fixed.' : 'The count appears as you type.';
+    res.classList.add('stale'); $('msc').classList.add('stale'); $('live').textContent = ''; lastAnnounce = '';
     return;
   }
   const amt = f.mo.ok ? f.mo.v : null;
@@ -575,12 +583,15 @@ function render(fromTick) {
     if (r.days < 7) y = r.days === 0 ? 'Day 0: today is your sobriety date.' : `${P(7 - r.days, 'day')} to your first week.`;
     else if (r.ymd.y === 0 && r.ymd.m === 0) y = `${P(r.weeks.w, 'week')}${r.weeks.d ? ', ' + P(r.weeks.d, 'day') : ''}`;
     else y = S.breakdownText(r).replace(/\d[\d,]*/g, m => N(+m.replace(/,/g, '')));
-    $('ymd').textContent = y;
+    const tdy = r.last && r.last.inDays === 0 ? r.last : null;
+    $('ymd').textContent = '';
+    if (tdy) { const s = document.createElement('span'); s.className = 'today'; s.textContent = `${lbl(tdy.label)} today. `; $('ymd').append(s); }
+    $('ymd').append(y);
     const sec = now.getSeconds();
     $('tick').textContent = `${N(r.clock.h)} h ${pad(r.clock.min)} min since ${r.hasTime ? fmtTime(r.startMin) + ' on day 0' : 'midnight on day 0'}`;
   }
   const ml = $('moneyl');
-  if (r.saved != null && !r.future) { ml.hidden = false; const sb = r.savedBasis; ml.textContent = `${moneyExact(r.saved, t.money.cur)} not spent: ${sb.months != null ? (sb.months ? P(sb.months, 'month') + (sb.days ? ' and ' + P(sb.days, 'day') : '') : P(sb.days, 'day')) : P(sb.days, 'day')} at ${moneyExact(amt, t.money.cur)} ${$('per').selectedOptions[0].text}${sb.months != null && sb.days ? ' (a day is a month ÷ 30.44)' : ''}`; } else ml.hidden = true;
+  if (r.saved != null && !r.future) { ml.hidden = false; const sb = r.savedBasis; ml.textContent = `${moneyExact(r.saved, t.money.cur)} not spent: ` + (sb.months != null ? [sb.months ? `${P(sb.months, 'month')} at ${moneyExact(amt, t.money.cur)}` : '', sb.days ? `${P(sb.days, 'day')} at ${moneyExact(sb.dayRate, t.money.cur)}` : ''].filter(Boolean).join(' + ') : `${P(sb.days, 'day')} at ${moneyExact(amt, t.money.cur)} ${$('per').selectedOptions[0].text}`); } else ml.hidden = true;
   // next milestone
   const nx = r.next;
   if (nx) {
@@ -588,10 +599,10 @@ function render(fromTick) {
     const when = nx.inDays === 0 ? `today${r.hasTime ? ' at ' + fmtTime(r.startMin) : ''}` : nx.inDays === 1 ? 'tomorrow' : `in ${P(nx.inDays, 'day')}`;
     $('nwhen').textContent = `${fmtDate(nx.date, true)}, ${when}`; $('nwhen').dataset.sr = `${fmtDate(nx.date, true)}, ${when}`;
     $('bar').hidden = $('barl').hidden = r.future;
-    const pc = Math.round((nx.progress || 0) * 1000) / 10;
+    const pc = Math.round(Math.min(1, r.days / Math.max(1, r.days + nx.inDays)) * 1000) / 10;
     $('bari').style.width = pc + '%';
     $('bar').setAttribute('aria-valuenow', String(Math.round(pc)));
-    $('bfrom').textContent = r.last ? lbl(r.last.label) : 'start';
+    $('bfrom').textContent = 'day 0';
     $('bto').textContent = lbl(nx.label);
   }
   // method, in one line
@@ -666,12 +677,12 @@ function renderTabs() {
 }
 function fillForm() {
   const t = active;
-  $('date').value = t.dateText; $('time').value = t.timeText;
+  $('date').value = t.dateText; $('time').value = t.timeText; $('time').hidden = !t.timeText; $('addtime').hidden = !!t.timeText;
   $('datel').textContent = sinceLabel(t);
   $('what').value = t.substanceId; $('custom').hidden = t.substanceId !== 'other'; $('custom').value = t.custom;
   $('amt').value = t.money.text; $('per').value = t.money.per; $('cur').value = t.money.cur;
   const p = S.parseDate(t.dateText, ORDER); $('picker').value = p.ok ? S.iso(p.date) : '';
-  $('savedl').textContent = t.kind === 'example' ? 'Kept on this device only. Nothing is sent anywhere.' : t.kind === 'link' ? 'Opened from a link, not saved on this device.' : 'Saved on this device only. Nothing is sent anywhere.';
+  $('savedl').textContent = t.kind === 'example' ? 'Your date will be kept on this device only. Nothing is sent.' : t.kind === 'link' ? 'Opened from a link, not saved on this device.' : 'Saved on this device only. Nothing is sent anywhere.';
   $('moneyd').open = !!t.money.text;
   $('remove').textContent = t.kind === 'link' ? 'Keep it' : 'Remove';
   $('remove').hidden = t.kind === 'example';
@@ -702,15 +713,15 @@ $('copy').onclick = async () => {
   if (!last) return;
   const t = active, d = S.parseDate(t.dateText, ORDER).date;
   const s = last.future ? `${P(last.untilDays, 'day')} until my ${name(t).toLowerCase()}-free date, ${fmtDate(d)}.`
-    : `${P(last.days, 'day')} ${word(t)}${t.substanceId === 'alcohol' || t.substanceId === 'other' && !t.custom ? '' : ' from ' + name(t).toLowerCase()}` + (last.days >= 14 ? ` (${$('ymd').textContent})` : '') + ` since ${fmtDate(d)}.` + (last.saved ? ` That is ${moneyExact(last.saved, t.money.cur)} not spent.` : '');
+    : `${P(last.days, 'day')} ${word(t)}${t.substanceId === 'alcohol' || t.substanceId === 'other' && !t.custom ? '' : ' from ' + name(t).toLowerCase()}` + (last.days >= 14 ? ` (${$('ymd').textContent})` : '') + ` since ${typed(d)}.` + (last.saved ? ` That is ${moneyExact(last.saved, t.money.cur)} not spent.` : '');
   toast((await copyText(s)) ? 'Copied: ' + s : 'Could not copy. Select the number and copy it by hand.');
 };
 $('cal').onclick = () => {
   if (!last) return;
-  const blob = new Blob([S.ics(last, new Date(), name(active), word(active) + (active.substanceId === 'alcohol' ? '' : ` (${name(active)})`))], {type: 'text/calendar'});
+  const blob = new Blob([S.ics(last, new Date(), sinceLabel(active).replace(/ since$/, ''), word(active) + (active.substanceId === 'alcohol' ? '' : ` (${name(active)})`))], {type: 'text/calendar'});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'sober-milestones.ics'; document.body.append(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-  toast('Calendar file saved: open it to add your coming milestones.');
+  toast(`Calendar file saved with the ${name(active).toLowerCase()} milestones ahead: open it to add them.`);
 };
 $('share').onclick = async () => {
   if (!last) return;
@@ -737,6 +748,7 @@ $('remove').onclick = () => {
   toast(`Removed ${name(t)}.`, () => { if (extra && extra.kind === 'example') extra = null; trackers.splice(i, 0, t); active = t; save(); fillForm(); render(); });
 };
 $('add2').onclick = addTracker;
+$('addtime').onclick = () => { $('time').hidden = false; $('addtime').hidden = true; $('time').focus(); };
 $('more').onclick = () => { showAll = !showAll; $('ms').dataset.sig = ''; if (last) render(true); };
 
 /* ---------- form events ---------- */
@@ -744,7 +756,7 @@ let typing = false, typingTimer = 0;
 function typed_() { typing = true; clearTimeout(typingTimer); typingTimer = setTimeout(() => { typing = false; render(); }, 900); }
 function edited() { const was = active.kind; own(); save(); if (was) { $('savedl').textContent = 'Saved on this device only. Nothing is sent anywhere.'; $('remove').textContent = 'Remove'; $('remove').hidden = false; $('kicker').dataset.k = ''; } render(); }
 let justFocused = false;
-$('date').addEventListener('focus', () => { if (active.kind === 'example') { $('date').select(); justFocused = true; } });
+$('date').addEventListener('focus', () => { $('date').select(); justFocused = true; });
 $('date').addEventListener('mouseup', e => { if (justFocused) { e.preventDefault(); justFocused = false; } });
 $('date').addEventListener('touchend', () => { if (justFocused) setTimeout(() => { $('date').select(); justFocused = false; }, 0); });
 $('date').addEventListener('blur', () => { if (typing) { clearTimeout(typingTimer); typing = false; render(); } });
@@ -763,6 +775,14 @@ $('what').addEventListener('change', () => {
   $('kicker').dataset.k = ''; edited();
 });
 $('custom').addEventListener('input', () => { active.custom = $('custom').value.slice(0, 40); $('kicker').dataset.k = ''; edited(); });
+// a typed name that is one of the list picks it, so the words and support match ("gambling", "smoking", "weed")
+const ALIAS = {alcohol: 'alcohol', drinking: 'alcohol', drink: 'alcohol', booze: 'alcohol', beer: 'alcohol', wine: 'alcohol', tobacco: 'tobacco', smoking: 'tobacco', cigarettes: 'tobacco', nicotine: 'tobacco', vaping: 'tobacco',
+  cannabis: 'cannabis', weed: 'cannabis', marijuana: 'cannabis', cocaine: 'cocaine', coke: 'cocaine', opioids: 'opioids', heroin: 'opioids', fentanyl: 'opioids', stimulants: 'stimulants', meth: 'stimulants', amphetamines: 'stimulants',
+  benzos: 'benzodiazepines', benzodiazepines: 'benzodiazepines', gambling: 'gambling', betting: 'gambling'};
+$('custom').addEventListener('change', () => {
+  const k = ALIAS[$('custom').value.trim().toLowerCase()]; if (!k) return;
+  $('what').value = k; active.custom = ''; $('custom').value = ''; $('what').dispatchEvent(new Event('change'));
+});
 $('amt').addEventListener('input', () => { active.money.text = $('amt').value; edited(); });
 $('per').addEventListener('change', () => { active.money.per = $('per').value; edited(); });
 $('cur').addEventListener('change', () => { active.money.cur = $('cur').value; edited(); });

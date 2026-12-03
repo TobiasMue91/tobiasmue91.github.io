@@ -155,7 +155,7 @@ if (suites.includes('money')) {
   eq([m('-5'), m('abc'), m('1e12')], ['Enter an amount of 0 or more.', 'Enter an amount like 12.50.', 'Enter an amount like 12.50.'], 'refusals');
   const T = at(2026, 12, 3, 14, 5);
   const a = S.compute(D(2024, 2, 29), null, T, {amount: 1234.5, per: 'month'});
-  eq([a.saved, a.savedBasis], [Math.round((33 * 1234.5 + 4 * 1234.5 * 12 / 365.2425) * 100) / 100, {months: 33, days: 4}], '33 months and 4 days at 1,234.50 a month');
+  eq([a.saved, a.savedBasis], [40900.74, {months: 33, days: 4, dayRate: 40.56}], '33 months at 1,234.50 + 4 days at 40.56 (a month is 365.2425/12 days, the day rounded to cents)');
   eq(S.compute(D(2026, 11, 3), null, T, {amount: 1234.5, per: 'month'}).saved, 1234.5, 'exactly one month = the monthly figure');
   eq(S.compute(D(2026, 11, 26), null, T, {amount: 60, per: 'week'}).saved, 60, '7 days at 60 a week = 60');
   eq(S.compute(D(2025, 12, 3), null, T, {amount: 15, per: 'day'}).saved, 5475, '365 days at 15 a day (the old page\'s figure)');
@@ -212,11 +212,12 @@ async function pageSuite() {
   eq(await txt(p, '#days'), '1,008', 'typed 29 Feb 2024 -> 1,008');
   eq(await txt(p, '#ymd'), '2 years, 9 months, 4 days', 'breakdown');
   check((await txt(p, '#nlbl')) === 'Next: 3 years' && (await txt(p, '#nwhen')).includes('in 87 days'), 'next milestone');
-  await p.fill('#time', '9:30 pm');
+  check(await p.locator('#time').isHidden(), 'time of day folded away');
+  await p.click('#addtime'); await p.fill('#time', '9:30 pm');
   eq(await txt(p, '#days'), '1,008', 'a time does not change the count');
   check((await txt(p, '#tick')).startsWith('24,184 h 35 min'), 'clock from 9:30 pm', await txt(p, '#tick'));
   await p.click('#moneyd summary'); await p.fill('#amt', '1.234,5'); await p.selectOption('#per', 'month');
-  check((await txt(p, '#moneyl')).includes('33 months and 4 days at $1,234.50 a month'), 'money line names its basis', await txt(p, '#moneyl'));
+  check((await txt(p, '#moneyl')) === '$40,900.74 not spent: 33 months at $1,234.50 + 4 days at $40.56', 'money line names its basis', await txt(p, '#moneyl'));
   const stored = JSON.parse(await p.evaluate(() => localStorage.getItem('soberTrackers')));
   eq([stored.length, stored[0].startTime, stored[0].startMin, stored[0].substanceId], [1, '2024-02-29', 1290, 'alcohol'], 'stored in the old key and shape');
   // error: message by the field, no stale count, input kept over reload
@@ -224,7 +225,7 @@ async function pageSuite() {
   eq(await txt(p, '#dateh'), '…', 'no error while still typing');
   await p.waitForTimeout(1000);
   eq(await txt(p, '#dateh'), 'February 2025 has 28 days.', 'error next to the field after a pause');
-  eq(await txt(p, '#days'), '–', 'no stale count on error');
+  eq(await txt(p, '#days'), 'Check the date', 'no stale count on error');
   check(await p.locator('#copy').isDisabled(), 'copy disabled on error');
   await p.reload();
   eq(await p.inputValue('#date'), '31/02/2025', 'bad input survives a reload');
@@ -233,12 +234,15 @@ async function pageSuite() {
   // copy
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
   await p.click('#copy');
-  eq(await p.evaluate(() => navigator.clipboard.readText()), '1,008 days sober (2 years, 9 months, 4 days) since Feb 29, 2024. That is $40,900.74 not spent.', 'copied text carries the money');
+  eq(await p.evaluate(() => navigator.clipboard.readText()), '1,008 days sober (2 years, 9 months, 4 days) since 29 Feb 2024. That is $40,900.74 not spent.', 'copied text carries the money');
   // a second tracker, then remove and undo
   await p.click('#add2');
   eq([await txt(p, '#days'), await p.inputValue('#what'), await p.evaluate(() => document.activeElement.id)], ['0', 'other', 'custom'], 'new tracker starts today, asks for a name');
-  await p.fill('#custom', 'Sugar'); await p.fill('#date', '15 Oct 2026');
-  eq(await txt(p, '#days'), '49', 'second tracker counts');
+  await p.fill('#custom', 'gambling'); await p.locator('#custom').blur();
+  eq([await p.inputValue('#what'), await txt(p, '#datel')], ['gambling', 'Gamble-free since'], 'a typed name from the list picks it');
+  await p.selectOption('#what', 'other');
+  await p.fill('#custom', 'Sugar'); await p.click('#date'); await p.keyboard.type('15 Oct 2026');
+  eq(await txt(p, '#days'), '49', 'second tracker counts (a tap selects the date, typing replaces it)');
   check(!(await txt(p, '#toastt')).includes('Well done'), 'changing a date is not a milestone reached', await txt(p, '#toastt'));
   check(await p.locator('#tabs').isVisible(), 'tabs appear with two trackers');
   await p.click('#remove');
@@ -269,7 +273,7 @@ async function pageSuite() {
   // broken storage never breaks the page and is not thrown away
   for (const bad of ['null', '{}', '"x"', '[{"substanceId":"alcohol"}]', 'not json', '[{"startTime":"2026-01-01T10:00","substanceName":"<b>X</b>"}]']) {
     ({p, ctx, errs} = await newPage({storage: {soberTrackers: bad}}));
-    check(errs.length === 0 && /^\d|^–/.test(await txt(p, '#days')), `storage ${bad.slice(0, 30)} -> page works`, errs.join());
+    check(errs.length === 0 && /^\d|^Enter|^Check/.test(await txt(p, '#days')), `storage ${bad.slice(0, 30)} -> page works`, errs.join());
     if (bad === 'not json') eq(await p.evaluate(() => localStorage.getItem('soberTrackersUnreadable')), 'not json', 'unreadable data kept aside');
     if (bad.includes('<b>')) eq(await p.locator('#kicker b').count(), 0, 'stored names are text, never HTML');
     await ctx.close();
@@ -278,6 +282,8 @@ async function pageSuite() {
   ({p, ctx} = await newPage({q: '?since=2026-11-03&time=21:30&what=tobacco'}));
   eq([await txt(p, '#days'), (await txt(p, '#kicker')).includes('FROM A LINK')], ['30', true], 'link opens on its date');
   eq(await p.evaluate(() => localStorage.getItem('soberTrackers')), null, 'a link stores nothing by itself');
+  check((await txt(p, '#ymd')).startsWith('30 days today.'), 'a milestone day says so', await txt(p, '#ymd'));
+  eq([await txt(p, '#bfrom'), await p.locator('#bar').getAttribute('aria-valuenow')], ['day 0', '50'], 'bar runs from day 0: 30 of 60');
   await p.click('#remove');
   eq(JSON.parse(await p.evaluate(() => localStorage.getItem('soberTrackers')))[0].startMin, 1290, 'Keep saves it');
   await ctx.close();
