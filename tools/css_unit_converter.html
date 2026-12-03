@@ -52,16 +52,18 @@ header h1{flex:1}
  background-position:calc(100% - 15px) 55%,calc(100% - 10px) 55%;background-size:5px 5px;background-repeat:no-repeat}
 .from .sel{border-left:1px solid var(--line);font-size:17px;padding:0 30px 0 12px;border-radius:0 6px 6px 0;min-width:84px}
 .from .sel:focus-visible{outline-offset:-2px}
-.msg{min-height:2.7em;font-size:13px;color:var(--mut);margin-top:5px;line-height:1.35}
+.msg{min-height:2.7em;margin-bottom:4px;font-size:13px;color:var(--mut);margin-top:5px;line-height:1.35}
 .bad .from{border-color:var(--err);box-shadow:0 0 0 1px var(--err)}
 .bad .msg{color:var(--err)}
-.resrow{display:flex;align-items:center;gap:10px;margin-top:8px;min-height:64px}
+.resrow{display:flex;align-items:center;gap:10px;margin-top:2px;min-height:64px}
 .big{display:flex;align-items:baseline;min-width:0;flex:1;gap:4px}
 .num{font:650 52px/1.1 var(--mono);flex:0 1 auto;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .num.dash{color:var(--mut);font:500 17px/1.3 var(--sans);letter-spacing:0;white-space:normal}
 .num.l{font-size:36px}.num.xl{font-size:26px}
 .num .apx{font-size:.6em;color:var(--mut);margin-right:2px;letter-spacing:0}
-.big .sel{font-size:24px;padding:3px 30px 3px 8px;border-radius:6px;border:1px solid var(--line);flex:none}
+.torow{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut);font-weight:600}
+.torow .sel{font-size:14px;padding:4px 26px 4px 8px;border-radius:5px;border:1px solid var(--line)}
+.num .nu{font-size:.5em;letter-spacing:0;margin-left:.12em;color:var(--mut);font-weight:600}
 .none{font:14px var(--sans);color:var(--mut)}
 .acts{display:flex;gap:6px;flex:none}
 .btn{border:1px solid var(--field);background:var(--card);border-radius:6px;padding:9px 13px;font-weight:600;font-size:14px;white-space:nowrap}
@@ -71,6 +73,7 @@ header h1{flex:1}
 .swap{border:1px solid var(--line);background:var(--card);border-radius:6px;width:40px;height:40px;display:grid;place-items:center;flex:none;color:var(--mut)}
 .how{font:13px/1.4 var(--mono);color:var(--mut);margin-top:2px;min-height:19px;overflow-wrap:anywhere}
 .ruler{position:relative;height:40px;margin-top:8px;overflow:hidden}
+.ruler.off{opacity:.3}
 .ruler::after{content:'';position:absolute;left:0;right:0;top:24px;border-top:1px solid var(--ink)}
 .tape{position:absolute;left:0;top:6px;height:12px;background:var(--tape);border-right:2px solid var(--ink);width:0;transition:width .28s cubic-bezier(.2,.8,.2,1)}
 .tape.neg{background:repeating-linear-gradient(135deg,var(--tape) 0 4px,transparent 4px 7px)}
@@ -143,7 +146,6 @@ footer a{color:inherit}
 @media (max-width:560px){
  .wrap{padding:10px 12px 64px}
  .num{font-size:42px}.num.l{font-size:30px}.num.xl{font-size:22px}
- .big .sel{font-size:20px}
  .row{grid-template-columns:minmax(8ch,1fr) 4.5ch auto;padding:8px 12px}
  .row .w{grid-column:1/-1;grid-row:2;text-align:left;padding-left:0}
  .row .c{grid-column:3;grid-row:1}
@@ -175,10 +177,10 @@ footer a{color:inherit}
       <select id="from" class="sel" aria-label="Unit of the value"></select>
     </div>
     <div class="msg" id="msg"></div>
+    <div class="torow"><label for="to">Result in</label><select id="to" class="sel"></select></div>
     <div class="resrow">
       <div class="big" id="big">
         <output class="num" id="num" for="val from to" aria-label="Result">1.5</output>
-        <select id="to" class="sel" aria-label="Convert to"></select>
       </div>
       <div class="acts">
         <button class="swap" id="swap" type="button" aria-label="Swap units" title="Swap units"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v12M3 6l3-3 3 3M12 15V3M9 12l3 3 3-3"/></svg></button>
@@ -501,6 +503,12 @@ function convertList(text, from, to, c, dec, onProgress) {
     if (onProgress && i % step === 0) onProgress(i / lines.length);
     if (!L.trim()) { out.push(L); pos += L.length + 1; continue; }
     var r = parseLength(L);
+    if (r.ok && r.unit === '%' && from !== '%') {
+      // in a stylesheet % is mostly a share of a width, which a list does not know: better left than guessed
+      skipped.push({line: i + 1, text: clip(L.trim()), msg: '% depends on what it is a share of. Convert it on its own above.'});
+      out.push(L); pos += L.length + 1; continue;
+    }
+    if (r.ok && r.unit === to) { out.push(L); pos += L.length + 1; continue; }   // already in the unit: left, not counted
     if (r.ok) {
       var fv = fmt(convert(r.value, r.unit || from, to, c), dec), s = fv.text + to;
       if (r.unit && r.unit !== from && r.unit !== to) others++;
@@ -667,7 +675,7 @@ function update() {
     msg = r.code === 'empty' ? 'Type a number, like 24, 1.5rem or 12pt.' : r.msg;
   } else if (r.note) msg = r.note;
   else if (example) msg = 'Example: 24px is 1.5rem at the usual 16px root. Type your own value.';
-  else msg = 'e.g. 24px, 1.5rem, 12pt, 1,5';
+  else msg = 'e.g. 24, 24px, 1.5rem, 13,5pt';
   var needs = function (u) { return badCtx.filter(function (k) { return dep(u).indexOf(k) >= 0; }).length > 0; };
   $('conv').classList.toggle('bad', bad);
   $('msg').textContent = msg;
@@ -708,7 +716,7 @@ var LABEL = {root: 'root font size', parent: 'parent font size', vw: 'viewport w
 function dep(u) { return u === 'rem' ? ['root'] : u === 'em' ? ['parent'] : u === '%' ? (S.pctOf === 'width' ? ['container'] : ['parent']) : u === 'vw' ? ['vw'] : u === 'vh' ? ['vh'] : u === 'vmin' || u === 'vmax' ? ['vw', 'vh'] : []; }
 function esc(s) { return String(s).replace(/[&<>"]/g, function (ch) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[ch]; }); }
 function setNum(f) {
-  $('num').innerHTML = (f.exact ? '' : '<span class="apx" title="rounded">≈</span>') + esc(f.text);
+  $('num').innerHTML = (f.exact ? '' : '<span class="apx" title="rounded">≈</span>') + esc(f.text) + '<span class="nu">' + esc(cur.to) + '</span>';
   $('num').className = 'num';
   fit();
 }
@@ -722,13 +730,15 @@ function summary(errs) {
   ['root', 'parent', 'vw', 'vh', 'container'].forEach(function (f) { var bad = k.indexOf(f) >= 0; $(f).setAttribute('aria-invalid', bad ? 'true' : 'false'); $('e-' + f).textContent = bad ? errs[f] : ''; });
   $('ctx').classList.toggle('bad', k.length > 0);
   if (k.length && $('set').hidden) toggleSet(true);
-  var sv = function (key, t) { return errs[key] ? '<b style="color:var(--err)">' + LABEL[key].split(' ')[0] + ' not set</b>' : '<b>' + t + '</b>'; };
-  $('sum').innerHTML = 'Assumes ' + sv('root', num(S.root) + 'px') + ' root, ' + sv('parent', num(S.parent) + 'px') + ' parent font, ' +
-    (errs.vw || errs.vh ? sv(errs.vw ? 'vw' : 'vh', '') : sv('vw', num(S.vw) + '×' + num(S.vh))) + ' viewport' +
-    (S.pctOf === 'width' ? ', % of ' + sv('container', num(S.container) + 'px') : '');
+  var sv = function (bad, t) { return bad ? '<b style="color:var(--err)">not set</b>' : '<b>' + t + '</b>'; };
+  $('sum').innerHTML = 'Assumes root font ' + sv(errs.root, num(S.root) + 'px') + ', parent font ' + sv(errs.parent, num(S.parent) + 'px') + ', viewport ' +
+    sv(errs.vw || errs.vh, num(S.vw) + '×' + num(S.vh)) +
+    (S.pctOf === 'width' ? ', % of ' + sv(errs.container, num(S.container) + 'px') : '');
+  var lit = false;
   Array.prototype.forEach.call($('pres').children, function (b) {
     var i = b.getAttribute('data-i'), p = i === 'screen' ? [0, innerWidth, innerHeight] : PRESETS[+i];
-    b.setAttribute('aria-pressed', String(p[1] === S.vw && p[2] === S.vh));
+    var on = !lit && p[1] === S.vw && p[2] === S.vh; if (on) lit = true;
+    b.setAttribute('aria-pressed', String(on));
   });
 }
 function num(v) { return C.fmt(v, 2).text; }
@@ -738,12 +748,13 @@ function ruler(px, to, c) {
   var R = $('ruler'), W = R.clientWidth, tape = $('tape');
   Array.prototype.slice.call(R.querySelectorAll('.tk')).forEach(function (t) { t.remove(); });
   var off = px === null || !isFinite(px);
-  R.style.visibility = off ? 'hidden' : ''; R.nextElementSibling.style.visibility = off ? 'hidden' : '';
-  if (!W || off) return;                                                     // no value: the ruler's space stays, empty
+  R.classList.toggle('off', off); R.nextElementSibling.style.visibility = off ? 'hidden' : '';
+  if (!W) return;
+  if (off) px = 0;                                                           // no value: a faint, empty ruler
   var a = Math.abs(px), z = 1, label;
   // the length at its real size on this screen; only what is wider than the screen is drawn smaller, by halves
   while (a * z > W * 0.9 && z > 1e-12) z /= 2;
-  label = z === 1 ? 'Actual size on this screen' : 'Longer than this screen: drawn at 1/' + fmtInt(1 / z);
+  label = off ? '' : z === 1 ? 'Actual size on this screen' : 'Longer than this screen: drawn at 1/' + fmtInt(1 / z);
   tape.classList.toggle('neg', px < 0);
   tape.style.width = Math.max(a > 0 ? 2 : 0, a * z) + 'px';
   var unitPx = C.pxPer(to, c) * z, steps = [], m;
@@ -940,7 +951,7 @@ function show(r) {
     r.mode === 'css' ? 'No ' + S.sfrom + ' values found in property values' : 'Nothing to convert');
   if (r.converted) bits.push(r.marks.some(function (m) { return !m[2]; }) ? '<span class="rk">underlined</span> = rounded to ' + S.decimals + ' decimals' : 'all exact');
   if (r.others) bits.push(r.others + (r.others === 1 ? ' line was' : ' lines were') + ' in another unit and converted from it');
-  if (r.hairlines) bits.push(r.hairlines + ' 1px ' + (r.hairlines === 1 ? 'hairline' : 'hairlines') + ' kept as px');
+  if (r.hairlines) bits.push(r.hairlines + (r.hairlines === 1 ? ' hairline' : ' hairlines') + ' (1px or less) kept as px');
   if (r.media) bits.push(r.media + ' in @media left as ' + S.sfrom + ' (rem there means the browser’s 16px, not your root)');
   var h = bits.join(' · ');
   if (r.skipped.length) {
@@ -965,6 +976,5 @@ var rw = 0; addEventListener('resize', function () { clearTimeout(rw); rw = setT
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(update);
 })();
 </script>
-<script src="../logo.js"></script>
 </body>
 </html>

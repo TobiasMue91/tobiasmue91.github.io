@@ -213,10 +213,11 @@ if (suites.includes('text')) {
   const T = (text, o) => C.convertText(text, Object.assign({from: 'px', to: 'rem'}, o || {}));
   let r = T('16px\n1.5rem\n  100 %  \n50VW\n-5px\nabc\n1,5px\n1.2.3px\n10 pt\n\n2Q\n3em;\n24');
   eq(r.mode, 'list', 'a list is a list');
-  eq(r.text, '1rem\n1.5rem\n1rem\n60rem\n-0.3125rem\nabc\n0.0938rem\n1.2.3px\n0.8333rem\n\n0.1181rem\n3rem\n1.5rem',
-    'every length becomes rem; bare numbers count as px; junk stays');
-  eq(r.converted, 10, '  10 converted');
-  eq(r.skipped.map(s => s.line), [6, 8], '  junk lines reported by line number (the old page dropped them silently)');
+  eq(r.text, '1rem\n1.5rem\n  100 %  \n60rem\n-0.3125rem\nabc\n0.0938rem\n1.2.3px\n0.8333rem\n\n0.1181rem\n3rem\n1.5rem',
+    'every length becomes rem; bare numbers count as px; junk and % (a share of what?) stay');
+  eq(r.converted, 8, '  8 converted: a line already in rem is not counted');
+  eq(r.marks.length, 8, '  nor marked');
+  eq(r.skipped.map(s => s.line), [3, 6, 8], '  junk lines reported by line number (the old page dropped them silently)');
   eq(T('16\n24', {to: 'pt'}).text, '12pt\n18pt', 'list to pt');
   eq(T('1rem\r\n2rem', {to: 'px'}).text, '16px\n32px', 'Windows line ends');
   const css = `.card {\n  padding: 24px 16px;\n  margin: 0 auto -8px;\n  border: 1px solid #ddd;\n  background: url(a-8px.png);\n  font-size: 14px; /* was 10px */\n  content: "4px";\n  width: calc(100% - 32px);\n  --gap: 8px;\n  top: +4px;\n  outline: 0.5px dotted;\n}\n@media (min-width: 768px) {\n  .card { padding: 32px; }\n}\n.mt-8px:hover { margin-top: 0px }`;
@@ -227,7 +228,7 @@ if (suites.includes('text')) {
   eq([r.converted, r.media, r.hairlines], [9, 1, 2], '  counts: converted, left in @media, hairlines kept');
   eq(r.marks.map(m => r.text.slice(m[0], m[1])).slice(0, 3), ['1.5rem', '1rem', '-0.5rem'], '  marks point at the new values');
   check(r.marks.every(m => m[2] === true), '  every value exact, so none marked rounded');
-  eq(T('15px\n10%', {to: 'rem'}).others, 1, 'a list line in a third unit is counted, so the page can say so');
+  eq(T('15px\n10pt', {to: 'rem'}).others, 1, 'a list line in a third unit is counted, so the page can say so');
   eq(T('a{b:1px 3px}', {hairlines: false}).marks.map(m => m[2]), [true, true], 'marks carry whether the figure is exact');
   eq(T('a{b:1px}', {to: 'vh', hairlines: false}).marks.map(m => m[2]), [false], '  or rounded');
   r = T(css, {hairlines: false, media: true});
@@ -278,6 +279,7 @@ async function pageSuite(chromium) {
   const type = async (sel, v) => { await page.fill(sel, ''); await page.type(sel, v); };
   const rowv = u => page.$eval(`.row[data-u="${u}"] .v`, e => e.textContent);
   const clip = () => page.evaluate(() => navigator.clipboard.readText());
+  const num = async () => (await txt('#num')).replace(/[a-z%]+$/i, '');
   const top = () => page.$eval('#how', e => Math.round(e.getBoundingClientRect().top));
 
   await page.goto(URL_BASE);
@@ -286,25 +288,25 @@ async function pageSuite(chromium) {
   await page.waitForTimeout(150);
 
   eq(await page.inputValue('#val'), '24', 'arrival: the worked example 24px');
-  eq(await txt('#num'), '1.5', '  is 1.5');
+  eq(await txt('#num'), '1.5rem', '  is 1.5rem, the unit with the number');
   eq(await page.inputValue('#to'), 'rem', '  rem');
   check(/Example/.test(await txt('#msg')), '  and says it is an example');
   eq(await txt('#how'), '24px ÷ 16px (root font size) = 1.5rem', '  with the working');
-  check(/16px.*root.*390×844/.test(await txt('#sum')), '  the assumptions in one line, with a phone viewport on a phone', await txt('#sum'));
+  check(/root font 16px.*viewport 390×844/.test(await txt('#sum')), '  the assumptions in one line, with a phone viewport on a phone', await txt('#sum'));
   check(await page.$eval('#val', e => e.inputMode === 'decimal'), '  number keyboard on phones');
   check(await page.$eval('#how', e => e.getBoundingClientRect().bottom < innerHeight), '  the result and its working without scrolling');
   eq(await page.evaluate(() => localStorage.getItem('cssUnitConverter.v1')), null, '  an untouched example is not stored');
 
   await page.tap('#val');
   await page.keyboard.type('28');
-  eq([await page.inputValue('#val'), await txt('#num')], ['28', '1.75'], 'tapping the box and typing replaces the example (28px = 1.75rem)');
+  eq([await page.inputValue('#val'), await num()], ['28', '1.75'], 'tapping the box and typing replaces the example (28px = 1.75rem)');
   const y0 = await top();
   await type('#val', '13,5pt');
   eq(await page.inputValue('#from'), 'pt', 'typing 13,5pt: the unit menu follows');
-  eq(await txt('#num'), '1.125', '  1.125rem, live');
+  eq(await num(), '1.125', '  1.125rem, live');
   eq(await rowv('px'), '18', '  18px in the table');
   await type('#val', '24');
-  eq([await page.inputValue('#from'), await txt('#num')], ['px', '1.5'], '  a typed unit lasts only while it is typed: 24 is px again, 1.5rem');
+  eq([await page.inputValue('#from'), await num()], ['px', '1.5'], '  a typed unit lasts only while it is typed: 24 is px again, 1.5rem');
   await type('#val', '24 pixles');
   check(await page.$eval('#conv', e => e.classList.contains('bad')), 'a bad unit: the field is marked');
   check(/isn’t a CSS unit/.test(await txt('#msg')), '  the message under it says why', await txt('#msg'));
@@ -315,18 +317,18 @@ async function pageSuite(chromium) {
   await type('#val', '1440');
   await page.selectOption('#from', 'px');
   await page.selectOption('#to', 'rem');
-  eq(await txt('#num'), '90', '1440px = 90rem');
+  eq(await num(), '90', '1440px = 90rem');
   await page.click('#change');
   await type('#root', '0');
   check(/more than 0/.test(await page.$eval('#e-root', e => e.textContent)), 'a root of 0: said next to the field');
   eq(await rowv('rem'), '—', '  rem has no value');
   eq(await rowv('pt'), '1080', '  pt still does');
   await type('#root', '10');
-  eq(await txt('#num'), '144', 'root 10: 1440px = 144rem');
+  eq(await num(), '144', 'root 10: 1440px = 144rem');
   await page.click('#pres button[data-i="1"]');
   eq(await rowv('vw'), '384', 'small phone preset (375 wide): 1440px = 384vw');
   await page.click('#reset');
-  eq(await txt('#num'), '90', 'reset');
+  eq(await num(), '90', 'reset');
 
   await page.click('.row[data-u="pt"]');
   await page.waitForTimeout(100);
@@ -335,7 +337,7 @@ async function pageSuite(chromium) {
   await page.waitForTimeout(100);
   eq(await clip(), '90rem', 'Copy copies the result');
   await page.click('#swap');
-  eq([await page.inputValue('#val'), await page.inputValue('#from'), await txt('#num'), await page.inputValue('#to')], ['90', 'rem', '1440', 'px'], 'swap turns it round');
+  eq([await page.inputValue('#val'), await page.inputValue('#from'), await num(), await page.inputValue('#to')], ['90', 'rem', '1440', 'px'], 'swap turns it round');
   await page.focus('#val');
   await page.keyboard.press('Control+z');
   eq(await page.inputValue('#val'), '1440', '  and undo gives the typed value back');
@@ -346,7 +348,7 @@ async function pageSuite(chromium) {
   check(/\?v=1440rem&to=px&vw=390&vh=844$/.test(link), 'Copy link carries value, unit, target and the viewport', link);
   await page.goto(URL_BASE + '?v=12pt&to=px&root=20');
   await page.waitForTimeout(150);
-  eq([await txt('#num'), await rowv('rem')], ['16', '0.8'], 'a link opens on its value, unit and settings');
+  eq([await num(), await rowv('rem')], ['16', '0.8'], 'a link opens on its value, unit and settings');
 
   // old keys
   await page.evaluate(() => { localStorage.clear(); localStorage.setItem('conversionHistory', JSON.stringify([{value: 16, unit: 'px', result: '1rem', time: 1}, {value: null, unit: 'px', result: 'Infinityrem', time: 2}])); localStorage.setItem('darkMode', 'true'); });
@@ -357,7 +359,7 @@ async function pageSuite(chromium) {
   await page.evaluate(() => localStorage.setItem('conversionHistory', '{broken'));
   await page.reload();
   await page.waitForTimeout(150);
-  eq(await txt('#num'), '1.5', 'a broken history key does not break the page (it did)');
+  eq(await num(), '1.5', 'a broken history key does not break the page (it did)');
 
   // kept over a reload
   await type('#val', '18');
