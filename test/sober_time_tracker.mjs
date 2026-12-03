@@ -137,7 +137,7 @@ if (suites.includes('parse')) {
   ok('31/02/2025', 'February 2025 has 28 days.', 'dmy');
   ok('2025-13-01', 'That is not a real date. Try 2025-08-15.');
   ok('', 'empty'); ok('   ', 'empty'); ok(null, 'empty');
-  ok('yesterday', 'That is not a date we can read. Try 2025-08-15 or 15 Aug 2025.');
+  ok('yesterday', 'Not a date yet: try 15 Aug 2025 or 2025-08-15.');
   ok('15 Foo 2025', 'Unknown month name. Try 15 Aug 2025.');
   ok('1850-01-01', 'That is not a real date. Try 2025-08-15.');
   ok('x'.repeat(5000), 'Enter one date, like 2025-08-15.');
@@ -221,7 +221,9 @@ async function pageSuite() {
   eq([stored.length, stored[0].startTime, stored[0].startMin, stored[0].substanceId], [1, '2024-02-29', 1290, 'alcohol'], 'stored in the old key and shape');
   // error: message by the field, no stale count, input kept over reload
   await p.fill('#date', '31/02/2025');
-  eq(await txt(p, '#dateh'), 'February 2025 has 28 days.', 'error next to the field');
+  eq(await txt(p, '#dateh'), '…', 'no error while still typing');
+  await p.waitForTimeout(1000);
+  eq(await txt(p, '#dateh'), 'February 2025 has 28 days.', 'error next to the field after a pause');
   eq(await txt(p, '#days'), '–', 'no stale count on error');
   check(await p.locator('#copy').isDisabled(), 'copy disabled on error');
   await p.reload();
@@ -231,7 +233,7 @@ async function pageSuite() {
   // copy
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
   await p.click('#copy');
-  eq(await p.evaluate(() => navigator.clipboard.readText()), '1,008 days sober (2 years, 9 months, 4 days) since Feb 29, 2024.', 'copied text');
+  eq(await p.evaluate(() => navigator.clipboard.readText()), '1,008 days sober (2 years, 9 months, 4 days) since Feb 29, 2024. That is $40,900.74 not spent.', 'copied text carries the money');
   // a second tracker, then remove and undo
   await p.click('#add2');
   eq([await txt(p, '#days'), await p.inputValue('#what'), await p.evaluate(() => document.activeElement.id)], ['0', 'other', 'custom'], 'new tracker starts today, asks for a name');
