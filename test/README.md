@@ -3527,3 +3527,29 @@ utterance in `window.__tts`.
 | `voices` | the local voice for the language, the reader's region, Enhanced/Natural first, novelty and eSpeak last, online voices only when allowed |
 | `numbers` | listening time, clocks and "about" phrases at their edges, character and word counts, settings clamped from stored or typed values |
 | `page` | (Chromium) example on arrival, every sentence once in order, highlight on the spoken word, pause/resume at the word, click to jump, speed and voice changes mid-sentence, the language warning, online voices hidden until chosen, Esc, reload keeping text, speed and place, clear and undo, paste over the example, .txt/.srt/.html and a refused image, empty and symbols-only text, only-online/no-voices/no-speech browsers, a 1 MB text, the phone layout, no console error, no outside request but fonts |
+## Sober Time Tracker
+
+```sh
+npm run test:sober                           # or: node test/sober_time_tracker.mjs
+node test/sober_time_tracker.mjs count zones # named suites only
+npx http-server -p 8099                      # the page suite needs it, and is skipped without it
+```
+
+`sober_time_tracker.mjs` runs the DOM-free `<script id="core">` of `tools/sober_time_tracker.html` in Node's `vm`, and again
+in child processes with `TZ` set, because the core reads the local wall clock. The page promises the day count a recovery
+group would give: the sobriety date is day 0 and each new calendar date adds a day, whatever the time zone, daylight saving
+or time of day. Expected counts and year/month/day breakdowns come from Python's `datetime` and `dateutil.relativedelta`,
+milestone dates from relativedelta's rule that a missing day becomes the month's last (29 Feb + 1 year = 28 Feb).
+
+| suite | what it checks |
+| --- | --- |
+| `count` | days and y/m/d against Python for nine starts (1990, a leap day, the 31st, yesterday, today), day 0 until midnight, a time of day that never takes a day away but starts the clock, a start later today or ahead as a countdown, weeks, breakdown text |
+| `zones` | noon on day 0 is 12 hours in seven zones from UTC−11 to UTC+14 (the old page started at UTC midnight), the spring gap and autumn repeat in New York, Lord Howe's half hour, milestone dates equal in every zone |
+| `milestones` | day and calendar milestones from 29 Feb against Python, last and next, months forward and back, reached from the start of the date, every year chip without a gap, date order, progress between chips, nothing reached before the start |
+| `parse` | dates as typed (ISO, compact, day or month first, two-digit years, month names, ordinals, full-width digits), impossible dates named ("February 2025 has 28 days."), junk and 5,000 characters; times with am/pm, `h`, dots, noon, and their refusals |
+| `money` | amounts with symbols, spaces and either separator; whole months at the monthly figure and leftover days at a day rounded to cents (so the line on screen can be checked by hand), a week, the old page's 15 a day, nothing before the start |
+| `ics` | the calendar file: CRLF, one all-day event per milestone ahead, RFC 5545 escaping, DTSTAMP in UTC |
+| `page` | (Chromium, phone size) the example on arrival, not stored, date field on screen; live results for a typed leap day, time and decimal-comma cost; storage in the old `soberTrackers` key and shape; errors held until typing pauses, then next to the field, with the last good count kept, dimmed and labelled, and the saved date untouched; bad input over a reload; Copy; a second tracker that asks for a name and picks a typed list name, remove and undo; support links that fit what was stopped; a milestone day named and the bar from day 0; the old page's saved trackers and earned milestones; a celebration once; six kinds of broken storage (none breaks the page, unreadable data kept aside, names never HTML); links that open on their date without saving; Kiritimati and German date order; no console errors and no request leaving the site |
+
+Checks seen failing on purpose: month addition without clamping to the month's last day, days counted as elapsed 24-hour
+periods.
