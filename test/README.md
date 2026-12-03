@@ -1643,6 +1643,7 @@ npm run test:roman          # Roman Numeral Converter suite (plain Node; its pag
 npm run test:maze           # Escape the Maze suite (plain Node, no server or browser)
 npm run test:imagecompare   # Image Comparison Slider suite (plain Node; npm i --no-save pixelmatch@5.3.0 adds the pixelmatch cross-check)
 npm run test:pixelate       # Pixelate Image suite (plain Node, no server or browser)
+npm run test:tts            # Text to Speech suite (plain Node; its page suite needs Playwright's Chromium and a server on :8099)
 ```
 
 `test/everything_converter.mjs` drives
@@ -3469,3 +3470,52 @@ prints every case where core and browser disagree.
 | `sniff` | the guess that pasted text is escaped HTML or a JSON string, and that HTML talking about tags is not |
 | `contract` | the previous page's outputs for its own sample inputs, with each deliberate difference named |
 | `hostile` | null, 20,000 nested divs, 100,000 `<`, endless attributes, a 60,000-row table and a 5 MB page in seconds, progress reports, BOM, emoji, RTL |
+## CSS Unit Converter
+
+```sh
+npm run test:cssunits                        # or: node test/css_unit_converter.mjs
+node test/css_unit_converter.mjs units text  # named suites only
+npx http-server -p 8099                      # the page suite needs it, and is skipped without it
+```
+
+`css_unit_converter.mjs` runs the DOM-free `<script id="core">` block of `tools/css_unit_converter.html` in Node's `vm`,
+the same text the page hands its Web Worker for large stylesheets. The page promises a correct length in every CSS unit
+for the root size, parent size and viewport it states, figures rounded honestly (≈ when digits were dropped), and
+stylesheets in which only the property values in the chosen unit change. Expected absolute conversions come from exact
+fractions of an inch worked out in the suite with BigInt, not from the page's constants.
+
+| suite | what it checks |
+| --- | --- |
+| `units` | the CSS Values 4 definitions both ways (1in = 96px = 2.54cm = 25.4mm = 101.6Q = 72pt = 6pc, 12pt = 16px exactly); every pair of absolute units on 3,000 random values against exact fractions rounded half away from zero; rem, em, %, vw, vh, vmin and vmax against hand-worked cases, odd roots, a portrait phone and % of a container; 0 and negatives; round trips through every unit |
+| `parse` | one box as people fill it: units in any case and in words, stray and non-breaking spaces, decimal comma, thousands in three styles, a pasted declaration with `!important`, full-width digits, a Unicode minus, exponents, dvh and friends; refusals for empty, junk, `1.2.3`, ch and ex (font-bound), fr, angles, container units, an unknown unit, two values, far too long, beyond a double |
+| `format` | rounding on decimal digits (1.005, ±0.03125, 9.99995), float noise not counted as rounding, trailing zeros, tiny values keeping their digits, an exponent past 1e15, -0, the ≈ flag, the working line under the result and the basis line of each unit |
+| `context` | settings that cannot work (0, negative, empty, absurd) are named per field in plain words |
+| `text` | lists (bare numbers take the chosen unit, other units convert from their own and are counted, % lines and junk are left and reported by line number, values already in the target unit are neither counted nor marked) and stylesheets: selectors, names ending in a length (`var(--space-8px)`), comments, strings, `url()`, `@import`, `@media` conditions (left alone unless asked, and counted), 1px hairlines (kept unless asked), signed values, `calc()`, custom properties, Q and REM in any case, unterminated strings and comments; a 5 MB stylesheet with progress reported |
+| `page` | in Chromium at phone size: the worked example on arrival and not stored until touched, the result with its unit, a phone viewport on a phone, the result and its working without scrolling, a tap into the box replacing the example, live results, a typed unit lasting only while typed, errors under their field with every copy disabled and nothing below moving, a setting of 0 named by its field while units that do not need it still convert, presets and reset, a row and Copy putting the value with its unit on the clipboard, swap undone by Ctrl+Z, a copied link and a link opening on its value and settings, the old `conversionHistory` and `darkMode` keys read (a broken history no longer breaks the page), state over a reload, an 8 MB stylesheet in the worker with Cancel, no console errors and no request leaving the site |
+
+Each core check was seen failing on purpose: a cm constant of 37.795 (the old page's), rounding half down, unit matching
+made case-sensitive, vmin taken from the width, a lookbehind that lets `-` start a length inside a name, @media conditions
+converted by default and the comma-before-three-digits rule removed.
+## Text to Speech
+
+```sh
+npm run test:tts                          # or: node test/text_to_speech.mjs
+node test/text_to_speech.mjs chunks page  # named suites only
+npx http-server -p 8099                   # the page suite needs it, and is skipped without it
+```
+
+`text_to_speech.mjs` runs the DOM-free `<script id="core">` of `tools/text_to_speech.html` in Node's `vm`. The page promises
+that every word of a pasted text is read once, in order, by a voice for its language that runs on the device unless the
+person opts into online voices, with the highlight on the word being spoken. Headless Chromium has no voices on Linux, so the
+page suite injects `test/text_to_speech_voices.js`, a stand-in `speechSynthesis` that behaves like Chrome's (voices arrive
+late with `voiceschanged`, word boundaries with `charLength`, `cancel()` ends with `interrupted`) and records every
+utterance in `window.__tts`.
+
+| suite | what it checks |
+| --- | --- |
+| `chunks` | sentence splits with abbreviations, initials, links, numbers, CJK, Arabic and Devanagari stops; lines as hard breaks; over-long sentences cut at clauses, then spaces, never inside a word, a surrogate pair or a letter and its marks; 400 random texts keep every invariant; 1 MB splits in under 3 s |
+| `spoken` | the text given to the voice is as long as the text shown (word positions map 1:1); links read as "link", markdown marks silent, `raw` changes nothing |
+| `detect` | 30 texts in 25 languages and scripts; too little text gives no guess |
+| `voices` | the local voice for the language, the reader's region, Enhanced/Natural first, novelty and eSpeak last, online voices only when allowed |
+| `numbers` | listening time, clocks and "about" phrases at their edges, character and word counts, settings clamped from stored or typed values |
+| `page` | (Chromium) example on arrival, every sentence once in order, highlight on the spoken word, pause/resume at the word, click to jump, speed and voice changes mid-sentence, the language warning, online voices hidden until chosen, Esc, reload keeping text, speed and place, clear and undo, paste over the example, .txt/.srt/.html and a refused image, empty and symbols-only text, only-online/no-voices/no-speech browsers, a 1 MB text, the phone layout, no console error, no outside request but fonts |
