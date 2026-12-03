@@ -215,7 +215,7 @@ async function pageSuite() {
   check(await p.locator('#time').isHidden(), 'time of day folded away');
   await p.click('#addtime'); await p.fill('#time', '9:30 pm');
   eq(await txt(p, '#days'), '1,008', 'a time does not change the count');
-  check((await txt(p, '#tick')).startsWith('24,184 h 35 min'), 'clock from 9:30 pm', await txt(p, '#tick'));
+  eq(await txt(p, '#tick'), '1,007 full days 16 h 35 min since 9:30 PM on day 0', 'clock from 9:30 pm in the same units as the count');
   await p.click('#moneyd summary'); await p.fill('#amt', '1.234,5'); await p.selectOption('#per', 'month');
   check((await txt(p, '#moneyl')) === '$40,900.74 not spent: 33 months at $1,234.50 + 4 days at $40.56', 'money line names its basis', await txt(p, '#moneyl'));
   const stored = JSON.parse(await p.evaluate(() => localStorage.getItem('soberTrackers')));
@@ -225,7 +225,9 @@ async function pageSuite() {
   eq(await txt(p, '#dateh'), '…', 'no error while still typing');
   await p.waitForTimeout(1000);
   eq(await txt(p, '#dateh'), 'February 2025 has 28 days.', 'error next to the field after a pause');
-  eq(await txt(p, '#days'), 'Check the date', 'no stale count on error');
+  eq([await txt(p, '#days'), await txt(p, '#ymd')], ['1,008', 'Showing Feb 29, 2024 until the date is fixed.'], 'a typo keeps the last good count, labelled');
+  check(await p.locator('#res.stale').count() === 1, 'and dims it');
+  eq(JSON.parse(await p.evaluate(() => localStorage.getItem('soberTrackers')))[0].startTime, '2024-02-29', 'the saved date is not overwritten by the typo');
   check(await p.locator('#copy').isDisabled(), 'copy disabled on error');
   await p.reload();
   eq(await p.inputValue('#date'), '31/02/2025', 'bad input survives a reload');
@@ -284,6 +286,7 @@ async function pageSuite() {
   eq(await p.evaluate(() => localStorage.getItem('soberTrackers')), null, 'a link stores nothing by itself');
   check((await txt(p, '#ymd')).startsWith('30 days today.'), 'a milestone day says so', await txt(p, '#ymd'));
   eq([await txt(p, '#bfrom'), await p.locator('#bar').getAttribute('aria-valuenow')], ['day 0', '50'], 'bar runs from day 0: 30 of 60');
+  eq(await p.locator('.help li:visible').allInnerTexts(), ['Find a free crisis helpline in your country', 'Crisis centres worldwide (IASP)', 'Help to quit smoking (Smokefree)'], 'support links fit what was stopped');
   await p.click('#remove');
   eq(JSON.parse(await p.evaluate(() => localStorage.getItem('soberTrackers')))[0].startMin, 1290, 'Keep saves it');
   await ctx.close();
