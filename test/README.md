@@ -1619,6 +1619,7 @@ npm run test:textshadow     # CSS Text Shadow Generator suite (plain Node; its b
 npm run test:gradient       # CSS Gradient Generator suite (plain Node; its browser suite uses Playwright's Chromium)
 npm run test:clippath       # CSS clip-path Generator suite (plain Node; its browser suite uses Playwright's Chromium and serves the page itself)
 npm run test:bmi            # BMI Calculator suite (plain Node, no server or browser)
+npm run test:hourlyrate     # Hourly Rate Calculator suite (plain Node, no server or browser)
 npm run test:timer          # Online Timer suite (plain Node, no server or browser)
 npm run test:invoice        # Invoice Generator suite (plain Node, no server or browser)
 npm run test:pomodoro       # Pomodoro Timer suite (plain Node, no server or browser)
@@ -2256,6 +2257,13 @@ WHO's adult cut-offs (and the lower ones WHO 2004 and NICE give for Asian, Black
 boundary, a shown BMI and its category that always agree, a healthy range whose every weight is healthy and is not 0.1 kg too
 narrow, and for ages 2 to 19 the percentile curves CDC publishes beside its LMS table reproduced from L, M and S alone. It also
 reads what people type (decimal commas, units, feet and inches, stone) and the old page's `bmiData`. Run it after touching the core.
+
+`test/hourly_rate_calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/hourly_rate_calculator.html`: rate × time
+plus a tax or fee in exact decimal arithmetic, checked by hand and against an integer oracle (cents × minutes, half away from zero)
+on 5,000 random lines, so subtotal + tax = total always holds and the float traps (1.005, 2.675, 0.115) round up; the currency's
+minor unit (JPY 0, KWD 3); working back to the rate or the hours; what people type (decimal commas, thousands separators, symbols
+and codes, 8:30, 8h 30m, 90 min, labelled timesheet lists, billing increments rounded up per entry) and what is refused, with the
+entry named; the old page's copy text and .txt invoice line for line, and its saved `clients` / `history`. Run it after touching the core.
 
 `test/timer.mjs` runs the DOM-free `<script id="core">` block of `tools/timer.html` (Online Timer): what people type or paste
 (`5`, `1,5`, `1:30`, `1h 20m`, `5m30`, `set a timer for 10 minutes`, units in German) becomes the length they meant and
