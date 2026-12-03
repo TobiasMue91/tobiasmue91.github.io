@@ -3465,7 +3465,7 @@ prints every case where core and browser disagree.
 | `parse` | `a < b` stays text, comments and bogus comments, quoted `>` in attributes, EOF inside a tag, raw text (`script`, `style`, `xmp`, `plaintext`) and RCDATA (`textarea`, `title`), implied end tags (`p`, `li`, `dd`, cells and rows), foster parenting, misnested formatting, SVG/MathML |
 | `layout` | the readable profile: blank lines for paragraphs, headings, lists and tables, bullets and numbering (`start`, `reversed`, `value`, `type`), nested indentation, tabs between cells, `pre`, white-space collapsing, hidden content |
 | `innertext` | the `innertext` profile against Chromium's recorded `innerText` |
-| `options` | link URLs, image alt text, one line, escaped-HTML and JSON-string input, removed counts |
+| `options` | link URLs, image alt text, struck-out text (drop, keep, mark), one line, escaped-HTML and JSON-string input, removed counts |
 | `sniff` | the guess that pasted text is escaped HTML or a JSON string, and that HTML talking about tags is not |
 | `contract` | the previous page's outputs for its own sample inputs, with each deliberate difference named |
 | `hostile` | null, 20,000 nested divs, 100,000 `<`, endless attributes, a 60,000-row table and a 5 MB page in seconds, progress reports, BOM, emoji, RTL |

@@ -237,8 +237,15 @@ if (suites.includes('options')) {
   eq(T('"<p>Hello<\\/p>\\n<p>\\"Quoted\\" \\u00e9<\\/p>"', {input: 'json'}), 'Hello\n\n"Quoted" é', 'a JSON string literal');
   eq(T('<p>Hi<\\/p>\\n<p>there<\\/p>', {input: 'json'}), 'Hi\n\nthere', 'a JSON string without quotes');
   eq(T('<p>a "quote" \\x</p>', {input: 'json'}), 'a "quote" \\x', 'unparseable JSON falls back gracefully');
+  const strike = '<p>Now <s>€159.00</s> €129.00, <del>old</del><ins>new</ins> <strike>x</strike></p>';
+  eq(T(strike), 'Now €129.00, new', 'struck-out text (<s>, <del>, <strike>) is dropped by default');
+  eq(T(strike, {struck: 'keep'}), 'Now €159.00 €129.00, oldnew x', 'struck-out text kept');
+  eq(T(strike, {struck: 'mark'}), 'Now ~~€159.00~~ €129.00, ~~old~~new ~~x~~', 'struck-out text marked');
+  eq(T('<p>a <s> b </s> c</p>'), 'a c', 'dropping struck text leaves one space');
+  eq(C.convert(strike).stats.struck, 3, 'struck-out passages counted');
+  eq(T(strike, {profile: 'innertext'}), 'Now €159.00 €129.00, oldnew x', 'the innertext profile keeps them, as browsers do');
   const r = C.convert('<!-- c --><script>a</script><style>b</style><p>x &amp; y</p>');
-  eq(JSON.stringify(r.stats), JSON.stringify({tags: 3, scripts: 1, styles: 1, comments: 1, entities: 1}), 'removed counts');
+  eq(JSON.stringify(r.stats), JSON.stringify({tags: 3, scripts: 1, styles: 1, comments: 1, entities: 1, struck: 0}), 'removed counts');
   eq(C.words(' two  words\n'), 2, 'word count');
   eq(C.words(''), 0, 'word count empty');
 }
