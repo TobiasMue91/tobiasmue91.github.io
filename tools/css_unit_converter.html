@@ -104,7 +104,7 @@ h2{font-size:14px;margin:24px 0 8px;font-weight:650}
 .row{width:100%;display:grid;grid-template-columns:minmax(9ch,12ch) 4.5ch 1fr auto;align-items:baseline;gap:4px 14px;background:none;border:0;text-align:left;padding:9px 14px;border-left:3px solid transparent}
 .row:hover:not(:disabled){background:var(--soft)}
 .row:disabled{cursor:default}
-.row.on{border-left-color:var(--tape);background:linear-gradient(90deg,var(--tapeSoft),transparent 60%)}
+.row.on{border-left-color:var(--tape);background:var(--tapeSoft)}
 .row .v{font:500 16px var(--mono);font-variant-numeric:tabular-nums;text-align:right;overflow-wrap:anywhere}
 .row .u{font:650 15px var(--mono)}
 .row .w{font-size:12px;color:var(--mut)}
@@ -128,9 +128,10 @@ textarea:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
 pre{margin:0;padding:10px 12px;font:13px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;min-height:220px;max-height:420px;overflow:auto}
 pre mark{background:var(--tapeSoft);color:inherit;border-radius:2px;box-shadow:0 1px 0 var(--tape)}
 pre mark.rk,.rk{text-decoration:underline dotted var(--mut);text-underline-offset:3px}
-.sfoot{display:flex;gap:8px 12px;align-items:center;padding:9px 12px;border-top:1px solid var(--line);font-size:13px;color:var(--mut);flex-wrap:wrap;min-height:52px}
-.sfoot .grow{flex:1;min-width:180px}
-.sfoot ul{margin:4px 0 0;padding-left:18px;color:var(--err)}
+.sfoot{padding:9px 12px;border-top:1px solid var(--line);font-size:13px;color:var(--mut);min-height:52px}
+.sbtns{display:flex;gap:8px;margin-bottom:6px}
+.sfoot ul{margin:4px 0 0;padding-left:18px}
+.sfoot li{margin-top:2px}
 .prog{height:4px;background:var(--soft);border-radius:2px;overflow:hidden;margin-top:5px;width:100%;max-width:260px}
 .prog i{display:block;height:100%;background:var(--ink);width:0}
 details.recent{margin-top:22px}
@@ -228,10 +229,8 @@ footer a{color:inherit}
     <div><span class="lab" aria-hidden="true">Result</span><pre id="sout" tabindex="0" aria-label="Converted text"></pre></div>
   </div>
   <div class="sfoot">
-    <div class="grow" id="sstat" aria-live="polite"></div>
-    <button class="btn" id="scancel" type="button" hidden>Cancel</button>
-    <button class="btn" id="sdown" type="button">Download</button>
-    <button class="btn" id="scopy" type="button">Copy result</button>
+    <div class="sbtns"><button class="btn" id="scopy" type="button">Copy result</button><button class="btn" id="sdown" type="button">Download</button><button class="btn" id="scancel" type="button" hidden>Cancel</button></div>
+    <div id="sstat" aria-live="polite"></div>
   </div>
 </section>
 
@@ -399,7 +398,7 @@ function unitOf(us) {
   if (FONTY[low]) return {ok: false, msg: low + ' is ' + FONTY[low] + ', so it can’t be converted without that font. Try px, rem or em.'};
   if (/^cq(w|h|i|b|min|max)$/.test(low)) return {ok: false, msg: low + ' depends on the size of a query container. Try % of a container width instead.'};
   if (NOT_LENGTH[low]) return {ok: false, msg: NOT_LENGTH[low]};
-  return {ok: false, msg: '“' + clip(us) + '” isn’t a CSS unit. Try px, rem, em, %, vw, pt or cm.'};
+  return {ok: false, msg: '“' + clip(us) + '” isn’t a CSS unit, so the menu’s unit isn’t used either. Try px, rem, em, %, vw, pt or cm.'};
 }
 function clip(s) { s = String(s); return s.length > 24 ? s.slice(0, 23) + '…' : s; }
 
@@ -675,6 +674,7 @@ function update() {
     msg = r.code === 'empty' ? 'Type a number, like 24, 1.5rem or 12pt.' : r.msg;
   } else if (r.note) msg = r.note;
   else if (example) msg = 'Example: 24px is 1.5rem at the usual 16px root. Type your own value.';
+  else if (r.ok && r.unit) msg = 'Unit from your text: ' + r.unit + '. Type a bare number to use the menu.';
   else msg = 'e.g. 24, 24px, 1.5rem, 13,5pt';
   var needs = function (u) { return badCtx.filter(function (k) { return dep(u).indexOf(k) >= 0; }).length > 0; };
   $('conv').classList.toggle('bad', bad);
@@ -758,6 +758,7 @@ function ruler(px, to, c) {
   tape.classList.toggle('neg', px < 0);
   tape.style.width = Math.max(a > 0 ? 2 : 0, a * z) + 'px';
   var unitPx = C.pxPer(to, c) * z, steps = [], m;
+  if (!(unitPx > 0) || !isFinite(unitPx)) unitPx = z;                         // a unit without a usable setting: ticks in px
   for (var e = -6; e <= 24; e++) [1, 2, 5].forEach(function (s) { steps.push(s * Math.pow(10, e)); });
   var k = steps.filter(function (s) { return s * unitPx >= 30; })[0] || 1;
   var major = k * unitPx, minor = major / (String(k)[0] === '2' ? 4 : 5), frag = document.createDocumentFragment();
@@ -908,10 +909,11 @@ function runSheet() {
   $('hair-l').style.visibility = S.sfrom === 'px' ? '' : 'hidden';
   // which setting the units lean on, so nobody has to wonder whether the box uses the root set above
   var lean = [S.sfrom, S.sto].filter(function (u) { return dep(u).length; })[0];
-  $('snote').textContent = lean ? 'at 1' + lean + ' = ' + C.basis(lean, ctx()).px : '';
+  var lerr = lean && dep(lean).filter(function (k) { return C.checkContext(ctx())[k]; })[0];
+  $('snote').innerHTML = !lean ? '' : lerr ? '<span style="color:var(--err)">1' + lean + ' not set</span>' : 'at 1' + lean + ' = ' + C.basis(lean, ctx()).px;
   cancel(true);
   var errs = C.checkContext(o.ctx), need = dep(S.sfrom).concat(dep(S.sto)).filter(function (k) { return errs[k]; });
-  if (need.length) { last = null; $('sout').textContent = ''; $('sstat').textContent = 'Fix the ' + LABEL[need[0]] + ' setting above first.'; buttons(); return; }
+  if (need.length) { last = null; $('sout').textContent = 'Fix the ' + LABEL[need[0]] + ' in the settings above to see the result.'; $('sstat').textContent = ''; buttons(); return; }
   if (S.sfrom === S.sto) { last = null; $('sout').textContent = ''; $('sstat').textContent = 'Pick two different units.'; buttons(); return; }
   if (!text.trim()) { last = null; $('sout').textContent = ''; $('sstat').textContent = 'Paste CSS, or one value per line.'; buttons(); return; }
   if (text.length < BIG) { show(C.convertText(text, o)); return; }
@@ -955,7 +957,7 @@ function show(r) {
   if (r.media) bits.push(r.media + ' in @media left as ' + S.sfrom + ' (rem there means the browser’s 16px, not your root)');
   var h = bits.join(' · ');
   if (r.skipped.length) {
-    h += '<ul>' + r.skipped.slice(0, 5).map(function (s) { return '<li>Line ' + s.line + ' “' + esc(s.text) + '” left as is: ' + esc(s.msg) + '</li>'; }).join('') +
+    h += '<div style="margin-top:4px">Left as is:</div><ul>' + r.skipped.slice(0, 5).map(function (s) { return '<li>line ' + s.line + ', “' + esc(s.text) + '”: ' + esc(s.msg) + '</li>'; }).join('') +
       (r.skipped.length > 5 ? '<li>and ' + (r.skipped.length - 5) + ' more lines</li>' : '') + '</ul>';
   }
   $('sstat').innerHTML = h;
