@@ -1643,6 +1643,7 @@ npm run test:roman          # Roman Numeral Converter suite (plain Node; its pag
 npm run test:maze           # Escape the Maze suite (plain Node, no server or browser)
 npm run test:imagecompare   # Image Comparison Slider suite (plain Node; npm i --no-save pixelmatch@5.3.0 adds the pixelmatch cross-check)
 npm run test:pixelate       # Pixelate Image suite (plain Node, no server or browser)
+npm run test:tts            # Text to Speech suite (plain Node; its page suite needs Playwright's Chromium and a server on :8099)
 ```
 
 `test/everything_converter.mjs` drives
@@ -3470,3 +3471,26 @@ fractions of an inch worked out in the suite with BigInt, not from the page's co
 Each core check was seen failing on purpose: a cm constant of 37.795 (the old page's), rounding half down, unit matching
 made case-sensitive, vmin taken from the width, a lookbehind that lets `-` start a length inside a name, @media conditions
 converted by default and the comma-before-three-digits rule removed.
+## Text to Speech
+
+```sh
+npm run test:tts                          # or: node test/text_to_speech.mjs
+node test/text_to_speech.mjs chunks page  # named suites only
+npx http-server -p 8099                   # the page suite needs it, and is skipped without it
+```
+
+`text_to_speech.mjs` runs the DOM-free `<script id="core">` of `tools/text_to_speech.html` in Node's `vm`. The page promises
+that every word of a pasted text is read once, in order, by a voice for its language that runs on the device unless the
+person opts into online voices, with the highlight on the word being spoken. Headless Chromium has no voices on Linux, so the
+page suite injects `test/text_to_speech_voices.js`, a stand-in `speechSynthesis` that behaves like Chrome's (voices arrive
+late with `voiceschanged`, word boundaries with `charLength`, `cancel()` ends with `interrupted`) and records every
+utterance in `window.__tts`.
+
+| suite | what it checks |
+| --- | --- |
+| `chunks` | sentence splits with abbreviations, initials, links, numbers, CJK, Arabic and Devanagari stops; lines as hard breaks; over-long sentences cut at clauses, then spaces, never inside a word, a surrogate pair or a letter and its marks; 400 random texts keep every invariant; 1 MB splits in under 3 s |
+| `spoken` | the text given to the voice is as long as the text shown (word positions map 1:1); links read as "link", markdown marks silent, `raw` changes nothing |
+| `detect` | 30 texts in 25 languages and scripts; too little text gives no guess |
+| `voices` | the local voice for the language, the reader's region, Enhanced/Natural first, novelty and eSpeak last, online voices only when allowed |
+| `numbers` | listening time, clocks and "about" phrases at their edges, character and word counts, settings clamped from stored or typed values |
+| `page` | (Chromium) example on arrival, every sentence once in order, highlight on the spoken word, pause/resume at the word, click to jump, speed and voice changes mid-sentence, the language warning, online voices hidden until chosen, Esc, reload keeping text, speed and place, clear and undo, paste over the example, .txt/.srt/.html and a refused image, empty and symbols-only text, only-online/no-voices/no-speech browsers, a 1 MB text, the phone layout, no console error, no outside request but fonts |
