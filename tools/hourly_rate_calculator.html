@@ -39,7 +39,6 @@ h2{font-size:1rem;margin:0;font-weight:650}
 .stale .big{opacity:.35}
 .errs{display:none;margin:6px 0 0;padding:0 0 0 1.1em;color:var(--ink)}
 .errs li{margin:3px 0}
-.box.exv{border-style:dashed}
 .box.exv input,.box.exv textarea{color:var(--soft)}
 .box input::placeholder{color:var(--soft);opacity:.6}
 #extag{background:var(--hl);color:var(--ink);border-color:transparent}
@@ -153,6 +152,8 @@ details.opts summary{cursor:pointer;font-size:.9rem;color:var(--soft);font-weigh
 .bar b{font-size:1.25rem;flex:1}
 @media (min-width:880px){.bar{display:none}}
 @media (prefers-reduced-motion:reduce){.bar{transition:none}}
+.foot{font-size:.8rem;color:var(--soft);margin:18px 2px 0}
+.foot a{color:inherit}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .box input:focus-visible,.box textarea:focus-visible{outline:0}
@@ -232,8 +233,8 @@ details.opts summary{cursor:pointer;font-size:.9rem;color:var(--soft);font-weigh
     <button type="button" class="btn small" id="newCancel">Cancel</button>
     <p class="hint" id="h-new" style="grid-column:1/-1;margin:0"></p>
   </div>
-  <div class="field steprow" id="f-step"><label for="step">Billing increment</label>
-    <select class="plain" id="step"><option value="0">Exact time</option><option value="1">Round each entry up to 1 min</option><option value="6">Round each entry up to 6 min (0.1 h)</option><option value="10">Round each entry up to 10 min</option><option value="15">Round each entry up to 15 min (0.25 h)</option><option value="30">Round each entry up to 30 min</option><option value="60">Round each entry up to 1 hour</option></select></div>
+  <div class="field steprow" id="f-step"><label for="step">Round each entry up to</label>
+    <select class="plain" id="step"><option value="0">Exact time</option><option value="1">1 min</option><option value="6">6 min (0.1 h)</option><option value="10">10 min</option><option value="15">15 min (0.25 h)</option><option value="30">30 min</option><option value="60">1 hour</option></select></div>
   </details>
 </section>
 <section class="card log" aria-labelledby="logh">
@@ -245,6 +246,7 @@ details.opts summary{cursor:pointer;font-size:.9rem;color:var(--soft);font-weigh
 </div>
 
 
+<p class="foot">Nothing you type leaves this browser; the log is kept on this device only. A tool from <a href="https://www.gptgames.dev/">gptgames.dev</a>.</p>
 </main>
 <div class="bar" id="bar" aria-hidden="true"><span id="barWhat">Total</span><b id="barVal" class="num"></b><button type="button" class="btn small pri" id="barCopy" tabindex="-1">Copy</button></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toastMsg"></span><button type="button" id="toastAct" hidden></button></div>
@@ -797,6 +799,7 @@ function render(opts) {
   $('cur').hidden = onAmount; $('rateCode').hidden = !onAmount; $('rateCode').textContent = st.cur;
   $('extraSum').textContent = (clientName() || 'No client') + (need.includes('time') ? ' · ' + (+st.step ? 'billed in ' + st.step + '-min steps' : 'exact time') : '');
   HINTS.tax = back ? 'If the amount includes VAT or a fee, its percentage; it is taken out first.' : 'VAT, sales tax or a fee, added on top. Minus for a discount.';
+  HINTS.rate = solve === 'hours' ? 'In the same currency as the amount.' : 'Typing €, £ or a code like CHF switches the currency.';
   HINTS.amount = back ? 'What you were paid, or the budget.' : HINTS.amount;
   for (const k of ['rate', 'time', 'amount', 'tax']) $('f-' + k).hidden = !need.includes(k);
   $('cur2').value = st.cur;
@@ -829,7 +832,7 @@ function render(opts) {
   if (!r.ok) {
     const m = el('p', 'msg');
     if (errKeys.length) {
-      m.appendChild(el('b', '', 'Not updated — check '));
+      m.appendChild(el('b', '', 'Check '));
       errKeys.forEach((k, i) => {
         if (i) m.appendChild(txt(' and '));
         const a = el('button', 'fix', NAMES[k]); a.type = 'button';
@@ -844,7 +847,7 @@ function render(opts) {
     det.appendChild(m);
     announce(m.textContent);
     if (stale) { const v0 = H.view(lastGood, LOCALE); m.appendChild(el('span', 'was', 'Last result, before this change: ' + (solve === 'total' ? v0.total : solve === 'rate' ? v0.rate + ' per hour' : v0.duration) + '.')); }
-    big.textContent = {total: 'No total yet', rate: 'No rate yet', hours: 'No hours yet'}[solve]; prevText.big = undefined; bar(null);
+    big.textContent = errKeys.length ? 'Not updated' : {total: 'No total yet', rate: 'No rate yet', hours: 'No hours yet'}[solve]; prevText.big = undefined; bar(null);
     return r;
   }
   lastGood = r;
@@ -883,8 +886,8 @@ function paint(r, solve, stale) {
 
   const unit = r.digits === 2 ? 'cent' : r.digits === 0 ? 'whole ' + st.cur : (r.digits + ' decimals');
   let trust;
-  if (solve === 'total') trust = r.exact ? '' : v.hasTax ? 'Each line rounded to the ' + unit + ' (half up); tax on the rounded subtotal, so the lines add up.' : 'Rounded to the ' + unit + ', half up.';
-  else if (solve === 'rate') trust = r.exact ? '' : 'Rounded to the ' + unit + ' from ' + H.decimal(r.rate, r.digits + 4, LOCALE, r.digits) + '…' + (v.hasTax ? '; the part before tax rounded first.' : '.');
+  if (solve === 'total') trust = r.exact ? '' : v.hasTax ? 'Each line rounded to the ' + unit + '; tax is worked out on the rounded subtotal.' : 'Rounded to the ' + unit + '.';
+  else if (solve === 'rate') trust = r.exact ? '' : 'Rounded from ' + H.decimal(r.rate, r.digits + 4, LOCALE, r.digits) + '….';
   else trust = r.exact ? '' : 'Rounded to the minute (' + H.decimal(r.hours, 4, LOCALE, 2) + ' h).';
   if (trust) det.appendChild(el('p', 'trust', trust));
   announce(sayText); bar(bigText + (solve === 'rate' ? ' per hour' : ''));
@@ -923,7 +926,7 @@ document.querySelectorAll('[data-solve]').forEach(b => b.addEventListener('click
 }));
 $('client').addEventListener('change', () => {
   const v = $('client').value;
-  if (v === '+') { $('extra').open = true; $('newc').hidden = false; $('newRate').value = last && last.ok ? H.minorStr(last.rateMinor, last.digits) : st.rate; $('h-new').textContent = ''; $('newName').focus(); $('client').value = String(st.client || ''); return; }
+  if (v === '+') { $('extra').open = true; $('newc').hidden = false; $('newRate').value = st.rate; $('h-new').textContent = ''; $('newName').focus(); $('client').value = String(st.client || ''); return; }
   st.client = v;
   const c = clients.find(c => String(c.id) === v);
   if (c && c.rate) { if (c.cur) st.cur = $('cur').value = $('cur2').value = c.cur; setRate(c.rate); leaveExample(); }
@@ -1017,7 +1020,7 @@ function renderLog() {
   if (log.length) {
     const s = H.summary(log), tot = el('div', 'totals');
     for (const g of s.byCurrency) {
-      const d = el('div'); d.append(el('b', 'money', H.money(g.totalMinor, g.cur, LOCALE)), txt(' '), el('span', '', 'over ' + H.decimal(g.hours, 2, LOCALE, 0) + ' h · average ' + H.money(g.avgMinor, g.cur, LOCALE) + '/h'));
+      const d = el('div'); d.append(el('b', 'money', H.money(g.totalMinor, g.cur, LOCALE)), txt(' '), el('span', '', (g.subMinor !== g.totalMinor ? 'incl. tax · ' + H.money(g.subMinor, g.cur, LOCALE) + ' before tax' : 'no tax') + ' · ' + H.decimal(g.hours, 2, LOCALE, 0) + ' h · ' + H.money(g.avgMinor, g.cur, LOCALE) + '/h'));
       tot.appendChild(d);
     }
     body.appendChild(tot);
@@ -1094,7 +1097,7 @@ function toast(msg, act, fn) {
   const t = $('toast'), b = $('toastAct');
   $('toastMsg').textContent = msg; t.hidden = false;
   b.hidden = !act; b.textContent = act || ''; b.onclick = () => { fn(); t.hidden = true; };
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, act ? 7000 : 3500);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, act ? 5000 : 3000);
 }
 
 for (const k of exFields) $('b-' + k).classList.add('exv');
@@ -1104,6 +1107,5 @@ $('barCopy').addEventListener('click', () => $('copyBig').click());
 window.addEventListener('resize', grow);
 })();
 </script>
-<script src="../logo.js"></script>
 </body>
 </html>
