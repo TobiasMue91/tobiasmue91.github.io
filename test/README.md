@@ -3443,3 +3443,29 @@ ImageMagick and ffmpeg reject). Needs python3 with Pillow; ImageMagick is used w
 | `project` | save and reopen exactly (pixels, palette, fps, holds), run-length size, hostile files refused, short data padded |
 | `history` | undo, redo, the cap, a new action dropping the redo branch |
 | `page` | (Chromium) the real page: example on arrival, gap-free strokes, undo/redo, a rectangle, the downloaded GIF equal to the frames pixel for pixel at 256 px, sheet + JSON, reload restores, undo across a resize, a selection moved by exactly 3, an asset-pack strip cut into frames, a non-image refused, no console error, no outside request, the phone layout without scrolling |
+
+## HTML Tag Stripper
+
+```sh
+npm run test:tagstripper                  # or: node test/html_tag_stripper.mjs
+node test/html_tag_stripper.mjs entities layout   # named suites only
+node test/html_tag_stripper.mjs --record          # re-record the innerText vectors (needs Playwright + Chromium)
+```
+
+`html_tag_stripper.mjs` runs the DOM-free `<script id="core">` of `tools/html_tag_stripper.html` in Node; no browser,
+no server. The core is a reduced HTML Standard tokenizer and tree builder with the full 2,231-name entity table, and a
+renderer that follows the Standard's `innerText` algorithm. Its `innertext` profile is checked against Chromium's own
+`element.innerText`, recorded in `fixtures/html_tag_stripper.innertext.json` (two documented differences: Chromium turns
+`&#x;` into U+FFFD where the Standard leaves it as written). Re-record after a deliberate change with `--record`, which
+prints every case where core and browser disagree.
+
+| suite | what it checks |
+| --- | --- |
+| `entities` | named references from the spec table (multi-code-point ones too), legacy names without `;` and the longest-match rule, the attribute-value exception, numeric references (Windows-1252 for 0x80–0x9F, U+FFFD for 0, surrogates and > 0x10FFFF) |
+| `parse` | `a < b` stays text, comments and bogus comments, quoted `>` in attributes, EOF inside a tag, raw text (`script`, `style`, `xmp`, `plaintext`) and RCDATA (`textarea`, `title`), implied end tags (`p`, `li`, `dd`, cells and rows), foster parenting, misnested formatting, SVG/MathML |
+| `layout` | the readable profile: blank lines for paragraphs, headings, lists and tables, bullets and numbering (`start`, `reversed`, `value`, `type`), nested indentation, tabs between cells, `pre`, white-space collapsing, hidden content |
+| `innertext` | the `innertext` profile against Chromium's recorded `innerText` |
+| `options` | link URLs, image alt text, one line, escaped-HTML and JSON-string input, removed counts |
+| `sniff` | the guess that pasted text is escaped HTML or a JSON string, and that HTML talking about tags is not |
+| `contract` | the previous page's outputs for its own sample inputs, with each deliberate difference named |
+| `hostile` | null, 20,000 nested divs, 100,000 `<`, endless attributes, a 60,000-row table and a 5 MB page in seconds, progress reports, BOM, emoji, RTL |
