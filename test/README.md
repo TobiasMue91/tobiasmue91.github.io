@@ -3443,3 +3443,30 @@ ImageMagick and ffmpeg reject). Needs python3 with Pillow; ImageMagick is used w
 | `project` | save and reopen exactly (pixels, palette, fps, holds), run-length size, hostile files refused, short data padded |
 | `history` | undo, redo, the cap, a new action dropping the redo branch |
 | `page` | (Chromium) the real page: example on arrival, gap-free strokes, undo/redo, a rectangle, the downloaded GIF equal to the frames pixel for pixel at 256 px, sheet + JSON, reload restores, undo across a resize, a selection moved by exactly 3, an asset-pack strip cut into frames, a non-image refused, no console error, no outside request, the phone layout without scrolling |
+
+## CSS Unit Converter
+
+```sh
+npm run test:cssunits                        # or: node test/css_unit_converter.mjs
+node test/css_unit_converter.mjs units text  # named suites only
+npx http-server -p 8099                      # the page suite needs it, and is skipped without it
+```
+
+`css_unit_converter.mjs` runs the DOM-free `<script id="core">` block of `tools/css_unit_converter.html` in Node's `vm`,
+the same text the page hands its Web Worker for large stylesheets. The page promises a correct length in every CSS unit
+for the root size, parent size and viewport it states, figures rounded honestly (≈ when digits were dropped), and
+stylesheets in which only the property values in the chosen unit change. Expected absolute conversions come from exact
+fractions of an inch worked out in the suite with BigInt, not from the page's constants.
+
+| suite | what it checks |
+| --- | --- |
+| `units` | the CSS Values 4 definitions both ways (1in = 96px = 2.54cm = 25.4mm = 101.6Q = 72pt = 6pc, 12pt = 16px exactly); every pair of absolute units on 3,000 random values against exact fractions rounded half away from zero; rem, em, %, vw, vh, vmin and vmax against hand-worked cases, odd roots, a portrait phone and % of a container; 0 and negatives; round trips through every unit |
+| `parse` | one box as people fill it: units in any case and in words, stray and non-breaking spaces, decimal comma, thousands in three styles, a pasted declaration with `!important`, full-width digits, a Unicode minus, exponents, dvh and friends; refusals for empty, junk, `1.2.3`, ch and ex (font-bound), fr, angles, container units, an unknown unit, two values, far too long, beyond a double |
+| `format` | rounding on decimal digits (1.005, ±0.03125, 9.99995), float noise not counted as rounding, trailing zeros, tiny values keeping their digits, an exponent past 1e15, -0, the ≈ flag, the working line under the result and the basis line of each unit |
+| `context` | settings that cannot work (0, negative, empty, absurd) are named per field in plain words |
+| `text` | lists (bare numbers take the chosen unit, junk lines reported by line number) and stylesheets: selectors, names ending in a length (`var(--space-8px)`), comments, strings, `url()`, `@import`, `@media` conditions (left alone unless asked, and counted), 1px hairlines (kept unless asked), signed values, `calc()`, custom properties, Q and REM in any case, unterminated strings and comments; a 5 MB stylesheet with progress reported |
+| `page` | in Chromium at phone size: the worked example on arrival and not stored until touched, the result and its working without scrolling, a tap into the box replacing the example, live results, a typed unit lasting only while typed, errors under their field with every copy disabled and nothing below moving, a setting of 0 named by its field while units that do not need it still convert, presets and reset, a row and Copy putting the value with its unit on the clipboard, swap undone by Ctrl+Z, a copied link and a link opening on its value and settings, the old `conversionHistory` and `darkMode` keys read (a broken history no longer breaks the page), state over a reload, an 8 MB stylesheet in the worker with Cancel, no console errors and no request leaving the site |
+
+Each core check was seen failing on purpose: a cm constant of 37.795 (the old page's), rounding half down, unit matching
+made case-sensitive, vmin taken from the width, a lookbehind that lets `-` start a length inside a name, @media conditions
+converted by default and the comma-before-three-digits rule removed.
