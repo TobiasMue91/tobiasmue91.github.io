@@ -379,7 +379,9 @@ details.money[open] summary{margin-bottom:4px}
     const esc = v => String(v).replace(/[\\;,]/g, m => '\\' + m).replace(/\r?\n/g, '\\n');
     const stamp = nowDate.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
     const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//gptgames.dev//Sober Time Tracker//EN', 'CALSCALE:GREGORIAN'];
-    for (const x of r.milestones.filter(m => !m.reached)) {
+    // what is ahead within ten years: a calendar is no place for 2080
+    const until = r.milestones.length ? (r.next ? r.next.n : 0) + 3653 : 0;
+    for (const x of r.milestones.filter(m => !m.reached && m.n <= until)) {
       const d = x.iso.replace(/-/g, ''), nx = iso(addDays(x.date, 1)).replace(/-/g, '');
       lines.push('BEGIN:VEVENT', `UID:${r.startIso}-${x.k}@gptgames.dev`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${nx}`,
         `SUMMARY:${esc(x.label + ' ' + (word || 'sober'))}`, ...(what ? [`DESCRIPTION:${esc(what + ' since ' + r.startIso)}`] : []), 'TRANSP:TRANSPARENT', 'END:VEVENT');
@@ -696,7 +698,7 @@ $('copy').onclick = async () => {
 };
 $('cal').onclick = () => {
   if (!last) return;
-  const blob = new Blob([S.ics(last, new Date(), name(active), word(active))], {type: 'text/calendar'});
+  const blob = new Blob([S.ics(last, new Date(), name(active), word(active) + (active.substanceId === 'alcohol' ? '' : ` (${name(active)})`))], {type: 'text/calendar'});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'sober-milestones.ics'; document.body.append(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   toast('Calendar file saved: open it to add your coming milestones.');
@@ -711,12 +713,10 @@ $('share').onclick = async () => {
   toast((await copyText(url)) ? 'Link copied. Anyone who opens it sees this date and count.' : 'Could not copy the link.');
 };
 function addTracker() {
-  const used = new Set(trackers.map(t => t.substanceId));
-  const s = SUBS.find(x => !used.has(x.id)) || SUBS[0];
-  const t = normalise({id: String(Date.now()), substanceId: s.id, startTime: S.iso(today())});
+  const t = normalise({id: String(Date.now()), substanceId: 'other', startTime: S.iso(today())});
   trackers.push(t); select(t);
-  toast(`New tracker from today. Change the date if you stopped earlier.`);
-  $('date').focus(); $('date').select();
+  toast('New tracker from today: name it, and change the date if you stopped earlier.');
+  $('custom').focus();
 }
 $('remove').onclick = () => {
   const t = active;
@@ -733,13 +733,13 @@ $('more').onclick = () => { showAll = !showAll; $('ms').dataset.sig = ''; if (la
 /* ---------- form events ---------- */
 function edited() { const was = active.kind; own(); save(); if (was) { $('savedl').textContent = 'Saved on this device only. Nothing is sent anywhere.'; $('remove').textContent = 'Remove'; $('remove').hidden = false; $('kicker').dataset.k = ''; } render(); }
 $('date').addEventListener('focus', () => { if (active.kind === 'example') setTimeout(() => $('date').select(), 0); });
-$('date').addEventListener('input', () => { active.dateText = $('date').value; const p = S.parseDate(active.dateText, ORDER); if (p.ok) $('picker').value = S.iso(p.date); edited(); });
+$('date').addEventListener('input', () => { active.seen = null; active.dateText = $('date').value; const p = S.parseDate(active.dateText, ORDER); if (p.ok) $('picker').value = S.iso(p.date); edited(); });
 $('date').addEventListener('keydown', e => { if (e.key === 'ArrowDown' && e.altKey && $('picker').showPicker) { try { $('picker').showPicker(); } catch (_) {} } });
 $('picker').addEventListener('change', () => {
   const p = S.parseDate($('picker').value, ORDER); if (!p.ok) return;
-  $('date').value = active.dateText = typed(p.date); edited();
+  active.seen = null; $('date').value = active.dateText = typed(p.date); edited();
 });
-$('time').addEventListener('input', () => { active.timeText = $('time').value; edited(); });
+$('time').addEventListener('input', () => { active.seen = null; active.timeText = $('time').value; edited(); });
 $('what').addEventListener('change', () => {
   const s = sub($('what').value); active.substanceId = s.id; active.substanceName = s.name; active.substanceEmoji = s.emoji;
   $('custom').hidden = s.id !== 'other'; if (s.id === 'other') $('custom').focus();

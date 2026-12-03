@@ -170,7 +170,8 @@ if (suites.includes('ics')) {
   check(ics.startsWith('BEGIN:VCALENDAR\r\nVERSION:2.0\r\n') && ics.endsWith('END:VCALENDAR\r\n'), 'calendar frame, CRLF');
   check(!/[^\r]\n/.test(ics), 'every line ends in CRLF');
   const ev = ics.split('BEGIN:VEVENT').length - 1;
-  eq(ev, r.milestones.filter(m => !m.reached).length, 'one event per milestone ahead');
+  eq(ev, r.milestones.filter(m => !m.reached && m.n <= r.next.n + 3653).length, 'one event per milestone in the next ten years');
+  check(!ics.includes('DTSTART;VALUE=DATE:2080'), 'nothing decades away');
   check(ics.includes('DTSTART;VALUE=DATE:20261216\r\nDTEND;VALUE=DATE:20261217\r\nSUMMARY:60 days sober'), '60 days on 16 Dec, all day');
   check(ics.includes('DESCRIPTION:Alcohol\\; beer\\, wine since 2026-10-17'), 'text escaped per RFC 5545');
   check(ics.includes('DTSTAMP:20261203T190500Z'), 'DTSTAMP in UTC');
@@ -233,7 +234,10 @@ async function pageSuite() {
   eq(await p.evaluate(() => navigator.clipboard.readText()), '1,008 days sober (2 years, 9 months, 4 days) since Feb 29, 2024.', 'copied text');
   // a second tracker, then remove and undo
   await p.click('#add2');
-  eq([await txt(p, '#days'), await p.inputValue('#what')], ['0', 'tobacco'], 'new tracker starts today with the next substance');
+  eq([await txt(p, '#days'), await p.inputValue('#what'), await p.evaluate(() => document.activeElement.id)], ['0', 'other', 'custom'], 'new tracker starts today, asks for a name');
+  await p.fill('#custom', 'Sugar'); await p.fill('#date', '15 Oct 2026');
+  eq(await txt(p, '#days'), '49', 'second tracker counts');
+  check(!(await txt(p, '#toastt')).includes('Well done'), 'changing a date is not a milestone reached', await txt(p, '#toastt'));
   check(await p.locator('#tabs').isVisible(), 'tabs appear with two trackers');
   await p.click('#remove');
   eq(JSON.parse(await p.evaluate(() => localStorage.getItem('soberTrackers'))).length, 1, 'removed');
