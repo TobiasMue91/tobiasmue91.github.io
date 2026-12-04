@@ -3561,3 +3561,26 @@ milestone dates from relativedelta's rule that a missing day becomes the month's
 
 Checks seen failing on purpose: month addition without clamping to the month's last day, days counted as elapsed 24-hour
 periods.
+
+## Memory Match (Neural Overload)
+
+```sh
+npm run test:memory                       # or: node test/memory_match.mjs
+node test/memory_match.mjs rules pacing   # named suites only
+VERBOSE=1 node test/memory_match.mjs pacing   # the bot's progress table and clears by cause
+```
+
+`memory_match.mjs` runs the DOM-free `<script id="core">` of `games/memory_match.html` in Node's `vm`. The page is an
+incremental memory game whose 35 skills reach into every corner of a round, so a change to one skill can quietly break
+the rules of another: a wild card that leaves an orphan nobody can match, a regrowth that never lets a round end.
+
+| suite | what it checks |
+| --- | --- |
+| `rules` | three pairs on round 1, one shape per set on small boards, a miss, the clock starting on the first flip, a tap turning a shown miss back at once, pairs, the chain, the clear, banking and advancing; triplets waiting for their third card; wild cards completing any set and a board with wilds always clearable; Second Wind then a timeout, a lost round repeating with its pair points kept; Late Start, Glimpse, Drift keeping sets whole, an Overloaded Burst, bounded Regrowth |
+| `economy` | costs, requirements (Singularity needs all six capstones), every skill's text, costs that never drop, at least 34 skills, the board cap |
+| `save` | damaged saves of six kinds, clamped levels, unknown skills dropped, a JSON round trip |
+| `migrate` | the first version's `neural-overload-v1` save: nothing, broken JSON, and a run whose skills are refunded at that version's costs with round, best round, earnings and sound kept |
+| `pacing` | a bot that forgets a quarter of what it sees plays 45 minutes of game time buying the cheapest skill: past round 15, fewer than half the rounds lost, shockwave and chain-reaction clears under a quarter of flips, a wide tree; a sharper memory earns more than a poor one |
+
+Checks seen failing on purpose: wild cards that replaced a member of a set (an orphan left with no wild to match it), a
+regrowth cap counted from the grown pair total.
