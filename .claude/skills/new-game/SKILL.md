@@ -46,7 +46,7 @@ pages on this site. A stranger who came across it should believe someone was pai
    also scoring feel. Fix the biggest issues and repeat until every score is at least 8, for at
    most four rounds. If you disagree with the critic, show why in the next round instead of
    arguing. If a score is still below 8 after the last round, say so in the PR.
-8. REGISTER AND COMMIT as "Adding a game or tool" in CLAUDE.md describes (JSON entry with
+8. REGISTER AND COMMIT as "Adding a game or tool" in CLAUDE.md describes, with the head "Search is part of every page" asks for (the words people search for at the front of `<title>`, description, canonical, og tags, h1, a sitemap entry) (JSON entry with
    `featured` off unless it truly earns the shelf, sidebar, sitemap, screenshot). The commit
    message says what the game is and why it looks and plays the way it does. Push, open a PR,
    and give me screenshots and the critic's last scores.

@@ -8,13 +8,20 @@ cannot delete a remote branch): once the rework is merged, the game's last commi
 and with it the name any new claim would take, so the old claim simply stops counting. A
 claim older than STALE_DAYS whose game never changed is treated as abandoned.
 
+The queue: pages worked on on main in the last COOLDOWN_DAYS (a small fix included; a site-wide sweep
+over more than SWEEP pages does not count) wait at the back, so a page someone just worked on is not reworked again. The rest go oldest big change first,
+or, with --seo, most search impressions first (ties: oldest big change), so the pages people actually
+find get the work. --seo reads the same Search Console / Bing exports as util/seo_report.py.
+
 Usage:
     python util/claim.py                    # claim the game whose last big change is oldest
+    python util/claim.py --seo exports/     # claim the most-seen game (Search Console / Bing exports)
     python util/claim.py games/2048.html    # claim this one, or fail if it is taken
     python util/claim.py --list             # show the queue and the claims, claim nothing
     python util/claim.py --tools            # the same for tools: claim the oldest tool
     python util/claim.py tools/qr.html      # claim this tool, or fail if it is taken
     python util/claim.py --tools --list     # the tools' queue
+    python util/claim.py --seo exports/ --list   # the queue as --seo orders it
 
 A tool's claim is claim/tools/<id>/<sha>, so a tool and a game can never share a claim name.
 
@@ -34,6 +41,7 @@ ROOT = Path(__file__).resolve().parent.parent
 MAIN = "origin/main"
 STALE_DAYS = 7
 BIG_CHANGE = 150  # lines added plus removed that make a commit a real rework
+COOLDOWN_DAYS = 60  # a page touched on main more recently than this waits at the back of the queue
 
 
 def git(*args: str, check: bool = True) -> subprocess.CompletedProcess:
@@ -74,6 +82,55 @@ def last_big_change(path: str) -> int:
             if added != "-" and int(added) + int(removed) >= BIG_CHANGE:
                 return when
     return 0
+
+
+SWEEP = 10  # a commit that changes more pages than this is a site-wide sweep, not work on one page
+
+
+@lru_cache(maxsize=None)
+def page_commits() -> dict[str, int]:
+    """For every page, when (Unix time) the newest commit on main that was not a sweep changed it."""
+    log = git("log", "--no-merges", "--name-only", "--format=@%ct", MAIN, "--", "games", "tools").stdout
+    newest: dict[str, int] = {}
+    for block in log.split("@")[1:]:
+        lines = block.split("\n")
+        when = int(lines[0])
+        pages = [l for l in lines[1:] if re.fullmatch(r"(games|tools)/[^/]+\.html", l.strip())]
+        if len(pages) > SWEEP:
+            continue
+        for page in pages:
+            newest.setdefault(page.strip(), when)
+    return newest
+
+
+def last_touch(path: str) -> int:
+    """When the newest commit on main that worked on this page (a fix included, a sweep not) changed it."""
+    return page_commits().get(path, 0)
+
+
+def cooling(path: str) -> bool:
+    return last_touch(path) > datetime.now(timezone.utc).timestamp() - COOLDOWN_DAYS * 86400
+
+
+def impressions(folder: str | None) -> dict[str, float]:
+    """Search impressions by page path ('games/2048.html'), from the Pages exports in folder."""
+    if not folder:
+        return {}
+    sys.path.insert(0, str(ROOT / "util"))
+    import seo_report  # noqa: E402  (same parser, so both tools read an export the same way)
+    sets = []
+    for f in sorted(Path(folder).glob("*.csv")):
+        kind, _, rows = seo_report.read_export(f)
+        if kind == "pages":
+            sets.append(rows)
+    if not sets:
+        sys.exit(f"no Pages export (Pages.csv / Seiten.csv) in {folder}")
+    return {seo_report.page_key(r["key"]) + ".html": r["impressions"] for r in seo_report.merge(sets)}
+
+
+def queue(kind: str, seen: dict[str, float]) -> list[str]:
+    """Pages in the order they should be reworked."""
+    return sorted(games(kind), key=lambda p: (cooling(p), -seen.get(p, 0.0), last_big_change(p)))
 
 
 def day(stamp: int) -> str:
@@ -120,6 +177,14 @@ def claim(path: str, name: str) -> bool:
 
 def main() -> None:
     args = sys.argv[1:]
+    seo = None
+    if "--seo" in args:
+        i = args.index("--seo")
+        if i + 1 >= len(args):
+            sys.exit("--seo needs the folder that holds the exports")
+        seo = args[i + 1]
+        del args[i:i + 2]
+    seen = impressions(seo)
     kind = "games"
     if "--tools" in args or (args and args[0].startswith("tools/")):
         kind = "tools"
@@ -129,9 +194,11 @@ def main() -> None:
 
     if args and args[0] == "--list":
         try:
-            for path in sorted(games(kind), key=last_big_change):
+            for path in queue(kind, seen):
                 state, name = status(path, taken)
-                print(f"{day(last_big_change(path))}  {state:9}  {path}", flush=True)
+                note = f"  touched {day(last_touch(path))}, waits" if cooling(path) else ""
+                hits = f"{seen.get(path, 0):>8.0f} impr  " if seo else ""
+                print(f"{day(last_big_change(path))}  {hits}{state:9}  {path}{note}", flush=True)
         except BrokenPipeError:  # piped into head
             sys.stderr.close()
         return
@@ -146,7 +213,7 @@ def main() -> None:
         print(path)
         return
 
-    for path in sorted(games(kind), key=last_big_change):
+    for path in queue(kind, seen):
         state, name = status(path, taken)
         if state == "claimed":
             continue

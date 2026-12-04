@@ -11,7 +11,7 @@
 //             page), steps by one across DST changes, and the daily word walks all 2,315 answers before repeating
 //   record    played / won / distribution / streak: a streak grows on consecutive days only and a loss or a gap ends it
 //   migrate   the old page's w_stats and w_game survive (today's daily game included); forged saves do not
-//   share     the shared text holds the grid and no letters
+//   share     the shared text holds the grid and no letters, in the player's inks (classic green/yellow by default)
 //
 // No browser or server needed.   npm run test:wordle   # or: node test/wordle.mjs
 
@@ -120,7 +120,9 @@ eq(P.migrate(JSON.stringify({played: -5, won: 'x', dist: [1]}), null, 1068, set)
 
 section('share');
 const t = P.shareText({label: 'No. 1,068', rows: ['CRANE', 'SHRUB', 'SCRUB'], answer: 'SCRUB', won: true, hard: true});
-check(t.startsWith('Proof No. 1,068 3/6*'), 'headline names the issue, the count and hard mode', t);
+check(t.startsWith('Wordle · Proof No. 1,068 3/6*'), 'headline names the game, the issue, the count and hard mode', t);
+check(t.includes('\uD83D\uDFE9') && !t.includes('\uD83D\uDFE5'), 'classic inks share green squares by default');
+check(P.shareText({label: 'x', rows: ['SCRUB'], answer: 'SCRUB', won: true, inks: 'press'}).includes('\uD83D\uDFE5'), 'press inks share red squares');
 check(!/[A-Z]{5}/.test(t.split('\n').slice(1).join('\n').replace(/https?:\S+/, '')), 'the grid gives no letters away');
 eq(t.split('\n').filter(l => /⬜|\uD83D/.test(l)).length, 3, 'one grid line per row');
 eq(P.narrowing(['SCRUB'], 'SCRUB', ANS), [1], 'the answer itself leaves one word');

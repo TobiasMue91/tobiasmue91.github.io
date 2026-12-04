@@ -77,7 +77,7 @@ without checking it elsewhere, and bookmark the page.
    until every score is at least 8 and no tester got stuck, for at most three rounds. If you
    disagree with the critic, show why in the next round instead of arguing. If a score is
    still below 8 after the last round, say so in the PR with the open defects.
-7. REGISTER AND COMMIT as "Adding a game or tool" in CLAUDE.md describes (JSON entry with
+7. REGISTER AND COMMIT as "Adding a game or tool" in CLAUDE.md describes, with the head "Search is part of every page" asks for (the words people search for at the front of `<title>`, description, canonical, og tags, h1, a sitemap entry) (JSON entry with
    `featured` off unless it truly earns the shelf, sidebar, sitemap, screenshot). The commit
    message says what the tool does and why it looks and works the way it does. Push, open a
    PR, and give me screenshots, the testers' action counts and the critic's last scores.
