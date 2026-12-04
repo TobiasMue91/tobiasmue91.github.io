@@ -332,7 +332,7 @@ tr.hit td.col{background:color-mix(in srgb,var(--accent) 22%,transparent)}
     if (neg) t = t.replace(/^-\s*/, '');
     t = t.replace(/(\d+)\s+(\d+)\s*\/\s*([1-9]\d*)/g, function (_, w, n, d) { return String(+w + n / d); }); // 2 1/2
     t = t.replace(/(\d),(\d)/g, '$1.$2');                                      // decimal comma
-    var re = /(\d+(?:\.\d*)?|\.\d+)(?:\s*\/\s*(\d+))?\s*([a-zñíäéè]*)/g, m, total = 0, any = false, last = 0, bare = 0, used = {};
+    var units = [], re = /(\d+(?:\.\d*)?|\.\d+)(?:\s*\/\s*(\d+))?\s*([a-zñíäéè]*)/g, m, total = 0, any = false, last = 0, bare = 0, used = {};
     var rest = t;
     while ((m = re.exec(t))) {
       var n = parseFloat(m[1]);
@@ -345,6 +345,7 @@ tr.hit td.col{background:color-mix(in srgb,var(--accent) 22%,transparent)}
         else return { ok: false, error: (neg ? 'An age can’t be negative, and “' : '“') + unit + '” isn’t a unit I know. Use years, months, weeks or days.' };
       }
       total += n * f; any = true; last = f;
+      if (unit !== '' && !FILLER.test(unit)) { var nm = f === 1 ? 'years' : f === 1 / 12 ? 'months' : f === 7 / 365.25 ? 'weeks' : 'days'; if (units.indexOf(nm) < 0) units.push(nm); }
       rest = rest.replace(m[0].trim(), ' ');
     }
     rest = rest.replace(/[+&,]/g, ' ').split(/\s+/).filter(function (w) { return w && !FILLER.test(w); });
@@ -352,7 +353,7 @@ tr.hit td.col{background:color-mix(in srgb,var(--accent) 22%,transparent)}
     if (bare > 1) return { ok: false, error: 'Add units to each number, like 3 years 6 months.' };
     if (neg && total > 0) return { ok: false, error: 'An age can’t be negative. Enter 0 or more.' };
     if (!isFinite(total)) return { ok: false, error: 'That number is too large.' };
-    return { ok: true, years: total, hasUnit: bare === 0 };
+    return { ok: true, years: total, hasUnit: bare === 0, units: units };
   }
 
   // ---- what the page shows ----
@@ -555,7 +556,8 @@ tr.hit td.col{background:color-mix(in srgb,var(--accent) 22%,transparent)}
     var sp = state.species, vk = variantKey();
     $('ageLabel').textContent = sp === 'human' ? 'Your age' : S[sp].name + '’s age';
     var r = A.compute({ species: sp, variant: vk, age: state.age, unit: state.unit, dogSize: variantKey('dog'), variants: { dog: variantKey('dog'), parrot: variantKey('parrot'), turtle: variantKey('turtle') } });
-    var typed = !!(r.parsed.hasUnit || (!r.parsed.ok && /[a-z]/i.test(state.age)));
+    var typed = !!(r.parsed.ok && r.parsed.hasUnit);
+    if (typed) unitEl.querySelector('[value=text]').textContent = r.parsed.units.map(function (u) { return r.parsed.units.length > 1 ? { years: 'yr', months: 'mo', weeks: 'wk', days: 'd' }[u] : u; }).join(' + ');
     $('field').classList.toggle('typed', typed); unitEl.disabled = typed; unitEl.value = typed ? 'text' : state.unit;
     var msg = $('msg'), field = $('field');
     if (!r.parsed.ok) {
@@ -583,7 +585,8 @@ tr.hit td.col{background:color-mix(in srgb,var(--accent) 22%,transparent)}
       return;
     }
     msg.className = 'msg'; field.classList.remove('bad'); ageEl.setAttribute('aria-invalid', 'false');
-    msg.textContent = r.years === 0 ? 'Newborn.' : 'Read as ' + A.formatAge(r.years, true) + '.';
+    var plain = /^\s*\d+\s*$/.test(state.age) && state.unit === 'years';
+    msg.textContent = r.years === 0 ? 'Newborn.' : plain ? '' : 'Read as ' + A.formatAge(r.years, true) + '.';
     $('result').classList.remove('stale', 'example');
     $('others').classList.remove('stale-list');
     $('result').classList.remove('empty'); document.body.classList.remove('noresult');
@@ -600,7 +603,7 @@ tr.hit td.col{background:color-mix(in srgb,var(--accent) 22%,transparent)}
       $('hhead').textContent = 'At ' + A.formatAge(r.years).replace(/ years?$/, '') + ', you’d be at the same stage of life as:';
       $('hgrid').innerHTML = r.others.filter(function (o) { return o.species !== 'human'; }).map(function (o) {
         var lab = o.name + (Object.keys(S[o.species].variants).length > 1 ? ' (' + o.label.toLowerCase().replace('african', 'African') + ')' : '');
-        return '<li><span class="hn">' + lab + '</span><span class="hv">' + (o.over ? 'beyond record' : listAge(o.years)) + '</span></li>';
+        return '<li><span class="hn">' + lab + '</span><span class="hv">' + (o.over ? 'beyond record' : approx(o, listAge(o.years))) + '</span></li>';
       }).join('');
     } else {
       $('num').textContent = r.humanText;
@@ -617,7 +620,7 @@ tr.hit td.col{background:color-mix(in srgb,var(--accent) 22%,transparent)}
     var ul = $('others'); ul.classList.toggle('human-mode', human);
     ul.innerHTML = r.others.filter(function (o) { return !(o.species === 'human' || (human && o.species === 'dog')); }).map(function (o) {
       var label = o.name + (Object.keys(S[o.species].variants).length > 1 ? ' <small>(' + o.label.toLowerCase().replace('african', 'African') + ')</small>' : '');
-      var val = o.over ? '<span class="na" title="Older than any known ' + o.name.toLowerCase() + '">beyond record</span>' : '<span>' + (o.species === 'human' ? Math.round(o.years) + ' yr' : listAge(o.years)) + '</span>';
+      var val = o.over ? '<span class="na" title="Older than any known ' + o.name.toLowerCase() + '">beyond record</span>' : '<span>' + (o.species === 'human' ? Math.round(o.years) + ' yr' : approx(o, listAge(o.years))) + '</span>';
       return '<li><b>' + label + '</b>' + val + '</li>';
     }).join('');
   }
@@ -626,6 +629,7 @@ tr.hit td.col{background:color-mix(in srgb,var(--accent) 22%,transparent)}
       return n + '<small class="u">' + ({ year: 'yr', years: 'yr', month: 'mo', months: 'mo', week: 'wk', weeks: 'wk' })[u] + '</small>';
     });
   }
+  function approx(o, t) { return S[o.species].variants[o.variant].maturity !== undefined ? '≈ ' + t : t; }
   function listAge(y) { return A.formatAge(y).replace(/ years?/, ' yr').replace(/ months?/, ' mo').replace(/ weeks?/, ' wk'); }
 
   // Life stages as equal steps, so every name fits; the dot sits in the current step, as far along as the age is.
