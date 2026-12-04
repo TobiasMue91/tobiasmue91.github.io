@@ -1640,6 +1640,7 @@ npm run test:wordexplainer  # Word Explainer suite (plain Node, no server or bro
 npm run test:names          # Baby Name Generator suite (plain Node, no server or browser)
 npm run test:cmv            # Contents May Vary suite (plain Node; its browser suite needs Playwright's Chromium)
 npm run test:aspect         # Aspect Ratio Calculator suite (plain Node; its page suite needs Playwright's Chromium and a server on :8099)
+npm run test:datecalc       # Date Calculator suite (plain Node; its page suite needs Playwright's Chromium and a server on :8099)
 npm run test:roman          # Roman Numeral Converter suite (plain Node; its page suite needs Playwright's Chromium and a server on :8099)
 npm run test:maze           # Escape the Maze suite (plain Node, no server or browser)
 npm run test:imagecompare   # Image Comparison Slider suite (plain Node; npm i --no-save pixelmatch@5.3.0 adds the pixelmatch cross-check)
@@ -2825,6 +2826,39 @@ Each core check was seen failing on purpose: a Euclid that stops at 1, a 1 % tol
 approximately, ambiguous separators always read as decimals, rounding half down, fit scaled by the larger factor, the
 ratio's terms swapped, typos refused, the CSV pair rule removed, fractions shown as decimals, the wrong nearby step, the
 list cap ignored and other scripts' digits left unread.
+
+## Date Calculator
+
+```sh
+npm run test:datecalc                                # or: node test/date_calculator.mjs
+node test/date_calculator.mjs parse between          # named suites only
+npx http-server -p 8099                              # the page suite needs it, and is skipped without it
+python util/date_calculator/make_vectors.py          # re-make test/date_calculator.vectors.json (pip install holidays python-dateutil numpy)
+```
+
+`date_calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/date_calculator.html` in Node's `vm`. The
+page promises a day count, calendar breakdown, working-day count and added date a stranger can trust without checking
+elsewhere, and that it reads a typed date the way it was meant. Expected values live in `date_calculator.vectors.json`,
+built by `util/date_calculator/make_vectors.py` from Python's `datetime`, `dateutil.relativedelta`,
+`numpy.busday_count`/`busday_offset` and the `holidays` package, none of which share code with the page. Never edit the
+JSON by hand.
+
+| suite | what it checks |
+| --- | --- |
+| `calendar` | every day of years 1-9999 round-trips through the day number; weekday, day of year and ISO week of 800 random days |
+| `between` | 2,000 date pairs (whole range, month ends, leap days): days, and years/months/days with and without the end date, against `relativedelta`; hand cases such as 31 Jan to 1 Mar and 29 Feb to 28 Feb (a year, as 29 Feb + 1 year is 28 Feb); reversed dates negative |
+| `add` | 1,500 month and year additions clamped to the month end as `relativedelta` does; days, weeks; out of range; fractions refused |
+| `workdays` | 1,500 spans against `busday_count`, four weekend shapes and three holiday tables, with and without the end date; the O(1) count against counting one by one; a holiday on a weekend subtracted once, not twice; 9,999 years in under 50 ms |
+| `addwork` | 1,500 working-day additions against `busday_offset` rolled as Excel's WORKDAY (start not counted, result a working day, 0 returns the start), negative too, with holidays; a million working days fast; an all-weekend week an error, not a hang |
+| `holidays` | US federal, England & Wales, Scotland, Northern Ireland and Germany 1991-2060, every weekday holiday equal to `holidays` (one documented difference: St Andrew's Day 2006, before its Act); Easter against a published list; a New Year observed in the year before |
+| `parse` | ISO, timestamps, `14.03.2026`, `3/14/2026`, `03/04/2026` read by the reader's order and flagged, two-digit years, month names in five languages, weekdays and ordinals, full-width and Arabic-Indic digits, today/tomorrow, 30 February with a plain reason and a fix, empty, junk, too long |
+| `amount` | the amount box: `90`, `-30`, `1,000`, `3 months`, `2w`, `10 Werktage`; half days, unknown units and huge numbers refused |
+| `format` | the words under the result: 1 day, 0 days, 1 year, thousands separators |
+| `page` | in Chromium at phone size with a fixed clock: the worked example on arrival above the fold, live results, the end-date switch, an error by its field without moving the result, the holiday settings folded away and their list, add mode clamping, a typed unit and sign moving to the list and the switch, a reload keeping the inputs, the hero saying what is missing instead of an old result, no console errors and no request leaving the site |
+
+Each core check was seen failing on purpose: no month back-off in the breakdown, weekend holidays subtracted, months
+overflowing instead of clamping, the wrong window for the working-day week jump, Juneteenth a year early, a Saturday
+US holiday moved to Monday, dotted dates read in the reader's order and the two-digit-year pivot moved.
 
 ## Escape the Maze
 
