@@ -1619,6 +1619,7 @@ npm run test:textshadow     # CSS Text Shadow Generator suite (plain Node; its b
 npm run test:gradient       # CSS Gradient Generator suite (plain Node; its browser suite uses Playwright's Chromium)
 npm run test:clippath       # CSS clip-path Generator suite (plain Node; its browser suite uses Playwright's Chromium and serves the page itself)
 npm run test:bmi            # BMI Calculator suite (plain Node, no server or browser)
+npm run test:animalage      # Animal Age Calculator suite (plain Node, no server or browser)
 npm run test:hourlyrate     # Hourly Rate Calculator suite (plain Node, no server or browser)
 npm run test:timer          # Online Timer suite (plain Node, no server or browser)
 npm run test:invoice        # Invoice Generator suite (plain Node, no server or browser)
@@ -2258,6 +2259,14 @@ WHO's adult cut-offs (and the lower ones WHO 2004 and NICE give for Asian, Black
 boundary, a shown BMI and its category that always agree, a healthy range whose every weight is healthy and is not 0.1 kg too
 narrow, and for ages 2 to 19 the percentile curves CDC publishes beside its LMS table reproduced from L, M and S alone. It also
 reads what people type (decimal commas, units, feet and inches, stone) and the old page's `bmiData`. Run it after touching the core.
+
+`test/animal_age_calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/animal_age_calculator.html` against the
+published charts: every row of the AVMA dog chart for all four sizes (as the AKC prints it) and every row of International Cat Care's
+cat chart, kitten months included, with interpolation between rows and the last step carried on past them. Species with no vet chart
+must hit their three anchors (maturity = 15, typical lifespan = 80, oldest on record = 122) and refuse ages past the record; every map
+must be the exact inverse of "your age as an animal". Dog life stages follow AAHA 2019 (senior for the last quarter of a typical
+lifespan for the size: 15, 13, 11, 9 years); cat stages are International Cat Care's. It also reads what people type (decimal commas, units in several languages,
+fractions, "7 years old"), the Copy sentence and the link parameters. Run it after touching the core.
 
 `test/hourly_rate_calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/hourly_rate_calculator.html`: rate × time
 plus a tax or fee in exact decimal arithmetic, checked by hand and against an integer oracle (cents × minutes, half away from zero)
