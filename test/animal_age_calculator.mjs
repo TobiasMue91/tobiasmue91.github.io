@@ -189,7 +189,8 @@ if (suites.includes('output')) {
   eq(A.ageAdj(80), 'an 80-year-old', 'an 80-year-old'); eq(A.ageAdj(0.999), 'a 1-year-old', '11.99 months reads as a 1-year-old');
   eq(A.summary(run('dog', '7')), 'A 7-year-old medium dog is about 47 in human years (mature adult).', 'dog sentence');
   eq(A.summary(run('cat', '4,5 mo')), 'A 4.5-month-old cat is about 7 in human years (kitten).', 'half months are not rounded away');
-  eq(A.formatAge(4.5 / 12), '4.5 months', 'formatAge keeps half months');
+  eq(A.formatAge(4.5 / 12, true), '4.5 months', 'formatAge keeps half months when echoing input');
+  eq(A.formatAge(4.5 / 12), '5 months', 'lists use whole months');
   eq(A.summary(run('cat', '8 months')), 'An 8-month-old cat is about 13 in human years (junior).', 'cat sentence');
   eq(A.summary(run('parrot', '20', 'grey')), 'A 20-year-old African grey is about 40 in human years (middle-aged).', 'kind keeps its capital');
   eq(A.summary(run('human', '25')), 'A 25-year-old person is at the same stage of life as a medium dog of 2 years 3 months or a cat of 2 years 3 months.', 'human sentence');
