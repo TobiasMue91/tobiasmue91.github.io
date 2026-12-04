@@ -286,7 +286,7 @@ async function pageSuite() {
   await page.fill('#start', '14.03.2026'); await page.fill('#end', '31.12.2026');
   eq(await hero(), '292 days', '14 Mar -> 31 Dec 2026');
   check((await text('#ymd')).includes('9 months, 17 days'), 'breakdown shown', await text('#ymd'));
-  eq(await text('#startEcho'), 'Saturday, 14 March 2026', 'echo shows how the start was read');
+  eq(await text('#startEcho'), 'Sat, 14 Mar 2026', 'echo shows how the start was read, with its weekday');
 
   // the end date switch
   await page.locator('#incEnd').check();
