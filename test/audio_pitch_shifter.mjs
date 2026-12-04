@@ -386,8 +386,8 @@ if (suites.includes('parse')) {
     const desc = [[2, 0, 'Whole step up', 'A song in C is now in D'], [-3, 0, 'Minor third down', 'A song in C is now in A'],
         [5, 0, 'Perfect fourth up', 'A song in C is now in F'], [-1, 0, 'Half step down', 'A song in C is now in B'],
         [6, 0, 'Tritone up', 'A song in C is now in F♯'], [12, 0, 'Octave up', 'Same key, one octave higher'],
-        [-24, 0, 'Two octaves down', 'Same key, two octaves lower'], [19, 0, 'Octave and a perfect fifth up', 'A song in C is now in G'],
-        [-13, 0, 'Octave and a half step down', 'A song in C is now in B'], [0, 0, 'Original pitch', 'Nothing is changed'],
+        [-24, 0, 'Two octaves down', 'Same key, two octaves lower'], [19, 0, 'Octave plus a perfect fifth up', 'A song in C is now in G'],
+        [-13, 0, 'Octave plus a half step down', 'A song in C is now in B'], [0, 0, 'Original pitch', 'Nothing is changed'],
         [-3, 15, 'Minor third down', 'A song in C is now in A, 15 cents sharp'], [0, -32, 'Retuned 32 cents flat', 'Same key, a little lower · A ≈ 432 Hz'],
         [3, 0, 'Minor third up', 'A song in C is now in E♭'], [-8, 0, 'Minor sixth down', 'A song in C is now in E']];
     for (const [s, c, iv, ex] of desc) { const d = P.describe(s, c); check(d.interval === iv && d.example === ex, `describe ${s} ${c}: ${iv} / ${ex}`, JSON.stringify(d)); }
