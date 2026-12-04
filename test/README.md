@@ -2425,6 +2425,14 @@ commas, accents, reversed lengths, a 200k-character paste) is read or refused ne
 `nameGeneratorFavorites` survives while forged ones do not, and Ask AI sends only the theme and filters, as JSON data, and
 shows only cleaned names checked against the records. Run it after rebuilding the data or touching the core.
 
+`test/wordle.mjs` runs the DOM-free `<script id="core">` block of `games/wordle.html` (Proof, the daily five-letter word
+puzzle) against `data/wordle_helper/` and the Wordle Helper's own core. Its promises: every guess is marked exactly as the
+Helper marks it (repeated letters included, 20,000 random pairs); hard mode refuses a moved in-place letter or a dropped found
+letter and nothing else; the page's word lists are exactly the 2,315 answers and 12,972 accepted words; the day number counts
+local calendar days from 1 Jan 2024 (No. 1,068 is 4 Dec 2026, as on the old page) and the daily word walks every answer before
+repeating; streaks grow on consecutive days only; the old page's `w_stats` / `w_game` survive while forged saves do not; and
+the shared grid gives no letters away. No browser needed. Run it after touching the core or the word lists.
+
 `test/wordle_helper.mjs` runs the DOM-free `<script id="core">` block of `tools/wordle_helper.html` (Wordle Helper) - the same
 text the page hands its Web Worker - against the data it loads, `data/wordle_helper/` (answers.json, guesses.json,
 tree_salet.json), which `util/wordle_helper/build.py` makes from the original Wordle word lists (pinned by SHA-256) by compiling
