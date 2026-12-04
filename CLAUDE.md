@@ -77,6 +77,30 @@ Check these before calling a remade page done; each has now shipped broken in se
   then deletes them at the back and adds them at the front. Make and drop sprites only off screen, at a spawn point or deep
   in a crowd, let a surplus walk to a shortfall, and count the fades that remain in view with a debug counter.
 
+## Search is part of every page
+
+Most visitors arrive from a search for one page, not through the catalogue, so a page's search identity
+is as much part of it as its rules. Every change to a page in `games/` or `tools/` keeps or improves it:
+
+- **`<title>` leads with the words people search for** - the genre or the job ("Wordle", "Sudoku",
+  "QR Code Generator"), then what sets the page apart, then its own name if it has one. A remake may give
+  a game a new name on screen; the title keeps the query it is found by in front (`Wordle — Daily Word
+  Puzzle & Unlimited Practice | Proof`). Never drop a term the old title ranked for without data saying
+  it brings nothing.
+- **`<meta name="description">`** says in one sentence, with the query in it, what the visitor can do here.
+- **`<link rel="canonical">`** and the `og:title` / `og:description` / `og:image` / `og:url` tags stay if the
+  old page had them, and a new page gets them (`og:image` is its catalogue screenshot).
+- **One visible or screen-reader `<h1>`** that names the page in the same words.
+- **`sitemap.xml`**: the page's `<lastmod>` moves to the date of the change, in the same commit as `updated`.
+- **Conventions players already know are part of the mechanics.** A genre's colour meanings (green in place
+  in a Wordle game), controls and terms are what a searcher expects to find; keep them as the default and offer
+  any departure as a setting.
+
+Before reworking a page, read the old one's head (title, description, canonical, og, h1) and note the query
+it serves. If Search Console or Bing exports are at hand, `python util/seo_report.py exports/` shows what the
+page is actually found by and whether its click rate is below its position; `python util/claim.py --seo exports/`
+uses the same exports to put pages that are seen most first in the rework queue.
+
 ## Adding a game or tool
 
 `util/new_entry.py` does this interactively (Selenium screenshot, LLM classification, JSON and sidebar
@@ -116,7 +140,7 @@ python util/update.py       # refresh entry dates from git, re-shoot stale scree
 python util/new_entry.py    # register a newly added page
 python util/timeline.py     # rebuild timeline_data.json and timeline_pages.json: the days and page versions time travel offers
 node util/trailer/render.mjs # the site's trailer, filmed from its own history - four steps, see util/trailer/README.md
-python util/claim.py        # claim a game (--tools: a tool) before reworking it, so two sessions never take the same one
+python util/claim.py        # claim a game (--tools: a tool) before reworking it, so two sessions never take the same one; --seo exports/ ranks by search impressions
 python util/seo_report.py exports/  # Search Console / Bing CSV exports -> title rewrites, near-page-one pages, unanswered queries
 node util/cmv_props.mjs starter out/ # Contents May Vary: every prop of a box shot large, to find drawing faults
 ```

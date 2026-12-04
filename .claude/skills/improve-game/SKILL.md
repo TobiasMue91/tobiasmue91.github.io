@@ -14,11 +14,17 @@ THE BAR
 Measure it against the best commercial version of this kind of game that exists now. Not
 against the old page, not against the original from years ago, and not against other pages on
 this site. A stranger who came across it should believe someone was paid to design it.
+It must also be a clear improvement for the people who already play the old page and for the
+people who search for it: whoever knows this kind of game finds its conventions where they expect
+them, and the page is found by the same searches as before or more.
 
 WHAT YOU MAY CHANGE
 Nearly everything. Keep the file name and URL, the core idea the catalogue entry promises, the
 depth the old game offers its players (step 2), and any saved data worth migrating. Look,
-structure, screens, modes and even the name are open.
+structure, screens, modes and even the on-screen name are open. Not open: the search identity
+CLAUDE.md's "Search is part of every page" describes (the query at the front of `<title>`, the
+description, canonical, og tags), and the genre's conventions players already know (colour
+meanings, controls, terms) as the default - a departure from them is a setting, not the default.
 Write the new page from an empty file. Do not read the old page's code until step 7. If the page
 already has a DOM-free core that a suite in test/ checks, you may keep that core, because its
 tests prove it. Everything around it starts fresh.
@@ -37,6 +43,8 @@ tests prove it. Everything around it starts fresh.
    design, unless a system is broken or redundant. Name every system you drop in the PR, with the
    reason. In genres whose appeal is the long game (incremental, idle, roguelite, management),
    the progression systems are part of the core, not extras.
+   Note the old page's head too - `<title>`, description, canonical, og tags, h1 - and the query it
+   serves (`util/seo_report.py` if exports are at hand). The new page keeps that query in front.
 3. CHOOSE THE ART DIRECTION. Derive it from the design thesis and the game's theme: palette,
    typography, shapes, a motion idea and a sound idea. Write down why each belongs to this game;
    a reason that would fit any game is not a reason. The game gets its own identity, independent
@@ -63,7 +71,8 @@ tests prove it. Everything around it starts fresh.
    also scoring feel. Fix the biggest issues and repeat until every score is at least 8, for at
    most four rounds. If you disagree with the critic, show why in the next round instead of
    arguing.
-9. HOUSEKEEPING AND COMMIT as in CLAUDE.md. The commit message says what the new game is and why
+9. HOUSEKEEPING AND COMMIT as in CLAUDE.md, the search checklist included (title, description,
+   canonical, og tags, h1, the sitemap's lastmod); put the old and new `<title>` in the PR. The commit message says what the new game is and why
    it looks and plays the way it does. Push, open a PR, and give me before/after screenshots and
    the critic's last scores.
 

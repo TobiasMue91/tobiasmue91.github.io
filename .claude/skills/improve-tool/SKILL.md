@@ -19,7 +19,8 @@ result within seconds, trust it without checking it elsewhere, and bookmark the 
 WHAT YOU MAY CHANGE
 Look, layout, structure and flow are all open. Write the new page from an empty file.
 What stays: the file name and URL, a plain name that says what the tool does in the words
-people search for, everything the tool can currently do (step 2), links and saved settings
+people search for at the front of its `<title>` (with the description, canonical and og tags
+CLAUDE.md's "Search is part of every page" lists), everything the tool can currently do (step 2), links and saved settings
 that exist today, and the fact that nothing the person enters leaves their browser.
 If the page already has a DOM-free core that a suite in test/ checks, you may keep that core.
 
@@ -94,7 +95,8 @@ If the page already has a DOM-free core that a suite in test/ checks, you may ke
    got stuck, for at most three rounds. If you disagree with the critic, show why in the next
    round instead of arguing. If a score is still below 8 after the last round, say so in the
    PR with the open defects. Do not call it done.
-9. HOUSEKEEPING AND COMMIT as in CLAUDE.md. The commit message says what the tool does, what
+9. HOUSEKEEPING AND COMMIT as in CLAUDE.md, the search checklist included; put the old and new
+   `<title>` in the PR. The commit message says what the tool does, what
    changed for the person using it, and why it looks and works the way it does. Push, open a
    PR, and give me before/after screenshots, the contract check from step 7, the testers'
    action counts and the critic's last scores.
