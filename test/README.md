@@ -3690,3 +3690,21 @@ every vote moves by public arithmetic, so that arithmetic is what it checks: wei
 repeats, -2 for a contradiction, the captain cut off, two claims at most, and the quote check that strikes a
 claim the speech never made. `bots` is a balance gate: a naive policy must not win, an exhaustive one-speech
 greedy must win sometimes, and a beam search clearly more often. Re-tune the deal if it fails.
+
+
+## Running Stitch
+
+```sh
+npm run test:runningstitch                # or: node test/running_stitch.mjs
+node test/running_stitch.mjs gap rules    # named suites only; ROUNDS=50 shortens the bots suite
+```
+
+`running_stitch.mjs` runs the DOM-free `<script id="core">` of `games/running_stitch.html` in Node's `vm`; no browser,
+server or network. The game rests on every thread leaving gaps, so `gap` sends a needle straight through another
+thread's gap (it must survive and count one slip, across the whole middle of the gap) and through solid stretches
+of the same thread (it must be snipped there, by that thread), and checks that a needle never snags on the thread it
+has just laid. `rules` covers hoop deaths, points to every survivor (needles snipped in the same tick alike) and the
+two-point-lead match win. `bots` plays hundreds of six-bot rounds with gaps on and off: every round ends, bots slip in
+most rounds, a slip is usually a real escape (two more seconds sewn), deaths by cause stay plausible (own-thread deaths
+were 59% before the bots looked far enough ahead; a cause that common is a bot fault, not balance), and with gaps off
+there is nothing to slip through. It prints the pacing table it judges.
