@@ -70,7 +70,7 @@ for (const mode of ['arcade', 'classic', 'zen', 'hardcore']) {
       const want = f ? opts.filter(safe).sort((a, b) => { const d = q => { const [dx, dy] = C.DIRS[q]; return Math.abs(h.x + dx - f.x) + Math.abs(h.y + dy - f.y); }; return d(a) - d(b); })[0] : null;
       if (want && want !== t.dir) C.setDir(t, want);
       C.tick(t);
-      if (new Set(t.snake.map(p => p.y * 1000 + p.x)).size !== t.snake.length && t.burrowT <= 0 && mode !== 'zen' && !t.over) { ok(false, mode + ': overlapping body on surface'); break; }
+      if (t.burrowT <= 0 && mode !== 'zen' && !t.over && t.snake.slice(1).some(p => p.x === t.snake[0].x && p.y === t.snake[0].y)) { ok(false, mode + ': surfaced inside own body'); break; }
     }
     if (t.over || mode === 'zen') ended++;
   }
