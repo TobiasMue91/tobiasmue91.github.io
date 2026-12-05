@@ -5,10 +5,14 @@ does not run the catalogue's script finds the games and tools only through sitem
 are the static path to every entry: the homepage footer links to them, they are in the sitemap, and each
 lists its entries by category with a real <a href>.
 
+A third page, ai-games/index.html, answers the searches for "gpt game(s)" / "ai html games": it lists the
+games marked aiPowered in data/games.json (split into those that play with a language model and those that
+use other machine learning, see AI_ROLE) and the playful AI tools named in AI_TOOLS.
+
 They are generated, never edited by hand. Run after adding, renaming or removing an entry:
 
-    python util/hub_pages.py          # rewrite both pages from data/games.json and data/tools.json
-    python util/hub_pages.py --check  # exit 1 if either page is out of date (nothing written)
+    python util/hub_pages.py          # rewrite all three pages from data/games.json and data/tools.json
+    python util/hub_pages.py --check  # exit 1 if any page is out of date (nothing written)
 """
 import argparse
 import html
@@ -40,6 +44,39 @@ HUBS = {
                  'your files anywhere.',
         'other': ('games', 'all {n} free browser games'),
     },
+}
+
+# The AI games page. Every aiPowered game is listed; AI_ROLE says in one line what the model does in it
+# (a game missing here still appears, with its own description). Games in NO_LLM use machine learning but no
+# language model and get their own section, so the intro's promise holds.
+AI_ROLE = {
+    'death_by_ai': 'You write your way out of a deadly predicament in free text; a language model judges whether you survive.',
+    'mystery_ai': 'Four suspects are voiced by a language model you can ask anything; the case itself is seeded and fair.',
+    'two_truths_one_lie': 'A language model writes three statements about any topic, one of them a lie, for you to catch.',
+    'family_feud': 'A language model writes fresh survey questions and a hundred plausible answers for every board.',
+    'who_wants_to_be_a_millionaire': 'A language model writes fresh questions on the topic you pick; a built-in bank fills in when it is offline.',
+    'push_mine': 'A pose-detection model watches your camera and counts every push-up; no language model involved.',
+}
+NO_LLM = {'push_mine'}
+# aiPowered tools that are toys rather than utilities: things a visitor looking for "AI games" plays with.
+AI_TOOLS = ['app_creator', 'ai_game_challenge_generator', 'verbose_o_matic', 'quotosaurus', 'movie_script_generator',
+            'argumentator']
+AI_PAGE = {
+    'path': 'ai-games',
+    'title': 'GPT Games – {n} Free AI Games to Play Online with a Language Model | GPTGames',
+    'h1': 'GPT games: {n} games you play with an AI',
+    'description': 'Free GPT games in your browser: {n} AI games where a language model writes the questions, '
+                   'voices the suspects or judges your answer, plus AI toys that build HTML games. No sign-up.',
+    'intro': [
+        'GPTGames is a collection of HTML games almost all written by language models. The games on this page go one '
+        'step further: a language model also takes part while you play.',
+        'Playing with a language model here means the model is a player or the game master, not a chat window. It '
+        'writes a fresh quiz board, answers your questions in character, or reads the escape plan you typed and decides '
+        'whether it works. The rules, the score and the board stay in ordinary code, so a round is fair and repeatable; '
+        'the model supplies what code cannot: open-ended text in, judged text out.',
+        'The requests go through a small proxy that holds the key, so you need no account and no API key of your own. '
+        'If the model is slow or unreachable, most of these games fall back to a built-in set and keep working.',
+    ],
 }
 
 # Category id -> heading, in the order the sections appear. Anything else lands under "More".
@@ -108,6 +145,7 @@ def build(kind, entries, counts):
     url = f'{SITE}{kind}/'
     title = cfg['title'].format(n=n)
     desc = cfg['description'].format(n=n)
+    ai_link = f'<a href="../{AI_PAGE["path"]}/">GPT games: play with an AI</a>' if kind == 'games' else ''
     toc = '\n'.join(f'<li><a href="#{c}">{esc(h)}</a></li>' for c, h in sections)
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -129,11 +167,76 @@ def build(kind, entries, counts):
 </head>
 <body>
 <main>
-<nav class="top" aria-label="Site"><a href="../">GPTGames home</a><a href="../{other_kind}/">{esc(other_text.format(n=counts[other_kind]))}</a></nav>
+<nav class="top" aria-label="Site"><a href="../">GPTGames home</a><a href="../{other_kind}/">{esc(other_text.format(n=counts[other_kind]))}</a>{ai_link}</nav>
 <h1>{esc(cfg['h1'].format(n=n))}</h1>
 <p class="intro">{esc(cfg['intro'])}</p>
 <ul class="toc">
 {toc}
+</ul>
+{chr(10).join(out)}
+<footer>GPTGames is an open-source collection of browser games and tools, mostly written by language models. <a href="../">Back to the arcade</a>.</footer>
+</main>
+</body>
+</html>
+"""
+
+
+def head(title, desc, url, note):
+    esc = html.escape
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Generated by util/hub_pages.py from {note}. Do not edit by hand. -->
+<title>{esc(title)}</title>
+<meta name="description" content="{esc(desc)}">
+<link rel="canonical" href="{url}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="GPTGames">
+<meta property="og:title" content="{esc(title)}">
+<meta property="og:description" content="{esc(desc)}">
+<meta property="og:url" content="{url}">
+<meta property="og:image" content="{SITE}img/og-cover.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../img/favicon-32x32.png">
+<style>{STYLE}</style>
+</head>
+"""
+
+
+def build_ai(data, counts):
+    esc = html.escape
+    games = [e for e in data['games'] if e.get('aiPowered')]
+    llm = sorted((e for e in games if e['id'] not in NO_LLM), key=lambda e: plain(e['title']).lower())
+    other = sorted((e for e in games if e['id'] in NO_LLM), key=lambda e: plain(e['title']).lower())
+    tools_by_id = {e['id']: e for e in data['tools'] if e.get('aiPowered')}
+    toys = [tools_by_id[i] for i in AI_TOOLS if i in tools_by_id]
+
+    def li(e, role=None):
+        text = role or first_sentence(e.get('description'))
+        return f'<li><a href="../{esc(e["url"])}">{esc(plain(e["title"]))}</a><p>{esc(text)}</p></li>'
+
+    sections = [('llm', 'Games played with a language model', llm, True),
+                ('toys', 'AI toys: make games, challenges and nonsense', toys, False),
+                ('ml', 'AI games without a language model', other, True)]
+    out, toc = [], []
+    for sid, heading, items, use_role in sections:
+        if not items:
+            continue
+        lis = '\n'.join(li(e, AI_ROLE.get(e['id']) if use_role else None) for e in items)
+        out.append(f'<section id="{sid}">\n<h2>{esc(heading)} <small>({len(items)})</small></h2>\n<ul class="list">\n{lis}\n</ul>\n</section>')
+        toc.append(f'<li><a href="#{sid}">{esc(heading)}</a></li>')
+    n = len(llm)
+    cfg = AI_PAGE
+    url = f'{SITE}{cfg["path"]}/'
+    intro = '\n'.join(f'<p class="intro">{esc(p)}</p>' for p in cfg['intro'])
+    return head(cfg['title'].format(n=n), cfg['description'].format(n=n), url, 'data/games.json and data/tools.json') + f"""<body>
+<main>
+<nav class="top" aria-label="Site"><a href="../">GPTGames home</a><a href="../games/">{esc(f'all {counts["games"]} free browser games')}</a><a href="../tools/">{esc(f'all {counts["tools"]} free online tools')}</a></nav>
+<h1>{esc(cfg['h1'].format(n=n))}</h1>
+{intro}
+<ul class="toc">
+{chr(10).join(toc)}
 </ul>
 {chr(10).join(out)}
 <footer>GPTGames is an open-source collection of browser games and tools, mostly written by language models. <a href="../">Back to the arcade</a>.</footer>
@@ -149,15 +252,17 @@ def main():
     args = ap.parse_args()
     data = {k: json.loads((ROOT / 'data' / f'{k}.json').read_text(encoding='utf-8')) for k in HUBS}
     counts = {k: len(v) for k, v in data.items()}
+    pages = {f'{k}/index.html': build(k, v, counts) for k, v in data.items()}
+    pages[f'{AI_PAGE["path"]}/index.html'] = build_ai(data, counts)
     stale = []
-    for kind, entries in data.items():
-        path = ROOT / kind / 'index.html'
-        page = build(kind, entries, counts)
+    for rel, page in pages.items():
+        path = ROOT / rel
         old = path.read_text(encoding='utf-8').replace('\r\n', '\n') if path.exists() else ''  # a CRLF checkout is not stale
         if old == page:
             continue
         stale.append(path.relative_to(ROOT).as_posix())
         if not args.check:
+            path.parent.mkdir(exist_ok=True)
             path.write_text(page, encoding='utf-8', newline='\n')
     verb = 'out of date' if args.check else 'written'
     print(f'{verb}: {", ".join(stale)}' if stale else 'hub pages up to date')
