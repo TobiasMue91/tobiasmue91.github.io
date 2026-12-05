@@ -3670,3 +3670,17 @@ peaks to whole bins without the padded spectrum (26 checks), a latency one sampl
 a peak by its bin instead of its measured frequency (2), the decimal comma (1), twice the dither (1),
 and formants that are never applied (6).
 
+
+## Aye or Nay
+
+```sh
+npm run test:ayeornay                     # or: node test/aye_or_nay.mjs
+node test/aye_or_nay.mjs rules quote      # named suites only
+```
+
+`aye_or_nay.mjs` runs the DOM-free `<script id="core">` of `games/aye_or_nay.html` in Node's `vm`; no browser,
+server or network. The game's promise is that the language model only reads which claims a speech makes and
+every vote moves by public arithmetic, so that arithmetic is what it checks: weights, half-then-nothing on
+repeats, -2 for a contradiction, the captain cut off, two claims at most, and the quote check that strikes a
+claim the speech never made. `bots` is a balance gate: a naive policy must not win, an exhaustive one-speech
+greedy must win sometimes, and a beam search clearly more often. Re-tune the deal if it fails.

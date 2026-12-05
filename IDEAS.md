@@ -123,7 +123,10 @@ These are suggestions, not a queue, and an idea that is on none of these lists i
 - **A model you have to talk round.** A character with a position, a secret, or a price, that a
   language model plays and that you have to move. The proxy is already there. *Read the Curator
   entry below first: a model's judgement is illegible by construction, and the thing that made that
-  fatal there applies to any game whose difficulty comes from being judged.*
+  fatal there applies to any game whose difficulty comes from being judged. Filled since by `games/aye_or_nay.html`: the model is only a clerk that lists which claims a
+  speech makes, quoting them; the player sees and can strike each one before speaking, and the votes move by public
+  weights, so the difficulty comes from weights that pull against each other, never from the model's judgement.
+  Gate in `test/aye_or_nay.mjs`: naive 0%, one-speech greedy ~42%, beam search ~68% wins.*
 - **Something with a voice.** *Built and turned down — see **Toast** under "Tried and rejected",
   and read it before proposing anything whose appeal is hand-written content, because what killed
   it was arithmetic about authored material rather than anything about the writing. A game with a
