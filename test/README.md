@@ -3690,3 +3690,20 @@ every vote moves by public arithmetic, so that arithmetic is what it checks: wei
 repeats, -2 for a contradiction, the captain cut off, two claims at most, and the quote check that strikes a
 claim the speech never made. `bots` is a balance gate: a naive policy must not win, an exhaustive one-speech
 greedy must win sometimes, and a beam search clearly more often. Re-tune the deal if it fails.
+
+
+## Topple
+
+```sh
+npm run test:topple                 # or: node test/topple.mjs
+node test/topple.mjs physics rules  # named suites only; ROUNDS=100 shortens the bots suite
+```
+
+`topple.mjs` runs the DOM-free `<script id="core">` of `games/topple.html` in Node's `vm`; no browser, server or network.
+`physics`: a sliding top comes to rest by itself, a hold stops the arrow and drives along it, a hit hands the struck
+top the striker's speed and is credited once, tops leaning on each other are not hits, and the rim's lip catches a top
+that slid there itself but not one that was knocked there. `rules`: falls, points to the tops still on the tray, the
+shrinking tray (a round nobody plays still ends), the match rule. `bots` plays hundreds of rounds and prints the table
+it judges: every round ends, a six-top round lasts 8-30 s, pushes cause the falls (the count by cause found two faults
+during tuning: a hit's credit ran out while the top was still sliding, and resting contact counted as hits), no seat is
+favoured, and timing matters - a bot that waits for its arrow beats five random pressers far above its fair share.
