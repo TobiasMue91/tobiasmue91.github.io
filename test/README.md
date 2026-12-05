@@ -3719,3 +3719,16 @@ checks that every card is a legal 75-ball card, that a seed always deals the sam
 daily game is the same for everyone), that the first ball lands on the top card, that only called
 numbers can be dabbed, that a line pays once, and that a perfect dabber over 500 seeds averages a few
 bingos in 50 balls with almost no blank games (40 balls left a quarter of games without one).
+
+## Blind Crest
+
+```sh
+npm run test:blindcrest                  # or: node test/blind_crest.mjs [stages|notes|physics|bots]
+```
+
+`blind_crest.mjs` runs the page's `<script id="core">` in Node, no browser. It promises that what the
+co-driver calls is what the road does (grade from the corner's own curvature, `tightens`/`opens` from
+its second part, `into`/distances from the straight after it, rocks only and always on `don't cut`
+corners), that a car left alone stops and the verge never traps one, that a hairpin at 100 km/h puts
+you off while one at its called speed holds, and that over 120 stages a bot driving to the notes never
+goes off while an eyes-only bot is slower and a bot trusting the unseen goes off more.
