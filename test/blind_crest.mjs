@@ -17,7 +17,8 @@
 //             a drift charges a boost and the boost is faster; the barrier holds
 //   race    - eight cars, three laps; every rival finishes every circuit, none sits on a barrier;
 //             standings follow the road; a good driver wins the first circuit and a timid one
-//             does not win the last; cars never stay overlapped
+//             does not win the last; cars never stay overlapped; the seven rivals drive
+//             differently (a straight-line rocket, a drifter, careful ones who never err, a wild one)
 
 import {readFileSync} from 'fs';
 import {fileURLToPath} from 'url';
@@ -141,6 +142,22 @@ if (suites.includes('race')) {
     check(overlapLong < 1, `${T}: cars do not stay inside each other`, overlapLong.toFixed(2) + ' s');
     const st = BC.standings(race);
     check(st.every((c, k) => !k || c.finishT >= st[k - 1].finishT), `${T}: standings in finishing order`);
+  }
+  // the field drives seven different ways: measure each rival over a race on a mid circuit
+  {
+    const race = BC.newRace(3), prof = {};
+    race.cars.forEach(c => { prof[c.name] = {vmax: 0, drift: 0, grass: 0, sv: 0, sn: 0}; });
+    while (!race.cars.every(c => c.finished) && race.t < 600) {
+      BC.raceStep(race, race.player.finished ? {steer: 0, thr: 0, brk: 1} : drive(race, 0.97, true), DT);
+      race.cars.forEach(c => { const p = prof[c.name]; if (!c.finished) { p.vmax = Math.max(p.vmax, c.v); if (c.drift) p.drift += DT; if (c.onGrass) p.grass += DT; if (Math.abs(BC.curvAt(race.tr, c.z)) < 0.001 && Math.abs(BC.curvAt(race.tr, c.z + 60)) < 0.001 && c.boostT <= 0) { p.sv += c.v; p.sn++; } } });
+    }
+    const sv = n => prof[n].sv / prof[n].sn * 3.6;
+    check(sv('Sato') > sv('Lind') + 4, 'Sato is quickest on the straights', `${sv('Sato') | 0} vs Lind ${sv('Lind') | 0} km/h on average`);
+    check(prof.Moreau.drift > 4 && prof.Moreau.drift > prof.Vale.drift, 'Moreau drifts the most', `Moreau ${prof.Moreau.drift.toFixed(1)} s, Vale ${prof.Vale.drift.toFixed(1)} s`);
+    check(prof.Lind.drift === 0 && prof.Rees.drift === 0, 'Lind and Rees never drift');
+    check(prof.Brandt.grass > prof.Lind.grass && prof.Lind.grass < 0.5 && prof.Rees.grass < 0.5, 'Brandt makes mistakes, the careful ones do not', `Brandt ${prof.Brandt.grass.toFixed(1)} s on the grass, Lind ${prof.Lind.grass.toFixed(1)}, Rees ${prof.Rees.grass.toFixed(1)}`);
+    const ts = race.cars.filter(c => c.ai).map(c => c.finishT);
+    check(Math.max(...ts) - Math.min(...ts) > 8, 'the field spreads out', (Math.max(...ts) - Math.min(...ts)).toFixed(1) + ' s from first rival to last');
   }
   const good = runRace(0, 1.0, true).race, timid = runRace(NT - 1, 0.9, false).race;
   check(BC.position(good) === 1, 'a good driver wins the first circuit', 'P' + BC.position(good));
