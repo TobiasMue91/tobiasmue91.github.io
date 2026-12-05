@@ -3733,3 +3733,10 @@ slower or drifted; a long drift that releases the big boost and a boost that cov
 nothing passes; and on every circuit eight cars that all finish three laps, no rival riding the barrier,
 no cars staying inside each other, a good driver winning the first circuit and a timid one off the podium
 on the last.
+## Snake (Serpentine)
+
+```sh
+npm run test:snake                       # or: node test/snake.mjs
+```
+
+Runs the DOM-free `<script id="core">` of `games/snake.html` in Node: movement and growth, the turn buffer, walls and self-bites per mode (classic ends, zen wraps and trims), arcade lives and the turn-away after a hit, burrowing, combos, level-up picks, seeded determinism, and a bot per mode. No browser, no server.
