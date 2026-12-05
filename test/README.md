@@ -3707,3 +3707,15 @@ shrinking tray (a round nobody plays still ends), the match rule. `bots` plays h
 it judges: every round ends, a six-top round lasts 8-30 s, pushes cause the falls (the count by cause found two faults
 during tuning: a hit's credit ran out while the top was still sliding, and resting contact counted as hits), no seat is
 favoured, and timing matters - a bot that waits for its arrow beats five random pressers far above its fair share.
+
+## Eyes Down (Bingo)
+
+```sh
+npm run test:bingo                       # or: node test/bingo.mjs
+```
+
+`bingo.mjs` needs no browser and no server. It runs the page's `<script id="core">` in Node's `vm` and
+checks that every card is a legal 75-ball card, that a seed always deals the same cards and balls (the
+daily game is the same for everyone), that the first ball lands on the top card, that only called
+numbers can be dabbed, that a line pays once, and that a perfect dabber over 500 seeds averages a few
+bingos in 50 balls with almost no blank games (40 balls left a quarter of games without one).
