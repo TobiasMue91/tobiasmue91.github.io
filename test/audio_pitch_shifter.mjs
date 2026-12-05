@@ -24,7 +24,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const pageArg = args.find(a => a.startsWith('--page='));
 const PAGE = pageArg ? pageArg.slice(7) : join(HERE, '..', 'tools', 'audio_pitch_shifter.html');
-const ALL = ['fft', 'identity', 'pitch', 'timing', 'formants', 'render', 'wav', 'sniff', 'parse'];
+const ALL = ['fft', 'identity', 'pitch', 'timing', 'formants', 'render', 'wav', 'ogg', 'sniff', 'parse'];
 const picked = args.filter(a => !a.startsWith('--'));
 const suites = picked.length ? picked : ALL;
 
@@ -325,6 +325,46 @@ if (suites.includes('wav')) {
     check(mx <= 1, '16-bit dither stays within one step on silence', `max ${mx}`);
 }
 
+/* ---------------- Ogg Opus container (RFC 3533 pages, RFC 7845 headers) ---------------- */
+if (suites.includes('ogg')) {
+    section('ogg');
+    check(P.oggCrc(new TextEncoder().encode('123456789')) === 0x89a1897f, 'Ogg CRC-32 (poly 0x04c11db7, init 0, unreflected) matches its check value',
+        P.oggCrc(new TextEncoder().encode('123456789')).toString(16));
+    // 120 packets of 960 samples (2.4 s), one of them longer than 255 bytes so it needs two lacing values
+    const pk = [], sm = [];
+    for (let i = 0; i < 120; i++) { pk.push(new Uint8Array(i === 7 ? 300 : 40 + i % 9).fill(i)); sm.push(960); }
+    const total = 120 * 960 - 700, file = P.oggOpus(pk, sm, 2, 312, 44100, total), v = new DataView(file.buffer);
+    const pages = [];
+    for (let o = 0; o < file.length;) {
+        const ok = file[o] === 0x4f && file[o + 1] === 0x67 && file[o + 2] === 0x67 && file[o + 3] === 0x53;
+        if (!ok) { pages.push(null); break; }
+        const nseg = file[o + 26], lac = file.subarray(o + 27, o + 27 + nseg), body = lac.reduce((a, b) => a + b, 0), len = 27 + nseg + body;
+        const copy = file.slice(o, o + len); new DataView(copy.buffer).setUint32(22, 0, true);
+        pages.push({flags: file[o + 5], gran: v.getUint32(o + 6, true) + v.getUint32(o + 10, true) * 4294967296, seq: v.getUint32(o + 18, true),
+            crcOK: P.oggCrc(copy) === v.getUint32(o + 22, true), lac: Array.from(lac), body: file.subarray(o + 27 + nseg, o + len)});
+        o += len;
+    }
+    check(pages.every(Boolean), 'every page starts with OggS and the pages tile the file exactly');
+    check(pages.every(p => p.crcOK), 'every page carries a correct CRC');
+    check(pages.every((p, i) => p.seq === i), 'page sequence numbers count up from 0');
+    const head = pages[0].body, hv = new DataView(head.buffer, head.byteOffset);
+    check(pages[0].flags === 2 && String.fromCharCode(...head.subarray(0, 8)) === 'OpusHead' && head.length === 19, 'first page: OpusHead alone, beginning-of-stream flag');
+    check(head[8] === 1 && head[9] === 2 && hv.getUint16(10, true) === 312 && hv.getUint32(12, true) === 44100 && hv.getInt16(16, true) === 0 && head[18] === 0,
+        'OpusHead: version 1, 2 channels, pre-skip 312, input rate, 0 dB gain, mapping family 0');
+    check(String.fromCharCode(...pages[1].body.subarray(0, 8)) === 'OpusTags' && pages[1].gran === 0 && pages[1].flags === 0, 'second page: OpusTags, granule 0');
+    const audio = pages.slice(2), last = audio[audio.length - 1];
+    check(last.flags === 4 && audio.slice(0, -1).every(p => p.flags === 0), 'only the last page is end-of-stream');
+    check(last.gran === 312 + total, 'the last granule is pre-skip + the true length, so players trim the padding', last.gran);
+    check(audio.every((p, i) => i === 0 || p.gran >= audio[i - 1].gran), 'granules never go back');
+    // reassemble packets from the lacing values and compare
+    const back = [];
+    for (const p of audio) { let cur = 0, o = 0; for (const l of p.lac) { cur += l; if (l < 255) { back.push(p.body.subarray(o, o + cur)); o += cur; cur = 0; } } }
+    check(back.length === 120 && back.every((b, i) => b.length === pk[i].length && b.every(x => x === i)), 'packets come back intact from the lacing, the 300-byte one included');
+    check(audio[0].gran === 50 * 960, 'a full page ends on the count of samples decoded so far, pre-skip included (RFC 7845 \u00a74)', audio[0].gran);
+    const mono = P.oggOpus([], [], 1, 312, 48000, 0);
+    check(mono[0] === 0x4f && mono[27 + 1 + 9] === 1, 'an empty mono stream still makes a valid head', mono.length);
+}
+
 /* ---------------- sniffing the sample rate from headers ---------------- */
 if (suites.includes('sniff')) {
     section('sniff');
@@ -369,7 +409,7 @@ if (suites.includes('parse')) {
     }
     check(!P.parseShift('300 hz').ok && /432 Hz/.test(P.parseShift('300 hz').error), 'a tuning outside 380-500 Hz is refused with an example');
     check(/type 432 Hz/.test(P.parseShift('432').error), 'a bare 432 suggests typing it as a tuning');
-    check(P.describe(0, -32).example === 'Same key, a little lower \u00b7 A \u2248 432 Hz' && P.describe(0, 16).example === 'Same key, a little higher \u00b7 A \u2248 444 Hz',
+    check(P.describe(0, -32).example === 'Same key, a little lower \u00b7 A 440 \u2192 432 Hz' && P.describe(0, 16).example === 'Same key, a little higher \u00b7 A 440 \u2192 444 Hz',
         'a retune names the concert A it lands on', P.describe(0, -32).example);
     const bad = ['abc', '3 st 3 st 3', '25', '-24.6', '3 apples', '1e3', '++3', '3 3 3', '3 octaves'];
     for (const t of bad) check(!P.parseShift(t).ok && P.parseShift(t).error, `"${t}" is refused with a reason`, JSON.stringify(P.parseShift(t)));
@@ -383,13 +423,13 @@ if (suites.includes('parse')) {
     for (const [[s, c], want] of lab) check(P.label(s, c) === want, `label ${s} ${c} -> ${want}`, P.label(s, c));
     check(P.label(-3, 15, true) === '-3 st +15c', 'ascii label for file names');
 
-    const desc = [[2, 0, 'Whole step up', 'A song in C is now in D'], [-3, 0, 'Minor third down', 'A song in C is now in A'],
-        [5, 0, 'Perfect fourth up', 'A song in C is now in F'], [-1, 0, 'Half step down', 'A song in C is now in B'],
-        [6, 0, 'Tritone up', 'A song in C is now in F♯'], [12, 0, 'Octave up', 'Same key, one octave higher'],
-        [-24, 0, 'Two octaves down', 'Same key, two octaves lower'], [19, 0, 'Octave plus a perfect fifth up', 'A song in C is now in G'],
-        [-13, 0, 'Octave plus a half step down', 'A song in C is now in B'], [0, 0, 'Original pitch', 'Nothing is changed'],
-        [-3, 15, 'Minor third down', 'A song in C is now in A, 15 cents sharp'], [0, -32, 'Retuned 32 cents flat', 'Same key, a little lower · A ≈ 432 Hz'],
-        [3, 0, 'Minor third up', 'A song in C is now in E♭'], [-8, 0, 'Minor sixth down', 'A song in C is now in E']];
+    const desc = [[2, 0, 'Whole step up', 'C becomes D, G becomes A'], [-3, 0, 'Minor third down', 'C becomes A, G becomes E'],
+        [5, 0, 'Perfect fourth up', 'C becomes F, G becomes C'], [-1, 0, 'Half step down', 'C becomes B, G becomes F♯'],
+        [6, 0, 'Tritone up', 'C becomes F♯, G becomes C♯'], [12, 0, 'Octave up', 'Same key, one octave higher'],
+        [-24, 0, 'Two octaves down', 'Same key, two octaves lower'], [19, 0, 'Octave plus a perfect fifth up', 'C becomes G, G becomes D'],
+        [-13, 0, 'Octave plus a half step down', 'C becomes B, G becomes F♯'], [0, 0, 'Original pitch', 'Nothing is changed'],
+        [-3, 15, 'Minor third down', 'C becomes A, G becomes E, 15 cents sharp'], [0, -32, 'Retuned 32 cents flat', 'Same key, a little lower · A 440 → 432 Hz'],
+        [3, 0, 'Minor third up', 'C becomes E♭, G becomes B♭'], [-8, 0, 'Minor sixth down', 'C becomes E, G becomes B']];
     for (const [s, c, iv, ex] of desc) { const d = P.describe(s, c); check(d.interval === iv && d.example === ex, `describe ${s} ${c}: ${iv} / ${ex}`, JSON.stringify(d)); }
 
     check(P.outName('Hey Jude.mp3', -3, 15) === 'Hey Jude (-3 st +15c).wav', 'file name keeps the name, drops the extension, adds the shift');

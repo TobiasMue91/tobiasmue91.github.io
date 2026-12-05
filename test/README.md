@@ -3646,7 +3646,7 @@ The page promises that the pitch moves by exactly the semitones and cents it sho
 else moves (length, timing, level), and that the WAV it writes is what the player played. None of
 that can be heard reliably - the version this replaced came out 20 to 200 cents off and nobody
 noticed. The engine (a peak-locked phase vocoder after Laroche & Dolson, 1999, on a zero-padded
-spectrum, with a cepstral envelope for formants), the WAV writer, the sample-rate sniffer and the
+spectrum, with a cepstral envelope for formants), the WAV writer, the Ogg Opus muxer, the sample-rate sniffer and the
 shift parser live in a `<script id="core">` block with no DOM; the page's player, its preview worker
 and its export workers all run that same block. The suite loads it in Node's `vm`. Signals are
 synthesised (tones, chords, a vibrato, bursts, a click, a pulse-train vowel through three
@@ -3661,6 +3661,7 @@ resonators); no recordings are committed. It takes about 14 seconds.
 | `formants` | a pulse-train vowel shifted -5, +5 and +9 st with formants kept stays on the original envelope (harmonic by harmonic, RMS under 7 dB and well under the error without), while its pitch moves |
 | `render` | the original/shifted blend, the volume gain, the reported peak, cancelling from the progress callback, progress that rises to 1 |
 | `wav` | 16 and 24-bit headers field by field, values that round-trip, channel interleave, clamping past full scale, the gain argument, dither within one step |
+| `ogg` | the Opus download's container: the Ogg CRC against its check value, every page's CRC and sequence, OpusHead (pre-skip, input rate, mapping 0) and OpusTags, packets reassembled from lacing (one over 255 bytes), granules counting pre-skip from 0 and the last one trimming the encoder's padding, end-of-stream on the last page only |
 | `sniff` | the sample rate from WAV (with an odd LIST chunk before fmt), AIFF's 80-bit float, FLAC STREAMINFO, Ogg Vorbis, Opus, MP3 MPEG-1 and MPEG-2 frames behind an ID3 tag, and an M4A sample entry; text, tiny input and an implausible rate give 0 |
 | `parse` | what people type (+3, −2 with a real minus, 2,5, 3st, 3 semitones, 2 Halbtöne, 50 cents, +15¢, -1 octave, -3 st +15c), tunings (432 Hz, A=432, 440 -> 432) and what is refused with a reason; splitting a total into semitones and cents; labels, the interval words and the file name |
 
