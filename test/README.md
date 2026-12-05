@@ -3719,3 +3719,11 @@ checks that every card is a legal 75-ball card, that a seed always deals the sam
 daily game is the same for everyone), that the first ball lands on the top card, that only called
 numbers can be dabbed, that a line pays once, and that a perfect dabber over 500 seeds averages a few
 bingos in 50 balls with almost no blank games (40 balls left a quarter of games without one).
+
+## Snake (Serpentine)
+
+```sh
+npm run test:snake                       # or: node test/snake.mjs
+```
+
+Runs the DOM-free `<script id="core">` of `games/snake.html` in Node: movement and growth, the turn buffer, walls and self-bites per mode (classic ends, zen wraps and trims), arcade lives and the turn-away after a hit, burrowing, combos, level-up picks, seeded determinism, and a bot per mode. No browser, no server.
