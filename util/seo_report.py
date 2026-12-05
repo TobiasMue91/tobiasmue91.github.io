@@ -32,8 +32,8 @@ ROOT = Path(__file__).resolve().parent.parent
 # What a result usually earns at each rounded position (blend of public CTR studies). Past 20: nearly nothing.
 EXPECTED_CTR = {1: .28, 2: .15, 3: .11, 4: .08, 5: .06, 6: .05, 7: .04, 8: .03, 9: .025, 10: .02}
 
-PAGE_HEADS = {'top pages', 'pages', 'page', 'url', 'seiten', 'häufigste seiten', 'seite'}
-QUERY_HEADS = {'top queries', 'queries', 'query', 'suchanfragen', 'häufigste suchanfragen', 'suchanfrage'}
+PAGE_HEADS = {'top pages', 'pages', 'page', 'url', 'seiten', 'häufigste seiten', 'häufigsten seiten', 'seite'}
+QUERY_HEADS = {'top queries', 'queries', 'query', 'suchanfragen', 'häufigste suchanfragen', 'häufigsten suchanfragen', 'suchanfrage'}
 NAMES = {  # header (lower case) -> field, English and German
     'clicks': 'clicks', 'klicks': 'clicks',
     'impressions': 'impressions', 'impressionen': 'impressions',
@@ -73,7 +73,7 @@ def read_export(path):
     if not head:
         return None, None, []
     cols = [h.strip().lower() for h in head]
-    first = cols[0]
+    first = re.sub(r'^die ', '', cols[0])  # current German exports say "Die häufigsten Seiten"
     kind = 'pages' if first in PAGE_HEADS else 'queries' if first in QUERY_HEADS else None
     if kind is None:
         return None, None, []
@@ -263,6 +263,7 @@ def main():
         Path(a.out).write_text(report, encoding='utf-8')
         print(f'Wrote {a.out}')
     else:
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')  # titles carry emoji; a Windows console is cp1252
         sys.stdout.write(report)
 
 

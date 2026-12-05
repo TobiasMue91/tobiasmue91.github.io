@@ -104,7 +104,7 @@ uses the same exports to put pages that are seen most first in the rework queue.
 ## Adding a game or tool
 
 `util/new_entry.py` does this interactively (Selenium screenshot, LLM classification, JSON and sidebar
-edits). By hand it means five edits:
+edits). By hand it means six edits:
 
 1. `games/<id>.html` or `tools/<id>.html` — the `<title>` and `<meta name="description">` are what the
    catalogue and its search read.
@@ -122,6 +122,9 @@ edits). By hand it means five edits:
 4. `sitemap.xml` — one `<url>` block, in alphabetical order by path.
 5. `screenshots/screenshot_<n>.webp` — next free number, captured at 800×800 with the floating logo
    hidden, then resized to 260×260 and saved as lossless WebP.
+6. `python util/hub_pages.py` — rewrites `games/index.html` / `tools/index.html`. The homepage builds its
+   cards with JavaScript, so these two generated lists are the plain links a crawler follows to every
+   entry; run it again after a rename or removal, too.
 
 ## Changing an existing game or tool
 
@@ -141,7 +144,8 @@ python util/new_entry.py    # register a newly added page
 python util/timeline.py     # rebuild timeline_data.json and timeline_pages.json: the days and page versions time travel offers
 node util/trailer/render.mjs # the site's trailer, filmed from its own history - four steps, see util/trailer/README.md
 python util/claim.py        # claim a game (--tools: a tool) before reworking it, so two sessions never take the same one; --seo exports/ ranks by search impressions
-python util/seo_report.py exports/  # Search Console / Bing CSV exports -> title rewrites, near-page-one pages, unanswered queries
+python util/seo_report.py exports/  # Search Console / Bing CSV exports -> title rewrites, near-page-one pages, unanswered queries (exports/ is gitignored: search data never goes in the repo)
+python util/hub_pages.py    # rewrite games/index.html and tools/index.html, the static lists of every entry (--check: exit 1 if stale)
 node util/cmv_props.mjs starter out/ # Contents May Vary: every prop of a box shot large, to find drawing faults
 ```
 

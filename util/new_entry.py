@@ -2,6 +2,7 @@ import os
 import re
 import json
 import subprocess
+import sys
 import requests
 import logging
 from pathlib import Path
@@ -368,6 +369,9 @@ if __name__ == "__main__":
     git_add_file(base_dir / "sidebar.html")
     update_sitemap(base_dir, file_path, today)
     git_add_file(base_dir / "sitemap.xml")
+    # The static lists in games/index.html and tools/index.html are a crawler's way to the new page.
+    subprocess.run([sys.executable, str(base_dir / "util" / "hub_pages.py")], check=True)
+    git_add_file(base_dir / f"{entry_type}s" / "index.html")
 
     print(f"\nAdded new {entry_type} entry to {json_file}:")
     print(json.dumps(json_entry, indent=2))
