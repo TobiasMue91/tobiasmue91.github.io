@@ -1539,6 +1539,7 @@ npm run test:bubble         # Bubble Break suite (plain Node, no server or brows
 npm run test:towers         # Three Gates suite (plain Node, no server or browser)
 npm run test:firefly        # Firefly Jar suite (plain Node, no server or browser)
 npm run test:normalizer     # Audio Normalizer suite (plain Node, no server or browser)
+npm run test:pitch          # Audio Pitch Shifter suite (plain Node, no server or browser)
 npm run test:minifier       # Crusher and HTML Minify suite (Playwright's Chromium, no server)
 npm run test:familytree     # Family Tree Builder suite (plain Node, no server or browser)
 npm run test:frames         # frame stepping in the two frame extractors (Playwright's Chromium and ffmpeg, no server)
@@ -1698,6 +1699,11 @@ K-weighting curve from the coefficients BS.1770 prints, analytic true peaks, and
 must hold -1 dBTP from the first sample to the last while each preset lands on its number. The
 page grades its own output with the same meter, so this is the only place a wrong one shows.
 Run it after touching the core.
+`test/audio_pitch_shifter.mjs` runs the DOM-free core of `tools/audio_pitch_shifter.html` (the phase
+vocoder, the WAV writer, the header sniffer and the shift parser) against pure tones, chords, a
+synthetic vowel and hand-built file headers: every partial must land within a cent of 2^(n/12), the
+length and onsets must not move, and kept formants must stay on the input's envelope. Run it after
+touching the core.
 `test/code_minifier.mjs` runs the DOM-free cores of `tools/code_minifier.html` (The Crusher) and
 `tools/minify.html` and judges what they return with things that do not come from the pages:
 Chromium's own parser and layout for CSS and HTML - every stylesheet and every page on this site
@@ -3627,3 +3633,40 @@ the rules of another: a wild card that leaves an orphan nobody can match, a regr
 
 Checks seen failing on purpose: wild cards that replaced a member of a set (an orphan left with no wild to match it), a
 regrowth cap counted from the grown pair total.
+
+## Audio Pitch Shifter
+
+```sh
+npm run test:pitch                          # or: node test/audio_pitch_shifter.mjs
+node test/audio_pitch_shifter.mjs pitch     # one or more named suites
+node test/audio_pitch_shifter.mjs --page=old.html
+```
+
+The page promises that the pitch moves by exactly the semitones and cents it shows, that nothing
+else moves (length, timing, level), and that the WAV it writes is what the player played. None of
+that can be heard reliably - the version this replaced came out 20 to 200 cents off and nobody
+noticed. The engine (a peak-locked phase vocoder after Laroche & Dolson, 1999, on a zero-padded
+spectrum, with a cepstral envelope for formants), the WAV writer, the Ogg Opus muxer, the sample-rate sniffer and the
+shift parser live in a `<script id="core">` block with no DOM; the page's player, its preview worker
+and its export workers all run that same block. The suite loads it in Node's `vm`. Signals are
+synthesised (tones, chords, a vibrato, bursts, a click, a pulse-train vowel through three
+resonators); no recordings are committed. It takes about 14 seconds.
+
+| suite | what it checks |
+| --- | --- |
+| `fft` | the complex FFT against a direct DFT; the real FFT against the complex one; the inverse round trip |
+| `identity` | 0 semitones renders the input bit for bit; both the file shifter and the live one rebuild their input exactly at ratio 1; frame sizes per sample rate |
+| `pitch` | 110, 440 and 2500 Hz shifted by -24 to +24 st at 44.1 and 48 kHz, and odd cases at 8, 22.05 and 96 kHz, land within 1 cent, stay clean (SNR 30 dB, 24 below 60 Hz) and keep their level within 1 dB; 440 Hz by -31.77 cents is 432 Hz; seven chords, close bass voicings included, keep every partial within 3 cents; a vibrato keeps its centre and level |
+| `timing` | 0, 1, 100, 4097 and 44101 samples come back as many; a tone burst starts and stops within 12 ms of where it did, with silence before it; a click keeps its energy near itself; silence stays silence; block size does not change the output |
+| `formants` | a pulse-train vowel shifted -5, +5 and +9 st with formants kept stays on the original envelope (harmonic by harmonic, RMS under 7 dB and well under the error without), while its pitch moves |
+| `render` | the original/shifted blend, the volume gain, the reported peak, cancelling from the progress callback, progress that rises to 1 |
+| `wav` | 16 and 24-bit headers field by field, values that round-trip, channel interleave, clamping past full scale, the gain argument, dither within one step |
+| `ogg` | the Opus download's container: the Ogg CRC against its check value, every page's CRC and sequence, OpusHead (pre-skip, input rate, mapping 0) and OpusTags, packets reassembled from lacing (one over 255 bytes), granules counting pre-skip from 0 and the last one trimming the encoder's padding, end-of-stream on the last page only |
+| `sniff` | the sample rate from WAV (with an odd LIST chunk before fmt), AIFF's 80-bit float, FLAC STREAMINFO, Ogg Vorbis, Opus, MP3 MPEG-1 and MPEG-2 frames behind an ID3 tag, and an M4A sample entry; text, tiny input and an implausible rate give 0 |
+| `parse` | what people type (+3, −2 with a real minus, 2,5, 3st, 3 semitones, 2 Halbtöne, 50 cents, +15¢, -1 octave, -3 st +15c), tunings (432 Hz, A=432, 440 -> 432) and what is refused with a reason; splitting a total into semitones and cents; labels, the interval words and the file name |
+
+Each check group has been seen failing by planting a bug into a copy of the page: rounding moved
+peaks to whole bins without the padded spectrum (26 checks), a latency one sample short (3), moving
+a peak by its bin instead of its measured frequency (2), the decimal comma (1), twice the dither (1),
+and formants that are never applied (6).
+
