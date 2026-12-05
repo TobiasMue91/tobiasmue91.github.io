@@ -129,6 +129,10 @@ header p{margin:0;color:var(--ink2);font-size:13.5px}
 .keys .b{height:58%;background:var(--ebony);border-radius:0 0 4px 4px;z-index:2}
 .keys .lbl{position:absolute;bottom:4px;left:0;right:0;text-align:center;font-size:11px;letter-spacing:-.04em;color:#6d675c;font-variant-numeric:tabular-nums;pointer-events:none}
 .keys .home .lbl{color:var(--ink);font-weight:700}
+.keys .b .lbl{color:#b9b2a3;bottom:3px}
+.refused .keys,.refused .fine{opacity:.45}
+.dl:disabled{opacity:.45;cursor:not-allowed}
+.what span.nohead{font-size:16px}
 .keys .home{background:linear-gradient(var(--ivory) 70%,#ece5d3)}
 .marker{position:absolute;top:0;bottom:0;border-radius:0 0 6px 6px;background:var(--accent);z-index:1;pointer-events:none;transition:left .18s cubic-bezier(.3,.7,.3,1),width .18s cubic-bezier(.3,.7,.3,1),height .18s}
 .marker.wht{top:58%}
@@ -198,15 +202,18 @@ kbd{font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;border:
   .src>div:not(.srcbtns){grid-area:meta}
   .srcbtns{grid-area:btns}
   .srcbtns .btn{height:34px;font-size:13.5px}
-  main{padding:10px 10px 64px}
+  main{padding:10px 10px 0}
+  .trust{padding-bottom:16px}
   .card{padding:12px}
   .shift{gap:10px}
   header p{font-size:12.5px}
   .srcbtns .btn{padding:0 10px}
   .num{font-size:50px}
   .keys .lbl{font-size:9.5px}
-  .opts{gap:8px;flex-wrap:nowrap}
-  .opts .tog small{font-size:12px}
+  .keys .b .lbl{font-size:8.5px;letter-spacing:-.08em}
+  .opts{gap:8px;flex-wrap:nowrap;justify-content:space-between}
+  .opts .tog small{font-size:12px;display:block;line-height:1.2}
+  .opts .tog .tt{display:flex;flex-direction:column;line-height:1.2}
   .chip432{padding:0 9px;flex:none}
   .keyhint{display:none}
   .working .savenote{display:none}
@@ -273,8 +280,8 @@ kbd{font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;border:
   <div class="keys" id="keys" role="slider" tabindex="0" aria-label="Semitones" aria-valuemin="-24" aria-valuemax="24" aria-valuenow="2"><div class="marker" id="marker"></div><span class="edge" id="edge"></span></div>
   <div class="fine"><label for="cents">Fine tune</label><span class="track"><input class="rng" type="range" id="cents" min="-50" max="50" step="1" value="0" aria-label="Fine tune in cents"></span><input class="centsin" id="centsin" value="0 cents" aria-label="Fine tune: type cents (like -32) or a tuning (like 432 Hz)" inputmode="text" autocomplete="off" spellcheck="false"></div>
   <div class="opts">
-    <label class="tog"><input type="checkbox" id="formants"> Natural voice <small>no chipmunk effect</small></label>
-    <button class="chip432" id="t432" aria-pressed="false" aria-label="Retune from A = 440 Hz to A = 432 Hz"><span class="wide">Tune </span>440 → 432 Hz</button>
+    <label class="tog"><input type="checkbox" id="formants"><span class="tt">Natural voice <small>no chipmunk effect</small></span></label>
+    <button class="chip432" id="t432" aria-pressed="false" aria-label="Retune from A = 440 Hz to A = 432 Hz">Tune 440 → 432 Hz</button>
   </div>
   <details class="more" id="more">
     <summary>Blend with original, volume</summary>
@@ -1255,6 +1262,8 @@ registerProcessor('pitch-player', Player);
     function setSource(s) {
         if (playing) pause();
         if (!s.example && demoShift) { demoShift = false; setShift(0, 0); }
+        // a remembered shift is useful (the same key change for every take), but must not be a surprise
+        kept = !!src && !s.example && !src.example && !!(S.semis || S.cents);
         s.len = s.chans[0].length;
         src = s; pos = 0; peaks = null; pv = null;
         $('name').textContent = s.name;
@@ -1266,6 +1275,7 @@ registerProcessor('pitch-player', Player);
         $('done').textContent = '';
         drawWave();
         updateSave();
+        render();
     }
     function decode(buf, rate) {
         var off = new OfflineAudioContext(1, 1, rate || 48000);
@@ -1366,6 +1376,8 @@ registerProcessor('pitch-player', Player);
         stopMic();
         takes++;
         setSource({name: 'Recording ' + takes, file: 'Recording ' + takes, chans: [data], sr: ctx.sampleRate, example: false});
+        var pk = 0; for (var i = 0; i < n; i += 7) pk = Math.max(pk, Math.abs(data[i]));
+        if (pk < 0.003) srcError('<b>This take is almost silent.</b> Check that the right microphone is allowed and not muted, then record again.');
         announce('Take recorded. Press play to hear it shifted.');
     }
 
@@ -1376,7 +1388,7 @@ registerProcessor('pitch-player', Player);
             var pc = ((s % 12) + 12) % 12, b = BLACK.indexOf(pc) >= 0, k = document.createElement('div');
             k.className = 'k ' + (b ? 'b' : 'w') + (s === 0 ? ' home' : '');
             k.dataset.s = s;
-            if (!b) k.innerHTML = '<span class="lbl">' + (s > 0 ? '+' + s : s < 0 ? '−' + (-s) : '0') + '</span>';
+            k.innerHTML = '<span class="lbl">' + (s > 0 ? '+' + s : s < 0 ? '−' + (-s) : '0') + '</span>';
             keysEl.appendChild(k);
             keyEls.push(k);
         }
@@ -1410,12 +1422,12 @@ registerProcessor('pitch-player', Player);
         m.style.width = k._w + '%';
     }
     function sgn(v) { return v > 0 ? '+' + v : v < 0 ? '−' + (-v) : '0'; }
-    var numFocused = false, numBad = false;
+    var numFocused = false, numBad = false, kept = false;
     function render(from) {
         if (!numFocused) $('num').value = sgn(S.semis);
         $('ct').textContent = S.cents ? sgn(S.cents) + ' cents' : '';
         var d = P.describe(S.semis, S.cents);
-        if (!numBad) { $('what').classList.remove('bad'); $('what').innerHTML = esc(d.interval) + '<span>' + esc(d.example) + '</span>'; }
+        if (!numBad) { $('what').classList.remove('bad'); $('what').innerHTML = esc(d.interval) + '<span>' + esc(kept ? 'Same shift as your last file' : d.example) + '</span>'; }
         $('cents').value = S.cents;
         var pc = S.cents + 50;
         $('cents').style.setProperty('--a', Math.min(50, pc) + '%');
@@ -1440,6 +1452,7 @@ registerProcessor('pitch-player', Player);
         semis = Math.max(-P.LIMIT, Math.min(P.LIMIT, semis));
         cents = Math.max(-50, Math.min(50, cents));
         if (semis === S.semis && cents === S.cents) return;
+        kept = false;
         S.semis = semis || 0; S.cents = cents || 0;
         demoShift = false;
         persist(); render(why); shiftChanged();
@@ -1485,9 +1498,11 @@ registerProcessor('pitch-player', Player);
     function badInput(msg) {
         numBad = !!msg;
         $('num').classList.toggle('bad', numBad && document.activeElement === $('num'));
+        // while the number is refused, nothing else may claim a result: the line says so and Download waits
+        document.body.classList.toggle('refused', numBad);
+        $('dl').disabled = numBad;
         if (numBad) {
-            var d = P.describe(S.semis, S.cents);
-            $('what').innerHTML = esc(d.interval) + '<span class="bad">' + esc(msg) + ' Still ' + esc(P.label(S.semis, S.cents)) + '.</span>';
+            $('what').innerHTML = '<span class="bad nohead">Not applied</span><span class="bad">' + esc(msg) + ' Still ' + esc(P.label(S.semis, S.cents)) + '.</span>';
         } else render();
     }
     num.addEventListener('input', function () {
@@ -1545,7 +1560,7 @@ registerProcessor('pitch-player', Player);
         fn.textContent = name;
         while (fn.scrollWidth > fn.clientWidth + 1 && cut > 12) {
             cut -= 2;
-            var head = Math.ceil(cut * 0.45);
+            var head = Math.ceil(cut * 0.6);
             fn.textContent = name.slice(0, head) + '\u2026' + name.slice(name.length - (cut - head));
         }
         $('fn').title = name;
@@ -1579,7 +1594,7 @@ registerProcessor('pitch-player', Player);
                 if (e.data.t === 'progress') {
                     prog[c] = e.data.f;
                     var f = prog.reduce(function (a, b) { return a + b; }, 0) / nch, pct = Math.floor(f * 100);
-                    $('barfill').style.width = pct + '%'; $('pct').textContent = pct + '%';
+                    $('barfill').style.width = pct + '%'; $('pct').textContent = 'Rendering ' + pct + '%';
                     var el = (performance.now() - t0) / 1000, rest = f > 0.04 && el > 1 ? Math.ceil(el / f - el) : 0;
                     $('eta').textContent = rest ? (rest >= 60 ? Math.ceil(rest / 60) + ' min left' : rest + ' s left') : '';
                     $('progress').setAttribute('aria-valuenow', pct);
