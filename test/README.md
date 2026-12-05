@@ -3723,12 +3723,13 @@ bingos in 50 balls with almost no blank games (40 balls left a quarter of games 
 ## Blind Crest
 
 ```sh
-npm run test:blindcrest                  # or: node test/blind_crest.mjs [stages|notes|physics|bots]
+npm run test:blindcrest                  # or: node test/blind_crest.mjs [tracks|physics|race]
 ```
 
-`blind_crest.mjs` runs the page's `<script id="core">` in Node, no browser. It promises that what the
-co-driver calls is what the road does (grade from the corner's own curvature, `tightens`/`opens` from
-its second part, `into`/distances from the straight after it, rocks only and always on `don't cut`
-corners), that a car left alone stops and the verge never traps one, that a hairpin at 100 km/h puts
-you off while one at its called speed holds, and that over 120 stages a bot driving to the notes never
-goes off while an eyes-only bot is slower and a bot trusting the unseen goes off more.
+`blind_crest.mjs` runs the page's `<script id="core">` in Node, no browser. It promises six circuits that
+come out the same every time, with hills that join at the line, real hairpins and real straights; an idle
+car that stops and grass that slows but never traps; a hairpin that throws you wide flat out but holds
+slower or drifted; a long drift that releases the big boost and a boost that covers more road; a barrier
+nothing passes; and on every circuit eight cars that all finish three laps, no rival riding the barrier,
+no cars staying inside each other, a good driver winning the first circuit and a timid one off the podium
+on the last.

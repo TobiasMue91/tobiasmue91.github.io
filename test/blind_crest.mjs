@@ -1,27 +1,23 @@
 #!/usr/bin/env node
-// Test suite for games/blind_crest.html (Blind Crest, the pacenote rally).
+// Test suite for games/blind_crest.html (Blind Crest, the arcade circuit racer).
 //
-// Runs the page's DOM-free <script id="core"> block in Node: stage generation, the pacenotes
-// written from it, and the car. The game stands on one promise - what she calls is what the
-// road does, and driving to her calls is enough - and every corner of it can break that
-// quietly: a grade table edited, a modifier written from the wrong part of a corner, a grip
-// number nudged so a grade-1 can no longer be held at the speed it is called for. No browser.
+// Runs the page's DOM-free <script id="core"> block in Node: the six circuits, the car, the rivals
+// and the race. A grip number nudged, a lap counted at the wrong line or a rival that parks itself on
+// a barrier would not show on a first look at the page, and each can come from one edit elsewhere.
 //
 //   node test/blind_crest.mjs                 # everything
-//   node test/blind_crest.mjs notes bots      # named suites only
+//   node test/blind_crest.mjs physics race    # named suites only
 //   node test/blind_crest.mjs --page=path.html
 //
 // Suites:
-//   stages  - same seed, same stage; six stages that lengthen; a flat start box; the finish
-//             before the end of the road; the daily seed changes with the day
-//   notes   - every corner's grade is the grade of its own curvature; 'tightens N'/'opens N'
-//             name the second part; 'into'/'and'/distances match the straight that follows;
-//             'don't cut' corners have rocks on their inside and only there
-//   physics - a car left alone stops; the verge never traps a car; a hairpin entered at
-//             100 km/h puts you off; one taken at its called speed does not
-//   bots    - over 20 seeds x 6 stages a bot driving to the notes finishes every stage
-//             without going off; a driver who only trusts his eyes is slower, and one who
-//             assumes the unseen is flat goes off more than the notes bot
+//   tracks  - the same circuit every time; hills join up at the line; every circuit has hairpins
+//             that need a brake or a drift and straights that do not
+//   physics - an idle car stops; the grass slows but never traps; a hairpin taken flat runs wide
+//             onto the grass, taken slower or drifted it holds;
+//             a drift charges a boost and the boost is faster; the barrier holds
+//   race    - eight cars, three laps; every rival finishes every circuit, none sits on a barrier;
+//             standings follow the road; a good driver wins the first circuit and a timid one
+//             does not win the last; cars never stay overlapped
 
 import {readFileSync} from 'fs';
 import {fileURLToPath} from 'url';
@@ -32,7 +28,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const pageArg = args.find(a => a.startsWith('--page='));
 const PAGE = pageArg ? pageArg.slice(7) : join(HERE, '..', 'games', 'blind_crest.html');
-const ALL = ['stages', 'notes', 'physics', 'bots'];
+const ALL = ['tracks', 'physics', 'race'];
 const picked = args.filter(a => !a.startsWith('--'));
 const suites = picked.length ? picked : ALL;
 
@@ -44,105 +40,111 @@ const check = (cond, what, detail) => cond ? pass(what) : fail(what, detail);
 const html = readFileSync(PAGE, 'utf8');
 const m = html.match(/<script id="core">([\s\S]*?)<\/script>/);
 if (!m) { console.log('no <script id="core"> in ' + PAGE); process.exit(1); }
-const sandbox = {Math, Float32Array, Date, String, Object, Array, JSON};
+const sandbox = {Math, Float32Array, Object, Array, JSON, String};
 vm.createContext(sandbox);
 vm.runInContext(m[1] + '\nthis.BC = BC;', sandbox);
 const BC = sandbox.BC;
-const SEEDS = Array.from({length: 20}, (_, i) => 'seed-' + i);
+const DT = 1 / 120;
+const NT = BC.TRACKS.length;
 
-if (suites.includes('stages')) {
-  console.log('stages');
-  const a = BC.makeStage('cwmdulas-12', 3), b = BC.makeStage('cwmdulas-12', 3);
-  check(a.curv.length === b.curv.length && a.curv.every((c, i) => c === b.curv[i]) && a.notes.map(n => n.say).join() === b.notes.map(n => n.say).join(), 'a seed makes the same stage twice');
-  check(BC.makeStage('other', 3).notes.map(n => n.say).join() !== a.notes.map(n => n.say).join(), 'another seed makes another stage');
-  for (const s of SEEDS.slice(0, 5)) {
-    const L = [0, 1, 2, 3, 4, 5].map(i => BC.makeStage(s, i));
-    check(L.every(st => st.length > 1300 && st.length < 3200), `${s}: stage lengths in range`, L.map(st => st.length | 0).join(' '));
-    check(L.every(st => st.finish < st.length - 60), `${s}: the finish has run-off after it`);
-    check(L.every(st => st.elev.slice(0, 30).every(y => y === st.elev[0])), `${s}: the start box is flat`);
-    check(L.every(st => st.notes.every((n, i) => !i || n.z >= st.notes[i - 1].z)), `${s}: notes in road order`);
+// a player bot: the rivals' own driving at a given skill, optionally drifting the hairpins
+function drive(race, skill, drift) {
+  const P = race.player;
+  const own = Object.assign({}, P, {ai: {skill, lane: 0, mood: 1}});
+  Object.assign(own, P); own.ai = {skill, lane: 0, mood: 1};
+  const inp = BC.aiInput(own, race.tr, race.cars);
+  inp.drift = !!drift && Math.abs(BC.curvAt(race.tr, P.z + 8)) > 0.02;
+  return inp;
+}
+function runRace(i, skill, drift, maxT = 600) {
+  const race = BC.newRace(i), walls = {}, P = race.player;
+  let overlapLong = 0;
+  while (!race.cars.every(c => c.finished) && race.t < maxT) {
+    const ev = BC.raceStep(race, P.finished ? {steer: 0, thr: 0, brk: 1} : drive(race, skill, drift), DT);
+    race.cars.forEach(c => { if (Math.abs(c.x) >= BC.HALF + BC.RUN - 1e-6 && c.ai) walls[c.name] = (walls[c.name] || 0) + DT; });
+    for (let a = 0; a < race.cars.length; a++) for (let b = a + 1; b < race.cars.length; b++) {
+      const A = race.cars[a], B = race.cars[b];
+      if (Math.abs(A.z - B.z) < 3.5 && Math.abs(A.x - B.x) < 1.4) overlapLong += DT;
+    }
   }
-  check(BC.dailySeed(new Date(2026, 0, 1)) !== BC.dailySeed(new Date(2026, 0, 2)), 'the daily rally changes with the day');
-  check(BC.dailySeed(new Date(2026, 0, 1, 1)) === BC.dailySeed(new Date(2026, 0, 1, 23)), 'and holds through the day');
+  return {race, walls, overlapLong};
 }
 
-if (suites.includes('notes')) {
-  console.log('notes');
-  let corners = 0, bad = [];
-  for (const s of SEEDS) for (let i = 0; i < 6; i++) {
-    const st = BC.makeStage(s, i);
-    const cs = st.notes.filter(n => n.kind === 'corner');
-    cs.forEach((n, j) => {
-      corners++;
-      // the arc of the first part: sample just past the entry ramp
-      const c1 = Math.abs(BC.curvAt(st, n.z + 14 + 4));
-      if (BC.gradeOf(c1) !== n.g) bad.push(`${s}/${i} z${n.z | 0}: called ${n.g}, road is ${BC.gradeOf(c1)}`);
-      if (Math.sign(BC.curvAt(st, n.z + 18)) !== n.dir) bad.push(`${s}/${i} z${n.z | 0}: called ${n.dir < 0 ? 'left' : 'right'}, road turns the other way`);
-      const two = n.mods.find(m => /^(tightens|opens) \d$/.test(m));
-      if (two) {
-        const g2 = +two.slice(-1), p2 = n.parts[1];
-        if (g2 !== p2.g) bad.push(`${s}/${i}: '${two}' but second part is ${p2.g}`);
-        if (/tightens/.test(two) !== (p2.g < n.g)) bad.push(`${s}/${i}: '${two}' goes the wrong way`);
-      }
-      const next = st.notes[st.notes.indexOf(n) + 1];
-      if (next && next.kind === 'corner') {
-        const gap = next.z - n.end;
-        if (n.link === 'into' && gap > 30) bad.push(`${s}/${i}: 'into' over ${gap | 0} m`);
-        if (n.after && Math.abs(n.after - gap) > 40) bad.push(`${s}/${i}: called ${n.after}, straight is ${gap | 0} m`);
-      }
-      if (n.dontCut) {
-        const rocks = st.props.filter(p => p.type === 'rock' && p.z >= n.z && p.z <= n.end);
-        if (!rocks.length || rocks.some(p => p.side !== n.dir)) bad.push(`${s}/${i}: don't cut without rocks on the inside`);
-      }
-    });
-    if (st.props.some(p => p.type === 'rock' && !cs.some(n => n.dontCut && p.z >= n.z && p.z <= n.end))) bad.push(`${s}/${i}: rocks with no don't-cut call`);
+if (suites.includes('tracks')) {
+  console.log('tracks');
+  for (let i = 0; i < NT; i++) {
+    const a = BC.makeTrack(i), b = BC.makeTrack(i);
+    check(a.curv.length === b.curv.length && a.curv.every((c, k) => c === b.curv[k]), `${a.name}: same circuit twice`);
+    const L = a.length;
+    check(Math.abs(BC.elevAt(a, L - 0.5) - BC.elevAt(a, 0.5)) < 0.3, `${a.name}: the hills join up at the line`);
+    check(a.elev.slice(0, 3).every(y => Math.abs(y) < 0.05), `${a.name}: the grid is level`);
+    const hair = a.curv.filter(c => Math.abs(c) > 0.026).length * BC.SEG, flat = a.curv.filter(c => Math.abs(c) < 0.001).length * BC.SEG;
+    check(hair > 60, `${a.name}: has hairpins (${hair | 0} m)`);
+    check(flat > L * 0.3, `${a.name}: has straights (${(flat / L * 100) | 0}%)`);
+    check(L > 1300 && L < 2600, `${a.name}: lap length ${L | 0} m`);
   }
-  check(bad.length === 0, `${corners} corners: every call is what the road does`, bad.slice(0, 6).join('\n          '));
-  check(corners / (SEEDS.length * 6) >= 8, 'a stage has enough corners to need a co-driver', (corners / (SEEDS.length * 6)).toFixed(1) + ' per stage');
 }
 
 if (suites.includes('physics')) {
   console.log('physics');
-  const st = BC.makeStage('physics', 0);
-  let car = BC.newCar(); car.v = 20;
-  for (let t = 0; t < 30; t += 1 / 120) BC.step(car, st, {steer: 0, thr: 0, brk: 0}, 1 / 120);
-  check(car.v < 0.5, 'a car left alone rolls to a stop', 'v=' + car.v.toFixed(2));
-  car = BC.newCar(); car.z = 20; car.x = BC.HALF + 1.5; car.v = 0;
-  for (let t = 0; t < 6; t += 1 / 120) BC.step(car, st, {steer: 0, thr: 1, brk: 0}, 1 / 120);
-  check(car.v > 8, 'a car stopped on the verge drives away', 'v=' + car.v.toFixed(2));
-  // find a grade-1 and arrive at it hot, then at its called speed
-  let hp = null, hs = null;
-  for (const s of SEEDS) { const t = BC.makeStage(s, 5); hp = t.notes.find(n => n.kind === 'corner' && n.g === 1 && n.mods.every(m => !/opens/.test(m))); if (hp) { hs = t; break; } }
-  if (!hp) fail('found a hairpin to drive');
-  else {
-    const drive = (v0) => {
-      const c = BC.newCar(); c.z = hp.z - 2; c.v = v0;
-      let off = 0;
-      while (c.z < hp.end && c.t < 30) {
-        const b = BC.bot(c, hs, {notes: true});
-        const ev = BC.step(c, hs, {steer: b.steer, thr: c.v < v0 ? 1 : 0, brk: 0}, 1 / 120);
-        if (ev.includes('crash')) off++;
-      }
-      return off;
-    };
-    check(drive(100 / 3.6) > 0, 'a hairpin entered at 100 km/h puts you off');
-    check(drive(BC.vmax(1) * 0.97) === 0, `a hairpin taken at its called ${BC.KMH[1]} km/h holds`);
+  const tr = BC.makeTrack(0);
+  let c = BC.newCar({z: 10}); c.v = 30;
+  for (let t = 0; t < 40; t += DT) BC.step(c, tr, {steer: 0, thr: 0, brk: 0}, DT);
+  check(c.v < 0.5, 'an idle car rolls to a stop', 'v=' + c.v.toFixed(2));
+  c = BC.newCar({z: 10, x: BC.HALF + 2}); c.v = 0;
+  for (let t = 0; t < 4; t += DT) BC.step(c, tr, {steer: 0, thr: 1, brk: 0}, DT);
+  check(c.v > 12, 'a car stopped on the grass drives away', 'v=' + c.v.toFixed(2));
+  check(c.v < 27, 'and the grass holds it to a crawl', 'v=' + c.v.toFixed(2));
+  // find a hairpin and arrive flat out
+  const zH = (() => { for (let z = 0; z < tr.length; z += 2) if (Math.abs(BC.curvAt(tr, z)) > 0.028) return z; })();
+  const into = (v0, drift, steerHard) => {
+    const k = BC.newCar({z: zH - 30}); k.v = v0; let wall = 0, grass = 0;
+    for (let t = 0; t < 4; t += DT) {
+      // hold the line the way a driver would: what the bend needs, plus a correction toward the middle
+      const cv = BC.curvAt(tr, k.z + 3), lat = drift ? 1.5 : 1;
+      const s = steerHard ? Math.max(-1, Math.min(1, cv * k.v * k.v * BC.K * (drift ? 0.62 : 1) / (BC.LAT * lat) - k.x * 0.2 - k.vx * 0.05)) : 0;
+      const e = BC.step(k, tr, {steer: s, thr: 1, brk: 0, drift}, DT); if (e.includes('wall')) wall++; if (k.onGrass) grass++;
+      k.v = Math.min(k.v, v0);
+    }
+    return {k, wall, grass};
+  };
+  check(into(45, false, true).grass > 0, 'a hairpin at 160 km/h without a drift runs wide onto the grass');
+  check(into(30, false, true).grass === 0, 'the same hairpin at 108 km/h holds the road');
+  check(into(40, true, true).grass === 0, 'drifting it at 145 km/h holds the road');
+  // drift charge and boost
+  c = BC.newCar({z: zH - 20}); c.v = 38;
+  let boost = null;
+  for (let t = 0; t < 3 && !boost; t += DT) {
+    const cv = BC.curvAt(tr, c.z + 3), held = t < 1.8;
+    const sd = c.drift ? Math.max(-1, Math.min(1, cv * c.v * c.v * BC.K * 0.62 / (BC.LAT * 1.5) - c.x * 0.2 - c.vx * 0.05)) : Math.sign(cv || 1);
+    const e = BC.step(c, tr, {steer: sd || c.drift, thr: 1, brk: 0, drift: held}, DT);
+    boost = e.find(x => /^boost/.test(x)) || null;
   }
+  check(boost === 'boost2', 'a long drift releases the big boost', String(boost));
+  const flat = (b) => { const k = BC.newCar({z: 5}); k.v = 40; k.boostT = b; let z0 = k.z; for (let t = 0; t < 1; t += DT) BC.step(k, tr, {steer: 0, thr: 1, brk: 0}, DT); return k.z - z0; };
+  check(flat(1.6) > flat(0) + 3, 'a boost covers more road', `${flat(1.6).toFixed(1)} vs ${flat(0).toFixed(1)} m`);
+  c = BC.newCar({z: 5}); c.v = 50;
+  let maxX = 0; for (let t = 0; t < 3; t += DT) { BC.step(c, tr, {steer: 1, thr: 1, brk: 0}, DT); maxX = Math.max(maxX, Math.abs(c.x)); }
+  check(maxX <= BC.HALF + BC.RUN + 1e-6, 'the barrier holds', 'x=' + maxX.toFixed(2));
 }
 
-if (suites.includes('bots')) {
-  console.log('bots');
-  let tn = 0, te = 0, offN = 0, offT = 0, unfinished = [];
-  for (const s of SEEDS) for (let i = 0; i < 6; i++) {
-    const st = BC.makeStage(s, i);
-    const n = BC.runBot(st, {notes: true}), e = BC.runBot(st, {sight: st.sight}), t = BC.runBot(st, {sight: st.sight, trust: true});
-    if (!n.done) unfinished.push(`${s}/${i}`);
-    tn += n.time; te += e.time; offN += n.crashes; offT += t.crashes;
+if (suites.includes('race')) {
+  console.log('race');
+  for (let i = 0; i < NT; i++) {
+    const {race, walls, overlapLong} = runRace(i, 0.97, true);
+    const T = race.tr.name;
+    check(race.cars.length === 8, `${T}: eight cars`);
+    check(race.cars.every(c => c.finished), `${T}: every car finishes`, race.cars.filter(c => !c.finished).map(c => c.name).join(' '));
+    check(race.cars.every(c => c.laps.length === 3), `${T}: three laps each`, race.cars.map(c => c.laps.length).join(''));
+    const stuck = Object.entries(walls).filter(([, t]) => t > 3);
+    check(stuck.length === 0, `${T}: no rival rides the barrier`, stuck.map(([n, t]) => n + ' ' + t.toFixed(1) + 's').join(' '));
+    check(overlapLong < 1, `${T}: cars do not stay inside each other`, overlapLong.toFixed(2) + ' s');
+    const st = BC.standings(race);
+    check(st.every((c, k) => !k || c.finishT >= st[k - 1].finishT), `${T}: standings in finishing order`);
   }
-  check(unfinished.length === 0, 'the notes bot finishes every stage', unfinished.join(' '));
-  check(offN === 0, 'driving to the notes never puts you off', offN + ' offs');
-  check(te > tn * 1.03, 'a driver with only his eyes is slower', `notes ${tn.toFixed(0)} s, eyes ${te.toFixed(0)} s`);
-  check(offT > offN, 'trusting what you cannot see goes off more', `trust ${offT} offs`);
+  const good = runRace(0, 1.0, true).race, timid = runRace(NT - 1, 0.9, false).race;
+  check(BC.position(good) === 1, 'a good driver wins the first circuit', 'P' + BC.position(good));
+  check(BC.position(timid) > 3, 'a timid one is off the podium on the last', 'P' + BC.position(timid));
 }
 
 console.log(failures ? `\n${failures} failed, ${passes} passed` : `\nall ${passes} passed`);
