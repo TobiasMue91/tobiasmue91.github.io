@@ -3720,6 +3720,19 @@ daily game is the same for everyone), that the first ball lands on the top card,
 numbers can be dabbed, that a line pays once, and that a perfect dabber over 500 seeds averages a few
 bingos in 50 balls with almost no blank games (40 balls left a quarter of games without one).
 
+## Blind Crest
+
+```sh
+npm run test:blindcrest                  # or: node test/blind_crest.mjs [tracks|physics|race]
+```
+
+`blind_crest.mjs` runs the page's `<script id="core">` in Node, no browser. It promises six circuits that
+come out the same every time, with hills that join at the line, real hairpins and real straights; an idle
+car that stops and grass that slows but never traps; a hairpin that throws you wide flat out but holds
+slower or drifted; a long drift that releases the big boost and a boost that covers more road; a barrier
+nothing passes; and on every circuit eight cars that all finish three laps, no rival riding the barrier,
+no cars staying inside each other, a good driver winning the first circuit and a timid one off the podium
+on the last.
 ## Snake (Serpentine)
 
 ```sh
