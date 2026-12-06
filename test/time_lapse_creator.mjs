@@ -133,6 +133,12 @@ function parse() {
   eq(TL.lengthToSpeed(3600, '1 min').value, 60, 'an hour into a minute: 60×');
   check(!TL.lengthToSpeed(50, '1 min').ok && /at most/.test(TL.lengthToSpeed(50, '1 min').error), 'longer than the video is refused with the reason');
   const t = (s, dur = 600) => TL.parseTime(s, dur, -1);
+  const B = (str, at = 0, len = 64) => { const a = new Uint8Array(len); for (let i = 0; i < str.length; i++) a[at + i] = str.charCodeAt(i); return a; };
+  const mp4 = (codec, inTail) => { const h = B('\0\0\0\x18ftypqt  ', 0, 256); if (!inTail) h.set(B(codec, 0, 4), 100); return [h, inTail ? B(codec, 10) : null]; };
+  eq(TL.sniffVideo(...mp4('hvc1')), 'hevc', 'iPhone HEVC .mov'); eq(TL.sniffVideo(...mp4('hev1', true)), 'hevc', 'HEVC named in a moov at the end');
+  eq(TL.sniffVideo(...mp4('av01')), 'av1', 'AV1 MP4'); eq(TL.sniffVideo(...mp4('avc1')), 'h264', 'H.264 MP4');
+  eq(TL.sniffVideo(new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0, 0])), 'webm', 'WebM');
+  eq(TL.sniffVideo(B('not a video at all')), 'unknown', 'text with a video name'); eq(TL.sniffVideo(new Uint8Array(0)), 'unknown', 'empty file');
   eq(t('').value, -1, 'empty trim is the default'); eq(t('1:20').value, 80, 'trim 1:20'); eq(t('80 s').value, 80, 'trim 80 s');
   eq(t('10:00').value, 600, 'trim at the end'); check(!t('10:01').ok && /10:00/.test(t('10:01').error), 'trim past the end names the length', J(t('10:01')));
   check(!t('abc').ok, 'trim junk refused');
@@ -387,16 +393,10 @@ async function page() {
     eq([st.source, st.N, st.fps], ['example', 144, 24], 'arrives with the example: 144 frames at 24 fps');
     const t1 = await p.textContent('#tc'); await p.waitForTimeout(400); const t2 = await p.textContent('#tc');
     check(t1 !== t2, 'the example plays on arrival', `${t1} / ${t2}`);
-    check(await p.isVisible('#make') && await p.isEnabled('#make'), 'Make MP4 visible and enabled on a phone without scrolling');
+    eq(await p.textContent('#make'), 'Choose photos…', 'on arrival the main button chooses photos, it does not encode the example');
     const box = await p.locator('#make').boundingBox();
-    check(box && box.y + box.height <= 844, 'Make MP4 within the first screen', J(box));
-    let r = await make();
-    if (r.error) check(false, 'example encodes', r.error); else {
-      const s = probe(r.file);
-      eq([s.codec_name, s.width, s.height, s.avg_frame_rate, +s.nb_read_frames], ['h264', 1920, 1080, '24/1', 144], 'example MP4: H.264 1920×1080, 24 fps, 144 frames');
-      near(+s.duration, 6, 0.001, 'example MP4 lasts 6.000 s');
-      check(/^timelapse-\d{4}-\d\d-\d\d-\d{4}\.mp4$/.test(r.st.result.name), 'example file name', r.st.result.name);
-    }
+    check(box && box.y + box.height <= 844, 'the main button is within the first screen on a phone', J(box));
+    let r;
 
     // 24 numbered photos, shuffled, each a distinct grey; plus a text file
     const n = 24, files = [];
@@ -410,6 +410,9 @@ async function page() {
     eq(st.order, files.map((f, i) => `IMG_${i + 1}.jpg`), 'photos in natural name order (IMG_2 before IMG_10)');
     check(/1 file skipped \(not photos\): notes\.txt/.test(await p.textContent('#srcnote')), 'the text file is named as skipped', await p.textContent('#srcnote'));
     eq(st.size, {w: 400, h: 300}, 'output keeps the photos’ size and shape, never enlarged');
+    eq(st.fps, 8, 'until an fps is picked, 24 photos play for 3 s (8 fps), not 1 s');
+    check(/3 s clip/.test(await p.textContent('#fpsHint')), 'and the page says why', await p.textContent('#fpsHint'));
+    eq(await p.textContent('#make'), 'Make MP4', 'with photos the main button makes the MP4');
     await p.fill('#len', '3 s');
     eq((await state()).fps, 8, 'a length of 3 s for 24 photos sets 8 fps');
     await p.click('#fpsChips button[data-v="12"]');
@@ -425,10 +428,14 @@ async function page() {
       const worst = Math.max(...L.map((l, i) => Math.abs(l - (i + 1) * 10)));
       check(worst < 4, 'each frame is the right photo, in order', L.map(x => x.toFixed(0)).join(' '));
       eq(r.st.result.name, 'IMG_1-timelapse.mp4', 'photos file name');
+      const sz = readFileSync(r.file).length;
+      check((await p.textContent('#facts')).includes(TL.formatBytes(sz)) && !(await p.textContent('#facts')).includes('≈'), 'when done, the facts give the file’s real size', await p.textContent('#facts'));
     }
 
-    // remove a frame, undo
-    await p.click('#backEdit');
+    // remove a frame, undo (changing a setting goes back to the preview)
+    await p.click('#fpsChips button[data-v="15"]');
+    check(await p.isVisible('#make') && await p.textContent('#make') === 'Make MP4', 'changing a setting after making turns Save back into Make MP4');
+    await p.click('#fpsChips button[data-v="12"]');
     await p.locator('#scrub').fill('3');
     await p.click('#removeFrame');
     st = await state();
@@ -507,7 +514,7 @@ async function page() {
     const junk = join(dir, 'broken.mp4'); writeFileSync(junk, 'not a video at all');
     await p.setInputFiles('#fileVideo', junk);
     await p.waitForFunction(() => window.__tl.state.srcError, null, {timeout: 15000});
-    check(/can't play broken\.mp4/.test(await p.textContent('#srcnote')), 'an unreadable video is explained in the source card', await p.textContent('#srcnote'));
+    check(/can't play broken\.mp4/.test(await p.textContent('#srcnote')) && /does not look like a video/.test(await p.textContent('#srcnote')), 'a file that is no video is called that, not a codec problem', await p.textContent('#srcnote'));
     check(await p.isDisabled('#make'), 'Make is disabled with no playable source');
     // settings survive a reload
     await p.reload(); await p.waitForTimeout(500);
@@ -521,6 +528,7 @@ async function page() {
       await cp.click('#tab-camera');
       await cp.click('#camStart');
       await cp.waitForSelector('#capStart:not([hidden])', {timeout: 10000});
+      await cp.click('#more summary');
       await cp.click('#countChips button[data-v="0"]');
       await cp.fill('#interval', '0,3 s');
       eq(await cp.textContent('#intervalErr'), '', 'interval 0,3 s accepted');
@@ -538,7 +546,7 @@ async function page() {
       await cp.reload(); await cp.waitForTimeout(800);
       const after = await cp.evaluate(() => window.__tl.state);
       eq([after.source, after.frames], ['camera', got], 'captured frames come back after a reload');
-      await cp.click('#more summary').catch(() => {});
+      if (!(await cp.isVisible('#clearAll'))) await cp.click('#more summary');
       await cp.click('#clearAll');
       await cp.reload(); await cp.waitForTimeout(800);
       const cl = await cp.evaluate(() => window.__tl.state);
