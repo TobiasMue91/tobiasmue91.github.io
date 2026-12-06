@@ -139,6 +139,8 @@ select.sel{background:var(--bg);border:1px solid var(--line);border-radius:5px;p
 .make{width:100%;background:var(--amber);color:#1c1306;border:0;border-radius:8px;padding:13px;font-weight:650;font-size:16px;display:flex;justify-content:center;align-items:baseline;gap:8px}
 .make:hover:not(:disabled){background:var(--amber2)}
 .make:disabled{background:var(--raise);color:var(--dim)}
+.make.stop{background:var(--raise);color:var(--text);border:1px solid #4a4d50}
+.make.stop:hover{background:#2c2f33}
 .make small{font-weight:500;font-size:13.5px;opacity:.85}
 .done{display:none;gap:8px}
 .done.on{display:flex}
@@ -247,7 +249,7 @@ footer a{color:var(--dim)}
    <fieldset class="row" data-for="photos camera example">
     <legend class="k">Frames per second <span id="fpsHint"></span></legend>
     <div class="chips" id="fpsChips">
-     <button data-v="12" aria-pressed="false">12</button><button data-v="15" aria-pressed="false">15</button><button data-v="24" aria-pressed="false">24</button><button data-v="30" aria-pressed="false">30</button><button data-v="60" aria-pressed="false">60</button>
+     <button data-v="12" aria-pressed="false">12</button><button data-v="15" aria-pressed="false">15</button><button data-v="24" aria-pressed="false">24</button><button data-v="30" aria-pressed="false">30</button><button data-v="60" aria-pressed="false">60</button><button data-v="auto" id="fpsAuto" aria-pressed="true" hidden title="Chosen so the clip lasts about 3 s, but never slower than 8 fps"></button>
      <input id="fps" inputmode="decimal" autocomplete="off" aria-label="Other frames per second" placeholder="other">
     </div>
     <div class="ferr" id="fpsErr" role="alert"></div>
@@ -1444,10 +1446,11 @@ function render() {
   if (source === 'example' && !showResult) bt = 'Example · 144 generated frames';
   else if (showResult) bt = 'Your MP4';
   else if (liveView && !capturing && !countdownLeft) bt = 'Live camera';
+  if (!fieldsValid() && has && !liveView) bt = 'Showing the last valid settings';
   badge.textContent = bt; badge.classList.toggle('on', !!bt);
   $('rec').classList.toggle('on', capturing); $('rec').innerHTML = recLine();
   // transport
-  $('transport').classList.toggle('off', !has || liveView);
+  $('transport').classList.toggle('off', !has || liveView || busy);
   $('transport').classList.toggle('live', liveView);
   $('tstatus').textContent = liveView ? (capturing ? 'Capturing. The time-lapse plays here when you stop.' : countdownLeft ? 'Starting…' : `Live camera${live.videoWidth ? ` · ${live.videoWidth}×${live.videoHeight}` : ''}. Photos you take play here.`) : '';
   // facts
@@ -1485,10 +1488,9 @@ function render() {
   $('method').textContent = m;
   // frame bar
   $('framebar').hidden = !(source === 'photos' || source === 'camera') || liveView;
-  $('framebar').classList.toggle('off', !(has && !liveView));
+  $('framebar').classList.toggle('off', !(has && !liveView) || busy);
   $('removeFrame').hidden = showResult;
   if (showResult) $('frameName').textContent = 'This is the file you save, frame for frame.';
-  $('settings').classList.toggle('idle', !has && !liveView);
   $('removeFrame').disabled = busy;
   // source line
   const sl = $('srcline'), sn = $('srcnote');
@@ -1523,11 +1525,12 @@ function render() {
   $('capStop').hidden = !(capturing || countdownLeft > 0);
   $('camStop').hidden = !camOn || capturing || countdownLeft > 0;
   // settings
-  setPressed('fpsChips', autoFps() || $('fpsErr').textContent ? -1 : S.fps); setPressed('fpsChipsV', S.fps); setPressed('qualityChips', S.quality); setPressed('fitChips', S.fit);
+  setPressed('fpsChips', $('fpsErr').textContent ? -1 : autoFps() ? 'auto' : S.fps); setPressed('fpsChipsV', S.fps); setPressed('qualityChips', S.quality); setPressed('fitChips', S.fit);
   setPressed('intervalChips', $('intervalErr').textContent ? -1 : S.interval); setPressed('countChips', S.countdown); setPressed('speedChips', $('speedErr').textContent || $('len').value.trim() ? -1 : S.speed);
   setPressed('orderChips', effectiveOrder());
-  if (document.activeElement !== $('fps')) $('fps').value = [12, 15, 24, 30, 60].includes(FPS()) && !autoFps() ? '' : fmtFps(FPS());
-  $('fpsHint').textContent = autoFps() ? (playable().length / FPS() < 2.95 ? '— the slowest that still moves' : '— set for a 3 s clip') : '';
+  if (document.activeElement !== $('fps')) $('fps').value = [12, 15, 24, 30, 60].includes(FPS()) || autoFps() ? '' : fmtFps(FPS());
+  $('fpsHint').textContent = '';
+  $('fpsAuto').hidden = !autoFps(); $('fpsAuto').textContent = `auto · ${fmtFps(FPS())}`;
   if (document.activeElement !== $('speed')) $('speed').value = [4, 8, 16, 32, 64].includes(S.speed) ? '' : TL.formatSpeed(S.speed);
   if (document.activeElement !== $('interval')) $('interval').value = [1, 2, 5, 10, 60].includes(S.interval) ? '' : TL.formatInterval(S.interval);
   $('deflicker').checked = S.deflicker; $('grid').checked = S.grid;
@@ -1556,9 +1559,10 @@ function render() {
   const mk = $('make');
   const canMake = has && !busy && !liveView && !srcError && fieldsValid();
   mk.disabled = !canMake && !busy;
-  mk.innerHTML = busy ? mk.innerHTML : showResult ? 'Make again' : source === 'example' ? 'Choose photos…' : 'Make MP4';
+  mk.innerHTML = busy ? mk.innerHTML : showResult ? 'Make again' : source === 'example' ? 'Choose photos…' : (capturing || countdownLeft) ? 'Stop capturing' : 'Make MP4';
+  if ((capturing || countdownLeft) && !busy) { mk.disabled = false; mk.classList.add('stop'); }
   if (source === 'example' && !busy) mk.disabled = false;
-  if (busy) { mk.disabled = false; mk.classList.add('stop'); } else mk.classList.remove('stop');
+  if (busy) { mk.disabled = false; mk.classList.add('stop'); } else if (!(capturing || countdownLeft)) mk.classList.remove('stop');
   $('done').classList.toggle('on', showResult);
   mk.hidden = showResult;
   if (showResult) {
@@ -1568,12 +1572,12 @@ function render() {
   }
   const again = $('again');
   if (result && result.error) { again.innerHTML = `<div class="alert">The MP4 could not be made.<small>${esc(result.error)}${S.size > 720 ? ' A smaller size often helps.' : ''}</small></div>`; again.classList.add('on'); }
-  else if (showResult) { again.innerHTML = `${esc(result.name)} · ${TL.formatClock(result.frames / result.fps)}. Change any setting to make a new one.`; again.classList.add('on'); }
+  else if (showResult) { again.innerHTML = `${esc(result.name)} · ${TL.formatClock(result.frames / result.fps)}. Changing a setting goes back to the preview; save this file first if you want it.`; again.classList.add('on'); }
   else again.classList.remove('on');
-  const why = busy || showResult || canMake || source === 'example' ? '' : srcError ? 'Choose a file that plays first.' : !fieldsValid() ? 'Fix the value marked in red first.' : capturing || countdownLeft ? 'Stop capturing first.' : !has ? (source === 'video' ? 'Choose a video first.' : source === 'camera' ? 'Capture some photos first.' : 'Choose photos first.') : liveView ? 'Stop the camera view first.' : '';
+  const why = busy || showResult || canMake || source === 'example' || capturing || countdownLeft ? '' : srcError ? 'Choose a file that plays first.' : !fieldsValid() ? 'Fix the value marked in red first.' : !has ? (source === 'video' ? 'Choose a video first.' : source === 'camera' ? 'Capture some photos first.' : 'Choose photos first.') : liveView ? 'Stop the camera view first.' : '';
   $('fine').textContent = why || (source === 'video' ? 'H.264 MP4 without sound, encoded in this browser.' : 'H.264 MP4, encoded in this browser.');
   $('fine').classList.toggle('why', !!why);
-  $('makebar').classList.toggle('pin', canMake || busy || showResult);
+  $('makebar').classList.toggle('pin', canMake || busy || showResult || capturing || countdownLeft > 0 || source === 'example');
   for (const el of $('settings').querySelectorAll('button,input')) if (!el.closest('#sizeChips')) el.disabled = busy;
   $('play').disabled = !has;
   ['pickPhotos', 'pickVideo', 'camStart'].forEach(id => $(id).disabled = busy);
@@ -1670,7 +1674,7 @@ function chipGroup(id, key, parse, after) {
     after && after(); framesChanged();
   });
 }
-chipGroup('fpsChips', 'fps', Number, () => { const N = frameCount(); pos = Math.min(pos, (N - 1) / FPS()); });
+chipGroup('fpsChips', 'fps', v => (v === 'auto' ? S.fps : Number(v)), () => { const N = frameCount(); pos = Math.min(pos, (N - 1) / FPS()); });
 chipGroup('sizeChips', 'size', Number);
 chipGroup('fpsChipsV', 'fps', Number, () => { const N = frameCount(); pos = Math.min(pos, (N - 1) / FPS()); });
 chipGroup('qualityChips', 'quality', String);
@@ -1718,7 +1722,7 @@ function trimChanged() {
 $('from').addEventListener('input', trimChanged); $('to').addEventListener('input', trimChanged);
 $('deflicker').onchange = e => { S.deflicker = e.target.checked; saveSettings(); framesChanged(); };
 $('grid').onchange = e => { S.grid = e.target.checked; saveSettings(); render(); };
-$('make').onclick = () => { if (busy) { cancelFlag = true; return; } if (source === 'example') { $('filePhotos').click(); return; } make(); };
+$('make').onclick = () => { if (busy) { cancelFlag = true; return; } if (capturing || countdownLeft) { stopCapture(); return; } if (source === 'example') { $('filePhotos').click(); return; } make(); };
 $('save').addEventListener('click', () => { if (result) toast(`Downloading ${result.name}. It goes to your downloads.`, false); });
 $('share').onclick = () => { if (!result) return; navigator.share({files: [new File([result.blob], result.name, {type: result.blob.type})], title: result.name}).catch(() => {}); };
 live.addEventListener('loadedmetadata', () => render());

@@ -411,7 +411,7 @@ async function page() {
     check(/1 file skipped \(not photos\): notes\.txt/.test(await p.textContent('#srcnote')), 'the text file is named as skipped', await p.textContent('#srcnote'));
     eq(st.size, {w: 400, h: 300}, 'output keeps the photos’ size and shape, never enlarged');
     eq(st.fps, 8, 'until an fps is picked, 24 photos play for 3 s (8 fps), not 1 s');
-    check(/3 s clip/.test(await p.textContent('#fpsHint')), 'and the page says why', await p.textContent('#fpsHint'));
+    eq([await p.textContent('#fpsAuto'), await p.getAttribute('#fpsAuto', 'aria-pressed')], ['auto · 8', 'true'], 'shown as a selected “auto · 8” choice, not as a typed value');
     eq(await p.textContent('#make'), 'Make MP4', 'with photos the main button makes the MP4');
     await p.fill('#len', '3 s');
     eq((await state()).fps, 8, 'a length of 3 s for 24 photos sets 8 fps');
@@ -537,7 +537,8 @@ async function page() {
       await cp.click('#capStart');
       await cp.waitForFunction(() => window.__tl.state.frames >= 6, null, {timeout: 15000});
       check(await cp.isVisible('#rec'), 'capture shows a live count');
-      await cp.click('#capStop');
+      eq(await cp.textContent('#make'), 'Stop capturing', 'while capturing, the big button stops');
+      await cp.click('#make');
       await cp.waitForFunction(() => window.__tl.state.playable === window.__tl.state.frames, null, {timeout: 10000});
       const got = (await cp.evaluate(() => window.__tl.state)).frames;
       check(got >= 6 && got <= 12, `about 6 frames in the time of 6 intervals`, got);
