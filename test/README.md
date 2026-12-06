@@ -3740,3 +3740,9 @@ npm run test:snake                       # or: node test/snake.mjs
 ```
 
 Runs the DOM-free `<script id="core">` of `games/snake.html` in Node: movement and growth, the turn buffer, walls and self-bites per mode (classic ends, zen wraps and trims), arcade lives and the turn-away after a hit, burrowing, combos, level-up picks, seeded determinism, and a bot per mode. No browser, no server.
+
+`test/calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/calculator.html` in Node, no browser needed: exact
+decimal arithmetic (0.1 + 0.2 = 0.3, 2^64 in full), precedence (-2^2 = -4, right-associative ^), percent as calculators use it
+(200 + 10% = 220), trig exact at standard angles in degrees and radians, logs, roots and Γ for fractional factorials checked
+against hand or BigInt arithmetic, what people paste (decimal commas, thousands separators, x, ÷, $, a trailing =), errors with
+the position of the bad part, and inputs that break tools (empty, 20 000 terms, 1000 nested brackets). Run it after touching the core.
