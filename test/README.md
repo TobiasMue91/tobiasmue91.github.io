@@ -3756,3 +3756,8 @@ jitter but keep a sunset; and the MP4 box layout. The `page` suite needs Chromiu
 skips without them): it makes real MP4s in the page and decodes them with ffmpeg to check that each frame is the
 right photo in the right order, that a video is sampled at the right times, that flicker is gone from the file,
 and it drives the webcam path with Chromium's fake camera, including frames kept over a reload.
+`test/calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/calculator.html` in Node, no browser needed: exact
+decimal arithmetic (0.1 + 0.2 = 0.3, 2^64 in full), precedence (-2^2 = -4, right-associative ^), percent as calculators use it
+(200 + 10% = 220), trig exact at standard angles in degrees and radians, logs, roots and Γ for fractional factorials checked
+against hand or BigInt arithmetic, what people paste (decimal commas, thousands separators, x, ÷, $, a trailing =), errors with
+the position of the bad part, and inputs that break tools (empty, 20 000 terms, 1000 nested brackets). Run it after touching the core.
