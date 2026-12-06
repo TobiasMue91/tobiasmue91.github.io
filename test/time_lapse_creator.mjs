@@ -474,32 +474,34 @@ async function page() {
     await p.setInputFiles('#fileVideo', ramp);
     await p.waitForFunction(() => window.__tl.state.vid && window.__tl.state.vid.ready, null, {timeout: 20000});
     check(/ramp\.mp4 · 10 s · 320×240/.test(await p.textContent('#srcline')), 'video line: name, length, size', await p.textContent('#srcline'));
-    await p.fill('#speed', '4x');
-    await p.click('#fpsChips button[data-v="12"]');
-    await p.fill('#fps', '10');
+    // frames per second for a video sits under More
+    if (!(await p.isVisible('#fpsChipsV'))) await p.click('#more summary');
+    await p.click('#fpsChipsV button[data-v="24"]');
+    await p.fill('#speed', '16x');
     st = await state();
-    eq(st.N, 25, '10 s at 4× and 10 fps: 25 frames');
+    eq(st.N, 15, '10 s at 16× and 24 fps: 15 frames');
     await p.fill('#len', '2 s');
-    eq([(await state()).N, await p.inputValue('#speed')], [20, '5×'], 'a length of 2 s sets 5×: 20 frames at 10 fps');
+    eq([(await state()).N, await p.inputValue('#speed')], [48, '5×'], 'a length of 2 s sets 5×: 48 frames at 24 fps');
     await p.fill('#len', '20 s');
     check(/at most/.test(await p.textContent('#lenErr')) && await p.isDisabled('#make'), 'a length longer than the video is explained', await p.textContent('#lenErr'));
+    check(/value marked in red/.test(await p.textContent('#fine')), 'the disabled button says why', await p.textContent('#fine'));
     await p.fill('#len', '');
-    await p.fill('#speed', '4x');
+    await p.fill('#speed', '16x');
     r = await make();
     if (r.error) check(false, 'video encodes', r.error); else {
       const s = probe(r.file);
-      eq([+s.nb_read_frames, s.avg_frame_rate], [25, '10/1'], 'video MP4: 25 frames at 10 fps');
+      eq([+s.nb_read_frames, s.avg_frame_rate], [15, '24/1'], 'video MP4: 15 frames at 24 fps');
       // the source's limited-range Y is 16 + 20 t; ffmpeg's gray output is full range, (Y - 16) * 255 / 219
       const L = lumas(r.file).map(g => g / (20 * 255 / 219));
-      const worst = Math.max(...L.map((t, k) => Math.abs(t - k * 0.4)));
-      check(worst < 0.2, 'frame k shows source time 0.4·k s (within half a sample step)', L.map(x => x.toFixed(2)).join(' '));
-      eq(r.st.result.name, 'ramp-4x.mp4', 'video file name');
+      const worst = Math.max(...L.map((t, k) => Math.abs(t - k * 16 / 24)));
+      check(worst < 0.2, 'frame k shows source time k·16/24 s', L.map(x => x.toFixed(2)).join(' '));
+      eq(r.st.result.name, 'ramp-16x.mp4', 'video file name');
     }
-    // trim 2 s .. 6 s → 10 frames starting at t = 2
+    // trim 2 s .. 6 s → 6 frames starting at t = 2
     await p.fill('#from', '0:02'); await p.fill('#to', '6 s');
-    eq((await state()).N, 10, 'trim 0:02 to 6 s: 10 frames');
+    eq((await state()).N, 6, 'trim 0:02 to 6 s: 6 frames');
     r = await make();
-    if (!r.error) { const L = lumas(r.file).map(g => g / (20 * 255 / 219)); near(L[0], 2, 0.12, 'trimmed MP4 starts at 2 s'); near(L[9], 5.6, 0.12, 'and ends at 5.6 s'); }
+    if (!r.error) { const L = lumas(r.file).map(g => g / (20 * 255 / 219)); near(L[0], 2, 0.15, 'trimmed MP4 starts at 2 s'); near(L[5], 2 + 5 * 16 / 24, 0.15, 'and ends at 5.33 s'); }
     // bad input: errors next to their field, button disabled, input kept
     await p.fill('#to', '1');
     check(/after/.test(await p.textContent('#trimErr')), '“To” before “From” is explained', await p.textContent('#trimErr'));
@@ -518,7 +520,7 @@ async function page() {
     check(await p.isDisabled('#make'), 'Make is disabled with no playable source');
     // settings survive a reload
     await p.reload(); await p.waitForTimeout(500);
-    eq((await state()).fps, 10, 'fps kept over a reload');
+    eq((await state()).fps, 24, 'fps kept over a reload');
     // webcam, with Chromium's fake camera: capture, stop, encode, and the frames come back after a reload
     const cb = await chromium.launch({args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']});
     try {

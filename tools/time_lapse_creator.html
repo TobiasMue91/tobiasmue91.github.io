@@ -36,7 +36,7 @@ header p{margin:0;color:var(--dim);font-size:14px}
 header p b{color:var(--text);font-weight:500;white-space:nowrap}
 .grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
 /* stage: the result */
-.stage{position:relative;background:#000;border-radius:6px;overflow:hidden;aspect-ratio:16/9;max-height:72vh;width:100%;max-width:calc(72vh * var(--ar,1.78));margin:0 auto;touch-action:manipulation}
+.stage{position:relative;background:#000;border-radius:6px;overflow:hidden;aspect-ratio:16/9;max-height:72vh;width:100%;max-width:calc(72vh * var(--ar,1.78));margin:0;touch-action:manipulation}
 .stage canvas,.stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
 .stage video{background:#000}
 .stage .empty{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:24px;background:#16181a;color:var(--dim)}
@@ -58,7 +58,10 @@ header p b{color:var(--text);font-weight:500;white-space:nowrap}
 .busy .track{height:4px;background:rgba(255,255,255,.22);border-radius:2px;margin-top:8px;overflow:hidden}
 .busy .fill{height:100%;width:0;background:var(--amber);transition:width .2s linear}
 .transport{display:flex;align-items:center;gap:12px;margin-top:10px;min-height:40px}
-.transport.off{visibility:hidden}
+.transport.off>*{visibility:hidden}
+.transport .tstatus{display:none;font-size:14px;color:var(--dim);visibility:visible!important;position:absolute}
+.transport{position:relative}
+.transport.live .tstatus{display:block}
 .play{width:40px;height:40px;border-radius:50%;border:0;background:var(--text);color:#111;display:grid;place-items:center;flex:none}
 .play svg{display:block}
 input[type=range]{flex:1;min-width:0;-webkit-appearance:none;appearance:none;height:28px;background:transparent;margin:0;--p:0%}
@@ -70,6 +73,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 .tc b{color:var(--text);font-weight:600}
 .facts{display:flex;gap:4px 16px;flex-wrap:wrap;margin-top:6px;font-size:14px;color:var(--dim);min-height:21px}
 .facts b{color:var(--text);font-weight:600}
+.facts.stale,.method.stale{opacity:.4}
 .facts .chg{animation:chg .9s ease-out}
 @keyframes chg{from{color:var(--amber2)}to{color:var(--text)}}
 .method{font-size:13px;color:var(--dim);margin-top:2px;min-height:19px}
@@ -141,6 +145,8 @@ select.sel{background:var(--bg);border:1px solid var(--line);border-radius:5px;p
 .done a,.done button{flex:1;text-align:center;text-decoration:none;background:var(--amber);color:#1c1306;border:0;border-radius:8px;padding:13px;font-weight:650;font-size:16px}
 .done button.share{flex:0 0 auto;background:var(--text);color:#111;padding:13px 16px}
 .fine{font-size:12.5px;color:var(--dim)}
+.fine.why{color:var(--text)}
+@media (max-width:860px){.makebar .fine.why{display:block}}
 .again{font-size:13px;color:var(--dim);display:none}
 .again.on{display:block}
 .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:#2c2f33;color:var(--text);border:1px solid #3a3d40;border-radius:8px;padding:10px 12px 10px 16px;font-size:14px;display:flex;gap:14px;align-items:center;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:20;max-width:calc(100% - 24px)}
@@ -188,6 +194,7 @@ footer a{color:var(--dim)}
    <button class="play" id="play" aria-label="Pause"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path id="playIcon" d="M2 1h3.5v12H2zM8.5 1H12v12H8.5z" fill="currentColor"/></svg></button>
    <input type="range" id="scrub" min="0" max="0" step="1" value="0" aria-label="Position in the time-lapse">
    <span class="tc" id="tc"><b>0:00.0</b> / 0:00.0</span>
+   <span class="tstatus" id="tstatus"></span>
   </div>
   <div class="facts" id="facts"></div>
   <div class="method" id="method"></div>
@@ -237,7 +244,7 @@ footer a{color:var(--dim)}
     </div>
     <div class="ferr" id="speedErr" role="alert"></div>
    </fieldset>
-   <fieldset class="row">
+   <fieldset class="row" data-for="photos camera example">
     <legend class="k">Frames per second <span id="fpsHint"></span></legend>
     <div class="chips" id="fpsChips">
      <button data-v="12" aria-pressed="false">12</button><button data-v="15" aria-pressed="false">15</button><button data-v="24" aria-pressed="false">24</button><button data-v="30" aria-pressed="false">30</button><button data-v="60" aria-pressed="false">60</button>
@@ -246,7 +253,7 @@ footer a{color:var(--dim)}
     <div class="ferr" id="fpsErr" role="alert"></div>
    </fieldset>
    <div class="row lenrow">
-    <label class="k" for="len">Or set a length <span id="lenHint"></span></label>
+    <label class="k" for="len" id="lenLabel">Or aim for a length</label>
     <input id="len" class="txt" inputmode="decimal" autocomplete="off" placeholder="like 10 s">
     <div class="ferr" id="lenErr" role="alert"></div>
    </div>
@@ -266,10 +273,14 @@ footer a{color:var(--dim)}
     </div>
    </fieldset>
    <div class="row" data-for="photos camera example">
-    <label class="sw"><input type="checkbox" id="deflicker"><span>Even out flicker <small>— the preview shows it</small></span></label>
+    <label class="sw"><input type="checkbox" id="deflicker"><span>Even out flicker <small>from auto exposure, as you see it above</small></span></label>
    </div>
    <details id="more">
     <summary>More: quality, crop, order<span data-for="camera">, countdown, grid</span></summary>
+    <fieldset class="row" data-for="video">
+     <legend class="k">Frames per second</legend>
+     <div class="chips" id="fpsChipsV"><button data-v="24" aria-pressed="false">24</button><button data-v="25" aria-pressed="false">25</button><button data-v="30" aria-pressed="false">30</button><button data-v="60" aria-pressed="false">60</button></div>
+    </fieldset>
     <fieldset class="row">
      <legend class="k">Quality</legend>
      <div class="chips" id="qualityChips"><button data-v="small" aria-pressed="false">Smaller file</button><button data-v="balanced" aria-pressed="false">Balanced</button><button data-v="best" aria-pressed="false">Best</button></div>
@@ -981,7 +992,7 @@ let fpsPinned = false;
 function autoFps() {
   if (fpsPinned || (source !== 'photos' && source !== 'camera')) return 0;
   const n = playable().length;
-  return n > 1 && n < 3 * S.fps ? Math.max(1, Math.round(n / 3 * 1000) / 1000) : 0;
+  return n > 1 && n < 3 * S.fps ? Math.max(Math.min(8, S.fps), Math.round(n / 3)) : 0;
 }
 function FPS() { return autoFps() || S.fps; }
 function computeGains() {
@@ -1041,7 +1052,7 @@ function updateTransport(k, N) {
   sc.style.setProperty('--p', N > 1 ? (k / (N - 1) * 100) + '%' : '0%');
   sc.setAttribute('aria-valuetext', `Frame ${k + 1} of ${N}, ${TL.formatClock(k / FPS())}`);
   $('tc').innerHTML = `<b>${TL.formatClock(Math.min(pos, N / FPS()))}</b> / ${TL.formatClock(N / FPS())}`;
-  if (source === 'photos' || source === 'camera') {
+  if ((source === 'photos' || source === 'camera') && !resultShown()) {
     const f = playable()[k];
     $('frameName').textContent = f ? `Frame ${k + 1} of ${N} · ${f.name}${f.taken ? ' · ' + f.taken.replace('T', ' ').slice(0, 19) : ''}` : '';
   }
@@ -1417,6 +1428,7 @@ function render() {
   $('thirds').classList.toggle('on', liveView && S.grid);
   const empty = !has && !liveView && !(source === 'video' && vid && !vid.ready && !srcError);
   stage.classList.toggle('is-empty', empty);
+  if (empty) canvas.hidden = true;
   if (empty) {
     $('emptyTitle').textContent = source === 'video' ? 'No video yet' : source === 'camera' ? 'Camera is off' : 'No photos yet';
     $('emptyText').textContent = source === 'video' ? 'Choose a video to speed up.' : source === 'camera' ? 'Start the camera, then start capturing.' : 'Choose the photos of your time-lapse, in any order.';
@@ -1436,6 +1448,8 @@ function render() {
   $('rec').classList.toggle('on', capturing); $('rec').innerHTML = recLine();
   // transport
   $('transport').classList.toggle('off', !has || liveView);
+  $('transport').classList.toggle('live', liveView);
+  $('tstatus').textContent = liveView ? (capturing ? 'Capturing. The time-lapse plays here when you stop.' : countdownLeft ? 'Starting…' : `Live camera${live.videoWidth ? ` · ${live.videoWidth}×${live.videoHeight}` : ''}. Photos you take play here.`) : '';
   // facts
   const {w, h} = outSize();
   const dur = outDuration();
@@ -1445,7 +1459,7 @@ function render() {
     facts = `<span><b>${result.frames.toLocaleString('en')}</b> frames</span><span><b>${fmtFps(result.fps)}</b> fps</span><span><b>${result.w}×${result.h}</b></span><span><b>${TL.formatBytes(result.blob.size)}</b> ${result.ext.toUpperCase()}</span>`;
   } else if (has) {
     facts = `<span><b>${N.toLocaleString('en')}</b> frames</span><span><b>${fmtFps(FPS())}</b> fps</span><span><b>${w}×${h}</b></span><span>≈ <b>${TL.formatBytes(bps * dur / 8)}</b></span>`;
-  } else if (source === 'camera' && liveView) facts = `<span>${live.videoWidth ? `<b>${live.videoWidth}×${live.videoHeight}</b> camera` : ''}</span>`;
+  }
   const fe = $('facts');
   if (facts !== lastFacts) {
     const old = lastFacts; lastFacts = facts; fe.innerHTML = facts;
@@ -1466,11 +1480,14 @@ function render() {
       m += ` · H.264, ${(bps / 1e6).toFixed(1)} Mbit/s`;
     }
   }
-  if (has && dur < 1 && N > 1) m += ' · under a second: set a longer length';
+  if (has && dur < 1.5 && source !== 'video') m += ` · ${N} photo${N > 1 ? 's' : ''} make a ${lenWords(dur)} clip: add more for a longer one`;
+  else if (has && dur < 1) m += ' · under a second: lower the speed-up for a longer clip';
   $('method').textContent = m;
   // frame bar
-  $('framebar').hidden = !(source === 'photos' || source === 'camera');
-  $('framebar').classList.toggle('off', !(has && !liveView && !showResult));
+  $('framebar').hidden = !(source === 'photos' || source === 'camera') || liveView;
+  $('framebar').classList.toggle('off', !(has && !liveView));
+  $('removeFrame').hidden = showResult;
+  if (showResult) $('frameName').textContent = 'This is the file you save, frame for frame.';
   $('settings').classList.toggle('idle', !has && !liveView);
   $('removeFrame').disabled = busy;
   // source line
@@ -1491,7 +1508,7 @@ function render() {
   } else if (source === 'camera') {
     if (frames.length) line = `<b>${frames.length} photo${frames.length === 1 ? '' : 's'} captured</b>${restoredCount && !capturing ? ' · kept from last time' : ''}`;
     else line = camOn ? `Camera on. Choose how often to take a photo, then start${S.countdown ? ` — a ${S.countdown} s countdown comes first` : ''}.` : 'Uses your webcam or phone camera. Leave it pointed at something slow.';
-    if (frames.length) note = `<div class="note">Kept in this browser until you clear them.</div>`;
+    if (frames.length) note = `<div class="note">Kept in this browser until you <button class="lnk" id="clearCam">clear them</button>.</div>`;
   }
   if (srcError) note = `<div class="alert">${esc(srcError.title)}<small>${esc(srcError.text)}</small></div>`;
   sl.innerHTML = line; sn.innerHTML = note;
@@ -1506,16 +1523,17 @@ function render() {
   $('capStop').hidden = !(capturing || countdownLeft > 0);
   $('camStop').hidden = !camOn || capturing || countdownLeft > 0;
   // settings
-  setPressed('fpsChips', autoFps() ? -1 : S.fps); setPressed('qualityChips', S.quality); setPressed('fitChips', S.fit);
-  setPressed('intervalChips', S.interval); setPressed('countChips', S.countdown); setPressed('speedChips', S.speed);
+  setPressed('fpsChips', autoFps() || $('fpsErr').textContent ? -1 : S.fps); setPressed('fpsChipsV', S.fps); setPressed('qualityChips', S.quality); setPressed('fitChips', S.fit);
+  setPressed('intervalChips', $('intervalErr').textContent ? -1 : S.interval); setPressed('countChips', S.countdown); setPressed('speedChips', $('speedErr').textContent || $('len').value.trim() ? -1 : S.speed);
   setPressed('orderChips', effectiveOrder());
   if (document.activeElement !== $('fps')) $('fps').value = [12, 15, 24, 30, 60].includes(FPS()) && !autoFps() ? '' : fmtFps(FPS());
-  $('fpsHint').textContent = autoFps() ? '— chosen for a 3 s clip' : '';
+  $('fpsHint').textContent = autoFps() ? (playable().length / FPS() < 2.95 ? '— the slowest that still moves' : '— set for a 3 s clip') : '';
   if (document.activeElement !== $('speed')) $('speed').value = [4, 8, 16, 32, 64].includes(S.speed) ? '' : TL.formatSpeed(S.speed);
   if (document.activeElement !== $('interval')) $('interval').value = [1, 2, 5, 10, 60].includes(S.interval) ? '' : TL.formatInterval(S.interval);
   $('deflicker').checked = S.deflicker; $('grid').checked = S.grid;
-  $('len').placeholder = has ? `now ${lenWords(dur)}` : 'like 10 s';
-  $('lenHint').textContent = source === 'video' ? '— sets the speed-up' : '— sets the frames per second';
+  $('len').placeholder = 'like 10 s';
+  $('lenLabel').textContent = has ? `Or aim for a length (now ${lenWords(dur)})` : 'Or aim for a length';
+  $('facts').classList.toggle('stale', !fieldsValid());
   $('to').placeholder = vid && vid.ready ? TL.formatClock(vid.duration).replace(/\.0$/, '') : 'end';
   // sizes: real dimensions, none larger than the source
   const shape = srcShape();
@@ -1552,7 +1570,9 @@ function render() {
   if (result && result.error) { again.innerHTML = `<div class="alert">The MP4 could not be made.<small>${esc(result.error)}${S.size > 720 ? ' A smaller size often helps.' : ''}</small></div>`; again.classList.add('on'); }
   else if (showResult) { again.innerHTML = `${esc(result.name)} · ${TL.formatClock(result.frames / result.fps)}. Change any setting to make a new one.`; again.classList.add('on'); }
   else again.classList.remove('on');
-  $('fine').textContent = source === 'video' ? 'H.264 MP4 without sound, encoded in this browser.' : 'H.264 MP4, encoded in this browser.';
+  const why = busy || showResult || canMake || source === 'example' ? '' : srcError ? 'Choose a file that plays first.' : !fieldsValid() ? 'Fix the value marked in red first.' : capturing || countdownLeft ? 'Stop capturing first.' : !has ? (source === 'video' ? 'Choose a video first.' : source === 'camera' ? 'Capture some photos first.' : 'Choose photos first.') : liveView ? 'Stop the camera view first.' : '';
+  $('fine').textContent = why || (source === 'video' ? 'H.264 MP4 without sound, encoded in this browser.' : 'H.264 MP4, encoded in this browser.');
+  $('fine').classList.toggle('why', !!why);
   $('makebar').classList.toggle('pin', canMake || busy || showResult);
   for (const el of $('settings').querySelectorAll('button,input')) if (!el.closest('#sizeChips')) el.disabled = busy;
   $('play').disabled = !has;
@@ -1631,6 +1651,7 @@ $('clearAll').onclick = () => {
   toast(`Cleared ${n} frame${n > 1 ? 's' : ''}`);
 };
 $('toastUndo').onclick = undo;
+$('srcnote').addEventListener('click', e => { if (e.target.id === 'clearCam') $('clearAll').click(); });
 document.addEventListener('keydown', e => {
   const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox';
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing && undoStack.length) { e.preventDefault(); undo(); return; }
@@ -1651,6 +1672,7 @@ function chipGroup(id, key, parse, after) {
 }
 chipGroup('fpsChips', 'fps', Number, () => { const N = frameCount(); pos = Math.min(pos, (N - 1) / FPS()); });
 chipGroup('sizeChips', 'size', Number);
+chipGroup('fpsChipsV', 'fps', Number, () => { const N = frameCount(); pos = Math.min(pos, (N - 1) / FPS()); });
 chipGroup('qualityChips', 'quality', String);
 chipGroup('fitChips', 'fit', String);
 chipGroup('intervalChips', 'interval', Number);
