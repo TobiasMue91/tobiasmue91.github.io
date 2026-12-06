@@ -3740,3 +3740,19 @@ npm run test:snake                       # or: node test/snake.mjs
 ```
 
 Runs the DOM-free `<script id="core">` of `games/snake.html` in Node: movement and growth, the turn buffer, walls and self-bites per mode (classic ends, zen wraps and trims), arcade lives and the turn-away after a hit, burrowing, combos, level-up picks, seeded determinism, and a bot per mode. No browser, no server.
+
+## Time Lapse Creator
+
+```sh
+npx http-server -p 8099                  # only for the page suite
+npm run test:timelapse                   # or: node test/time_lapse_creator.mjs [parse|order|frame|codec|flicker|mp4|page]
+```
+
+`time_lapse_creator.mjs` runs the page's DOM-free `<script id="core">` in Node: typed speeds, frame rates,
+intervals and trim times (units, decimal comma, m:ss, junk, limits); natural name order and EXIF capture time
+read from hand-built JPEG headers in both byte orders, across a counter roll-over; output sizes, fit and fill,
+the video sampling plan and 90 kHz frame timing; H.264 levels against Table A-1; deflicker gains that flatten
+jitter but keep a sunset; and the MP4 box layout. The `page` suite needs Chromium, the server and ffmpeg (it
+skips without them): it makes real MP4s in the page and decodes them with ffmpeg to check that each frame is the
+right photo in the right order, that a video is sampled at the right times, that flicker is gone from the file,
+and it drives the webcam path with Chromium's fake camera, including frames kept over a reload.
