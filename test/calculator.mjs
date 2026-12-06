@@ -87,6 +87,8 @@ const T = {
     bad('(-1)^0.5', 'Not a real number'); bad('(-3)!', 'Not a real number'); bad('3++*2'); bad('*2'); bad('2 3', 'Missing operator');
     bad('()', 'Empty brackets'); bad('2)', 'Unexpected “)”'); bad('foo(2)'); bad('1.2.3.4.5x'); bad('Ans', 'No answer yet');
     bad('10^400000'); ok('1e400*10', '1e401'); bad('9999!', 'Too large to calculate'); bad('2 = 3');
+    const fx = run('3 ++ × 2').fix; if (fx && fx.from === 2 && fx.to === 6 && fx.text === '×') passes++; else { fails++; console.log('  FAIL fix', JSON.stringify(fx)); }
+    const fx2 = run('2+3)').fix; if (fx2 && fx2.text === '' && fx2.from === 3) passes++; else { fails++; console.log('  FAIL fix )', JSON.stringify(fx2)); }
     const r = run('2+'); if (r.status === 'partial') passes++; else { fails++; console.log('  FAIL 2+ partial', r.status); }
     const e = run('3 + * 2'); if (e.from === 2 && e.to === 5 && e.title === 'Two operators in a row') passes++; else { fails++; console.log('  FAIL position', e.from, e.to); }
   },
