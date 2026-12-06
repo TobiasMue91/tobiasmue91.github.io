@@ -123,6 +123,15 @@ function parse() {
   eq(iv('5 s').value, 5, 'interval 5 s'); eq(iv('0,2').value, 0.2, 'interval minimum'); eq(iv('1 h').value, 3600, 'interval maximum');
   for (const s of ['', '0.1 s', '2 h', '0', 'often']) check(!iv(s).ok && iv(s).error, `interval ${J(s)} refused`);
 
+  eq(TL.lengthToFps(60, '3 s').value, 20, '60 photos in 3 s: 20 fps');
+  eq(TL.lengthToFps(144, '0:06').value, 24, '144 frames in 0:06: 24 fps');
+  eq(TL.lengthToFps(100, '7').value, 14.286, 'fps rounded to 3 decimals');
+  check(!TL.lengthToFps(60, '0,5 s').ok && /1\.0/.test(TL.lengthToFps(60, '0,5 s').error), 'too short names the shortest length', TL.lengthToFps(60, '0,5 s').error);
+  check(!TL.lengthToFps(9, '20 s').ok && /0:09/.test(TL.lengthToFps(9, '20 s').error), 'too long names the longest length', TL.lengthToFps(9, '20 s').error);
+  for (const s of ['', '0', 'abc', '-3 s']) check(!TL.lengthToFps(60, s).ok, `length ${J(s)} refused`);
+  eq(TL.lengthToSpeed(50, '5 s').value, 10, '50 s of video in 5 s: 10×');
+  eq(TL.lengthToSpeed(3600, '1 min').value, 60, 'an hour into a minute: 60×');
+  check(!TL.lengthToSpeed(50, '1 min').ok && /at most/.test(TL.lengthToSpeed(50, '1 min').error), 'longer than the video is refused with the reason');
   const t = (s, dur = 600) => TL.parseTime(s, dur, -1);
   eq(t('').value, -1, 'empty trim is the default'); eq(t('1:20').value, 80, 'trim 1:20'); eq(t('80 s').value, 80, 'trim 80 s');
   eq(t('10:00').value, 600, 'trim at the end'); check(!t('10:01').ok && /10:00/.test(t('10:01').error), 'trim past the end names the length', J(t('10:01')));
@@ -401,7 +410,10 @@ async function page() {
     eq(st.order, files.map((f, i) => `IMG_${i + 1}.jpg`), 'photos in natural name order (IMG_2 before IMG_10)');
     check(/1 file skipped \(not photos\): notes\.txt/.test(await p.textContent('#srcnote')), 'the text file is named as skipped', await p.textContent('#srcnote'));
     eq(st.size, {w: 400, h: 300}, 'output keeps the photos’ size and shape, never enlarged');
+    await p.fill('#len', '3 s');
+    eq((await state()).fps, 8, 'a length of 3 s for 24 photos sets 8 fps');
     await p.click('#fpsChips button[data-v="12"]');
+    eq(await p.inputValue('#len'), '', 'picking an fps clears the length');
     // deflicker off: the colours must come through untouched
     if (await p.isChecked('#deflicker')) await p.click('label.sw:has(#deflicker)');
     r = await make();
@@ -460,6 +472,12 @@ async function page() {
     await p.fill('#fps', '10');
     st = await state();
     eq(st.N, 25, '10 s at 4× and 10 fps: 25 frames');
+    await p.fill('#len', '2 s');
+    eq([(await state()).N, await p.inputValue('#speed')], [20, '5×'], 'a length of 2 s sets 5×: 20 frames at 10 fps');
+    await p.fill('#len', '20 s');
+    check(/at most/.test(await p.textContent('#lenErr')) && await p.isDisabled('#make'), 'a length longer than the video is explained', await p.textContent('#lenErr'));
+    await p.fill('#len', '');
+    await p.fill('#speed', '4x');
     r = await make();
     if (r.error) check(false, 'video encodes', r.error); else {
       const s = probe(r.file);
@@ -471,7 +489,6 @@ async function page() {
       eq(r.st.result.name, 'ramp-4x.mp4', 'video file name');
     }
     // trim 2 s .. 6 s → 10 frames starting at t = 2
-    await p.click('#more summary');
     await p.fill('#from', '0:02'); await p.fill('#to', '6 s');
     eq((await state()).N, 10, 'trim 0:02 to 6 s: 10 frames');
     r = await make();
@@ -504,7 +521,6 @@ async function page() {
       await cp.click('#tab-camera');
       await cp.click('#camStart');
       await cp.waitForSelector('#capStart:not([hidden])', {timeout: 10000});
-      await cp.click('#more summary');
       await cp.click('#countChips button[data-v="0"]');
       await cp.fill('#interval', '0,3 s');
       eq(await cp.textContent('#intervalErr'), '', 'interval 0,3 s accepted');
