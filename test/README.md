@@ -3776,3 +3776,18 @@ reduction that is exact for few colours, keeps transparency and stays close to a
 PNG writers read back by a separate decoder in the suite (CRC, inflate, all five filters, 1/2/4/8-bit packing) and by
 Pillow when installed; ZIPs read back entry by entry and by Python's zipfile; and "fit under a size" against a model
 encoder: the best quality that fits, a smaller picture only when quality 40 is not enough, cancel, bounded tries.
+## Percentage Calculator
+
+```sh
+npm run test:percentage                         # or: node test/percentage_calculator.mjs
+node test/percentage_calculator.mjs parse solve # named suites only
+npx http-server -p 8099                         # the page suite needs it, and is skipped without it
+```
+
+`percentage_calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/percentage_calculator.html` in
+Node's vm. The core keeps every number as an exact BigInt fraction, so no answer drifts the way 0.1 + 0.2 does.
+`parse` checks numbers as people paste them: either decimal mark, thousands in four styles, currency, %, minus forms,
+other-script digits and junk. `solve` checks each of the six questions against hand-worked values and the zero cases,
+with the field to blame. `exact` checks 1,000 random cases per question against cross-multiplied fractions. `format`
+checks half-away-from-zero rounding, the ≈ flag, no −0 and grouping. `page` (Chromium plus the server) checks the
+worked examples, live typing, errors, swap, copy, state kept over a reload, and that no request leaves the site.
