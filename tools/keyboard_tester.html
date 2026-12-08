@@ -115,8 +115,6 @@ footer a{color:inherit}
   .stats{grid-template-columns:repeat(3,1fr);padding:10px 12px}
   .stat b{font-size:20px}
   .kbwrap{padding:8px}
-  .kbscroll{overflow-x:auto;padding-bottom:4px}
-  .kb{min-width:620px}
   .k>div{padding:2px 3px;border-radius:3px}
   h1{font-size:16px;width:100%}
 }
@@ -164,8 +162,8 @@ footer a{color:inherit}
       <div class="f"><dt>presses</dt><dd id="fCount">—</dd></div>
     </dl>
     <div class="sub">
-      <span class="tag" id="state">Example · press any key</span>
-      <span class="mods" aria-label="Modifiers"><span data-m="shiftKey">Shift</span><span data-m="ctrlKey">Ctrl</span><span data-m="altKey">Alt</span><span data-m="metaKey">Meta</span></span>
+      <span class="tag" id="state">Example — press any key to start</span>
+      <span class="mods" aria-label="Modifiers">held: <span data-m="shiftKey">Shift</span><span data-m="ctrlKey">Ctrl</span><span data-m="altKey">Alt</span><span data-m="metaKey">Meta</span></span>
       <button id="copy" type="button" style="margin-left:auto;min-height:30px;padding:3px 9px">Copy</button>
     </div>
   </section>
@@ -174,6 +172,7 @@ footer a{color:inherit}
     <div class="stat"><b id="sRoll">0</b><span>most held at once</span></div>
     <div class="stat" id="chatStat"><b id="sChat">0</b><span>chatter (double hits)</span></div>
     <div class="bar"><i id="sBar"></i></div>
+    <p class="note" id="verdict" style="font-size:14px;color:var(--ink)">No chatter seen yet.</p>
     <p class="note" id="method">Chatter = one key registering twice within 80 ms. Fn never reaches a browser; Print Screen may report only its release.</p>
   </section>
 </div>
@@ -421,6 +420,11 @@ if (typeof module !== 'undefined') module.exports = KT;
 
   function build() {
     layout = KT.buildLayout(S.form, S.size);
+    // Narrow screens: the nav cluster and numpad go under the main block, so the whole board is visible.
+    if (matchMedia('(max-width: 760px)').matches && layout.width > 15) {
+      layout = {keys: layout.keys.map(function (k) { return k.x >= 15 ? Object.assign({}, k, {x: k.x - 15.25, y: k.y + 6.5}) : k; }),
+        width: 15, height: 12.75, form: layout.form, size: layout.size};
+    }
     var kb = $('kb'); kb.innerHTML = ''; els = {};
     kb.style.aspectRatio = layout.width + ' / ' + layout.height;
     var set = legendSet(), opts = legendOpts();
@@ -444,10 +448,13 @@ if (typeof module !== 'undefined') module.exports = KT;
     var set = legendSet(), opts = legendOpts();
     layout.keys.forEach(function (k) {
       var txt = KT.label(k.code, set, opts), el = els[k.code];
+      if (narrow() && SHORT[txt]) txt = SHORT[txt];
       el.firstChild.textContent = txt;
-      el.classList.toggle('c', txt.length <= 2 && k.w <= 1.5);
+      el.classList.toggle('c', k.w <= 1.25 && k.h === 1 || txt.length <= 1);
     });
   }
+  var SHORT = {'Caps Lock': 'Caps', Backspace: '⌫', Enter: '⏎', PrtSc: 'Prt', ScrLk: 'Scr', Pause: 'Pse', Home: 'Hm', PgUp: 'PU', PgDn: 'PD', Menu: '☰', Shift: '⇧'};
+  function narrow() { return matchMedia('(max-width: 760px)').matches; }
   function sizeFont() {
     var w = $('kb').getBoundingClientRect().width;
     if (!w) return;
@@ -493,7 +500,8 @@ if (typeof module !== 'undefined') module.exports = KT;
     $('fCount').textContent = session.counts[ev.code] || 0;
     $('fHeld').textContent = info && info.held != null ? Math.round(info.held) + ' ms' : session.down.hasOwnProperty(ev.code) ? 'held…' : '—';
     document.querySelectorAll('.mods span').forEach(function (s) { s.classList.toggle('on', !!ev[s.dataset.m]); });
-    var st = info && info.chatter ? 'Chatter: ' + ev.code + ' hit twice in ' + Math.round(info.gap) + ' ms' : (info && info.kind === 'orphan' ? 'Release only (no press reported)' : 'Last key');
+    if (info && info.chatter) { $('verdict').textContent = '⚠ ' + KT.label(ev.code, legendSet(), legendOpts()) + ' (' + ev.code + ') registered twice ' + Math.round(info.gap) + ' ms apart: likely a worn or dirty switch.'; $('verdict').style.color = 'var(--bad)'; }
+    var st = info && info.chatter ? 'Chatter: ' + ev.code + ' hit twice in ' + Math.round(info.gap) + ' ms' : (info && info.kind === 'orphan' ? 'Release only (no press reported)' : 'Last key: ' + KT.describeKey(ev.key));
     $('state').textContent = st;
     $('state').style.color = info && info.chatter ? 'var(--bad)' : '';
   }
@@ -568,7 +576,7 @@ if (typeof module !== 'undefined') module.exports = KT;
   };
   $('reset').onclick = function () {
     session.reset(); $('clearlog').click(); paint(); $('read').classList.add('example');
-    $('state').textContent = 'Example · press any key'; $('state').style.color = '';
+    $('state').textContent = 'Example — press any key to start'; $('verdict').textContent = 'No chatter seen yet.'; $('verdict').style.color = ''; $('state').style.color = '';
     $('kbwrap').focus(); announce('Reset. No keys tested.');
   };
   function copy(txt, btn) {
@@ -600,7 +608,8 @@ if (typeof module !== 'undefined') module.exports = KT;
   function themeLabel() { var dark = S.theme ? S.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; $('theme').textContent = dark ? 'Light' : 'Dark'; }
   applyTheme(); themeLabel();
   build();
-  window.addEventListener('resize', sizeFont);
+  var wasNarrow = matchMedia('(max-width: 760px)').matches;
+  window.addEventListener('resize', function () { var n = matchMedia('(max-width: 760px)').matches; if (n !== wasNarrow) { wasNarrow = n; build(); } else sizeFont(); });
   $('kbwrap').focus({preventScroll: true});
   if (navigator.keyboard && navigator.keyboard.getLayoutMap) {
     navigator.keyboard.getLayoutMap().then(function (m) { sysMap = {}; m.forEach(function (v, k) { sysMap[k] = v; }); relabel(); }, function () {});
