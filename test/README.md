@@ -3761,3 +3761,18 @@ decimal arithmetic (0.1 + 0.2 = 0.3, 2^64 in full), precedence (-2^2 = -4, right
 (200 + 10% = 220), trig exact at standard angles in degrees and radians, logs, roots and Γ for fractional factorials checked
 against hand or BigInt arithmetic, what people paste (decimal commas, thousands separators, x, ÷, $, a trailing =), errors with
 the position of the bad part, and inputs that break tools (empty, 20 000 terms, 1000 nested brackets). Run it after touching the core.
+
+## Image Compressor
+
+```sh
+npm run test:compressor                  # or: node test/image_compressor.mjs [sizes|types|names|resize|keep|settings|crc|quantize|png|zip|fit]
+```
+
+`image_compressor.mjs` runs the DOM-free `<script id="core">` of `tools/image_compressor.html` in Node, no browser
+needed: sizes people type (200 KB, 1,5 MB, 500k, 2 MiB) read in SI units and shown back the same way; file types
+from MIME, extension and the first bytes (a JPEG with no extension); output types, download names and the rule that
+keeps the original when re-encoding gains nothing; max width that never enlarges and keeps the ratio; colour
+reduction that is exact for few colours, keeps transparency and stays close to a photo; the palette and truecolour
+PNG writers read back by a separate decoder in the suite (CRC, inflate, all five filters, 1/2/4/8-bit packing) and by
+Pillow when installed; ZIPs read back entry by entry and by Python's zipfile; and "fit under a size" against a model
+encoder: the best quality that fits, a smaller picture only when quality 40 is not enough, cancel, bounded tries.
