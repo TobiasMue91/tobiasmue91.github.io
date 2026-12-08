@@ -3777,3 +3777,12 @@ other-script digits and junk. `solve` checks each of the six questions against h
 with the field to blame. `exact` checks 1,000 random cases per question against cross-multiplied fractions. `format`
 checks half-away-from-zero rounding, the ≈ flag, no −0 and grouping. `page` (Chromium plus the server) checks the
 worked examples, live typing, errors, swap, copy, state kept over a reload, and that no request leaves the site.
+
+## Keyboard Tester
+
+`npm run test:keyboardtester` (or `node test/keyboard_tester.mjs [layout legends session settings]`) runs the
+DOM-free `<script id="core">` of `tools/keyboard_tester.html` in Node. It promises that the drawn boards are real
+(ANSI 104 / ISO 105 keys full size, 87/88 without numpad, 74/75 main block; no code twice, no overlap, W3C
+`KeyboardEvent.code` names, 15u rows), the four legend sets, that auto-repeat is not a press, that a lone keyup
+(Print Screen on Windows) proves a key, that two presses inside 80 ms are chatter and a 130 ms double tap is not,
+that rollover and blur behave, and that saved/URL settings parse. No browser, no server.
