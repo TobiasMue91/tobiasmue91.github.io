@@ -80,7 +80,7 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 400px;min-height:0}
 #stageMsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;text-align:center;
   padding:24px;color:var(--dim);z-index:2;font-size:15px}
 #stageMsg div{max-width:420px}
-#stageMsg svg{width:40px;height:40px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#stageMsg svg{flex:none;width:36px;height:36px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 #drop{position:fixed;inset:0;z-index:50;background:rgba(23,107,91,.18);border:3px dashed var(--save);display:flex;align-items:center;
   justify-content:center;font-size:22px;font-weight:650;color:var(--save);pointer-events:none}
 
@@ -176,6 +176,7 @@ footer a{color:inherit}
   .big{font-size:27px}
 }
 @media (max-width:520px){ .private{display:none} }
+@media (pointer:coarse){ .fine{display:none} }
 @media (max-width:380px){ h1{font-size:15.5px} .btn{padding:0 12px} }
 @media (prefers-reduced-motion:reduce){ .meter i,.imeter i{transition:none} .item.working .imeter i{animation:none;width:100%;opacity:.5} }
 </style>
@@ -262,7 +263,7 @@ footer a{color:inherit}
         <button class="btn small" id="clear" type="button" hidden>Clear</button>
       </div>
       <ul id="items"></ul>
-      <p class="empty" id="hint">Add photos with the button, drop them anywhere on this page, or paste with Ctrl+V.</p>
+      <p class="empty" id="hint">Add photos with the button<span class="fine">, drop them anywhere on this page, or paste them</span>.</p>
     </section>
     <footer>Image Compressor by <a href="https://www.gptgames.dev/">gptgames.dev</a> · <a href="/tools/">more tools</a></footer>
   </div>
@@ -1190,7 +1191,7 @@ var ENGINE = (function () {
     from.textContent = IC.formatBytes(it.inSize); $('rArrow').hidden = false;
     var r = it.result, busy = it.status === 'queued' || it.status === 'working';
     if (failed) {
-      meta.textContent = 'Can’t open this file. The reason is shown in the preview.';
+      meta.textContent = 'Can’t open this file';
       return;
     }
     if (!r) { to.textContent = busy ? 'Compressing…' : 'Stopped'; pct.hidden = true; meta.textContent = ''; save.disabled = true; setMeter(1); return; }
@@ -1226,7 +1227,8 @@ var ENGINE = (function () {
       lines.push('Larger than the original, because you asked for a new size or format.'); cls = 'note warn';
     }
     if (r.limited) lines.push('Scaled down to the largest picture this browser can process.');
-    if (it.inType === 'image/gif') lines.push('GIFs keep their first frame only.');
+    if (it.inType === 'image/gif' && !r.kept) { lines.push('Saved as PNG with the first frame only: an animation would stop.'); cls = 'note warn'; }
+    if (!r.kept && it.inType === 'image/png' && r.outType !== 'image/png') { lines.push('Saved as ' + IC.typeName(r.outType) + ': smaller, but not lossless, so fine text can soften. Keep format for a lossless PNG.'); if (cls === 'note') cls = 'note warn'; }
     if (it.inType === 'image/svg+xml' && !r.kept) lines.push('The drawing is turned into pixels (PNG).');
     if (lines.length) { note.hidden = false; note.className = cls; note.textContent = lines.join(' '); }
     if (shrunk) addAction(note, 'Keep the full size instead', function () { settings.shrink = false; changed(true); });
@@ -1236,7 +1238,8 @@ var ENGINE = (function () {
       note.hidden = false; note.appendChild(document.createTextNode(' ')); note.appendChild(a);
     }
     save.disabled = stale;
-    $('saveLbl').textContent = stale ? 'Fix the setting above' : 'Save ' + IC.formatBytes(size);
+    $('saveLbl').textContent = stale ? (settings.mode === 'target' && !IC.parseSize(settings.target).ok ? 'Type a size below, like 200 KB' : 'Type a width below, like 1920') : 'Save ' + IC.formatBytes(size);
+    if (stale) { note.hidden = false; note.className = 'note'; note.textContent = 'Showing the result of the previous setting.'; }
     if (canShareFiles()) $('share').hidden = false;
     renderSummary();
   }
@@ -1354,7 +1357,10 @@ var ENGINE = (function () {
     b.className = r.kept || size > it.inSize ? 'zero' : '';
     if (r.met === false) { b.textContent = 'over target'; b.className = 'warn'; }
     st.appendChild(b);
-    if (!r.kept && r.outType !== it.inType) { var fm = document.createElement('span'); fm.textContent = IC.typeName(r.outType); st.appendChild(fm); }
+    if (!r.kept && r.outType !== it.inType) {
+      var fm = document.createElement('span'); fm.textContent = it.inType === 'image/gif' ? 'PNG, first frame' : IC.typeName(r.outType);
+      if (it.inType === 'image/gif') fm.className = 'warnt'; st.appendChild(fm);
+    }
     if (!r.kept && (r.w !== r.srcW || r.h !== r.srcH)) {
       var sm = document.createElement('span'); sm.className = r.scale < 1 ? 'warnt' : ''; sm.textContent = r.w + ' × ' + r.h;
       sm.title = r.scale < 1 ? 'Made smaller to fit the size' : 'Resized to the max width'; st.appendChild(sm);
@@ -1367,9 +1373,9 @@ var ENGINE = (function () {
     $('hint').hidden = real > 0;
     $('zip').hidden = true;
     var bad0 = items.filter(function (i) { return i.status === 'error'; }).length, good = n - bad0;
-    var showZip = good >= 2 && !!jobSettings() && !!selected && selected.status !== 'error';
+    var showZip = good >= 2 && !!selected && selected.status !== 'error';
     $('zip2').hidden = !showZip;
-    $('zip2').disabled = busy.length > 0;
+    $('zip2').disabled = busy.length > 0 || !jobSettings();
     if ($('zip2Lbl').textContent !== '✓ Saved') $('zip2Lbl').textContent = busy.length ? 'ZIP when done' : 'All ' + done.length + ' (ZIP)';
     $('ctitle').textContent = good > 1 ? 'Settings for all ' + good + ' images' : 'Settings';
     $('clear').hidden = n === 0 || (n === 1 && items[0].example);
