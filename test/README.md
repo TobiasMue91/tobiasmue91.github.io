@@ -3761,3 +3761,19 @@ decimal arithmetic (0.1 + 0.2 = 0.3, 2^64 in full), precedence (-2^2 = -4, right
 (200 + 10% = 220), trig exact at standard angles in degrees and radians, logs, roots and Γ for fractional factorials checked
 against hand or BigInt arithmetic, what people paste (decimal commas, thousands separators, x, ÷, $, a trailing =), errors with
 the position of the bad part, and inputs that break tools (empty, 20 000 terms, 1000 nested brackets). Run it after touching the core.
+
+## Percentage Calculator
+
+```sh
+npm run test:percentage                         # or: node test/percentage_calculator.mjs
+node test/percentage_calculator.mjs parse solve # named suites only
+npx http-server -p 8099                         # the page suite needs it, and is skipped without it
+```
+
+`percentage_calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/percentage_calculator.html` in
+Node's vm. The core keeps every number as an exact BigInt fraction, so no answer drifts the way 0.1 + 0.2 does.
+`parse` checks numbers as people paste them: either decimal mark, thousands in four styles, currency, %, minus forms,
+other-script digits and junk. `solve` checks each of the six questions against hand-worked values and the zero cases,
+with the field to blame. `exact` checks 1,000 random cases per question against cross-multiplied fractions. `format`
+checks half-away-from-zero rounding, the ≈ flag, no −0 and grouping. `page` (Chromium plus the server) checks the
+worked examples, live typing, errors, swap, copy, state kept over a reload, and that no request leaves the site.
