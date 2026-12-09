@@ -270,7 +270,7 @@ async function pageSuite(chromium) {
 
     await runCode('console.log(1)\nconst a = [1, 2,\nconsole.log(a)', 900);
     const syn = await page.evaluate(() => ({m: JSRunner.marks(), status: document.getElementById('statusTxt').textContent, stale: document.getElementById('out').classList.contains('stale')}));
-    check(syn.m.err === 2 && syn.m.pend && /Unfinished code · line 2/.test(syn.status) && syn.stale, 'while typing, unfinished code is pending (not an error) and the last run stays, faded', JSON.stringify(syn));
+    check(syn.m.err === 2 && syn.m.pend && /Unfinished · line 2/.test(syn.status) && syn.stale, 'while typing, unfinished code is pending (not an error) and the last run stays, faded', JSON.stringify(syn));
     await page.evaluate(() => JSRunner.run(true)); await page.waitForTimeout(500);
     const syn1 = await page.evaluate(() => ({m: JSRunner.marks(), status: document.getElementById('statusTxt').textContent}));
     check(!syn1.m.pend && /Syntax error · line 2/.test(syn1.status), 'a deliberate Run reports the syntax error', JSON.stringify(syn1));
