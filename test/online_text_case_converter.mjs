@@ -81,6 +81,7 @@ if (suites.includes('sentence')) {
   eq(cv('sentence', 'THE NASA TEAM AND THE CEO. VIDEO ID'), 'The NASA team and the CEO. Video ID', 'common acronyms restored in shouted text, not inside words');
   eq(cv('sentence', 'set user_id in config.json'), 'Set user_id in config.json', 'identifiers and file names left alone');
   eq(cv('title', 'mail me at bob@example.com'), 'Mail Me at bob@example.com', 'e-mail addresses left alone');
+  eq(cv('sentence', 'PLEASE SET THE firstName FIELD NOW'), 'Please set the firstName field now', 'camelCase identifiers survive shouting');
   eq(cv('sentence', 'e.g. this'), 'E.g. This', 'abbreviations are not detected (documented)');
 }
 
