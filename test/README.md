@@ -3820,3 +3820,18 @@ to the person's lines. `page` needs Chromium (no server: it starts its own) and 
 async logs, top-level await, promise states, errors on the right line, unfinished code while typing, the endless
 loop watchdog, the output cap, saved code from the old page, share links, and that no request leaves the page.
 
+
+## Text Case Converter
+
+```sh
+npm run test:textcase        # or: node test/online_text_case_converter.mjs [suite...]
+```
+
+`test/online_text_case_converter.mjs` runs the DOM-free `<script id="core">` block of
+`tools/online_text_case_converter.html` in Node (no server, no browser). It promises that title case
+follows each style guide's minor-word rule (Chicago, AP, APA, every word), that shouted text becomes
+readable sentence and title case while deliberate capitals (NASA, iPhone, Q3) survive, that code cases
+split humps and acronyms, keep non-ASCII letters and convert each line on its own, that the clean-up
+options and the counts are right, and that empty, whitespace, caseless scripts and 1 MB of input do not
+break it. Expected values are written by hand from the style rules. Suites: text, title, sentence, code,
+clean, stats, edges.
