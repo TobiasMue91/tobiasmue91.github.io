@@ -3800,3 +3800,23 @@ DOM-free `<script id="core">` of `tools/keyboard_tester.html` in Node. It promis
 `KeyboardEvent.code` names, 15u rows), the four legend sets, that auto-repeat is not a press, that a lone keyup
 (Print Screen on Windows) proves a key, that two presses inside 80 ms are chatter and a 130 ms double tap is not,
 that rollover and blur behave, and that saved/URL settings parse. No browser, no server.
+
+## JavaScript Snippet Runner
+
+```sh
+npm run test:jsrunner                                  # or: node test/javascript_snippet_runner.mjs
+node test/javascript_snippet_runner.mjs inspect format # named suites only
+```
+
+`javascript_snippet_runner.mjs` holds the DOM-free `<script id="core">` of `tools/javascript_snippet_runner.html` -
+a port of Node's `util.inspect`, `util.format` and `console.table` - against Node itself: every expected value is
+computed by `util.inspect`, `util.format` or a `Console` at test time. `inspect` covers each value kind Node
+formats (circular references, holes, getters, boxed primitives, typed arrays, errors, classes, null prototypes),
+`fuzz` compares 3,000 random nested values, `format` the `%s %d %i %f %j %O %c` specifiers, `table` the box text.
+`tokens` checks the tokenizer the highlighter shares (regex versus division, nested templates), `lastexpr` that the
+last line's value is returned only when the statement boundary is certain, `brackets` the syntax messages that would
+otherwise blame the runner's wrapper, `indent` Fix indentation, `stack` the mapping of Chrome and Firefox frames
+to the person's lines. `page` needs Chromium (no server: it starts its own) and drives the real page: live runs,
+async logs, top-level await, promise states, errors on the right line, unfinished code while typing, the endless
+loop watchdog, the output cap, saved code from the old page, share links, and that no request leaves the page.
+
