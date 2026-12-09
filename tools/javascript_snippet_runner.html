@@ -176,7 +176,9 @@ footer>span:not(.spacer){overflow:hidden;text-overflow:ellipsis;min-width:0}
 footer a{color:inherit}
 footer svg{width:13px;height:13px;vertical-align:-2px}
 .toast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:.2s;z-index:50}
-.toast.on{opacity:1;transform:translate(-50%,0)}
+.toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast{display:flex;gap:12px;align-items:center}
+.toast button{border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer;padding:4px 2px}
 
 @media (max-width: 860px){
   header{padding:6px 10px;gap:8px;min-height:48px}
@@ -208,7 +210,7 @@ footer svg{width:13px;height:13px;vertical-align:-2px}
   <div class="status" id="status" data-s="idle" role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span class="txt" id="statusTxt">Ready</span></div>
   <button class="btn stop" id="stopBtn" hidden>Stop</button>
   <button class="btn run" id="runBtn" title="Run (Ctrl+Enter)"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3.2v9.6l8-4.8z" fill="currentColor"/></svg>Run <span class="kbd wide" id="runKbd">Ctrl ↵</span></button>
-  <button class="btn wide" id="shareBtn" title="Copy a link that contains this code"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.8 2.8 0 0 0 4 0l2.2-2.2a2.8 2.8 0 0 0-4-4l-.9.9M9.4 6.6a2.8 2.8 0 0 0-4 0L3.2 8.8a2.8 2.8 0 0 0 4 4l.9-.9" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>Link</button>
+  <button class="btn" id="shareBtn" title="Copy a link that contains this code" aria-label="Share a link to this code"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.8 2.8 0 0 0 4 0l2.2-2.2a2.8 2.8 0 0 0-4-4l-.9.9M9.4 6.6a2.8 2.8 0 0 0-4 0L3.2 8.8a2.8 2.8 0 0 0 4 4l.9-.9" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg><span class="wide">Link</span></button>
   <details class="menu" id="menu">
     <summary class="btn" aria-label="Settings and actions"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.4" fill="currentColor"/><circle cx="8" cy="8" r="1.4" fill="currentColor"/><circle cx="12.5" cy="8" r="1.4" fill="currentColor"/></svg></summary>
     <div class="pop">
@@ -229,7 +231,7 @@ footer svg{width:13px;height:13px;vertical-align:-2px}
 </header>
 <main>
   <section class="pane" aria-label="Code">
-    <div class="phead"><span class="t">Code</span><span id="lang" style="font-family:var(--mono)">snippet.js</span><div class="spacer"></div><span id="cursorPos" class="wide" style="font-variant-numeric:tabular-nums"></span></div>
+    <div class="phead"><span class="t">Code</span><span id="lang" style="font-family:var(--mono)">snippet.js</span><div class="spacer"></div><span id="cursorPos" class="wide" style="font-variant-numeric:tabular-nums"></span><button class="ghostbtn" id="clearCode2" title="Clear the code (can be undone)">Clear</button></div>
     <div class="editor" id="editor">
       <pre class="hl" id="hl" aria-hidden="true"></pre>
       <textarea id="code" aria-label="JavaScript code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" placeholder="Type or paste JavaScript. It runs as you type."></textarea>
@@ -249,7 +251,7 @@ footer svg{width:13px;height:13px;vertical-align:-2px}
   <span title="Code runs in a Web Worker in this tab: there is no page or DOM, and nothing is sent anywhere. Values are printed the way Node's console.log prints them.">Runs privately in your browser · output formatted like Node's console.log</span>
   <span class="spacer"></span><a href="https://www.gptgames.dev/">gptgames.dev</a>
 </footer>
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastTxt"></span><button type="button" id="toastUndo" hidden>Undo</button></div>
 
 <script id="core">
 /* DOM-free core of the JavaScript runner. It is loaded twice: by the page (tokenizer,
@@ -1579,8 +1581,10 @@ var __go = (function () {
     var main = document.querySelector('main');
     if (!narrow.matches) { main.style.gridTemplateRows = ''; return; }
     var lh = parseFloat(getComputedStyle(ta).lineHeight) || 22;
-    var lines = ta.value.split('\n').length;
-    var h = Math.round(Math.min(Math.max(lines * lh + 36 + 36, 150), main.clientHeight * 0.55));
+    var last = hl.lastElementChild;
+    var content = last && !editorEl.classList.contains('big') ? last.offsetTop + last.offsetHeight : ta.value.split('\n').length * lh;
+    var keys = document.body.classList.contains('editing') && window.matchMedia('(pointer: coarse)').matches ? 50 : 0;
+    var h = Math.round(Math.min(Math.max(content + 12 + lh + 36 + keys, keys ? main.clientHeight * 0.5 : 170), main.clientHeight * 0.6));
     main.style.gridTemplateRows = h + 'px minmax(150px, 1fr)';
   }
   function updateCursor() {
@@ -1590,7 +1594,7 @@ var __go = (function () {
     if (line !== curLine) { curLine = line; render(); }
   }
   ['keyup', 'click', 'select'].forEach(function (e) { ta.addEventListener(e, updateCursor); });
-  ta.addEventListener('focus', function () { document.body.classList.add('editing'); render(); });
+  ta.addEventListener('focus', function () { document.body.classList.add('editing'); render(); fitPhone(); });
   ta.addEventListener('blur', function () { setTimeout(function () { if (document.activeElement !== ta && !$('keys').contains(document.activeElement)) document.body.classList.remove('editing'); }, 150); render(); });
 
   function insert(text) { // keeps the browser's own undo stack
@@ -1784,7 +1788,7 @@ var __go = (function () {
     var t = ms < 1 ? '<1 ms' : ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(2) + ' s';
     if (counts.e) return '<b>Error</b>' + (marks.err ? ' · line ' + marks.err : '');
     if (!ta.value.trim()) return 'Ready';
-    return 'Done in ' + t;
+    return 'Done<span class="wide"> in ' + t + '</span>';
   }
   function waitingStatus() {
     if (timersN > 0) { setStatus('wait', 'Waiting on ' + timersN + ' timer' + (timersN > 1 ? 's' : '') + '…'); $('stopBtn').hidden = false; }
@@ -1961,7 +1965,7 @@ var __go = (function () {
       var qb = document.createElement('button'); qb.type = 'button'; qb.className = 'inl'; qb.textContent = 'Replace with straight quotes';
       qb.addEventListener('click', function () {
         replaceAll(ta.value.replace(/[\u201c\u201d\u201e\u2033]/g, '"').replace(/[\u2018\u2019\u201a\u2032]/g, "'").replace(/\u00a0/g, ' '));
-        run(true); toast('Quotes replaced. Ctrl+Z undoes it');
+        run(true); toast('Quotes replaced', true);
       });
       msg.appendChild(qb);
     }
@@ -1997,7 +2001,25 @@ var __go = (function () {
     $('counts').innerHTML = h;
     if (!entries.length && !out.querySelector('.row') && !out.querySelector('.empty')) {
       out.innerHTML = '<div class="empty">' + (ta.value.trim() ? 'Nothing printed. Use <code>console.log(value)</code>, or end with an expression to see its value.' : 'Output appears here. <code>console.log()</code> lines, errors and the last expression\'s value show up as you type.') + '</div>';
+      var fn = definedFunction(ta.value);
+      if (fn) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'inl'; b.textContent = 'Add a call: ' + fn + '(…)';
+        b.addEventListener('click', function () {
+          ta.focus(); var v = ta.value.replace(/\s+$/, ''); ta.setSelectionRange(ta.value.length, ta.value.length);
+          insert((v.length < ta.value.length ? '' : '') + (ta.value.slice(v.length).indexOf('\n') === -1 ? '\n\n' : '\n') + fn + '()');
+          ta.setSelectionRange(ta.value.length - 1, ta.value.length - 1);
+        });
+        out.querySelector('.empty').appendChild(document.createElement('br'));
+        out.querySelector('.empty').appendChild(b);
+      }
     }
+  }
+  function definedFunction(code) { // the last top-level function the code defines, if it never calls it
+    var re = /^(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(|^(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:function\b|\([^)]*\)\s*=>|[A-Za-z_$][\w$]*\s*=>)/gm, m, name = null;
+    while ((m = re.exec(code))) name = m[1] || m[2];
+    if (!name) return null;
+    var calls = code.split(name + '(').length - 1;
+    return calls <= (new RegExp('function\\s*\\*?\\s*' + name.replace(/\$/g, '\\$') + '\\s*\\(').test(code) ? 1 : 0) ? name : null;
   }
   function clearOutput() { entries = []; renderQ = []; out.innerHTML = ''; counts = { w: 0, e: 0 }; marks = { err: 0, errMsg: '', ghosts: {} }; out.classList.remove('stale'); drawCounts(); render(); }
   function outputText() {
@@ -2034,7 +2056,9 @@ var __go = (function () {
   function closeMenu() { $('menu').open = false; }
   $('fmtBtn').addEventListener('click', function () { closeMenu(); formatCode(); });
   $('exampleBtn').addEventListener('click', function () { closeMenu(); replaceAll(EXAMPLE); run(true); });
-  $('clearCodeBtn').addEventListener('click', function () { closeMenu(); replaceAll(''); toast('Code cleared. Ctrl+Z brings it back'); });
+  function clearCode() { closeMenu(); replaceAll(''); toast('Code cleared', true); }
+  $('clearCodeBtn').addEventListener('click', clearCode);
+  $('clearCode2').addEventListener('click', clearCode);
   document.addEventListener('click', function (e) { if ($('menu').open && !$('menu').contains(e.target)) closeMenu(); });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && $('menu').open) { closeMenu(); $('menu').querySelector('summary').focus(); }
@@ -2052,6 +2076,7 @@ var __go = (function () {
     p.then(function (h) {
       var url = location.origin + location.pathname + '#' + h;
       history.replaceState(null, '', '#' + h); hashLoaded = true;
+      if (window.matchMedia('(pointer: coarse)').matches && navigator.share) { navigator.share({ title: 'JavaScript snippet', url: url }).catch(function () {}); return; }
       copy(url, url.length > 8000 ? 'Link copied (long: ' + Math.round(url.length / 1000) + 'k characters)' : 'Link copied: the code is inside the link');
     });
   }
@@ -2068,7 +2093,12 @@ var __go = (function () {
   }
 
   var toastT = 0;
-  function toast(t) { var el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, 2200); }
+  var toastUndo = null;
+  function toast(t, undo) {
+    var el = $('toast'); $('toastTxt').textContent = t; toastUndo = undo || null; $('toastUndo').hidden = !undo;
+    el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, undo ? 5000 : 2200);
+  }
+  $('toastUndo').addEventListener('click', function () { $('toast').classList.remove('on'); ta.focus(); document.execCommand('undo'); });
 
   /* ---------- start ---------- */
   applySettings();
