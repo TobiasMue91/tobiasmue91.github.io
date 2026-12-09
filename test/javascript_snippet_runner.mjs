@@ -186,9 +186,9 @@ if (suites.includes('lastexpr')) {
 if (suites.includes('brackets')) {
   section('brackets: syntax errors that the parser would blame on the runner\'s wrapper');
   const cases = [
-    ['users.find(u => u.id === ', 1, "'(' here is never closed"], ['function f() {\n  return 1;\n', 1, "'{' here is never closed"],
+    ['users.find(u => u.id === ', 1, "'(' is never closed"], ['function f() {\n  return 1;\n', 1, "'{' is never closed"],
     ['x = 1\n}\n', 2, 'nothing to close'], ['const s = "abc', 1, 'Unterminated string'], ['a = `x ${1}', 1, 'Unterminated template'],
-    ['/* hi', 1, 'Unterminated comment'], ['a = [1,\n2,\n', 1, "'[' here is never closed"], ['x +\n\n', 1, 'Unexpected end of input'],
+    ['/* hi', 1, 'Unterminated comment'], ['a = [1,\n2,\n', 1, "'[' is never closed"], ['x +\n\n', 1, 'Unexpected end of input'],
   ];
   for (const [inp, line, msg] of cases) { const r = J.bracketIssue(inp); check(r.line === line && r.msg.includes(msg), JSON.stringify(inp), JSON.stringify(r)); }
 }
@@ -283,11 +283,11 @@ async function pageSuite(chromium) {
     const t0 = Date.now();
     await runCode('while (true) {}', 3500);
     const loop = await page.evaluate(() => JSRunner.text());
-    check(/Stopped after 3 s/.test(loop) && Date.now() - t0 < 6000, 'an endless loop is stopped and the tab stays responsive', loop);
+    check(/stopped after 3 s/i.test(loop) && Date.now() - t0 < 6000, 'an endless loop is stopped and the tab stays responsive', loop);
     eq(await runCode('console.log("still alive")'), 'still alive', 'the next run works after a stop');
 
     const many = await runCode('for (let i = 0; i < 5000; i++) console.log(i)', 1500);
-    check(many.split('\n').length <= 1501 && /Output paused after 1500 entries/.test(many), 'output is capped instead of flooding the page');
+    check(many.split('\n').length <= 1501 && /Output capped at 1500 entries/.test(many), 'output is capped instead of flooding the page');
     eq(await runCode('for (let i = 0; i < 3; i++) console.log("same")'), 'same\nsame\nsame', 'repeats collapse on screen but copy in full');
     check(await page.evaluate(() => document.querySelector('#out .rep').textContent === '×3'), 'a repeat counter shows ×3');
     eq(await runCode('console.log(document.title)'), 'Uncaught ReferenceError: document is not defined\n    at snippet.js:1:13', 'no page in the worker');
