@@ -77,6 +77,10 @@ if (suites.includes('sentence')) {
   eq(cv('sentence', 'ÉCOLE. ÜBER ALLES'), 'École. Über alles', 'non-ASCII sentence starts');
   eq(cv('sentence', 'he said "hi." then left'), 'He said "hi." Then left', 'after a closing quote');
   eq(cv('sentence', 'PLEASE REVIEW THE Q3 REPORT. 4K VIDEO'), 'Please review the Q3 report. 4K video', 'codes with digits survive shouting');
+  eq(cv('sentence', 'CLOSED ON FRIDAY, OPEN IN MAY AND JUNE.'), 'Closed on Friday, open in may and June.', 'weekdays and months (not may/march)');
+  eq(cv('sentence', 'THE NASA TEAM AND THE CEO. VIDEO ID'), 'The NASA team and the CEO. Video ID', 'common acronyms restored in shouted text, not inside words');
+  eq(cv('sentence', 'set user_id in config.json'), 'Set user_id in config.json', 'identifiers and file names left alone');
+  eq(cv('title', 'mail me at bob@example.com'), 'Mail Me at bob@example.com', 'e-mail addresses left alone');
   eq(cv('sentence', 'e.g. this'), 'E.g. This', 'abbreviations are not detected (documented)');
 }
 
@@ -86,6 +90,8 @@ if (suites.includes('code')) {
   eq(cv('camel', 'XMLHttpRequest parseJSON'), 'xmlHttpRequestParseJson', 'camel');
   eq(cv('pascal', 'hello world'), 'HelloWorld', 'pascal');
   eq(cv('snake', 'snake_case_value-with-dash'), 'snake_case_value_with_dash', 'snake from mixed separators');
+  eq(cv('camel', 'about NASA’s new rover'), 'aboutNasasNewRover', 'possessive on an acronym stays one word');
+  eq(cv('capital', 'THIS IS LOUD Q3'), 'This Is Loud Q3', 'capital: shouted text is lowered first');
   eq(cv('kebab', "it's a dog's life"), 'its-a-dogs-life', 'kebab drops apostrophes');
   eq(cv('constant', 'max retry count'), 'MAX_RETRY_COUNT', 'constant');
   eq(cv('dot', 'Hello World'), 'hello.world', 'dot');
