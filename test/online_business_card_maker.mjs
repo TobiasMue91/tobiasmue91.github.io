@@ -20,7 +20,7 @@
 // `browser` needs `npx http-server -p 8099` running in the repo root, network access to cdn.jsdelivr.net
 // (fonts, pdf-lib, qrcode-generator) and `npm i --no-save jsqr pngjs pdf-lib`. It lays the card out with
 // the real fonts, builds the print PDF and checks its page and trim boxes, and decodes the QR code on the
-// rendered back to the exact vCard the page offers for download.
+// rendered back to the vCard the page offers for download (less the address when it would print too dense).
 
 import {readFileSync} from 'fs';
 import {fileURLToPath} from 'url';
@@ -322,17 +322,20 @@ if (process.argv.slice(2).includes('browser')) {
   const r = await page.evaluate(async () => {
     const L = __card.layout(), C = __card.C;
     const bytes = await __card.buildPdf('card');
-    const png = await __card.renderPng('back', 300);
+    const png = await __card.renderPng('back', 300), png6 = await __card.renderPng('back', 600);
+    const u6 = new Uint8Array(await png6.arrayBuffer()); let b6 = ''; for (let i = 0; i < u6.length; i += 8192) b6 += String.fromCharCode.apply(null, u6.subarray(i, i + 8192));
     const u8 = new Uint8Array(await png.arrayBuffer());
     let bin = ''; for (let i = 0; i < u8.length; i += 8192) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 8192));
     let pb = ''; for (let i = 0; i < bytes.length; i += 8192) pb += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
-    return {issues: L.issues, vcard: C.vcard(__card.state.fields), qr: __card.qrText(), png: btoa(bin), pdf: btoa(pb), size: __card.state.design.size};
+    return {png6: btoa(b6), issues: L.issues, vcard: C.vcard(__card.state.fields), qr: __card.qrText(), png: btoa(bin), pdf: btoa(pb), size: __card.state.design.size};
   });
   eq(r.size, 'us', 'en-US visitor gets 3.5 x 2 in'); eq(r.issues, {}, 'example fits with the real fonts');
-  eq(r.qr, r.vcard, 'the QR code carries the vCard the page offers');
+  eq(r.qr, r.vcard.split('\r\n').filter(l => !l.startsWith('ADR')).join('\r\n'), 'the QR carries the downloadable vCard, less the address it drops to keep squares at 0.5 mm on a 3.5 in card');
   const img = PNG.sync.read(Buffer.from(r.png, 'base64')); eq([img.width, img.height], [1050, 600], 'PNG at 300 dpi is 1050 x 600');
   const code = jsQR(new Uint8ClampedArray(img.data), img.width, img.height);
-  eq(code && code.data, r.vcard, 'the printed QR decodes to the exact vCard');
+  eq(code && code.data, r.qr, 'the printed QR decodes to exactly that vCard');
+  const img6 = PNG.sync.read(Buffer.from(r.png6, 'base64')), code6 = jsQR(new Uint8ClampedArray(img6.data), img6.width, img6.height);
+  eq([img6.width, code6 && code6.data], [2100, r.qr], 'the 600 dpi PNG is 2100 px wide and its QR decodes too');
   const pdf = await PDFDocument.load(Buffer.from(r.pdf, 'base64'));
   eq(pdf.getPageCount(), 2, 'PDF: front and back');
   const p0 = pdf.getPage(0), mb = p0.getMediaBox(), tb = p0.getTrimBox(), bb = p0.getBleedBox();
