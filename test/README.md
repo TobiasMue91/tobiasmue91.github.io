@@ -3854,3 +3854,14 @@ inside the safe margin, never drops below its minimum size or overlaps, backgrou
 are never stretched. Suites: sizes, fields, names, vcard, colour, fit, layout, sheet, design. `browser` (only
 when named) needs Chromium, the server and the CDN: it lays out with the real fonts, checks the PDF's page,
 TrimBox and BleedBox, and decodes the QR code on the rendered back to the exact vCard the page offers.
+
+## Mastermind
+
+```sh
+npm run test:mastermind                  # or: node test/mastermind.mjs - no browser, no server
+```
+
+`mastermind.mjs` evaluates the `<script id="core">` block of `games/mastermind.html` and checks the rules the
+page stands on: black/white key-peg scoring with repeated colours, the size of the code pool for each setting,
+that the end-of-game analysis narrows to exactly the codes a brute-force filter finds, and that the daily code
+is the same for everyone on a date.
