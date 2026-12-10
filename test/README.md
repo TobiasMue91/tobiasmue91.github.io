@@ -1626,6 +1626,7 @@ npm run test:textshadow     # CSS Text Shadow Generator suite (plain Node; its b
 npm run test:gradient       # CSS Gradient Generator suite (plain Node; its browser suite uses Playwright's Chromium)
 npm run test:clippath       # CSS clip-path Generator suite (plain Node; its browser suite uses Playwright's Chromium and serves the page itself)
 npm run test:bmi            # BMI Calculator suite (plain Node, no server or browser)
+npm run test:tip            # Tip Calculator & Bill Splitter suite (plain Node, no server or browser)
 npm run test:animalage      # Animal Age Calculator suite (plain Node, no server or browser)
 npm run test:hourlyrate     # Hourly Rate Calculator suite (plain Node, no server or browser)
 npm run test:timer          # Online Timer suite (plain Node, no server or browser)
@@ -2265,6 +2266,12 @@ hues and the shorter way round, stop positions fixed up as CSS Images 3 says, di
 and conic preludes, errors that name the bad part, the old page's printed CSS read back unchanged in meaning, and an sRGB
 fallback that stays within a just-noticeable difference of the real Oklab or OKLCH blend. Its `browser` suite has Chromium draw
 what was pasted and what the page prints and wants the same pixels. Run it after touching the core.
+
+`test/tip_calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/tip_calculator.html` against figures worked
+out by hand in whole cents: a tip that is the percentage rounded half up to the cent (1.005 is 1.01, not 1.00), shares that
+differ by one cent at most and add up to the total, the two round-up modes, tip before tax, currencies with no or three
+decimals, and what people paste for money (currency signs and codes, decimal commas, thousands separators either way, other
+digit scripts, exponents refused). A seeded sweep of 20,000 bills checks the promises hold everywhere. Run it after touching the core.
 
 `test/bmi_calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/bmi_calculator.html` against its sources:
 WHO's adult cut-offs (and the lower ones WHO 2004 and NICE give for Asian, Black and Middle Eastern backgrounds) at every
