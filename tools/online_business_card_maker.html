@@ -198,6 +198,7 @@ details.more select { border: 1px solid #c8cbd1; background: #fff; border-radius
   .toast { bottom: calc(96px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); white-space: nowrap; }
 }
 @media (max-width: 380px) { .row2 { grid-template-columns: 1fr; } }
+@media (max-width: 820px) { html { scroll-padding-bottom: 130px; scroll-padding-top: 300px; } }
 @media (max-height: 700px) and (max-width: 820px) { .cards { max-width: 330px; } }
 @media (prefers-reduced-motion: reduce) { .flip, .flip.out, .hilite { transition: none; } .flip.out { transform: none; } }
 </style>
@@ -265,16 +266,16 @@ details.more select { border: 1px solid #c8cbd1; background: #fff; border-radius
         <div class="drow"><label class="lab" for="o-dpi">PNG</label><select id="o-dpi"><option value="300">300 dpi (sharp in print and email)</option><option value="600">600 dpi (extra large)</option></select></div>
       </div>
     </details>
-    <p class="privacy">Everything stays in this browser: the card is drawn and the files are made on this device, and your details are kept here only so they are still filled in next time.</p>
+    <p class="privacy">Your details are kept in this browser only, so they are still filled in next time.</p>
   </fieldset>
 </form>
 
 <section class="stage" id="stage" aria-label="Your card">
   <div class="tools">
-    <div class="seg" role="group" aria-label="Side shown"><button type="button" id="sFront" aria-pressed="true">Front</button><button type="button" id="sBack" aria-pressed="false">Back</button></div>
+    <div class="seg" role="group" aria-label="Side shown"><button type="button" id="sFront" aria-pressed="true">Front</button><button type="button" id="sBack" aria-pressed="false">Back · QR</button></div>
     <label class="sr" for="o-size">Card size</label>
     <select id="o-size"></select>
-    <label class="chk"><input type="checkbox" id="o-guides"> <span class="l">Show </span>cut lines</label>
+    <label class="chk"><input type="checkbox" id="o-guides"><span><span class="l">Show </span>cut lines</span></label>
     <div class="legend"><span><i></i>cut</span><span><i class="safe"></i>keep text inside</span><span><i class="bleed"></i>bleed, trimmed off</span></div>
   </div>
   <div class="cards" id="cards">
@@ -305,7 +306,7 @@ details.more select { border: 1px solid #c8cbd1; background: #fff; border-radius
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetH">
   <div class="panel">
     <h2 id="sheetH">Other downloads</h2>
-    <button type="button" class="btn" id="mSheet">Print at home: <span id="perPageM">10 per page</span> (PDF)</button>
+    <button type="button" class="btn" id="mSheet">Print at home, <span id="perPageM">10 per page</span> (PDF)</button>
     <button type="button" class="btn" id="mPngF">PNG of the front</button>
     <button type="button" class="btn" id="mPngB">PNG of the back</button>
     <button type="button" class="btn" id="mVcf">vCard (.vcf) to save in contacts</button>
@@ -910,8 +911,17 @@ details.more select { border: 1px solid #c8cbd1; background: #fff; border-radius
   var LAYOUT_NAMES = {classic: 'Classic', band: 'Band', centred: 'Centred', split: 'Split'};
   var BACK_NAMES = {qr: 'QR: save contact', url: 'QR: website', logo: 'Logo', none: 'No back'};
   var PAPER_NAMES = {white: 'White', ivory: 'Ivory', charcoal: 'Charcoal'};
+  var REGION_EXAMPLE = {us: {phone: '+1 (312) 555-0147', address: '410 N Wells St, Chicago, IL 60654', addrHint: 'Street, city, ZIP', telHint: '+1 555 123 4567'},
+    eu: {phone: '+49 30 9018 2240', address: 'Torstraße 109, 10119 Berlin', addrHint: 'Street, postcode, city', telHint: '+49 30 1234567'},
+    au: {phone: '+61 2 9374 4000', address: '12 Kent St, Sydney NSW 2000', addrHint: 'Street, suburb, postcode', telHint: '+61 2 1234 5678'},
+    jp: {phone: '+81 3-1234-5678', address: '1-1-1 Marunouchi, Chiyoda-ku, Tokyo', addrHint: 'Address', telHint: '+81 3-1234-5678'},
+    cn: {phone: '+86 10 5555 0147', address: '1 Jianguomenwai Ave, Beijing', addrHint: 'Address', telHint: '+86 10 1234 5678'},
+    uk: {phone: '+44 20 7946 0958', address: '14 Canal Wharf, Leeds LS11 5PS', addrHint: 'Street, city, postcode', telHint: '+44 20 1234 5678'}};
+  var RX = REGION_EXAMPLE[C.defaultSize(LANG)] || REGION_EXAMPLE.uk;
   var EXAMPLE = {name: 'Maya Okafor-Lindqvist', title: 'Lead Architect', company: 'Northlight Studio', phone: '+44 20 7946 0958',
     email: 'maya@northlight.studio', website: 'northlight.studio', linkedin: 'linkedin.com/in/mayaol', address: '14 Canal Wharf, Leeds LS11 5PS'};
+  EXAMPLE.phone = RX.phone; EXAMPLE.address = RX.address;
+  $('f-address').placeholder = RX.addrHint; $('f-phone').placeholder = RX.telHint;
   var EXAMPLE_LOGO = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 100"><path d="M6 96V4h20l42 58V4h20v92H68L26 38v58z" fill="#16233f"/><circle cx="99" cy="11" r="10" fill="#f59e0b"/></svg>');
 
   // ---------- state ----------
@@ -1006,14 +1016,15 @@ details.more select { border: 1px solid #c8cbd1; background: #fff; border-radius
   }
   var qrFailed = false, qrCache = {};
   var qrInfo = {text: '', dropped: [], mm: 0};
+  function contactFields() { var f = Object.assign({}, state.fields); if (C.check(f).email) f.email = ''; return f; }
   function qrCount(text) { var m = qrMatrix(text); return m ? m.length : 0; }
   function qrText() {
     var f = state.fields;
     qrInfo = {text: '', dropped: [], mm: 0};
     if (state.design.back !== 'qr') return '';
     if (state.design.qrContent === 'url') { var u = f.website ? C.hrefUrl(f.website) : ''; var n = u ? qrCount(u) : 0; qrInfo = {text: u, dropped: [], mm: n ? C.qrModuleMm(state.design.size, n) : 0}; return u; }
-    if (!qrLib) return C.vcard(f);
-    qrInfo = C.qrVcard(f, state.design.size, qrCount);
+    if (!qrLib) return C.vcard(contactFields());
+    qrInfo = C.qrVcard(contactFields(), state.design.size, qrCount);
     return qrInfo.text;
   }
   function qrMatrix(text) {
@@ -1067,7 +1078,7 @@ details.more select { border: 1px solid #c8cbd1; background: #fff; border-radius
       ctx.fillStyle = 'rgba(255,255,255,.62)';
       ctx.fillRect(0, 0, cw, o); ctx.fillRect(0, ch - o, cw, o); ctx.fillRect(0, o, o, ch - 2 * o); ctx.fillRect(cw - o, o, o, ch - 2 * o);
       ctx.strokeStyle = '#e0217a'; ctx.lineWidth = Math.max(1, dpr); ctx.strokeRect(o, o, L.W * k, L.H * k);
-      var sf = L.safe * k; ctx.strokeStyle = '#0b8a6b'; ctx.setLineDash([4 * dpr, 3 * dpr]); ctx.strokeRect(o + sf, o + sf, L.W * k - 2 * sf, L.H * k - 2 * sf); ctx.setLineDash([]);
+      var sf = L.safe * k; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 3 * dpr; ctx.strokeRect(o + sf, o + sf, L.W * k - 2 * sf, L.H * k - 2 * sf); ctx.lineWidth = Math.max(1, dpr); ctx.strokeStyle = '#0b8a6b'; ctx.setLineDash([4 * dpr, 3 * dpr]); ctx.strokeRect(o + sf, o + sf, L.W * k - 2 * sf, L.H * k - 2 * sf); ctx.setLineDash([]);
     }
     return {s: s, B: B};
   }
@@ -1089,6 +1100,7 @@ details.more select { border: 1px solid #c8cbd1; background: #fff; border-radius
     var chk = C.check(state.fields), n = 0, first = '';
     C.FIELDS.forEach(function (k) {
       var m = L.issues[k] || chk[k] || '';
+      if (k === 'email' && chk.email) m += ' Until it has one, it is left out of the QR code and the contact file.';
       if (k === 'name' && !m && L.issues._height) m = L.issues._height;
       if (m) { n++; if (!first) first = k; } else m = (L.tips && L.tips[k]) || '';
       setMsg(k, m);
@@ -1099,7 +1111,13 @@ details.more select { border: 1px solid #c8cbd1; background: #fff; border-radius
     if (qrInfo.dropped && qrInfo.dropped.length) bn = 'To print large enough to scan, the QR code leaves out your ' + qrInfo.dropped.map(function (k) { return names[k]; }).join(' and ') + '. The front still shows ' + (qrInfo.dropped.length > 1 ? 'them' : 'it') + '.';
     if (qrInfo.mm && qrInfo.mm < C.QR_MIN_MM) { bn = 'The QR code is dense (' + qrInfo.mm.toFixed(2) + ' mm per square) and may not scan from a home print. Shorten the details, or pick “QR: website”.'; n++; }
     var qm = L.back.filter(function (o) { return o.t === 'qr'; })[0];
-    var qf = qm ? 'QR code ' + Math.round(qm.size / C.MM) + ' mm wide, ' + (qm.size / qm.modules.length / C.MM).toFixed(2) + ' mm per square: phone cameras read it from a print at arm’s length.' : '';
+    var qf = '';
+    if (qm) {
+      var inch = C.SIZES[d.size].unit === 'in', wmm = qm.size / C.MM, sq = wmm / qm.modules.length;
+      var wTxt = inch ? (qm.size / 72).toFixed(2) + ' in' : Math.round(wmm) + ' mm', dist = inch ? Math.round(wmm * 10 / 25.4) + ' in' : Math.round(wmm) + ' cm';
+      qf = 'QR code ' + wTxt + ' wide. Phones read it from about ' + dist + ' away (ten times its width).';
+      if (sq < C.QR_MIN_MM) qf = '';
+    }
     if (innerWidth <= 820 && state.side !== 'back') qf = '';
     $('qrFacts').textContent = qf;
     $('backNote').hidden = !bn || !hasBack || (innerWidth <= 820 && state.side !== 'back'); $('backNote').textContent = bn;
@@ -1353,7 +1371,7 @@ details.more select { border: 1px solid #c8cbd1; background: #fff; border-radius
   var CRC; function crc32(a) { if (!CRC) { CRC = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; CRC[n] = c >>> 0; } } var x = 0xFFFFFFFF; for (var i = 0; i < a.length; i++) x = CRC[(x ^ a[i]) & 255] ^ (x >>> 8); return (x ^ 0xFFFFFFFF) >>> 0; }
   function busy(ids, on, label) { ids.forEach(function (id) { var b = $(id); if (!b) return; if (on) { b.dataset.l = b.innerHTML; b.textContent = label; b.setAttribute('aria-busy', 'true'); b.disabled = true; } else if (b.dataset.l) { b.innerHTML = b.dataset.l; b.removeAttribute('aria-busy'); b.disabled = false; } }); }
   function doPng(side) {
-    if (needContent()) return;
+    if (needContent() || gate(function () { doPng(side); })) return;
     side = side || (innerWidth <= 820 ? state.side : 'front');
     busy(['bPng'], true, 'Making PNG…');
     var name = C.fileBase(state.fields) + (state.design.back !== 'none' ? '-' + side : '') + '.png';
@@ -1362,7 +1380,7 @@ details.more select { border: 1px solid #c8cbd1; background: #fff; border-radius
     }).catch(function () { status('Could not make the PNG. Try again.', 'bad'); }).then(function () { busy(['bPng'], false); });
   }
   function doVcf() {
-    var v = C.vcard(state.fields);
+    var v = C.vcard(contactFields());
     if (!v) { status('Fill in at least one field first.', 'bad'); return; }
     var name = C.fileBase(state.fields) + '.vcf';
     saveBlob(new Blob([v], {type: 'text/vcard;charset=utf-8'}), name.replace(/^business-card-?/, '') || 'contact.vcf');
@@ -1459,8 +1477,20 @@ details.more select { border: 1px solid #c8cbd1; background: #fff; border-radius
   function r3(v) { return Math.round(v * 1000) / 1000; }
   function hasContent() { return C.FIELDS.some(function (k) { return C.clean(state.fields[k]); }) || !!state.logo; }
   function needContent() { if (hasContent()) return false; status('The card is empty. Type at least your name first.', 'bad'); $('f-name').focus(); return true; }
+  var gateOk = false;
+  function gate(run) {
+    if (gateOk) return false;
+    var why = state.example ? 'This is still the example card.' : '';
+    if (!why) { var chk = C.check(state.fields), L = lastLayout, k = C.FIELDS.filter(function (x) { return chk[x] || L.issues[x]; })[0]; if (k) why = (k === 'email' ? 'The email has no @.' : 'The ' + (k === 'linkedin' ? 'LinkedIn' : k) + ' needs a look.'); }
+    if (!why) return false;
+    var st = $('status'); st.className = 'status bad'; st.textContent = why + ' ';
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'link'; b.textContent = 'Download anyway';
+    b.onclick = function () { gateOk = true; status(''); run(); gateOk = false; };
+    st.appendChild(b); b.focus();
+    return true;
+  }
   function doPdf(kind) {
-    if (needContent()) return;
+    if (needContent() || gate(function () { doPdf(kind); })) return;
     var ids = kind === 'card' ? ['bPdf', 'mPdf'] : ['bSheet', 'mSheet'];
     busy(ids, true, 'Making PDF…'); status('Making the PDF…');
     var name = C.fileBase(state.fields) + (kind === 'sheet' ? '-sheet' : '') + '.pdf';
