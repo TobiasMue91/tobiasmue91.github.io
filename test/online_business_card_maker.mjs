@@ -197,6 +197,9 @@ if (suites.includes('fit')) {
   r = f('', 100, 7, 1, 6.5); eq(r.lines, [], 'empty string: no lines');
   r = f('Lead Architect', 200, 4, 1, 6.5); eq(r.size, 6.5, 'a base below the minimum is raised to it');
   eq(C.tokens('a b-c'), ['a', ' ', 'b-', 'c'], 'tokens');
+  eq(C.tokens('スキャンして連絡先を保存'), ['スキャンして', '連絡先を', '保存'], 'Japanese breaks between phrases, never before を');
+  eq(C.tokens('扫码保存'), ['扫', '码', '保', '存'], 'Chinese may break between any two characters');
+  check(!C.tokens('東京都千代田区丸の内1-1-1').some(t => /^[のをはがにへとでもー]/.test(t)), 'no Japanese line starts with a particle');
 }
 
 const sizes = Object.keys(C.SIZES), layouts = C.LAYOUTS, backs = ['qr', 'logo', 'none'];
