@@ -12,7 +12,7 @@
 //   node test/tip_calculator.mjs                 # everything
 //   node test/tip_calculator.mjs parse split     # named suites only
 //
-// Suites: tip, split, round, tax, parse, edges, sweep.
+// Suites: tip, split, round, tax, parse, edges, currency, sweep.
 
 import {readFileSync} from 'fs';
 import {fileURLToPath} from 'url';
@@ -21,7 +21,7 @@ import vm from 'vm';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PAGE = process.env.TIP_PAGE || join(HERE, '..', 'tools', 'tip_calculator.html');
-const ALL = ['tip', 'split', 'round', 'tax', 'parse', 'edges', 'sweep'];
+const ALL = ['tip', 'split', 'round', 'tax', 'parse', 'edges', 'currency', 'sweep'];
 const picked = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const suites = picked.length ? picked : ALL;
 
@@ -152,6 +152,22 @@ if (suites.includes('edges')) {
   eq(sum(run({bill: '3481', pct: '10', people: '3', digits: 0, round: 'total'})), [348, 3829, [[1, 1277], [2, 1276]]], 'JPY: the yen is already the whole unit, so rounding the total adds nothing');
   // three-decimal currencies (KWD, BHD)
   eq(sum(run({bill: '12.345', pct: '10', digits: 3})), [1235, 13580, [[1, 13580]]], 'three decimals: 1.2345 -> 1.235');
+}
+
+if (suites.includes('currency')) {
+  section('currency');
+  const K = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'CHF', 'JPY', 'CNY', 'INR', 'SEK', 'NOK', 'DKK', 'BRL', 'PLN', 'MXN'];
+  const d = (s, cur) => T.detectCurrency(s, cur || 'USD', K);
+  const cases = [['€ 1.234,50', 'EUR'], ['12,50 €', 'EUR'], ['£9.99', 'GBP'], ['12.50 CHF', 'CHF'], ['Fr. 12.50', 'CHF'], ['EUR 12', 'EUR'],
+    ['¥3,480', 'JPY'], ['₹450', 'INR'], ['Rs. 450', 'INR'], ['R$ 45,90', 'BRL'], ['A$30', 'AUD'], ['C$ 30', 'CAD'], ['US$ 30', 'USD'], ['45 zł', 'PLN'],
+    ['47.83', null], ['', null], ['12 abc', null], ['XYZ 12', null]];
+  for (const [s, want] of cases) eq(d(s, 'GBP'), want, `currency of ${JSON.stringify(s)} (current GBP)`);
+  eq(d('$12', 'CAD'), 'CAD', 'a bare $ keeps Canadian dollars');
+  eq(d('$12', 'MXN'), 'MXN', 'a bare $ keeps pesos');
+  eq(d('$12', 'EUR'), 'USD', 'a bare $ from euros means US dollars');
+  eq(d('kr 120', 'NOK'), 'NOK', 'kr keeps Norwegian crowns');
+  eq(d('kr 120', 'EUR'), null, 'kr from euros is ambiguous');
+  eq(d('¥120', 'CNY'), 'CNY', '¥ keeps yuan');
 }
 
 if (suites.includes('sweep')) {

@@ -63,7 +63,7 @@ label,.lab{display:block;font-size:.8rem;font-weight:600;color:var(--soft);margi
 .people.bad{border-color:var(--err)}
 .step{appearance:none;border:0;background:transparent;color:var(--ink);width:48px;height:46px;font:500 1.5rem/1 system-ui,sans-serif;cursor:pointer;border-radius:9px}
 .step:disabled{color:var(--rule);cursor:default}
-.people input{width:3.2em;border:0;background:transparent;color:var(--ink);text-align:center;font:600 1.15rem system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;outline:none;padding:0}
+.people input{width:3.2em;border:0;border-bottom:1.5px dotted var(--rule);border-radius:0;height:30px;background:transparent;color:var(--ink);text-align:center;font:600 1.15rem system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;outline:none;padding:0}
 .seg{display:flex;border:1.5px solid var(--rule);border-radius:10px;overflow:hidden;background:var(--chip)}
 .seg label{margin:0;flex:1;position:relative;font-size:.9rem;font-weight:600;color:var(--ink);letter-spacing:0}
 .seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
@@ -156,6 +156,7 @@ footer a{color:var(--soft)}
     </dl>
     <p class="note" id="note"><span id="noteA"></span> <button class="link" type="button" id="change" aria-label="Change how tax is handled">Change</button><br><span id="noteB"></span></p>
     <div class="sr" aria-live="polite" id="live"></div>
+    <div class="sr" aria-live="polite" id="curNote"></div>
   </section>
 
   <section class="opts" aria-label="Tip and split">
@@ -351,7 +352,25 @@ footer a{color:var(--soft)}
     return out;
   }
 
-  const api = {parseAmount, toMinor, pctOf, split, compute, MAX_BILL};
+  // The currency a pasted amount names, when it names one without doubt: "€ 12,50" -> EUR, "12.50 CHF" -> CHF.
+  // A bare "$" names no currency of its own (dollars, pesos ...): it keeps the current one if that is written with $,
+  // and is USD otherwise. "kr" (three crowns) and a bare "¥" (yen or yuan) keep the current currency when it fits.
+  const SIGNS = [['US$', 'USD'], ['A$', 'AUD'], ['AU$', 'AUD'], ['C$', 'CAD'], ['CA$', 'CAD'], ['NZ$', 'NZD'], ['R$', 'BRL'], ['HK$', 'HKD'], ['S$', 'SGD'],
+    ['€', 'EUR'], ['£', 'GBP'], ['₹', 'INR'], ['₩', 'KRW'], ['₺', 'TRY'], ['₪', 'ILS'], ['฿', 'THB'], ['₱', 'PHP'], ['zł', 'PLN'], ['Kč', 'CZK'], ['Ft', 'HUF'], ['円', 'JPY'], ['元', 'CNY'], ['Rs', 'INR']];
+  function detectCurrency(raw, current, known) {
+    const s = String(raw == null ? '' : raw).normalize('NFKC');
+    const code = s.match(/(?:^|[^A-Za-z])([A-Z]{3})(?![A-Za-z])/);
+    if (code && known.includes(code[1])) return code[1];
+    for (const [sign, c] of SIGNS) if (s.includes(sign)) return known.includes(c) ? c : null;
+    if (/(^|[^A-Za-z])(Fr|SFr|CHF)\.?(?![A-Za-z])/.test(s)) return 'CHF';
+    if (/(^|[^A-Za-z])kr\.?(?![A-Za-z])/i.test(s)) return ['SEK', 'NOK', 'DKK'].includes(current) ? current : null;
+    if (s.includes('¥')) return current === 'CNY' ? 'CNY' : 'JPY';
+    if (s.includes('$')) return /\$/.test(SYMBOL[current] || '') ? current : 'USD';
+    return null;
+  }
+  const SYMBOL = {USD: '$', CAD: '$', AUD: '$', NZD: '$', MXN: '$', SGD: '$', HKD: '$', TWD: '$', ARS: '$', CLP: '$', COP: '$', BRL: 'R$'};
+
+  const api = {parseAmount, toMinor, pctOf, split, compute, detectCurrency, MAX_BILL};
   if (typeof module !== 'undefined') module.exports = api;
   if (typeof window !== 'undefined') window.TipCore = api;
 })();
@@ -503,7 +522,13 @@ footer a{color:var(--soft)}
   // select() would pull focus back if it moved on in the meantime, so only while the field still has it
   const selectIfFocused = f => requestAnimationFrame(() => { if (document.activeElement === f) f.select(); });
   el.bill.addEventListener('focus', () => { if (isExample) selectIfFocused(el.bill); });
-  el.bill.addEventListener('input', () => { isExample = false; render(); });
+  // a currency named in what was typed or pasted becomes the currency (once it is unambiguous)
+  function followCurrency(f) {
+    const c = C.detectCurrency(f.value, el.currency.value, LIST);
+    if (c && c !== el.currency.value) { el.currency.value = c; $('curNote').textContent = 'Currency set to ' + c + ' from what you typed.'; }
+  }
+  el.bill.addEventListener('input', () => { isExample = false; followCurrency(el.bill); render(); });
+  el.tax.addEventListener('input', () => { const c = el.currency.value; followCurrency(el.tax); if (c !== el.currency.value) render(); });
   el.bill.addEventListener('paste', () => { isExample = false; });
   [el.pct, el.people, el.tax].forEach(i => i.addEventListener('input', render));
   [el.taxOn, el.currency].forEach(i => i.addEventListener('change', render));
