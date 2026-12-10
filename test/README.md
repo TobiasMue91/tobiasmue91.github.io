@@ -3786,3 +3786,17 @@ DOM-free `<script id="core">` of `tools/keyboard_tester.html` in Node. It promis
 `KeyboardEvent.code` names, 15u rows), the four legend sets, that auto-repeat is not a press, that a lone keyup
 (Print Screen on Windows) proves a key, that two presses inside 80 ms are chatter and a 130 ms double tap is not,
 that rollover and blur behave, and that saved/URL settings parse. No browser, no server.
+
+## Letter Frequency Counter
+
+`npm run test:letterfrequency` (or `node test/letter_frequency_counter.mjs [letters unicode case fold ngrams chars ic
+percent reference shift export huge]`) runs the DOM-free `<script id="core">` of `tools/letter_frequency_counter.html` in
+Node; no browser, no server. It promises that a letter is whatever Unicode calls a letter in any alphabet (accented
+letters, ß, Cyrillic, Greek with final ς on its own row, CJK; digits, punctuation, emoji and lone surrogates are not),
+that capitals and small letters merge unless asked and never share a label, that folding accents turns é into e and ß
+into ss, that pairs and triples overlap and stop at spaces unless asked, that characters are graphemes (a family emoji,
+a flag, e + accent count once; LF, CRLF and CR are one line break), the index of coincidence against hand-worked values,
+two-place percentages that add up to 100 and never print 100.00 for less than all, the reference tables as Wikipedia
+prints them (English after Lewand 2000, ten languages, folded tables re-based to 100), that a Caesar shift is claimed
+for English at any shift but not for German, Vigenère, random or too-short text, CSV/TSV escaping and formula guarding,
+and that 5 MB counts exactly within seconds.
