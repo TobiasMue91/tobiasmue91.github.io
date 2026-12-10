@@ -3762,6 +3762,20 @@ decimal arithmetic (0.1 + 0.2 = 0.3, 2^64 in full), precedence (-2^2 = -4, right
 against hand or BigInt arithmetic, what people paste (decimal commas, thousands separators, x, ÷, $, a trailing =), errors with
 the position of the bad part, and inputs that break tools (empty, 20 000 terms, 1000 nested brackets). Run it after touching the core.
 
+## Image Compressor
+
+```sh
+npm run test:compressor                  # or: node test/image_compressor.mjs [sizes|types|names|resize|keep|settings|crc|quantize|png|zip|fit]
+```
+
+`image_compressor.mjs` runs the DOM-free `<script id="core">` of `tools/image_compressor.html` in Node, no browser
+needed: sizes people type (200 KB, 1,5 MB, 500k, 2 MiB) read in SI units and shown back the same way; file types
+from MIME, extension and the first bytes (a JPEG with no extension); output types, download names and the rule that
+keeps the original when re-encoding gains nothing; max width that never enlarges and keeps the ratio; colour
+reduction that is exact for few colours, keeps transparency and stays close to a photo; the palette and truecolour
+PNG writers read back by a separate decoder in the suite (CRC, inflate, all five filters, 1/2/4/8-bit packing) and by
+Pillow when installed; ZIPs read back entry by entry and by Python's zipfile; and "fit under a size" against a model
+encoder: the best quality that fits, a smaller picture only when quality 40 is not enough, cancel, bounded tries.
 ## Percentage Calculator
 
 ```sh
@@ -3800,3 +3814,67 @@ two-place percentages that add up to 100 and never print 100.00 for less than al
 prints them (English after Lewand 2000, ten languages, folded tables re-based to 100), that a Caesar shift is claimed
 for English at any shift but not for German, Vigenère, random or too-short text, CSV/TSV escaping and formula guarding,
 and that 5 MB counts exactly within seconds.
+## JavaScript Snippet Runner
+
+```sh
+npm run test:jsrunner                                  # or: node test/javascript_snippet_runner.mjs
+node test/javascript_snippet_runner.mjs inspect format # named suites only
+```
+
+`javascript_snippet_runner.mjs` holds the DOM-free `<script id="core">` of `tools/javascript_snippet_runner.html` -
+a port of Node's `util.inspect`, `util.format` and `console.table` - against Node itself: every expected value is
+computed by `util.inspect`, `util.format` or a `Console` at test time. `inspect` covers each value kind Node
+formats (circular references, holes, getters, boxed primitives, typed arrays, errors, classes, null prototypes),
+`fuzz` compares 3,000 random nested values, `format` the `%s %d %i %f %j %O %c` specifiers, `table` the box text.
+`tokens` checks the tokenizer the highlighter shares (regex versus division, nested templates), `lastexpr` that the
+last line's value is returned only when the statement boundary is certain, `brackets` the syntax messages that would
+otherwise blame the runner's wrapper, `indent` Fix indentation, `stack` the mapping of Chrome and Firefox frames
+to the person's lines. `page` needs Chromium (no server: it starts its own) and drives the real page: live runs,
+async logs, top-level await, promise states, errors on the right line, unfinished code while typing, the endless
+loop watchdog, the output cap, saved code from the old page, share links, and that no request leaves the page.
+
+
+## Text Case Converter
+
+```sh
+npm run test:textcase        # or: node test/online_text_case_converter.mjs [suite...]
+```
+
+`test/online_text_case_converter.mjs` runs the DOM-free `<script id="core">` block of
+`tools/online_text_case_converter.html` in Node (no server, no browser). It promises that title case
+follows each style guide's minor-word rule (Chicago, AP, APA, every word), that shouted text becomes
+readable sentence and title case while deliberate capitals (NASA, iPhone, Q3) survive, that code cases
+split humps and acronyms, keep non-ASCII letters and convert each line on its own, that the clean-up
+options and the counts are right, and that empty, whitespace, caseless scripts and 1 MB of input do not
+break it. Expected values are written by hand from the style rules. Suites: text, title, sentence, code,
+clean, stats, edges.
+
+
+## Business Card Maker
+
+```sh
+npm run test:businesscard                              # or: node test/online_business_card_maker.mjs [suite...]
+npx http-server -p 8099 & node test/online_business_card_maker.mjs browser   # the real page; needs npm i --no-save jsqr pngjs pdf-lib
+```
+
+`test/online_business_card_maker.mjs` runs the DOM-free `<script id="core">` block of
+`tools/online_business_card_maker.html` in Node. It promises a file a print shop accepts and a QR code that
+saves the right contact: trim sizes and bleeds as printers publish them (3.5 x 2 in + 1/8 in; 85 x 55, 90 x 55,
+91 x 55, 90 x 54 mm + 3 mm), vCard 3.0 with RFC 6350 escaping and 75-octet folding that never splits a UTF-8
+character, WCAG contrast, the Avery 8371 sheet grid with mirrored backs for a long-edge flip, and, over 1,296
+layouts (every size, layout, back, logo shape and an example, overlong, CJK and empty card), that text stays
+inside the safe margin, never drops below its minimum size or overlaps, backgrounds reach the bleed and logos
+are never stretched. Suites: sizes, fields, names, vcard, colour, fit, layout, sheet, design. `browser` (only
+when named) needs Chromium, the server and the CDN: it lays out with the real fonts, checks the PDF's page,
+TrimBox and BleedBox, and decodes the QR code on the rendered back to the exact vCard the page offers.
+
+## Mastermind
+
+```sh
+npm run test:mastermind                  # or: node test/mastermind.mjs - no browser, no server
+```
+
+`mastermind.mjs` evaluates the `<script id="core">` block of `games/mastermind.html` and checks the rules the
+page stands on: black/white key-peg scoring with repeated colours, the size of the code pool for each setting,
+that the end-of-game analysis narrows to exactly the codes a brute-force filter finds, and that the daily code
+is the same for everyone on a date.
