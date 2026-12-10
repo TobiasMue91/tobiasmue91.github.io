@@ -70,6 +70,15 @@ if (suites.includes('fields')) {
   eq(C.clean('line one\nline two'), 'line one line two', 'clean: pasted line breaks become spaces');
   eq(C.clean(null), '', 'clean: null'); eq(C.clean('x'.repeat(5000), 120).length, 120, 'clean: capped');
   eq(C.cleanAll({name: 'x'.repeat(10000)}).name.length, C.MAXLEN.name, 'cleanAll caps a huge paste');
+  // labels pasted from an email signature
+  eq(C.cleanAll({phone: 'Tel. +49 (0)89 4400-12345'}).phone, '+49 (0)89 4400-12345', 'phone: "Tel." dropped');
+  eq(C.cleanAll({phone: 'M: 0171 2345678'}).phone, '0171 2345678', 'phone: "M:" dropped');
+  eq(C.cleanAll({phone: 'Phone (555) 123-4567'}).phone, '(555) 123-4567', 'phone: "Phone" dropped');
+  eq(C.cleanAll({phone: '1-800-FLOWERS'}).phone, '1-800-FLOWERS', 'phone: a vanity number is not a label');
+  eq(C.cleanAll({email: 'E-Mail: a@b.de'}).email, 'a@b.de', 'email: "E-Mail:" dropped');
+  eq(C.cleanAll({email: 'e.mustermann@b.de'}).email, 'e.mustermann@b.de', 'email: an address starting with e. is kept');
+  eq(C.cleanAll({website: 'Web: klinikum-sued.de'}).website, 'klinikum-sued.de', 'website: "Web:" dropped');
+  eq(C.cleanAll({website: 'www.klinikum-sued.de'}).website, 'www.klinikum-sued.de', 'website: www. kept');
   eq(C.displayUrl('https://Northlight.Studio/'), 'Northlight.Studio', 'display: scheme and trailing slash dropped');
   eq(C.displayUrl('www.example.com/team/'), 'www.example.com/team', 'display: path kept');
   eq(C.hrefUrl('example.com'), 'https://example.com', 'href: https added');
@@ -137,8 +146,10 @@ if (suites.includes('vcard')) {
   check(tricky.includes('ORG:Smith\\, Jones & Co\\; Ltd'), 'ORG: comma and semicolon escaped');
   check(tricky.includes('TITLE:Back\\\\slash'), 'backslash escaped');
   check(tricky.includes('FN:A\\;B'), 'FN semicolon escaped');
-  check(C.vcard({phone: '+44 (0)20 7946 0958'}).includes('TEL;TYPE=WORK,VOICE:+44 20 7946 0958'), 'TEL: (0) dropped after +44, so the phone dials right');
-  check(C.vcard({phone: '(0)20 7946 0958'}).includes('TEL;TYPE=WORK,VOICE:(0)20 7946 0958'), 'TEL: national number left as typed');
+  check(C.vcard({phone: '+44 (0)20 7946 0958'}).includes('TEL;TYPE=CELL,VOICE:+44 20 7946 0958'), 'TEL: (0) dropped after +44, so the phone dials right');
+  check(C.vcard({phone: '(0)20 7946 0958'}).includes('TEL;TYPE=CELL,VOICE:(0)20 7946 0958'), 'TEL: national number left as typed');
+  const personal = C.vcard({name: 'Priya Natarajan', phone: '+1 (212) 555-0147', email: 'priya.n@gmail.com'});
+  check(personal.includes('TEL;TYPE=CELL,VOICE:') && personal.includes('EMAIL;TYPE=INTERNET:priya') && !personal.includes('WORK'), 'no company or title: a personal card, nothing labelled WORK');
   eq(C.vcard({}), '', 'nothing filled in: no vCard'); eq(C.vcard({name: '   '}), '', 'only spaces: no vCard');
   check(C.vcard({company: 'Northlight'}).includes('FN:Northlight'), 'FN falls back to the company (FN is required)');
   // folding: no physical line over 75 octets, multibyte characters never split, unfolding restores the text
@@ -148,7 +159,7 @@ if (suites.includes('vcard')) {
   check(phys.some(l => l.startsWith(' ')), 'long lines are folded');
   check(!long.includes('�') && Buffer.from(long, 'utf8').toString('utf8') === long, 'folding never splits a UTF-8 sequence');
   const unfolded = long.replace(/\r\n /g, '');
-  check(unfolded.includes('ADR;TYPE=WORK:;;東京都千代田区丸の内一丁目一番一号 ' + 'Ünïcödé Straße '.repeat(6).trim() + ';;;;'), 'unfolding restores the address');
+  check(unfolded.includes('ADR;TYPE=HOME:;;東京都千代田区丸の内一丁目一番一号 ' + 'Ünïcödé Straße '.repeat(6).trim() + ';;;;'), 'unfolding restores the address');
   eq(C.fold('x'.repeat(75)), 'x'.repeat(75), 'exactly 75 octets is not folded');
   eq(C.fold('x'.repeat(76)), 'x'.repeat(75) + '\r\n x', '76 octets fold, the continuation counts its space');
   eq(C.fileBase(MAYA), 'business-card-maya-okafor-lindqvist', 'file name'); eq(C.fileBase({name: 'Zoë Ørsted'}), 'business-card-zoe-ørsted', 'accents folded where they decompose');
@@ -250,6 +261,10 @@ if (suites.includes('layout')) {
   const real = C.layout({}, {design: C.defaults('en'), logo: null, qr: null, ghost: false}, measure);
   check(!real.front.some(o => o.t === 'text'), 'the placeholder never reaches a file');
   const urlBack = C.layout(MAYA, {design: Object.assign(C.defaults('en'), {qrContent: 'url'}), logo: null, qr: [[true]]}, measure);
+  eq(C.qrLabel('de-DE', 'vcard'), 'Scannen und Kontakt speichern', 'QR words in German for a German browser');
+  eq(C.qrLabel('xx', 'url'), 'Scan to visit', 'QR words fall back to English');
+  const own = C.layout(MAYA, {design: Object.assign(C.defaults('en'), {qrLabel: '  Kontakt  '}), logo: null, qr: [[true]], lang: 'de'}, measure);
+  check(own.back.some(o => o.str === 'Kontakt'), 'own words beside the QR code win');
   check(urlBack.back.some(o => o.str === 'Scan to visit') && urlBack.back.some(o => o.str === 'northlight.studio'), 'website QR is labelled with the site');
   const noQr = C.layout({}, {design: C.defaults('en'), logo: null, qr: null}, measure);
   check(!noQr.back.some(o => o.t === 'qr'), 'no data, no QR code');

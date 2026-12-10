@@ -233,8 +233,9 @@ details.more select { border: 1px solid #c8cbd1; background: #fff; border-radius
     <legend>Design</legend>
     <div class="layouts" role="radiogroup" aria-label="Layout" id="layouts"></div>
     <div style="height:14px"></div>
-    <div class="drow"><span class="lab" id="lb-back">Back</span>
-      <div class="chips" role="radiogroup" aria-labelledby="lb-back" id="backs"></div></div>
+    <div class="drow"><span class="lab" id="lb-back">Back of the card</span>
+      <div class="chips" role="radiogroup" aria-labelledby="lb-back" id="backs"></div>
+      <div class="f" id="qrLabelBox" style="margin:4px 0 0"><label for="f-qrlabel">Words beside the QR code</label><input id="f-qrlabel" maxlength="60"></div></div>
     <div class="drow"><span class="lab" id="lb-accent">Colour</span>
       <div class="sw" role="radiogroup" aria-labelledby="lb-accent" id="accents"></div>
       <div class="msg" id="m-accent" aria-live="polite"></div></div>
@@ -268,7 +269,7 @@ details.more select { border: 1px solid #c8cbd1; background: #fff; border-radius
   </div>
   <div class="cards" id="cards">
     <figure class="side" id="sideFront"><figcaption><span>Front</span><span id="dimF"></span></figcaption>
-      <div class="paper flip" id="pf"><canvas id="cFront" role="img" aria-label="Front of the card"></canvas><div class="hilite" id="hl" hidden></div><div class="hint" id="hintF" hidden>Your card appears here as you type</div></div></figure>
+      <div class="paper flip" id="pf"><canvas id="cFront" role="img" aria-label="Front of the card"></canvas><div class="hint" id="hintF" hidden>Your card appears here as you type</div></div></figure>
     <figure class="side" id="sideBack" data-hidden="true"><figcaption><span>Back</span><span></span></figcaption>
       <div class="paper flip" id="pb"><canvas id="cBack" role="img" aria-label="Back of the card"></canvas><span class="blank">Single-sided: the back stays blank</span><div class="hint dark" id="hintB" hidden></div></div></figure>
   </div>
@@ -288,7 +289,7 @@ details.more select { border: 1px solid #c8cbd1; background: #fff; border-radius
 </div>
 
 <div class="bar" id="bar">
-  <div class="row"><button type="button" class="btn primary" id="mPdf">Download PDF</button><button type="button" class="btn" id="mMore" aria-haspopup="dialog">PNG, vCard, sheet</button></div>
+  <div class="row"><button type="button" class="btn primary" id="mPdf">Download PDF</button><button type="button" class="btn" id="mMore" aria-haspopup="dialog">Print at home, PNG, contact</button></div>
   <p class="trust" id="trustM"></p>
 </div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetH">
@@ -347,9 +348,12 @@ details.more select { border: 1px solid #c8cbd1; background: #fff; border-radius
     s = String(s == null ? '' : s).replace(/[\u0000-\u0008\u000B-\u001F\u007F\u200B\uFEFF]/g, '').replace(/[ \t\u00A0\r\n]+/g, ' ').trim();
     return max && s.length > max ? s.slice(0, max) : s;
   }
+  // Labels pasted along with a value from an email signature: "Tel. +49 ...", "E-Mail: ...", "Web: ..."
+  var LABELS = {phone: /^(tel(efon|ephone)?|t[ée]l[ée]?phone|phone|ph|mobile?|mob|cell|fon|handy|t|m|p)\s*[.:]?\s*(?=[+(\d])/i,
+    email: /^(e-?mail|mail|e)\s*:\s*|^e-?mail\.?\s+/i, website: /^(web(site)?|www|w|url|internet|site)\s*:\s*/i};
   function cleanAll(f) {
     var o = {};
-    FIELDS.forEach(function (k) { o[k] = clean(f && f[k], MAXLEN[k]); });
+    FIELDS.forEach(function (k) { o[k] = clean(f && f[k], MAXLEN[k]); if (LABELS[k]) o[k] = o[k].replace(LABELS[k], ''); });
     return o;
   }
   function stripScheme(u) { return u.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').replace(/\/+$/, ''); }
@@ -465,11 +469,12 @@ details.more select { border: 1px solid #c8cbd1; background: #fff; border-radius
     L.push('FN:' + vEsc(f.name || f.company || f.email || f.phone || ''));
     if (f.company) L.push('ORG:' + vEsc(f.company));
     if (f.title) L.push('TITLE:' + vEsc(f.title));
-    if (f.phone) L.push('TEL;TYPE=WORK,VOICE:' + vEsc(/^\+/.test(f.phone) ? f.phone.replace(/\s*\(\s*0\s*\)\s*/g, ' ').replace(/ +/g, ' ') : f.phone)); // a phone dials +44 (0)20 with the 0
-    if (f.email) L.push('EMAIL;TYPE=INTERNET,WORK:' + vEsc(f.email));
+    var work = f.company || f.title ? 'WORK,' : ''; // no company: a personal card, so no WORK label
+    if (f.phone) L.push('TEL;TYPE=' + (work ? 'WORK,VOICE' : 'CELL,VOICE') + ':' + vEsc(/^\+/.test(f.phone) ? f.phone.replace(/\s*\(\s*0\s*\)\s*/g, ' ').replace(/ +/g, ' ') : f.phone)); // a phone dials +44 (0)20 with the 0
+    if (f.email) L.push('EMAIL;TYPE=INTERNET' + (work ? ',WORK' : '') + ':' + vEsc(f.email));
     if (f.website) L.push('URL:' + vEsc(hrefUrl(f.website)));
     if (f.linkedin) { var li = linkedin(f.linkedin); L.push('X-SOCIALPROFILE;TYPE=linkedin:' + vEsc(li.href)); }
-    if (f.address) L.push('ADR;TYPE=WORK:;;' + vEsc(f.address) + ';;;;');
+    if (f.address) L.push('ADR;TYPE=' + (work ? 'WORK' : 'HOME') + ':;;' + vEsc(f.address) + ';;;;');
     L.push('END:VCARD');
     return L.map(fold).join('\r\n') + '\r\n';
   }
@@ -517,6 +522,7 @@ details.more select { border: 1px solid #c8cbd1; background: #fff; border-radius
     if (typeof d.icons === 'boolean') o.icons = d.icons;
     if (SIZES[d.size]) o.size = d.size;
     if (typeof d.marks === 'boolean') o.marks = d.marks;
+    if (typeof d.qrLabel === 'string' && clean(d.qrLabel)) o.qrLabel = clean(d.qrLabel, 60);
     return o;
   }
   // Colours each layout uses, worked out from the three the person picks
@@ -767,7 +773,7 @@ details.more select { border: 1px solid #c8cbd1; background: #fff; border-radius
       var q = opt.qr && opt.qr.length ? opt.qr : null;
       if (d.back === 'qr' && q) {
         var tileS = qrTile(d.size), pad = tileS * 0.07;
-        var label = d.qrContent === 'url' ? 'Scan to visit' : 'Scan to save my contact';
+        var label = clean(d.qrLabel, 60) || qrLabel(opt.lang, d.qrContent);
         var sub = d.qrContent === 'url' ? displayUrl(f.website) : (name || f.company || '');
         var tw = W - 2 * M - tileS - M * 0.9;
         var lf = fit(label, tw, 9.6, font, head, measure, 2, 6.5), sf = sub ? fit(sub, tw, 7.4, font, 400, measure, 3) : null;
@@ -814,6 +820,15 @@ details.more select { border: 1px solid #c8cbd1; background: #fff; border-radius
     return {text: v, dropped: drop, modules: n, mm: n ? qrModuleMm(sizeId, n) : 0};
   }
 
+  // The words beside the QR code, in the visitor's language when there is a translation
+  var QR_WORDS = {en: ['Scan to save my contact', 'Scan to visit'], de: ['Scannen und Kontakt speichern', 'Scannen und Website öffnen'],
+    fr: ['Scannez pour enregistrer mon contact', 'Scannez pour visiter le site'], es: ['Escanea para guardar mi contacto', 'Escanea para visitar la web'],
+    it: ['Scansiona per salvare il mio contatto', 'Scansiona per visitare il sito'], nl: ['Scan om mijn contact op te slaan', 'Scan om de site te bezoeken'],
+    pt: ['Escaneie para salvar meu contato', 'Escaneie para visitar o site'], pl: ['Zeskanuj, aby zapisać mój kontakt', 'Zeskanuj, aby odwiedzić stronę'],
+    sv: ['Skanna för att spara min kontakt', 'Skanna för att besöka sidan'], ja: ['スキャンして連絡先を保存', 'スキャンしてサイトへ'],
+    zh: ['扫码保存我的联系方式', '扫码访问网站'], ko: ['스캔하여 연락처 저장', '스캔하여 사이트 방문']};
+  function qrLabel(lang, kind) { var w = QR_WORDS[String(lang || 'en').toLowerCase().split(/[-_]/)[0]] || QR_WORDS.en; return w[kind === 'url' ? 1 : 0]; }
+
   // Width of a text op as laid out (for bounds checks)
   function opBox(o, measure) {
     if (o.t === 'text') { var w = measure(o.str, o.size, o.font, o.weight), x = o.align === 'center' ? o.x - w / 2 : o.align === 'right' ? o.x - w : o.x; return {x: x, y: o.y - o.size * 0.8, w: w, h: o.size}; }
@@ -852,7 +867,7 @@ details.more select { border: 1px solid #c8cbd1; background: #fff; border-radius
   }
 
   var api = {SIZES: SIZES, SIZE_ORDER: SIZE_ORDER, MM: MM, MIN_PT: MIN_PT, MIN: MIN, FIELDS: FIELDS, MAXLEN: MAXLEN, LAYOUTS: LAYOUTS, BACKS: BACKS, FONTS: FONTS, PAPERS: PAPERS, ICONS: ICONS, PAPER: PAPER,
-    defaultSize: defaultSize, qrTile: qrTile, qrModuleMm: qrModuleMm, qrVcard: qrVcard, QR_MIN_MM: QR_MIN_MM, fmtLen: fmtLen, clean: clean, cleanAll: cleanAll, displayUrl: displayUrl, hrefUrl: hrefUrl, linkedin: linkedin, telHref: telHref,
+    defaultSize: defaultSize, qrLabel: qrLabel, qrTile: qrTile, qrModuleMm: qrModuleMm, qrVcard: qrVcard, QR_MIN_MM: QR_MIN_MM, fmtLen: fmtLen, clean: clean, cleanAll: cleanAll, displayUrl: displayUrl, hrefUrl: hrefUrl, linkedin: linkedin, telHref: telHref,
     check: check, splitName: splitName, initials: initials, vcard: vcard, fold: fold, fileBase: fileBase,
     hex: hex, contrast: contrast, mix: mix, onColor: onColor, palette: palette, defaults: defaults, sanitizeDesign: sanitizeDesign,
     tokens: tokens, wrap: wrap, fit: fit, layout: layout, opBox: opBox, sheet: sheet, cropMarks: cropMarks};
@@ -1019,7 +1034,7 @@ details.more select { border: 1px solid #c8cbd1; background: #fff; border-radius
     });
   }
   function computeLayout(ghost) {
-    var L = C.layout(state.fields, {design: state.design, logo: state.logo ? {w: state.logo.w, h: state.logo.h} : null, qr: qrMatrix(qrText()), ghost: ghost}, measure);
+    var L = C.layout(state.fields, {design: state.design, logo: state.logo ? {w: state.logo.w, h: state.logo.h} : null, qr: qrMatrix(qrText()), ghost: ghost, lang: LANG}, measure);
     return L;
   }
   function paint(canvas, L, ops, cssW) {
@@ -1054,7 +1069,6 @@ details.more select { border: 1px solid #c8cbd1; background: #fff; border-radius
     var hasBack = d.back !== 'none';
     $('sideBack').classList.toggle('none', !hasBack);
     if (hasBack) paint($('cBack'), L, L.back, $('pb').clientWidth || fw);
-    highlight(L, geo);
     // messages
     var chk = C.check(state.fields), n = 0, first = '';
     C.FIELDS.forEach(function (k) {
@@ -1075,7 +1089,7 @@ details.more select { border: 1px solid #c8cbd1; background: #fff; border-radius
     // captions
     var S = C.SIZES[d.size];
     $('dimF').textContent = S.label;
-    var shN = C.sheet(d.size, $('o-sheet').value).front.length + ' per page'; $('perPage').textContent = shN; $('perPageM').textContent = shN;
+    var shN = C.sheet(d.size, $('o-sheet').value).front.length + ' per page'; if ($('perPage')) $('perPage').textContent = shN; if ($('perPageM')) $('perPageM').textContent = shN;
     var rasterNeeded = fontState[d.font] === 'ready' && L.front.concat(L.back).some(function (o) { return o.t === 'text' && !o.ghost && !vectorOk(o.str, o.font); });
     var t = S.label + ' + ' + C.fmtLen(S.bleed, S.unit) + ' bleed' + (hasBack ? ', front and back' : '') + '. ' + (rasterNeeded ? scriptName(L) + ' text is placed as a 1200 dpi image, sharp in print; the rest is vector text.' : 'Text stays sharp vector text.');
     $('trust').textContent = t; $('trustM').textContent = S.label + ' + ' + C.fmtLen(S.bleed, S.unit) + ' bleed · ' + (hasBack ? 'front + back' : 'front only');
@@ -1105,19 +1119,6 @@ details.more select { border: 1px solid #c8cbd1; background: #fff; border-radius
   }
   var annT = 0, lastAnn = -1;
   function announce(n) { clearTimeout(annT); annT = setTimeout(function () { if (n !== lastAnn) { lastAnn = n; $('liveCount').textContent = n ? n + (n === 1 ? ' thing' : ' things') + ' to check on the card' : 'Card fits'; } }, 1200); }
-  function highlight(L, geo) {
-    var hl = $('hl');
-    if (!focusField || state.side === 'back' && innerWidth <= 820) { hl.hidden = true; return; }
-    var boxes = L.front.filter(function (o) { return o.field && o.field.split(',').indexOf(focusField) >= 0 && (o.t === 'text' || o.t === 'icon'); }).map(function (o) { return C.opBox(o, measure); });
-    if (focusField === 'logo') boxes = L.front.filter(function (o) { return o.t === 'image'; }).map(function (o) { return C.opBox(o, measure); });
-    if (!boxes.length) { hl.hidden = true; return; }
-    var x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
-    boxes.forEach(function (b) { x1 = Math.min(x1, b.x); y1 = Math.min(y1, b.y); x2 = Math.max(x2, b.x + b.w); y2 = Math.max(y2, b.y + b.h); });
-    var p = 2.5, s = geo.s, B = geo.B;
-    hl.style.left = ((x1 - p + B) * s) + 'px'; hl.style.top = ((y1 - p + B) * s) + 'px'; hl.style.width = ((x2 - x1 + 2 * p) * s) + 'px'; hl.style.height = ((y2 - y1 + 2 * p) * s) + 'px';
-    hl.hidden = false;
-  }
-
   // ---------- controls ----------
   function radio(group, items, cur, onPick, make) {
     var el = $(group); el.textContent = '';
@@ -1143,6 +1144,7 @@ details.more select { border: 1px solid #c8cbd1; background: #fff; border-radius
     });
     drawThumbs();
     var backV = d.back === 'qr' && d.qrContent === 'url' ? 'url' : d.back;
+    $('qrLabelBox').hidden = d.back !== 'qr'; var ql = $('f-qrlabel'); ql.placeholder = C.qrLabel(LANG, d.qrContent); if (document.activeElement !== ql) ql.value = d.qrLabel || '';
     radio('backs', ['qr', 'url', 'logo', 'none'].map(function (v) { return {v: v}; }), backV, function (v) {
       if (v === 'url') { d.back = 'qr'; d.qrContent = 'url'; } else { d.back = v; if (v === 'qr') d.qrContent = 'vcard'; }
       dirty(); buildControls(); showSide(v === 'none' ? 'front' : 'back');
@@ -1280,6 +1282,7 @@ details.more select { border: 1px solid #c8cbd1; background: #fff; border-radius
   document.addEventListener('focusout', function () { setTimeout(function () { if (!document.activeElement || !document.activeElement.matches('.f input')) { document.body.classList.remove('typing'); render(); } }, 0); });
 
   // ---------- options ----------
+  $('f-qrlabel').addEventListener('input', function () { state.design.qrLabel = this.value; dirty(); });
   $('o-icons').addEventListener('change', function () { state.design.icons = this.checked; dirty(); });
   $('o-marks').addEventListener('change', function () { state.design.marks = this.checked; dirty(); });
   $('o-sheet').addEventListener('change', function () { state.sheet = this.value; save(); render(); });
@@ -1383,7 +1386,7 @@ details.more select { border: 1px solid #c8cbd1; background: #fff; border-radius
             var page = doc.addPage([sh.pageW, sh.pageH]);
             side.slots.forEach(function (p) { put(page, side.ops, p.x, p.y, sh.pageH, L.W, L.H); });
             sh.marks.forEach(function (m) { page.drawLine({start: {x: m.x1, y: sh.pageH - m.y1}, end: {x: m.x2, y: sh.pageH - m.y2}, thickness: 0.4, color: PL.rgb(0.35, 0.35, 0.35)}); });
-            page.drawText('Print at 100% (actual size)' + (hasBack ? ', double-sided, flip on long edge' : '') + '. Cut along the marks. ' + sh.paper + ', ' + C.SIZES[d.size].label + ' cards.', {x: 36, y: 14, size: 7, font: R.fonts[400], color: PL.rgb(0.45, 0.45, 0.45)});
+            page.drawText('Print at 100% (actual size)' + (hasBack ? ', double-sided, flip on long edge' : '') + '. Cut along the marks. ' + sh.paper + ', ' + C.SIZES[d.size].label + ' cards.', {x: 36, y: 6, size: 7, font: R.fonts[400], color: PL.rgb(0.45, 0.45, 0.45)});
           });
         }
         return doc.save();
@@ -1443,7 +1446,7 @@ details.more select { border: 1px solid #c8cbd1; background: #fff; border-radius
     buildPdf(kind).then(function (bytes) {
       saveBlob(new Blob([bytes], {type: 'application/pdf'}), name);
       var S = C.SIZES[state.design.size];
-      status('Saved ' + name + (kind === 'card' ? ' · ' + S.label + ' + ' + C.fmtLen(S.bleed, S.unit) + ' bleed' : ' · print at 100 %'), 'ok');
+      status('Saved ' + name + (kind === 'card' ? ' · ' + S.label + ' + ' + C.fmtLen(S.bleed, S.unit) + ' bleed, RGB colour (online printers convert it)' : ' · print at 100 %, double-sided, flip on long edge'), 'ok');
     }).catch(function () { status('Could not make the PDF: the PDF tools or the font did not load. Check your connection and try again; PNG works offline.', 'bad'); })
       .then(function () { busy(ids, false); });
   }
