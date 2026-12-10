@@ -75,8 +75,8 @@ if (suites.includes('unicode')) {
   section('unicode');
   let r = A('Straße über café naïve');
   eq(r.total, 19, 'accented letters and ß are letters of their own');
-  eq([counts(r)['ß'], counts(r)['Ü'], counts(r)['É'], counts(r)['Ï']], [1, 1, 1, 1], 'ß ü é ï each counted once');
-  eq(labels(r).slice(26).join(''), 'ßÉÏÜ', 'after A–Z come the other letters in code-point order');
+  eq([counts(r)['ẞ'], counts(r)['Ü'], counts(r)['É'], counts(r)['Ï']], [1, 1, 1, 1], 'ß ü é ï each counted once, ß shown as capital ẞ');
+  eq(labels(r).slice(26).join(''), 'ẞÉÏÜ', 'after A–Z come the other letters in code-point order');
   eq(r.items.length, 30, 'A–Z plus the four extra letters');
 
   r = A('Привет мир');
@@ -99,7 +99,7 @@ if (suites.includes('unicode')) {
   eq(counts(r)['ς'], 1, 'final ς stays its own row and is labelled ς, not a second Σ');
   eq(new Set(labels(r)).size, labels(r).length, 'no two rows share a label');
   r = A('straße STRASSE');
-  eq(counts(r)['ß'], 1, 'ß is labelled ß, not SS');
+  eq(counts(r)['ẞ'], 1, 'ß is labelled with capital ẞ, not SS');
   eq(counts(r).S, 4, 'SS in capitals is two S (plus the s of straße)');
   eq(new Set(labels(A('İstanbul Iİiı'))).size, labels(A('İstanbul Iİiı')).length, 'Turkish dotted and dotless I never share a label');
 }
