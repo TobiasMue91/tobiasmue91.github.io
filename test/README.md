@@ -3835,3 +3835,22 @@ split humps and acronyms, keep non-ASCII letters and convert each line on its ow
 options and the counts are right, and that empty, whitespace, caseless scripts and 1 MB of input do not
 break it. Expected values are written by hand from the style rules. Suites: text, title, sentence, code,
 clean, stats, edges.
+
+
+## Business Card Maker
+
+```sh
+npm run test:businesscard                              # or: node test/online_business_card_maker.mjs [suite...]
+npx http-server -p 8099 & node test/online_business_card_maker.mjs browser   # the real page; needs npm i --no-save jsqr pngjs pdf-lib
+```
+
+`test/online_business_card_maker.mjs` runs the DOM-free `<script id="core">` block of
+`tools/online_business_card_maker.html` in Node. It promises a file a print shop accepts and a QR code that
+saves the right contact: trim sizes and bleeds as printers publish them (3.5 x 2 in + 1/8 in; 85 x 55, 90 x 55,
+91 x 55, 90 x 54 mm + 3 mm), vCard 3.0 with RFC 6350 escaping and 75-octet folding that never splits a UTF-8
+character, WCAG contrast, the Avery 8371 sheet grid with mirrored backs for a long-edge flip, and, over 1,296
+layouts (every size, layout, back, logo shape and an example, overlong, CJK and empty card), that text stays
+inside the safe margin, never drops below its minimum size or overlaps, backgrounds reach the bleed and logos
+are never stretched. Suites: sizes, fields, names, vcard, colour, fit, layout, sheet, design. `browser` (only
+when named) needs Chromium, the server and the CDN: it lays out with the real fonts, checks the PDF's page,
+TrimBox and BleedBox, and decodes the QR code on the rendered back to the exact vCard the page offers.
