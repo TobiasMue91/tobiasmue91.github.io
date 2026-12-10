@@ -298,7 +298,7 @@ footer a{color:inherit}
     </div>
   <footer class="f">
     <p>A letter is anything Unicode calls a letter, in any alphabet. Capitals and small letters count together unless you choose otherwise. Percentages are shares of what was counted, rounded to two places.</p>
-    <p>English figures: Robert Lewand, <i>Cryptological Mathematics</i> (2000). Other languages: Wikipedia’s <a href="https://en.wikipedia.org/wiki/Letter_frequency" rel="noopener">Letter frequency</a> table, which prints each as a share of all letters, so a few columns add up to a little more or less than 100&nbsp;%.</p>
+    <p>English figures: Robert Lewand, <i>Cryptological Mathematics</i> (2000). Other languages: Wikipedia’s <a href="https://en.wikipedia.org/wiki/Letter_frequency" rel="noopener">Letter frequency</a> table.</p>
     <p>One of the free browser tools on <a href="/">gptgames.dev</a>.</p>
   </footer>
   </div>
@@ -511,10 +511,10 @@ footer a{color:inherit}
   function ranking(items) {
     return byCount(items).filter(function (i) { return i.count > 0; }).map(function (i) { return i.label; });
   }
-  function refRanking(code, fold) {
+  function refRanking(code, fold, shift) {
     var f = refFreq(code, fold); if (!f) return [];
     return Object.keys(f).filter(function (k) { return f[k] > 0; }).sort(function (a, b) { return f[b] - f[a] || canon(a, b); })
-      .map(function (k) { return label(k); });
+      .map(function (k) { var ix = AZ.indexOf(k); return label(shift && ix >= 0 ? AZ[(ix + shift) % 26] : k); });
   }
 
   // Percent as shown: two decimals, '<0.01' for tiny non-zero shares, never '100.00' unless it is all.
@@ -528,7 +528,7 @@ footer a{color:inherit}
   function table(res, sep, order) {
     var head = [res.unit === 'letter' ? 'Letter' : res.unit === 'char' ? 'Character' : res.unit === 'bigram' ? 'Bigram' : 'Trigram', 'Count', 'Percent'];
     var hasRef = res.items.length && res.items[0].ref !== undefined;
-    if (hasRef) head.push((REF[res.opts.ref] || {}).name + ' percent');
+    if (hasRef) head.push((REF[res.opts.ref] || {}).name + (res.refShift ? ' shifted by ' + res.refShift : '') + ' percent');
     var rows = (order === 'alpha' ? byKey(res.items) : byCount(res.items));
     if (res.unit !== 'letter') rows = rows.filter(function (i) { return i.count > 0; });
     function cell(v) {
@@ -570,6 +570,18 @@ footer a{color:inherit}
     if (fits[0].chi >= 0.6 || fits[1].chi < 3 * fits[0].chi) return null;
     return {shift: fits[0].shift, chi: fits[0].chi, next: fits[1].chi, letters: n};
   }
+  // Compare with the reference moved by s places (a Caesar cipher's alphabet): cipher letter X is set
+  // against the reference share of the plain letter X - s. Only a-z rows change.
+  function shiftRef(res, code, s) {
+    var f = refFreq(code, res.opts.fold);
+    if (!f || res.unit !== 'letter' || res.opts.caseSensitive) return res;
+    res.items.forEach(function (i) {
+      var ix = AZ.indexOf(i.key);
+      if (ix >= 0) { var v = f[AZ[(ix - s + 26) % 26]]; i.ref = v == null ? null : v; }
+    });
+    res.refShift = ((s % 26) + 26) % 26;
+    return res;
+  }
   // Move every a-z / A-Z letter by s places (s may be negative); everything else untouched.
   function caesar(text, s) {
     s = ((s % 26) + 26) % 26;
@@ -588,7 +600,7 @@ footer a{color:inherit}
     return g;
   }
 
-  var api = {analyze: analyze, shiftFit: shiftFit, caesar: caesar, rankGroups: rankGroups, byCount: byCount, byKey: byKey, ranking: ranking, refRanking: refRanking, refFreq: refFreq,
+  var api = {analyze: analyze, shiftFit: shiftFit, shiftRef: shiftRef, caesar: caesar, rankGroups: rankGroups, byCount: byCount, byKey: byKey, ranking: ranking, refRanking: refRanking, refFreq: refFreq,
     fmtPct: fmtPct, table: table, label: label, letterKeys: letterKeys, REF: REF, REF_NOTE: REF_NOTE, defaults: defaults};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.LFC = api;
@@ -717,8 +729,11 @@ footer a{color:inherit}
   }
 
   // ---------- rendering ----------
+  var plainRef = false; // the visitor asked to see English unshifted
   function show(r) {
     res = r;
+    r.fit = st.ref ? C.shiftFit(r, st.ref) : null;
+    if (r.fit && r.fit.shift && !plainRef) C.shiftRef(r, st.ref, r.fit.shift);
     var u = r.unit;
     // message next to the input
     if (r.empty) setMsg('');
@@ -851,7 +866,7 @@ footer a{color:inherit}
     ci.list.forEach(function (i, ix) { cols.children[ix].querySelector('.b').style.height = (i.pct / top * 100) + '%'; });
     var name = hasRef ? C.REF[st.ref].name : '';
     legend.innerHTML = '<span><i></i>your text</span>' +
-      (hasRef ? '<span><i class="r"></i>' + esc(name) + ' on average' + (st.ref === 'en' ? ' (Lewand)' : '') + (st.fold ? ', accents merged' : '') + '</span>' : '') +
+      (hasRef ? '<span><i class="r"></i>' + esc(name) + (r.refShift ? ' shifted by ' + r.refShift + ', where its letters land in this cipher' : ' on average') + (st.ref === 'en' ? ' (Lewand)' : '') + (st.fold ? ', accents merged' : '') + '</span>' : '') +
       (st.cs ? '<span>No comparison while case-sensitive.</span>' : '') +
       (ci.note ? '<span>' + esc(ci.note) + '</span>' : '');
     $('refBox').style.display = st.cs ? 'none' : '';
@@ -887,12 +902,12 @@ footer a{color:inherit}
     if (shown < r.distinct) mine += '…';
     var showRef = st.ref && !st.cs && C.REF[st.ref];
     var h = '<div class="ol">Your text, most to least frequent' + (groups.some(function (g) { return g.length > 1; }) ? ' <span class="tiek">— brackets hold letters with the same count</span>' : '') + '</div><div class="seq">' + mine + '</div>';
-    if (showRef) h += '<div class="ol">' + esc(C.REF[st.ref].name) + ' on average</div><div class="seq r">' + esc(C.refRanking(st.ref, st.fold).join(' ')) + '</div>';
+    if (showRef) h += '<div class="ol">' + esc(C.REF[st.ref].name) + (r.refShift ? ' shifted by ' + r.refShift : ' on average') + '</div><div class="seq r">' + esc(C.refRanking(st.ref, st.fold, r.refShift).join(' ')) + '</div>';
     el.innerHTML = h;
   }
 
   function renderFit() {
-    var el = $('fit'), fit = st.ref ? C.shiftFit(res, st.ref) : null;
+    var el = $('fit'), fit = res.fit;
     if (!fit) { el.hidden = true; el.innerHTML = ''; return; }
     var name = esc(C.REF[st.ref].name);
     var src = currentText();
@@ -903,7 +918,9 @@ footer a{color:inherit}
       var dec = C.caesar(src.length > 4000 ? src.slice(0, 4000) + ' …' : src, -fit.shift).trim();
       el.innerHTML = '<b>Fits ' + name + ' shifted by ' + fit.shift + ' letters</b>, a Caesar cipher: plain A is written ' + A[fit.shift] + ', E is written ' + A[(4 + fit.shift) % 26] + '.' +
         '<span class="dec" tabindex="0" aria-label="Decoded text">' + esc(dec) + '</span>' +
-        '<button class="btn" type="button" id="decBtn">Copy decoded text</button>';
+        '<button class="btn" type="button" id="decBtn">Copy decoded text</button> ' +
+        '<button class="btn" type="button" id="plainBtn">' + (res.refShift ? 'Compare with unshifted ' + name : 'Compare with ' + name + ' shifted by ' + fit.shift) + '</button>';
+      $('plainBtn').addEventListener('click', function () { plainRef = !plainRef; run(); });
       $('decBtn').addEventListener('click', function () {
         var t = C.caesar(currentText(), -fit.shift);
         copyText(t, 'Decoded text copied');
@@ -933,7 +950,7 @@ footer a{color:inherit}
     }
     document.querySelectorAll('.sortsw button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.s === st.sort)); });
     $('thead').innerHTML = '<tr>' + th(head, 'key') + th('Count', 'count') + '<th>%</th>' +
-      (hasRef ? '<th>' + esc(C.REF[st.ref].name) + ' %</th><th><span class="hide-s">Difference</span><span class="sr"> from ' + esc(C.REF[st.ref].name) + '</span><span aria-hidden="true" class="show-s">Diff.</span></th>' : '') +
+      (hasRef ? '<th>' + esc(C.REF[st.ref].name) + (r.refShift ? ' +' + r.refShift : '') + ' %</th><th><span class="hide-s">Difference</span><span class="sr"> from ' + esc(C.REF[st.ref].name) + '</span><span aria-hidden="true" class="show-s">Diff.</span></th>' : '') +
       (u !== 'letter' ? '<th class="hide-s"><span class="sr">Share</span></th>' : '') + '</tr>';
     var rows = sortedRows();
     var q = $('find').value.trim();
@@ -1047,7 +1064,7 @@ footer a{color:inherit}
   ta.addEventListener('paste', function () { setTimeout(function () { ta.scrollTop = 0; }, 0); });
   ta.addEventListener('input', function () {
     if (example) setExample(false);
-    showAll = false;
+    showAll = false; plainRef = false;
     schedule(); save();
   });
   function replaceText(t) {

@@ -246,6 +246,10 @@ if (suites.includes('shift')) {
   eq(C.shiftFit(A(poe), ''), null, 'no reference, no claim');
   eq(C.shiftFit(A(poe, {caseSensitive: true}), 'en'), null, 'no claim while case-sensitive');
   eq(C.shiftFit(A(poe, {unit: 'bigram'}), 'en'), null, 'no claim for pairs');
+  const sh = C.shiftRef(A(C.caesar(poe, 3)), 'en', 3);
+  eq([sh.items.find(i => i.key === 'h').ref, sh.items.find(i => i.key === 'c').ref, sh.refShift], [12.702, 0.074, 3], 'shifted reference: cipher H gets plain E, cipher C gets plain Z');
+  eq(C.table(sh, ',', 'alpha').split('\r\n')[0], 'Letter,Count,Percent,English shifted by 3 percent', 'export says the reference is shifted');
+  eq(C.refRanking('en', false, 3).slice(0, 3), ['H', 'W', 'D'], 'English order shifted by 3: E T A become H W D');
   eq(C.rankGroups(A('Hello, World!').items), [['L'], ['O'], ['D', 'E', 'H', 'R', 'W']], 'ties grouped in frequency order');
 }
 
