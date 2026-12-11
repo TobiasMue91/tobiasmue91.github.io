@@ -11,7 +11,7 @@
 //   node test/online_kanban_board.mjs              # everything
 //   node test/online_kanban_board.mjs dates csv    # named suites only
 //
-// Suites: dates, storage, import, trello, edits, search, csv, markdown, backup.
+// Suites: dates, storage, import, trello, edits, search, csv, markdown, text, backup.
 
 import {readFileSync} from 'fs';
 import {fileURLToPath} from 'url';
@@ -20,7 +20,7 @@ import vm from 'vm';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PAGE = join(HERE, '..', 'tools', 'online_kanban_board.html');
-const ALL = ['dates', 'storage', 'import', 'trello', 'edits', 'search', 'csv', 'markdown', 'backup'];
+const ALL = ['dates', 'storage', 'import', 'trello', 'edits', 'search', 'csv', 'markdown', 'text', 'backup'];
 const picked = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const suites = picked.length ? picked : ALL;
 
@@ -263,6 +263,16 @@ if (suites.includes('markdown')) {
   eq(K.toMarkdown(named).split('\n')[4], '- [ ] x \u2014 Urgent, blue', 'label names in Markdown');
   eq(K.toCSV(named).split('\r\n')[1], 'A,x,,,,,"Urgent, blue",0,0', 'label names in CSV');
   eq(K.toMarkdown(K.normBoard('One', [{name: 'Only', tasks: [{title: 'x'}]}])), '# One\n\n## Only (1)\n\n- [ ] x\n', 'a single column is not "done"');
+}
+
+if (suites.includes('text')) {
+  section('text');
+  const b = K.normBoard('Party', [
+    {name: 'To do', tasks: [{title: 'Buy drinks', dueDate: '2026-12-12', priority: 'high', assignee: 'Sam', labels: ['red'], description: 'Ask about\n\n  deposit ', checklist: [{text: 'juice', done: true}, {text: 'ice'}]}]},
+    {name: 'Doing', tasks: []},
+    {name: 'Done', tasks: [{title: 'Invite *people*'}]}], {red: 'Urgent'});
+  eq(K.toText(b), ['Party', '', 'TO DO (1)', '\u2022 Buy drinks (due Sat Dec 12, 2026 \u00b7 high priority \u00b7 Sam \u00b7 Urgent)', '    Ask about', '    deposit',
+    '    [x] juice', '    [ ] ice', '', 'DOING (0)', '(no cards)', '', 'DONE (1)', '\u2713 Invite *people*', ''].join('\n'), 'board as plain text, nothing escaped');
 }
 
 if (suites.includes('backup')) {
