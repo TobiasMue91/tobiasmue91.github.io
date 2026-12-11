@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Test suite for tools/password_strength_checker.html (Password Strength Checker).
 //
-// Runs the page's DOM-free <script id="core"> block in Node against the same zxcvbn 4.4.2 the page
-// loads from jsDelivr (install: npm i --no-save zxcvbn@4.4.2). The page promises: the verdict and
+// Runs the page's DOM-free <script id="core"> block in Node against tools/zxcvbn-4.4.2.js, the unmodified
+// zxcvbn 4.4.2 dist file the page loads from this site (nothing to install). The page promises: the verdict and
 // crack times are zxcvbn's own guess counts (checked against values from zxcvbn's README / demo),
 // years 2020-2039 are recognised as years, durations read correctly at every unit boundary, the
 // "typical site rules" are Unicode-aware, very long input is cut at 100 characters so the tab never
@@ -13,7 +13,6 @@
 import {readFileSync} from 'fs';
 import {fileURLToPath} from 'url';
 import {dirname, join} from 'path';
-import {createRequire} from 'module';
 import vm from 'vm';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -21,7 +20,11 @@ const html = readFileSync(join(HERE, '..', 'tools', 'password_strength_checker.h
 const core = html.match(/<script id="core">([\s\S]*?)<\/script>/)[1];
 const ctx = {}; ctx.globalThis = ctx; vm.createContext(ctx); vm.runInContext(core, ctx);
 const P = ctx.PWCore;
-const zxcvbn = createRequire(import.meta.url)('zxcvbn');
+// The page's own self-hosted copy of zxcvbn: the test exercises exactly what ships.
+const zsrc = readFileSync(join(HERE, '..', 'tools', 'zxcvbn-4.4.2.js'), 'utf8');
+const zm = {exports: {}}; new Function('module', 'exports', zsrc)(zm, zm.exports);
+const zxcvbn = zm.exports;
+if (!/<script src="zxcvbn-4\.4\.2\.js"/.test(html)) { console.log('  FAIL page does not load zxcvbn-4.4.2.js'); process.exitCode = 1; }
 
 let fail = 0, pass = 0;
 const eq = (got, want, what) => { if (JSON.stringify(got) === JSON.stringify(want)) pass++; else { fail++; console.log(`  FAIL ${what}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`); } };
@@ -64,7 +67,7 @@ eq(D(0), 'instantly'); eq(D(0.99), 'instantly'); eq(D(1), '1 second'); eq(D(59),
 eq(D(3600 * 5), '5 hours'); eq(D(86400 * 3), '3 days'); eq(D(31557600), '1 year'); eq(D(31557600 * 2500), '2,500 years');
 eq(D(31557600 * 3.4e6), '3.4 million years'); eq(D(31557600 * 2e12), '2 trillion years');
 eq(D(31557600 * 1e20), 'longer than the universe has existed'); eq(D(NaN), 'instantly');
-eq(P.guessesText(3), '3'); eq(P.guessesText(18316), '18,316'); eq(P.guessesText(2.7e14), '270 trillion'); eq(P.guessesText(1e30), '10^30');
+eq(P.guessesText(3), '3'); eq(P.guessesText(18316), '18,316'); eq(P.guessesText(2.7e14), '270 trillion'); eq(P.guessesText(1e30), '10^30'); eq(P.guessesText(1e21), '1 sextillion');
 // policy
 const pol = pw => Object.fromEntries(P.policy(pw).map(x => [x.id, x.ok]));
 eq(pol('Password1!'), {len12: false, lower: true, upper: true, digit: true, symbol: true, space: true}, 'policy');
@@ -81,4 +84,6 @@ pass++;
 eq(P.generate(16, {}, rnd), null, 'no sets');
 eq(/^\d{20}$/.test(P.generate(20, {digits: true}, rnd)), true, 'digits only');
 eq(P.generate(2, {upper: true, lower: true, digits: true}, rnd).length, 3, 'min = sets');
+// the self-hosted copy is zxcvbn's published dist, byte for byte after the licence line
+try { const {createRequire} = await import('module'); const f = createRequire(import.meta.url).resolve('zxcvbn/dist/zxcvbn.js'); const want = readFileSync(f, 'utf8').replace(/\n\/\/# sourceMappingURL.*\n?$/, ''); eq(zsrc.slice(zsrc.indexOf('\n') + 1).trimEnd(), want.trimEnd(), 'self-hosted copy unmodified'); } catch (e) { console.log('  (zxcvbn npm package not installed: skipped byte comparison)'); }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
