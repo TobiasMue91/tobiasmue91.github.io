@@ -1,75 +1,98 @@
-describe('Index page working as expected', () => {
+// Homepage e2e (index.html + arcade.js). Promises:
+// - the page loads with no console.error and no uncaught exception;
+// - the search box filters the library cards (#cards a.cab) to entries matching the query;
+// - every card links to a page that exists (HTTP 200), one card per entry in data/*.json;
+// - the footer links statically (in the served HTML, not built by JS) to games/ and tools/,
+//   and those hub pages link to every entry, because that is the path crawlers take.
+// Run: npx http-server -p 8099, then npx cypress run --config baseUrl=http://localhost:8099
+// The desktop search is hidden at <=1000px, so the viewport is set wider than that.
+
+const QUERY = 'sudoku';
+
+function visitHome() {
+    cy.visit('/', {
+        onBeforeLoad(win) {
+            cy.stub(win.console, 'error').as('consoleError');
+        },
+    });
+    cy.get('#cards a.cab').should('have.length.greaterThan', 0);
+}
+
+describe('Homepage', () => {
     beforeEach(() => {
-        // Listen for console errors
-        cy.on('window:console', (message) => {
-            if (message.type === 'error') {
-                // Fail the test if there is a console error
-                assert.fail(`Console error: ${message.text}`);
-            }
+        cy.viewport(1280, 900);
+    });
+
+    afterEach(() => {
+        cy.get('@consoleError').then((stub) => {
+            const calls = stub.getCalls().map((c) => c.args.map(String).join(' '));
+            expect(calls, 'console.error calls').to.deep.equal([]);
         });
     });
 
-    it('Checks search functionality', () => {
-        // Intercept all network requests
-        cy.intercept('*').as('networkRequest');
-
-        // Step 1: Visit the index page
-        cy.visit('index.html');
-
-        // Step 2: Check if there is a search-container containing a search input
-        cy.get('.search-container').within(() => {
-            cy.get('input[type="search"]').as('searchInput');
+    it('search filters the cards', () => {
+        visitHome();
+        cy.get('#cards a.cab').its('length').then((before) => {
+            cy.get('#srch').type(QUERY);
+            cy.get('#cards a.cab').should(($cabs) => {
+                expect($cabs.length).to.be.greaterThan(0);
+                expect($cabs.length).to.be.lessThan(before);
+            });
         });
-
-        // Step 3: Type "Tetris" into the input
-        cy.get('@searchInput').type('Tetris');
-
-        // Step 4: Check if there is only one visible "div.game-card" element
-        cy.get('div.game-card:visible').should('have.length', 2);
+        cy.get('#browseTotal').invoke('text').then((total) => {
+            cy.get('#cards a.cab').should('have.length', Number(total));
+        });
+        cy.get('#cards a.cab:visible').should('have.length.greaterThan', 0);
+        // Every remaining card matches by title, description or tag; the card shows title and a
+        // cut description, so check against the data the page filtered.
+        cy.request('data/games.json').then(({ body: games }) => {
+            cy.request('data/tools.json').then(({ body: tools }) => {
+                const match = (x) => [x.title, x.description || '', ...(x.tags || [])]
+                    .some((s) => s.toLowerCase().includes(QUERY));
+                const expected = [...games, ...tools].filter(match).length;
+                cy.get('#cards a.cab').should('have.length', expected);
+            });
+        });
+        cy.get('#srch').clear();
+        cy.get('#cards a.cab').should('have.length.greaterThan', 100);
     });
 
-    it('Checks if every page has some visible elements', () => {
-        // Visit the index page
-        cy.visit('index.html');
-
-        // Collect all links inside "div.game-card" elements, excluding "top games and tools"
-        cy.get('div.game-card')
-            .not('.game-list.top div.game-card')
-            .find('a')
-            .then(($links) => {
-                const hrefs = $links.map((index, link) => link.getAttribute('href')).get();
-
-                // Visit each link and check if there is anything visible on the loaded page
-                cy.wrap(hrefs).each((href) => {
-                    // Visit the page using the local server
-                    cy.visit(href);
-                    // Write the content to the test browser
-                    cy.document().then((doc) => {
-                        // Check if there is anything visible on the loaded page
-                        expect(doc.body.children.length).to.be.greaterThan(0);
-                        expect(doc.visibilityState).to.equal('visible');
-
-                        const imgs = doc.querySelectorAll('img');
-
-                        // No images found, do nothing
-                        if (imgs.length === 0) {
-                            return;
-                        }
-
-                        // If there are any images on the page, check them
-                        cy.wrap(imgs).each(($img) => {
-                            // Check if the image has a valid src attribute
-                            cy.wrap($img).should('have.attr', 'src').and('not.be.empty');
-
-                            const src = $img.prop('src');
-
-                            if (!src.startsWith('data:')) {
-                                // Check if the image is loaded successfully
-                                cy.request($img.prop('src')).its('status').should('eq', 200);
-                            }
-                        });
-                    });
+    it('every card links to an existing page', () => {
+        visitHome();
+        cy.request('data/games.json').then(({ body: games }) => {
+            cy.request('data/tools.json').then(({ body: tools }) => {
+                cy.get('#cards a.cab').should('have.length', games.length + tools.length);
+            });
+        });
+        cy.get('#cards a.cab').then(($cabs) => {
+            const hrefs = [...new Set($cabs.map((i, a) => a.getAttribute('href')).get())];
+            expect(hrefs.every(Boolean), 'every card has an href').to.equal(true);
+            hrefs.forEach((href) => {
+                cy.request({ url: href, failOnStatusCode: false }).then((res) => {
+                    expect(res.status, href).to.equal(200);
                 });
             });
+        });
+    });
+
+    it('footer links statically to games/ and tools/, which list every entry', () => {
+        visitHome();
+        cy.request('/').then(({ body }) => {
+            const doc = new DOMParser().parseFromString(body, 'text/html');
+            const footer = [...doc.querySelectorAll('footer a')].map((a) => a.getAttribute('href'));
+            expect(footer, 'footer links in the served HTML').to.include.members(['games/', 'tools/']);
+        });
+        [['games/', 'data/games.json', 'games/'], ['tools/', 'data/tools.json', 'tools/']].forEach(([hub, json, dir]) => {
+            cy.request(json).then(({ body: entries }) => {
+                cy.request(hub).then(({ status, body }) => {
+                    expect(status, hub).to.equal(200);
+                    const doc = new DOMParser().parseFromString(body, 'text/html');
+                    const files = new Set([...doc.querySelectorAll('a[href]')]
+                        .map((a) => a.getAttribute('href').split(/[?#]/)[0].split('/').pop()));
+                    const missing = entries.filter((x) => !files.has(`${x.id}.html`)).map((x) => dir + x.id);
+                    expect(missing, `entries ${hub} does not link`).to.deep.equal([]);
+                });
+            });
+        });
     });
 });

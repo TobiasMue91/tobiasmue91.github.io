@@ -122,7 +122,8 @@ edits). By hand it means six edits:
 4. `sitemap.xml` — one `<url>` block, in alphabetical order by path.
 5. `screenshots/screenshot_<n>.webp` — next free number, captured at 800×800 with the floating logo
    hidden, then resized to 260×260 and saved as lossless WebP.
-6. `python util/hub_pages.py` — rewrites `games/index.html` / `tools/index.html`. The homepage builds its
+6. `python util/hub_pages.py` — rewrites `games/index.html` / `tools/index.html` and `ai-games/index.html` (every
+   `aiPowered` game, plus the AI toys listed in `AI_TOOLS`; a new AI game gets a line in its `AI_ROLE`). The homepage builds its
    cards with JavaScript, so these two generated lists are the plain links a crawler follows to every
    entry; run it again after a rename or removal, too.
 
@@ -145,7 +146,7 @@ python util/timeline.py     # rebuild timeline_data.json and timeline_pages.json
 node util/trailer/render.mjs # the site's trailer, filmed from its own history - four steps, see util/trailer/README.md
 python util/claim.py        # claim a game (--tools: a tool) before reworking it, so two sessions never take the same one; --seo exports/ ranks by search impressions
 python util/seo_report.py exports/  # Search Console / Bing CSV exports -> title rewrites, near-page-one pages, unanswered queries (exports/ is gitignored: search data never goes in the repo)
-python util/hub_pages.py    # rewrite games/index.html and tools/index.html, the static lists of every entry (--check: exit 1 if stale)
+python util/hub_pages.py    # rewrite games/, tools/ and ai-games/ index.html, the static lists of every entry (--check: exit 1 if stale)
 node util/cmv_props.mjs starter out/ # Contents May Vary: every prop of a box shot large, to find drawing faults
 ```
 

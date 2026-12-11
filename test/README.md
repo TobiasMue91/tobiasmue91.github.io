@@ -9,7 +9,13 @@ where a person can hold it in their head — when a change to one corner can qui
 another, and the breakage would not be visible from the page itself.
 
 The homepage has a separate Cypress suite in `cypress/`, kept there because Cypress dictates
-its own layout.
+its own layout. `cypress/e2e/index.cy.js` drives `index.html` + `arcade.js` at a 1280px viewport
+(the desktop search hides at 1000px and below) and promises: no `console.error` or uncaught
+exception; typing in `#srch` cuts the library cards (`#cards a.cab`) down to exactly the entries in
+`data/*.json` whose title, description or tags match; one card per entry, each linking to a page
+that answers 200; and the footer of the served HTML links to `games/` and `tools/`, whose static
+lists link every entry - the path crawlers take. Run it with `npx http-server -p 8099` and
+`npx cypress run --config baseUrl=http://localhost:8099` (needs `npm i --no-save cypress`).
 
 ## Everything Converter
 
@@ -1620,6 +1626,8 @@ npm run test:textshadow     # CSS Text Shadow Generator suite (plain Node; its b
 npm run test:gradient       # CSS Gradient Generator suite (plain Node; its browser suite uses Playwright's Chromium)
 npm run test:clippath       # CSS clip-path Generator suite (plain Node; its browser suite uses Playwright's Chromium and serves the page itself)
 npm run test:bmi            # BMI Calculator suite (plain Node, no server or browser)
+npm run test:pace           # Running Pace Calculator suite (plain Node, no server or browser)
+npm run test:tip            # Tip Calculator & Bill Splitter suite (plain Node, no server or browser)
 npm run test:animalage      # Animal Age Calculator suite (plain Node, no server or browser)
 npm run test:hourlyrate     # Hourly Rate Calculator suite (plain Node, no server or browser)
 npm run test:timer          # Online Timer suite (plain Node, no server or browser)
@@ -2261,11 +2269,23 @@ and conic preludes, errors that name the bad part, the old page's printed CSS re
 fallback that stays within a just-noticeable difference of the real Oklab or OKLCH blend. Its `browser` suite has Chromium draw
 what was pasted and what the page prints and wants the same pixels. Run it after touching the core.
 
+`test/tip_calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/tip_calculator.html` against figures worked
+out by hand in whole cents: a tip that is the percentage rounded half up to the cent (1.005 is 1.01, not 1.00), shares that
+differ by one cent at most and add up to the total, the two round-up modes, tip before tax, currencies with no or three
+decimals, and what people paste for money (currency signs and codes, decimal commas, thousands separators either way, other
+digit scripts, exponents refused). A seeded sweep of 20,000 bills checks the promises hold everywhere. Run it after touching the core.
+
 `test/bmi_calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/bmi_calculator.html` against its sources:
 WHO's adult cut-offs (and the lower ones WHO 2004 and NICE give for Asian, Black and Middle Eastern backgrounds) at every
 boundary, a shown BMI and its category that always agree, a healthy range whose every weight is healthy and is not 0.1 kg too
 narrow, and for ages 2 to 19 the percentile curves CDC publishes beside its LMS table reproduced from L, M and S alone. It also
 reads what people type (decimal commas, units, feet and inches, stone) and the old page's `bmiData`. Run it after touching the core.
+
+`test/running_pace_calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/running_pace_calculator.html` against
+values worked out from the definitions (1 mile = 1609.344 m, marathon 42.195 km, Riegel's T2 = T1 x (D2/D1)^1.06): pace, finish
+time and distance both ways, race predictions, training paces, splits that always add up to the finish time (a seeded sweep of
+2,000 runs), and what runners type (race names, "21,1", "1h52m07s", "8:45 /mi", "12 km/h", "3:30" for a marathon read as h:mm).
+Run it after touching the core.
 
 `test/animal_age_calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/animal_age_calculator.html` against the
 published charts: every row of the AVMA dog chart for all four sizes (as the AKC prints it) and every row of International Cat Care's
@@ -3696,3 +3716,249 @@ peaks to whole bins without the padded spectrum (26 checks), a latency one sampl
 a peak by its bin instead of its measured frequency (2), the decimal comma (1), twice the dither (1),
 and formants that are never applied (6).
 
+
+## Aye or Nay
+
+```sh
+npm run test:ayeornay                     # or: node test/aye_or_nay.mjs
+node test/aye_or_nay.mjs rules quote      # named suites only
+```
+
+`aye_or_nay.mjs` runs the DOM-free `<script id="core">` of `games/aye_or_nay.html` in Node's `vm`; no browser,
+server or network. The game's promise is that the language model only reads which claims a speech makes and
+every vote moves by public arithmetic, so that arithmetic is what it checks: weights, half-then-nothing on
+repeats, -2 for a contradiction, the captain cut off, two claims at most, and the quote check that strikes a
+claim the speech never made. `bots` is a balance gate: a naive policy must not win, an exhaustive one-speech
+greedy must win sometimes, and a beam search clearly more often. Re-tune the deal if it fails.
+
+
+## Topple
+
+```sh
+npm run test:topple                 # or: node test/topple.mjs
+node test/topple.mjs physics rules  # named suites only; ROUNDS=100 shortens the bots suite
+```
+
+`topple.mjs` runs the DOM-free `<script id="core">` of `games/topple.html` in Node's `vm`; no browser, server or network.
+`physics`: a sliding top comes to rest by itself, a hold stops the arrow and drives along it, a hit hands the struck
+top the striker's speed and is credited once, tops leaning on each other are not hits, and the rim's lip catches a top
+that slid there itself but not one that was knocked there. `rules`: falls, points to the tops still on the tray, the
+shrinking tray (a round nobody plays still ends), the match rule. `bots` plays hundreds of rounds and prints the table
+it judges: every round ends, a six-top round lasts 8-30 s, pushes cause the falls (the count by cause found two faults
+during tuning: a hit's credit ran out while the top was still sliding, and resting contact counted as hits), no seat is
+favoured, and timing matters - a bot that waits for its arrow beats five random pressers far above its fair share.
+
+## Eyes Down (Bingo)
+
+```sh
+npm run test:bingo                       # or: node test/bingo.mjs
+```
+
+`bingo.mjs` needs no browser and no server. It runs the page's `<script id="core">` in Node's `vm` and
+checks that every card is a legal 75-ball card, that a seed always deals the same cards and balls (the
+daily game is the same for everyone), that the first ball lands on the top card, that only called
+numbers can be dabbed, that a line pays once, and that a perfect dabber over 500 seeds averages a few
+bingos in 50 balls with almost no blank games (40 balls left a quarter of games without one).
+
+## Plink (Bubble Shooter)
+
+```sh
+npm run test:bubble_shooter              # or: node test/bubble_shooter.mjs [rules|pacing]
+```
+
+`bubble_shooter.mjs` needs no browser and no server. It runs the page's `<script id="core">` in Node's `vm`.
+`rules` checks that a seed deals the same board and plays the same game for the same shots (the daily board is
+the same for everyone), that rows keep alternating long and short as they push in, that every shot snaps to an
+empty cell that hangs from something, that three of a colour pop and two do not, that cutting an anchor drops what
+hung from it and nothing is ever left floating, that only colours still on the board are dealt, that a run of misses
+brings exactly one row (6 misses, one fewer every 4 rows, never fewer than 1), and that clearing the case pays the
+bonus and refills it. `pacing` plays bots: a random shooter has to lose in roughly 12 to 45 shots, a careful bot
+(a quarter of the angles, a little aim error) has to last at least three times as long, and a drop has to be a
+regular event without being the rule. Measured when tuned (the default run): random 22, careful 100, exhaustive 130 shots (medians);
+about a fifth of a careful bot's shots drop a cluster.
+
+## Blind Crest
+
+```sh
+npm run test:blindcrest                  # or: node test/blind_crest.mjs [tracks|physics|race]
+```
+
+`blind_crest.mjs` runs the page's `<script id="core">` in Node, no browser. It promises six circuits that
+come out the same every time, with hills that join at the line, real hairpins and real straights; an idle
+car that stops and grass that slows but never traps; a hairpin that throws you wide flat out but holds
+slower or drifted; a long drift that releases the big boost and a boost that covers more road; a barrier
+nothing passes; and on every circuit eight cars that all finish three laps, no rival riding the barrier,
+no cars staying inside each other, a good driver winning the first circuit and a timid one off the podium
+on the last.
+## Snake (Serpentine)
+
+```sh
+npm run test:snake                       # or: node test/snake.mjs
+```
+
+Runs the DOM-free `<script id="core">` of `games/snake.html` in Node: movement and growth, the turn buffer, walls and self-bites per mode (classic ends, zen wraps and trims), arcade lives and the turn-away after a hit, burrowing, combos, level-up picks, seeded determinism, and a bot per mode. No browser, no server.
+
+## Time Lapse Creator
+
+```sh
+npx http-server -p 8099                  # only for the page suite
+npm run test:timelapse                   # or: node test/time_lapse_creator.mjs [parse|order|frame|codec|flicker|mp4|page]
+```
+
+`time_lapse_creator.mjs` runs the page's DOM-free `<script id="core">` in Node: typed speeds, frame rates,
+intervals and trim times (units, decimal comma, m:ss, junk, limits); natural name order and EXIF capture time
+read from hand-built JPEG headers in both byte orders, across a counter roll-over; output sizes, fit and fill,
+the video sampling plan and 90 kHz frame timing; H.264 levels against Table A-1; deflicker gains that flatten
+jitter but keep a sunset; and the MP4 box layout. The `page` suite needs Chromium, the server and ffmpeg (it
+skips without them): it makes real MP4s in the page and decodes them with ffmpeg to check that each frame is the
+right photo in the right order, that a video is sampled at the right times, that flicker is gone from the file,
+and it drives the webcam path with Chromium's fake camera, including frames kept over a reload.
+`test/calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/calculator.html` in Node, no browser needed: exact
+decimal arithmetic (0.1 + 0.2 = 0.3, 2^64 in full), precedence (-2^2 = -4, right-associative ^), percent as calculators use it
+(200 + 10% = 220), trig exact at standard angles in degrees and radians, logs, roots and Γ for fractional factorials checked
+against hand or BigInt arithmetic, what people paste (decimal commas, thousands separators, x, ÷, $, a trailing =), errors with
+the position of the bad part, and inputs that break tools (empty, 20 000 terms, 1000 nested brackets). Run it after touching the core.
+
+## Image Compressor
+
+```sh
+npm run test:compressor                  # or: node test/image_compressor.mjs [sizes|types|names|resize|keep|settings|crc|quantize|png|zip|fit]
+```
+
+`image_compressor.mjs` runs the DOM-free `<script id="core">` of `tools/image_compressor.html` in Node, no browser
+needed: sizes people type (200 KB, 1,5 MB, 500k, 2 MiB) read in SI units and shown back the same way; file types
+from MIME, extension and the first bytes (a JPEG with no extension); output types, download names and the rule that
+keeps the original when re-encoding gains nothing; max width that never enlarges and keeps the ratio; colour
+reduction that is exact for few colours, keeps transparency and stays close to a photo; the palette and truecolour
+PNG writers read back by a separate decoder in the suite (CRC, inflate, all five filters, 1/2/4/8-bit packing) and by
+Pillow when installed; ZIPs read back entry by entry and by Python's zipfile; and "fit under a size" against a model
+encoder: the best quality that fits, a smaller picture only when quality 40 is not enough, cancel, bounded tries.
+## Percentage Calculator
+
+```sh
+npm run test:percentage                         # or: node test/percentage_calculator.mjs
+node test/percentage_calculator.mjs parse solve # named suites only
+npx http-server -p 8099                         # the page suite needs it, and is skipped without it
+```
+
+`percentage_calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/percentage_calculator.html` in
+Node's vm. The core keeps every number as an exact BigInt fraction, so no answer drifts the way 0.1 + 0.2 does.
+`parse` checks numbers as people paste them: either decimal mark, thousands in four styles, currency, %, minus forms,
+other-script digits and junk. `solve` checks each of the six questions against hand-worked values and the zero cases,
+with the field to blame. `exact` checks 1,000 random cases per question against cross-multiplied fractions. `format`
+checks half-away-from-zero rounding, the ≈ flag, no −0 and grouping. `page` (Chromium plus the server) checks the
+worked examples, live typing, errors, swap, copy, state kept over a reload, and that no request leaves the site.
+
+## Keyboard Tester
+
+`npm run test:keyboardtester` (or `node test/keyboard_tester.mjs [layout legends session settings]`) runs the
+DOM-free `<script id="core">` of `tools/keyboard_tester.html` in Node. It promises that the drawn boards are real
+(ANSI 104 / ISO 105 keys full size, 87/88 without numpad, 74/75 main block; no code twice, no overlap, W3C
+`KeyboardEvent.code` names, 15u rows), the four legend sets, that auto-repeat is not a press, that a lone keyup
+(Print Screen on Windows) proves a key, that two presses inside 80 ms are chatter and a 130 ms double tap is not,
+that rollover and blur behave, and that saved/URL settings parse. No browser, no server.
+
+## Letter Frequency Counter
+
+`npm run test:letterfrequency` (or `node test/letter_frequency_counter.mjs [letters unicode case fold ngrams chars ic
+percent reference shift export huge]`) runs the DOM-free `<script id="core">` of `tools/letter_frequency_counter.html` in
+Node; no browser, no server. It promises that a letter is whatever Unicode calls a letter in any alphabet (accented
+letters, ß, Cyrillic, Greek with final ς on its own row, CJK; digits, punctuation, emoji and lone surrogates are not),
+that capitals and small letters merge unless asked and never share a label, that folding accents turns é into e and ß
+into ss, that pairs and triples overlap and stop at spaces unless asked, that characters are graphemes (a family emoji,
+a flag, e + accent count once; LF, CRLF and CR are one line break), the index of coincidence against hand-worked values,
+two-place percentages that add up to 100 and never print 100.00 for less than all, the reference tables as Wikipedia
+prints them (English after Lewand 2000, ten languages, folded tables re-based to 100), that a Caesar shift is claimed
+for English at any shift but not for German, Vigenère, random or too-short text, CSV/TSV escaping and formula guarding,
+and that 5 MB counts exactly within seconds.
+## JavaScript Snippet Runner
+
+```sh
+npm run test:jsrunner                                  # or: node test/javascript_snippet_runner.mjs
+node test/javascript_snippet_runner.mjs inspect format # named suites only
+```
+
+`javascript_snippet_runner.mjs` holds the DOM-free `<script id="core">` of `tools/javascript_snippet_runner.html` -
+a port of Node's `util.inspect`, `util.format` and `console.table` - against Node itself: every expected value is
+computed by `util.inspect`, `util.format` or a `Console` at test time. `inspect` covers each value kind Node
+formats (circular references, holes, getters, boxed primitives, typed arrays, errors, classes, null prototypes),
+`fuzz` compares 3,000 random nested values, `format` the `%s %d %i %f %j %O %c` specifiers, `table` the box text.
+`tokens` checks the tokenizer the highlighter shares (regex versus division, nested templates), `lastexpr` that the
+last line's value is returned only when the statement boundary is certain, `brackets` the syntax messages that would
+otherwise blame the runner's wrapper, `indent` Fix indentation, `stack` the mapping of Chrome and Firefox frames
+to the person's lines. `page` needs Chromium (no server: it starts its own) and drives the real page: live runs,
+async logs, top-level await, promise states, errors on the right line, unfinished code while typing, the endless
+loop watchdog, the output cap, saved code from the old page, share links, and that no request leaves the page.
+
+
+## Text Case Converter
+
+```sh
+npm run test:textcase        # or: node test/online_text_case_converter.mjs [suite...]
+```
+
+`test/online_text_case_converter.mjs` runs the DOM-free `<script id="core">` block of
+`tools/online_text_case_converter.html` in Node (no server, no browser). It promises that title case
+follows each style guide's minor-word rule (Chicago, AP, APA, every word), that shouted text becomes
+readable sentence and title case while deliberate capitals (NASA, iPhone, Q3) survive, that code cases
+split humps and acronyms, keep non-ASCII letters and convert each line on its own, that the clean-up
+options and the counts are right, and that empty, whitespace, caseless scripts and 1 MB of input do not
+break it. Expected values are written by hand from the style rules. Suites: text, title, sentence, code,
+clean, stats, edges.
+
+
+## Business Card Maker
+
+```sh
+npm run test:businesscard                              # or: node test/online_business_card_maker.mjs [suite...]
+npx http-server -p 8099 & node test/online_business_card_maker.mjs browser   # the real page; needs npm i --no-save jsqr pngjs pdf-lib
+```
+
+`test/online_business_card_maker.mjs` runs the DOM-free `<script id="core">` block of
+`tools/online_business_card_maker.html` in Node. It promises a file a print shop accepts and a QR code that
+saves the right contact: trim sizes and bleeds as printers publish them (3.5 x 2 in + 1/8 in; 85 x 55, 90 x 55,
+91 x 55, 90 x 54 mm + 3 mm), vCard 3.0 with RFC 6350 escaping and 75-octet folding that never splits a UTF-8
+character, WCAG contrast, the Avery 8371 sheet grid with mirrored backs for a long-edge flip, and, over 1,296
+layouts (every size, layout, back, logo shape and an example, overlong, CJK and empty card), that text stays
+inside the safe margin, never drops below its minimum size or overlaps, backgrounds reach the bleed and logos
+are never stretched. Suites: sizes, fields, names, vcard, colour, fit, layout, sheet, design. `browser` (only
+when named) needs Chromium, the server and the CDN: it lays out with the real fonts, checks the PDF's page,
+TrimBox and BleedBox, and decodes the QR code on the rendered back to the exact vCard the page offers.
+
+## Mastermind
+
+```sh
+npm run test:mastermind                  # or: node test/mastermind.mjs - no browser, no server
+```
+
+`mastermind.mjs` evaluates the `<script id="core">` block of `games/mastermind.html` and checks the rules the
+page stands on: black/white key-peg scoring with repeated colours, the size of the code pool for each setting,
+that the end-of-game analysis narrows to exactly the codes a brute-force filter finds, and that the daily code
+is the same for everyone on a date.
+
+## Pulseforge
+
+```sh
+npm run test:pulseforge                  # or: node test/pulseforge.mjs - plain Node, no browser, no server
+```
+
+`pulseforge.mjs` runs the DOM-free block between `PF_CORE_BEGIN` and `PF_CORE_END` in
+`games/pulseforge.html` (composer, chart builder, judging, scoring) as it ships. It promises that a
+seed is a song (same seed and style, same song and chart), that the four difficulties get strictly
+denser and use all four lanes, that every chart is playable (no note in a held lane, no same-lane
+repeat faster than 110 ms, holds end after they start), that every chart note is a melody note (or an
+insane chord partner) so a hit always plays the song, that every style composes inside its tempo
+range and length, and that judging windows and the 1,000,000-point score behave at their edges.
+
+## password_strength_checker.mjs
+
+```sh
+npm run test:pwstrength                  # or: node test/password_strength_checker.mjs
+```
+
+Runs the DOM-free `<script id="core">` of `tools/password_strength_checker.html` against `tools/zxcvbn-4.4.2.js`,
+the self-hosted, unmodified zxcvbn dist file the page loads (with `npm i --no-save zxcvbn@4.4.2` it also checks
+that copy byte for byte against the published package). Checks agreement with
+zxcvbn's scores, that 2020-2039 count as years, duration and guess wording at every unit boundary, Unicode-aware
+site rules, that 10,000-character input is cut to 100 and answers in under two seconds, and that the generator
+uses every chosen set, stays in bounds and refuses an empty choice. No browser, no server.
