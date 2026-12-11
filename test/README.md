@@ -2497,6 +2497,16 @@ note and back, Markdown escapes what would change its meaning, words and charact
 (graphemes, no line breaks), the old page's `notes` (a blank title stored as "Untitled", a missing title, a script in a title)
 load without loss or crash, and a backup imports back whole while adding nothing twice. Run it after touching the core.
 
+`test/online_kanban_board.mjs` runs the DOM-free `<script id="core">` block of `tools/online_kanban_board.html` (Online Kanban
+Board) in Node, no browser needed (`npm run test:kanban`). Its promise is that a board kept only in the browser is never lost
+or misread: the old page's `kanbanBoard` array (its seed, its untrimmed titles, a `null` or object left by a bad import, duplicate
+and string ids) loads into the current `kanbanBoards` state without losing a card or crashing, and a broken or unreadable store
+falls back to the example; a file brought in is either a board (the old export, this page's backup, a whole saved state, a Trello
+board export with lists, archived cards, checklists, members and its label colours folded onto the six) or a plain-words refusal;
+moves never lose or double a card; due dates count calendar days across year ends, leap days and clock changes; search ignores case
+and accents; the CSV follows RFC 4180 and defuses formulas; the Markdown escapes what would change its meaning; and a backup
+imports back to the same board. Run it after touching the core, and under a few `TZ=` values after touching dates.
+
 
 `test/paste_to_markdown.mjs` runs the DOM-free `<script id="core">` block of `tools/paste_to_markdown.html` (Paste to
 Markdown) on HTML parsed by linkedom (`npm i --no-save linkedom@0.18.5 marked@15.0.4`). Its promise is that the Markdown shows
