@@ -3741,7 +3741,7 @@ hung from it and nothing is ever left floating, that only colours still on the b
 brings exactly one row (6 misses, one fewer every 4 rows, never fewer than 1), and that clearing the case pays the
 bonus and refills it. `pacing` plays bots: a random shooter has to lose in roughly 12 to 45 shots, a careful bot
 (a quarter of the angles, a little aim error) has to last at least three times as long, and a drop has to be a
-regular event without being the rule. Measured when tuned: random 22, careful 105, exhaustive 197 shots (medians);
+regular event without being the rule. Measured when tuned (the default run): random 22, careful 100, exhaustive 130 shots (medians);
 about a fifth of a careful bot's shots drop a cluster.
 
 ## Blind Crest
