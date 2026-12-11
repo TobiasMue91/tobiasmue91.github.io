@@ -1,0 +1,79 @@
+#!/usr/bin/env node
+// Test suite for tools/password_strength_checker.html (Password Strength Checker).
+//
+// Runs the page's DOM-free <script id="core"> block in Node against the same zxcvbn 4.4.2 the page
+// loads from jsDelivr (install: npm i --no-save zxcvbn@4.4.2). The page promises: the verdict and
+// crack times are zxcvbn's own guess counts (checked against values from zxcvbn's README / demo),
+// years 2020-2039 are recognised as years, durations read correctly at every unit boundary, the
+// "typical site rules" are Unicode-aware, very long input is cut at 100 characters so the tab never
+// freezes, and the generator uses every chosen set, stays in bounds and refuses an empty choice.
+//
+//   node test/password_strength_checker.mjs
+
+import {readFileSync} from 'fs';
+import {fileURLToPath} from 'url';
+import {dirname, join} from 'path';
+import {createRequire} from 'module';
+import vm from 'vm';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const html = readFileSync(join(HERE, '..', 'tools', 'password_strength_checker.html'), 'utf8');
+const core = html.match(/<script id="core">([\s\S]*?)<\/script>/)[1];
+const ctx = {}; ctx.globalThis = ctx; vm.createContext(ctx); vm.runInContext(core, ctx);
+const P = ctx.PWCore;
+const zxcvbn = createRequire(import.meta.url)('zxcvbn');
+
+let fail = 0, pass = 0;
+const eq = (got, want, what) => { if (JSON.stringify(got) === JSON.stringify(want)) pass++; else { fail++; console.log(`  FAIL ${what}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`); } };
+const ok = (c, what) => eq(!!c, true, what);
+
+// zxcvbn agreement (scores and guesses as zxcvbn 4.4.2 reports them)
+const A = pw => P.analyze(zxcvbn, pw);
+eq(A('password').score, 0, 'password score'); eq(A('password').label, 'Very weak', 'label'); eq(P.LABELS[3], 'Good', 'old label kept');
+eq(A('password').parts[0].text, 'the 2nd most common password', 'rank text');
+eq(A('Password1!').score, 1, 'Password1! score');
+eq(A('correcthorsebatterystaple').score, 4, 'xkcd score');
+eq(A('correcthorsebatterystaple').parts.length, 4, 'xkcd four words');
+eq(A('123456789012').score, 1, 'digits');
+eq(A('aaaaaaaaaaaaaaaaaaaa').parts[0].text, '“a” repeated 20 times', 'repeat');
+eq(A('qwertyuiop').parts.some(p => /keyboard/.test(p.text)) || A('qwertyuiop').parts[0].text.includes('common password'), true, 'keyboard row');
+eq(A('zxcvbnm,./').parts[0].text.includes('keyboard'), true, 'spatial');
+eq(A('p@ssw0rd').parts[0].text.includes('look-alikes'), true, 'l33t');
+eq(A('').empty, true, 'empty'); eq(A('').suggestions, [], 'empty no tips');
+eq(A(' ').score, 0, 'space');
+ok(A('ñandú€Ω日本語').score >= 2, 'unicode does not crash');
+// recent years
+ok(A('Summer2024').parts.some(p => p.text === 'a recent year'), '2024 is a year');
+ok(A('Summer2024').guesses < zxcvbn('Summer2024').guesses / 50, 'year lowers guesses');
+ok(A('2031').parts[0].text === 'a recent year', '2031');
+eq(A('1999').parts[0].text, 'a recent year', '1999 (zxcvbn regex)');
+// headline is offline slow hashing
+const r = A('Password1!'); eq(r.headline.id, 'slow', 'headline'); eq(r.headline.seconds, r.guesses / 1e4, 'rate');
+// huge input
+const big = 'x9$Kq'.repeat(2000); const t0 = Date.now(); const rb = A(big);
+ok(Date.now() - t0 < 2000, 'huge input fast'); eq(rb.truncated, true, 'truncated'); eq(rb.length, 10000, 'length counted');
+const emoji = '🔒'.repeat(150); eq(A(emoji).length, 150, 'code points');
+// durations
+const D = P.duration;
+eq(D(0), 'instantly'); eq(D(0.99), 'instantly'); eq(D(1), '1 second'); eq(D(59), '59 seconds'); eq(D(60), '1 minute');
+eq(D(3600 * 5), '5 hours'); eq(D(86400 * 3), '3 days'); eq(D(31557600), '1 year'); eq(D(31557600 * 2500), '2,500 years');
+eq(D(31557600 * 3.4e6), '3.4 million years'); eq(D(31557600 * 2e12), '2 trillion years');
+eq(D(31557600 * 1e20), 'longer than the universe has existed'); eq(D(NaN), 'instantly');
+eq(P.guessesText(3), '3'); eq(P.guessesText(18316), '18,316'); eq(P.guessesText(2.7e14), '270 trillion'); eq(P.guessesText(1e30), '10^30');
+// policy
+const pol = pw => Object.fromEntries(P.policy(pw).map(x => [x.id, x.ok]));
+eq(pol('Password1!'), {len12: false, lower: true, upper: true, digit: true, symbol: true, space: true}, 'policy');
+eq(pol('ÄÖÜäöü١٢٣456789'), {len12: true, lower: true, upper: true, digit: true, symbol: false, space: true}, 'unicode classes');
+eq(pol(' abc').space, false, 'leading space'); eq(pol('a b').symbol, false, 'inner space not symbol');
+eq(pol('').len12, false, 'empty');
+// generator
+let seed = 7; const rnd = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+for (let i = 0; i < 200; i++) {
+  const len = 8 + i % 25, g = P.generate(len, {upper: true, lower: true, digits: true, symbols: true}, rnd);
+  if (g.length !== len || !/[A-Z]/.test(g) || !/[a-z]/.test(g) || !/\d/.test(g) || !/[^A-Za-z0-9]/.test(g)) { eq(g, 'all sets', 'gen ' + i); break; }
+}
+pass++;
+eq(P.generate(16, {}, rnd), null, 'no sets');
+eq(/^\d{20}$/.test(P.generate(20, {digits: true}, rnd)), true, 'digits only');
+eq(P.generate(2, {upper: true, lower: true, digits: true}, rnd).length, 3, 'min = sets');
+console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

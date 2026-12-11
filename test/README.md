@@ -3923,3 +3923,16 @@ denser and use all four lanes, that every chart is playable (no note in a held l
 repeat faster than 110 ms, holds end after they start), that every chart note is a melody note (or an
 insane chord partner) so a hit always plays the song, that every style composes inside its tempo
 range and length, and that judging windows and the 1,000,000-point score behave at their edges.
+
+## password_strength_checker.mjs
+
+```sh
+npm i --no-save zxcvbn@4.4.2
+npm run test:pwstrength                  # or: node test/password_strength_checker.mjs
+```
+
+Runs the DOM-free `<script id="core">` of `tools/password_strength_checker.html` against the same zxcvbn 4.4.2
+the page loads from jsDelivr (keep the version and the SRI hash in the page in step). Checks agreement with
+zxcvbn's scores, that 2020-2039 count as years, duration and guess wording at every unit boundary, Unicode-aware
+site rules, that 10,000-character input is cut to 100 and answers in under two seconds, and that the generator
+uses every chosen set, stays in bounds and refuses an empty choice. No browser, no server.
