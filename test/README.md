@@ -3727,6 +3727,23 @@ daily game is the same for everyone), that the first ball lands on the top card,
 numbers can be dabbed, that a line pays once, and that a perfect dabber over 500 seeds averages a few
 bingos in 50 balls with almost no blank games (40 balls left a quarter of games without one).
 
+## Plink (Bubble Shooter)
+
+```sh
+npm run test:bubble_shooter              # or: node test/bubble_shooter.mjs [rules|pacing]
+```
+
+`bubble_shooter.mjs` needs no browser and no server. It runs the page's `<script id="core">` in Node's `vm`.
+`rules` checks that a seed deals the same board and plays the same game for the same shots (the daily board is
+the same for everyone), that rows keep alternating long and short as they push in, that every shot snaps to an
+empty cell that hangs from something, that three of a colour pop and two do not, that cutting an anchor drops what
+hung from it and nothing is ever left floating, that only colours still on the board are dealt, that a run of misses
+brings exactly one row (6 misses, one fewer every 4 rows, never fewer than 1), and that clearing the case pays the
+bonus and refills it. `pacing` plays bots: a random shooter has to lose in roughly 12 to 45 shots, a careful bot
+(a quarter of the angles, a little aim error) has to last at least three times as long, and a drop has to be a
+regular event without being the rule. Measured when tuned: random 22, careful 105, exhaustive 197 shots (medians);
+about a fifth of a careful bot's shots drop a cluster.
+
 ## Blind Crest
 
 ```sh
