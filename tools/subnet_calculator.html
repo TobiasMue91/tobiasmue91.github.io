@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subnet Calculator — IPv4 &amp; IPv6 CIDR, Netmask, Host Range &amp; Wildcard</title>
+<meta name="description" content="Free subnet calculator for IPv4 and IPv6: paste an address with a CIDR prefix or subnet mask and get the network, broadcast, usable host range, host count, wildcard mask and binary split, or turn an IP range into CIDR blocks.">
+<link rel="canonical" href="https://www.gptgames.dev/tools/subnet_calculator.html">
+<meta property="og:title" content="Subnet Calculator — IPv4 & IPv6 CIDR">
+<meta property="og:description" content="Network, broadcast, usable host range, host count, netmask and wildcard for any IPv4 or IPv6 CIDR block, as you type. Split subnets, convert a range to CIDR.">
+<meta property="og:url" content="https://www.gptgames.dev/tools/subnet_calculator.html">
+<meta property="og:image" content="https://www.gptgames.dev/screenshots/screenshot_362.webp">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#f6f6f4">
+<style>
+:root{
+  --paper:#f6f6f4;--sheet:#fff;--ink:#16181a;--mute:#585c61;--faint:#8a8e93;--rule:#e3e4e1;--edge:#a2a6aa;
+  --net:#0b5f80;--nettint:#e3eff4;--host:#9a5200;--hosttint:#fbeedd;--red:#b3261e;--redtint:#fdeeec;--flash:#fff3c4;
+  --mono:ui-monospace,"SF Mono","Cascadia Mono","Segoe UI Mono","Roboto Mono",Consolas,Menlo,"Liberation Mono",monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --paper:#111214;--sheet:#191a1d;--ink:#eceef0;--mute:#a9adb2;--faint:#7c8086;--rule:#2b2d31;--edge:#5d6167;
+  --net:#7cc6e6;--nettint:#15303c;--host:#f0b36a;--hosttint:#3a2810;--red:#ff8f84;--redtint:#3a1714;--flash:#4a3f10;color-scheme:dark}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.4 var(--sans)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--net);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+main{max-width:600px;margin:0 auto;padding:14px 14px 56px}
+h1{font-size:15px;font-weight:600;margin:2px 0 10px;color:var(--mute)}
+h1 span{color:var(--ink)}
+
+/* input row: the field takes the width, the prefix stepper sits at its right edge */
+.field{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:start}
+.inp{position:relative;min-width:0}
+.inp label{position:absolute;left:12px;top:6px;font-size:12px;color:var(--mute);pointer-events:none}
+#q{width:100%;height:58px;padding:21px 40px 6px 12px;font:500 clamp(15px,4.4vw,19px) var(--mono);border:1.5px solid var(--edge);border-radius:6px;background:var(--sheet)}
+#q:focus{outline:none;border-color:var(--net);box-shadow:0 0 0 3px var(--nettint)}
+.bad #q{border-color:var(--red)}.bad #q:focus{box-shadow:0 0 0 3px var(--redtint)}
+#clear{position:absolute;right:4px;top:9px;width:38px;height:40px;border:0;background:none;color:var(--faint);font-size:22px;line-height:1;border-radius:6px}
+#clear:hover{color:var(--ink)}
+#q:placeholder-shown~#clear{display:none}
+.pfx{display:flex;align-items:center;justify-content:space-between;width:112px;height:58px;border:1.5px solid var(--edge);border-radius:6px;background:var(--sheet)}
+.pfx button{width:34px;height:100%;border:0;background:none;font:500 22px var(--sans);color:var(--net);border-radius:5px}
+.pfx button:disabled{color:var(--edge);cursor:default}
+.pfx output{min-width:42px;text-align:center;font:600 17px var(--mono);color:var(--net)}
+.pfx.off output{color:var(--faint)}.pfx.blocks{border-color:transparent;background:none}.pfx.blocks output{flex:1;color:var(--mute);font:500 14px var(--sans)}.pfx.blocks button{display:none}
+#msg{height:40px;overflow:hidden;line-height:20px;font-size:14px;margin:5px 2px 8px;color:var(--mute)}
+.bad #msg{color:var(--red)}
+#msg button{border:0;background:none;padding:0;font:500 14px var(--mono);color:var(--net);text-decoration:underline;text-underline-offset:2px}
+
+/* result card */
+.card{position:relative;background:var(--sheet);border:1px solid var(--rule);border-radius:8px;padding:12px 14px 10px}
+.stale .body{opacity:.32;filter:grayscale(1)}
+.stalebar{display:none;position:absolute;z-index:1;left:10px;right:10px;top:8px;font-size:13px;color:var(--ink);padding:6px 9px;border-radius:5px;background:var(--paper);border:1px solid var(--rule)}
+.stale .stalebar{display:block}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.lbl{font-size:13px;color:var(--mute)}
+.acts{display:flex;gap:2px;flex-shrink:0}
+.acts button{border:0;background:none;padding:6px 8px;margin:-6px -4px -6px 0;font-size:14px;color:var(--net);border-radius:4px}
+.acts button:hover{background:var(--nettint)}
+.acts button:disabled{color:var(--edge);background:none;cursor:default}
+.range{font:600 clamp(22px,6.6vw,30px)/1.18 var(--mono);letter-spacing:-.01em;margin-top:2px;word-break:keep-all;overflow-wrap:normal}
+.range{display:grid;grid-template-columns:auto 1fr;column-gap:.45em;align-items:baseline}
+.range .to{font:400 .5em var(--sans);color:var(--mute);text-align:right}
+.v6 .range{font-size:clamp(17px,4.9vw,22px)}
+.sub{margin-top:5px;font-size:14.5px;color:var(--mute)}
+.sub b{color:var(--ink);font:600 16px var(--mono)}
+dl{margin:12px 0 0;display:grid;grid-template-columns:minmax(104px,auto) 1fr;border-top:1px solid var(--rule)}
+dt,dd{margin:0;padding:7px 0;border-bottom:1px solid var(--rule)}
+dt{font-size:14px;color:var(--mute);padding-right:14px;display:flex;align-items:center}
+dd{font:500 16px var(--mono);word-break:keep-all;overflow-wrap:normal}
+.cp{all:unset;cursor:pointer;border-radius:3px;padding:0 2px;margin:0 -2px}
+@media (hover:hover){.cp:hover{background:var(--nettint)}}
+.cp:focus-visible{outline:2px solid var(--net)}
+dd small{font:400 13px var(--sans);color:var(--mute);margin-left:6px}
+dd small.blk{display:block;margin:1px 0 0}
+.fade{animation:fd .28s ease-out}
+@keyframes fd{from{opacity:.35}to{opacity:1}}
+
+/* the 32 or 128 bits, network part and host part, with a bar where the prefix cuts */
+.bitsbox{margin-top:12px}
+.blbl{font-size:13px;color:var(--mute)}
+.blbl code{font:500 13px var(--mono);color:var(--ink)}
+.bits{position:relative;display:flex;flex-wrap:wrap;gap:4px 5px;margin-top:5px;font:600 13.5px/1 var(--mono)}
+.grp{display:flex;border-radius:3px;overflow:hidden}
+.grp i{font-style:normal;width:.68em;text-align:center;padding:6px 0;background:var(--hosttint);color:var(--host)}
+.grp i.n{background:var(--nettint);color:var(--net)}
+.v6 .bits{font-size:11.5px}
+#cut{position:absolute;width:2px;background:var(--ink);border-radius:1px;transition:left .18s ease-out,top .18s ease-out;pointer-events:none}
+.legend{display:flex;gap:14px;font-size:13px;margin-top:5px}
+.legend .ln{color:var(--net)}.legend .lh{color:var(--host)}
+.foot{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:10px}
+.tag{font-size:13px;padding:2px 9px;border-radius:99px;border:1px solid var(--rule);background:var(--paper);color:var(--mute)}
+.tag.private{border-color:var(--nettint);color:var(--net)}
+.tag.doc,.tag.reserved,.tag.multicast,.tag.mixed{border-color:var(--hosttint);color:var(--host)}
+.method{font-size:12.5px;color:var(--mute);margin:8px 0 0}
+.blocks{margin:10px 0 0;padding:0;list-style:none;border-top:1px solid var(--rule);max-height:340px;overflow:auto}
+.blocks li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--rule);font:500 15px var(--mono)}
+.blocks li small{font:400 13px var(--sans);color:var(--mute)}
+
+details{margin-top:12px;background:var(--sheet);border:1px solid var(--rule);border-radius:8px}
+summary{padding:11px 14px;font-weight:600;font-size:15px;cursor:pointer;list-style-position:inside}
+details>div{padding:0 14px 12px}
+.split-ctl{position:sticky;top:0;z-index:2;background:var(--sheet);padding:6px 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14.5px;color:var(--mute)}
+.split-ctl select,.split-ctl input{height:40px;border:1.5px solid var(--edge);border-radius:6px;background:var(--sheet);font:500 15px var(--mono);padding:0 8px}
+.split-ctl input{width:8em}
+#splitInfo{font-size:14px;color:var(--mute);margin:8px 0 4px}
+table{width:100%;border-collapse:collapse;font:500 clamp(12px,3.4vw,14px) var(--mono)}
+td span{white-space:nowrap}
+th{font:500 12.5px var(--sans);color:var(--mute);text-align:left;padding:4px 6px 4px 0;border-bottom:1px solid var(--rule)}
+td{padding:6px 6px 6px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+tr.mark td{background:var(--flash)}
+td:first-child{color:var(--faint);width:1%;white-space:nowrap;font-size:12.5px;padding-right:10px}
+.pager{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:14px;color:var(--mute)}
+.pager button,.ghost{height:38px;padding:0 12px;border:1.5px solid var(--edge);border-radius:6px;background:var(--sheet);font-size:14px}
+.pager button:disabled{opacity:.4;cursor:default}
+.more dl{margin-top:0}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);opacity:0;background:var(--ink);color:var(--paper);padding:8px 14px;border-radius:6px;font-size:14px;transition:.18s;pointer-events:none;z-index:5}
+.toast.on{opacity:1;transform:translateX(-50%)}
+footer{max-width:600px;margin:0 auto;padding:0 14px 30px;font-size:12.5px;color:var(--faint)}
+footer a{color:inherit}
+@media (prefers-reduced-motion:reduce){#cut,.toast{transition:none}.fade{animation:none}}
+</style>
+</head>
+<body>
+<main>
+<h1><span>Subnet Calculator</span> · IPv4 &amp; IPv6 CIDR</h1>
+
+<div id="top">
+  <div class="field">
+    <div class="inp">
+      <label for="q">Address with /prefix, mask or range</label>
+      <input id="q" type="text" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+             enterkeyhint="done" aria-describedby="msg" placeholder="e.g. 10.0.0.1/24">
+      <button id="clear" type="button" aria-label="Clear the address">×</button>
+    </div>
+    <div class="pfx" id="pfx" role="group" aria-label="Prefix length">
+      <button id="minus" type="button" aria-label="Shorter prefix, bigger network">−</button>
+      <output id="plen" aria-live="off">/26</output>
+      <button id="plus" type="button" aria-label="Longer prefix, smaller network">+</button>
+    </div>
+  </div>
+  <p id="msg"></p>
+</div>
+
+<section class="card" id="card" aria-labelledby="lbl">
+  <div class="stalebar" id="stalebar"></div>
+  <div class="body" id="body"></div>
+</section>
+<p class="sr" id="live" aria-live="polite"></p>
+
+<details id="splitBox">
+  <summary>Split into smaller subnets</summary>
+  <div>
+    <div class="split-ctl">
+      <label for="splitTo">Split <span id="splitFrom">192.168.1.128/26</span> into</label>
+      <select id="splitTo"></select>
+      <span style="flex-basis:100%;display:flex;align-items:center;gap:8px;white-space:nowrap"><label for="jump">Go to #</label> <input id="jump" inputmode="numeric" enterkeyhint="go" autocomplete="off"> <span id="ofCount" style="font-size:13px;overflow:hidden;text-overflow:ellipsis"></span></span>
+    </div>
+    <p id="splitInfo"></p>
+    <div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Subnet</th><th id="splitRangeHead">Usable range</th></tr></thead><tbody id="splitRows"></tbody></table></div>
+    <div class="pager">
+      <button id="prev" type="button" aria-label="Previous page">←</button>
+      <span id="pageof"></span>
+      <button id="next" type="button" aria-label="Next page">→</button>
+    </div>
+    <p style="margin:10px 0 0"><button class="ghost" id="copySplit" type="button">Copy this page of subnets</button></p>
+  </div>
+</details>
+
+<details id="moreBox" class="more">
+  <summary>More: integer, hex, reverse DNS, class</summary>
+  <div><dl id="moreRows"></dl></div>
+</details>
+</main>
+<footer>Runs in your browser: nothing you type is sent anywhere. The last address stays on this device for next time. Address types follow the IANA special-purpose registries.</footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script id="core">
+'use strict';
+// Subnet core: no DOM. Addresses are BigInt in both families so IPv4 and IPv6 share one path.
+// Sources: RFC 791/950 (IPv4, mask, broadcast), RFC 4632 (CIDR), RFC 3021 (/31), RFC 4291 (IPv6 text forms),
+// RFC 5952 (canonical IPv6 text), IANA IPv4/IPv6 Special-Purpose Address Registries (RFC 6890 and updates).
+const BITS = {4: 32, 6: 128};
+const ONES = {4: (1n << 32n) - 1n, 6: (1n << 128n) - 1n};
+
+function err(code, message, extra) { return Object.assign({kind: 'error', code, message}, extra || {}); }
+function partial(message) { return {kind: 'partial', message}; }
+
+// What people paste: full-width digits, odd spaces and dashes, labels, brackets, trailing punctuation.
+function clean(s) {
+  s = String(s == null ? '' : s);
+  if (s.normalize) s = s.normalize('NFKC');
+  s = s.replace(/[  -​  　\t]/g, ' ')
+       .replace(/[‐-―−]/g, '-')
+       .replace(/[⁄∕]/g, '/');
+  s = s.trim().replace(/^(ip(v[46])?\s*(address)?|address|addr|inet6?|subnet|network|net|cidr|range|host)\s*[:=]?\s+/i, '');
+  s = s.replace(/^["'`(<]+|["'`)>;,]+$/g, '').trim();
+  s = s.replace(/^\[([^\]]*)\]/, '$1').replace(/^\[([^\]]*)$/, '$1');
+  return s;
+}
+
+// ---- IPv4 ----
+function parseV4(s) {
+  if (!/^[0-9.]+$/.test(s)) return err('chars', `“${s}” has characters an IPv4 address cannot have; it should look like 192.168.1.10.`);
+  const parts = s.split('.');
+  if (parts.length < 4 || parts.some(p => p === '')) {
+    if (parts.length <= 4 && parts.slice(0, -1).every(p => p !== '' && +p <= 255) && /^\d{0,3}$/.test(parts[parts.length - 1]))
+      return {incomplete: true, ...err('short', `Keep going: an IPv4 address has four numbers separated by dots, like 192.168.1.10.`)};
+    return err('short', `An IPv4 address has four numbers separated by dots, like 192.168.1.10.`);
+  }
+  if (parts.length > 4) return err('long', `An IPv4 address has four numbers separated by dots; “${s}” has ${parts.length}.`);
+  let v = 0n, lead = false;
+  for (const p of parts) {
+    if (p.length > 3 && !/^0+\d{1,3}$/.test(p)) return err('range', `“${p}” is too big: each part of an IPv4 address goes from 0 to 255.`);
+    const n = parseInt(p, 10);
+    if (n > 255) return err('range', `“${p}” is too big: each part of an IPv4 address goes from 0 to 255.`);
+    if (p.length > 1 && p[0] === '0') lead = true;
+    v = (v << 8n) | BigInt(n);
+  }
+  return {value: v, leadingZeros: lead};
+}
+function fmt4(v) { v = BigInt(v); return [24n, 16n, 8n, 0n].map(s => ((v >> s) & 255n).toString()).join('.'); }
+
+// ---- IPv6 ----
+function parseV6(s) {
+  let zone = '';
+  const pct = s.indexOf('%');
+  if (pct >= 0) { zone = s.slice(pct + 1); s = s.slice(0, pct); }
+  if (!/^[0-9a-fA-F:.]+$/.test(s)) return err('chars6', `“${s}” has characters an IPv6 address cannot have; it should look like 2001:db8::1.`);
+  if ((s.match(/::/g) || []).length > 1) return err('dcolon', `“::” may appear only once in an IPv6 address.`);
+  if (/:::/.test(s)) return err('dcolon', `“:::” is not valid; “::” stands for a run of zero groups.`);
+  let tail4 = null;
+  const lastColon = s.lastIndexOf(':');
+  if (s.indexOf('.') >= 0) {
+    const t = s.slice(lastColon + 1);
+    const r = parseV4(t);
+    if (r.kind === 'error') return r.incomplete ? Object.assign(r, {incomplete: true}) : err('tail4', `The IPv4 part at the end, “${t}”, is not valid: ${r.message}`);
+    tail4 = r.value; s = s.slice(0, lastColon + 1) + (s[lastColon - 1] === ':' && lastColon === s.length - 1 ? '' : '');
+    s = s.slice(0, lastColon + 1);
+    if (s.endsWith(':') && !s.endsWith('::')) s = s.slice(0, -1);
+  }
+  const want = tail4 === null ? 8 : 6;
+  let groups;
+  if (s.includes('::')) {
+    const [a, b] = s.split('::');
+    const A = a ? a.split(':') : [], B = b ? b.split(':') : [];
+    if ([...A, ...B].some(g => g === '')) return err('empty', `An IPv6 address has a stray colon; groups are separated by one “:”.`);
+    if (A.length + B.length > want - 1) return err('long6', `Too many groups: with “::” an IPv6 address has at most ${want - 1} others.`);
+    groups = [...A, ...Array(want - A.length - B.length).fill('0'), ...B];
+  } else {
+    groups = s === '' && tail4 !== null ? [] : s.split(':');
+    if (groups.some(g => g === '')) {
+      if (s.endsWith(':') && groups.length <= want) return {incomplete: true, ...err('short6', `This IPv6 address is not finished.`)};
+      return err('empty', `An IPv6 address has a stray colon; groups are separated by one “:”.`);
+    }
+    if (groups.length < want) return {incomplete: true, ...err('short6', `An IPv6 address has 8 groups, or “::” standing in for zeros; this has ${groups.length}.`)};
+    if (groups.length > want) return err('long6', `An IPv6 address has 8 groups; this has ${groups.length}.`);
+  }
+  let v = 0n;
+  for (const g of groups) {
+    if (g.length > 4) return err('group', `“${g}” is too long: each IPv6 group has at most 4 hex digits.`);
+    v = (v << 16n) | BigInt('0x' + g);
+  }
+  if (tail4 !== null) v = (v << 32n) | tail4;
+  return {value: v, zone};
+}
+// RFC 5952: lowercase, no leading zeros, the longest run (2+ groups) of zeros as ::, the first on a tie.
+function fmt6(v, opts) {
+  v = BigInt(v);
+  const g = []; for (let i = 7; i >= 0; i--) g.push(Number((v >> BigInt(i * 16)) & 0xffffn));
+  if (!(opts && opts.noMapped) && v >> 32n === 0xffffn) return '::ffff:' + fmt4(v & 0xffffffffn);
+  let best = -1, bestLen = 1;
+  for (let i = 0; i < 8;) {
+    if (g[i] !== 0) { i++; continue; }
+    let j = i; while (j < 8 && g[j] === 0) j++;
+    if (j - i > bestLen) { best = i; bestLen = j - i; }
+    i = j;
+  }
+  const h = g.map(x => x.toString(16));
+  if (best < 0) return h.join(':');
+  return h.slice(0, best).join(':') + '::' + h.slice(best + bestLen).join(':');
+}
+function expand6(v) {
+  v = BigInt(v); const g = [];
+  for (let i = 7; i >= 0; i--) g.push(((v >> BigInt(i * 16)) & 0xffffn).toString(16).padStart(4, '0'));
+  return g.join(':');
+}
+const fmt = (fam, v) => fam === 4 ? fmt4(v) : fmt6(v);
+
+function parseAddr(s) {
+  if (s.includes(':')) { const r = parseV6(s); return r.kind === 'error' ? r : {family: 6, ...r}; }
+  if (/^[0-9.]+$/.test(s)) { const r = parseV4(s); return r.kind === 'error' ? r : {family: 4, ...r}; }
+  if (/^[0-9a-f]+$/i.test(s) && /[a-f]/i.test(s)) return err('chars6', `“${s}” looks like part of an IPv6 address; IPv6 groups are separated by colons, like 2001:db8::1.`);
+  if (/^[a-z][a-z0-9.-]*\.[a-z]{2,}$/i.test(s)) return err('host', `“${s}” is a host name. This works on addresses: look it up first (nslookup ${s}) and paste the address.`);
+  return err('chars', `“${s}” is not an IP address. Try one like 192.168.1.10/24 or 2001:db8::/48.`);
+}
+
+function maskToPrefix(m) { // m: BigInt over 32 bits. Contiguous ones from the left -> prefix, else -1
+  const inv = ~m & ONES[4];
+  if ((inv & (inv + 1n)) !== 0n) return -1;
+  let p = 32; let x = inv; while (x) { x >>= 1n; p--; } return p;
+}
+
+function parsePrefix(fam, t, notes) {
+  if (/^\d+$/.test(t)) {
+    const n = parseInt(t, 10);
+    if (n > BITS[fam]) return err('prefix', `/${t} is too long: an ${fam === 4 ? 'IPv4' : 'IPv6'} prefix goes from /0 to /${BITS[fam]}.`);
+    return {prefix: n, source: 'slash'};
+  }
+  if (fam === 4 && /^[0-9.]+$/.test(t)) {
+    const r = parseV4(t);
+    if (r.kind === 'error') return r.incomplete ? Object.assign({}, r, {incomplete: true}) : err('mask', `The mask “${t}” is not valid: ${r.message}`);
+    const p = maskToPrefix(r.value);
+    if (p >= 0) return {prefix: p, source: 'mask'};
+    const w = maskToPrefix(~r.value & ONES[4]);
+    if (w >= 0) { notes.push(`${t} read as a wildcard (inverse) mask, as in Cisco ACLs: /${w}.`); return {prefix: w, source: 'wildcard'}; }
+    return err('mask', `${t} is not a subnet mask: a mask is ones then zeros in binary, like 255.255.255.0 or 255.255.240.0.`);
+  }
+  if (t === '') return {incomplete: true, ...err('noprefix', 'Add the prefix length after the slash, like /24.')};
+  return err('prefix', `“${t}” is not a prefix length. Write it as /24${fam === 4 ? ' or as a mask, 255.255.255.0' : ' or /64'}.`);
+}
+
+const DEFAULT_PREFIX = {4: 24, 6: 64};
+
+// Text around the address (ipconfig, ifconfig, a router page, a ticket): pick out an address and its mask or prefix.
+function extract(s) {
+  const toks = [];
+  const re = /(?:^|[^\w.:])((?:\d{1,3}\.){3}\d{1,3}|[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}(?:(?:\d{1,3}\.){3}\d{1,3})?)(?:\s*\/\s*(\d{1,3}))?(?![\w.:])/gi;
+  let m;
+  while ((m = re.exec(s)) && toks.length < 50) { toks.push({t: m[1], p: m[2]}); re.lastIndex = Math.max(re.lastIndex - 1, m.index + 1); }
+  for (let i = 0; i < toks.length; i++) {
+    const a = parseAddr(toks[i].t);
+    if (a.kind === 'error') continue;
+    if (toks[i].p !== undefined) return {addr: a, prefix: +toks[i].p, how: `/${toks[i].p}`, text: toks[i].t};
+    const hx = a.family === 4 && s.match(/netmask\s+0x([0-9a-f]{8})\b/i);
+    if (hx && maskToPrefix(BigInt('0x' + hx[1])) >= 0) return {addr: a, prefix: maskToPrefix(BigInt('0x' + hx[1])), how: `netmask 0x${hx[1]}`, text: toks[i].t};
+    if (a.family === 4) for (let j = i + 1; j < toks.length; j++) {
+      const mm = parseAddr(toks[j].t);
+      if (mm.kind !== 'error' && mm.family === 4 && maskToPrefix(mm.value) > 0) return {addr: a, prefix: maskToPrefix(mm.value), how: `mask ${toks[j].t}`, text: toks[i].t};
+    }
+    if (/[g-z]/i.test(s)) return {addr: a, prefix: null, text: toks[i].t};
+    return null;
+  }
+  return null;
+}
+
+// One string -> what to calculate.
+function parse(input) {
+  const r = parseStrict(input);
+  if (r.kind !== 'error' || r.code === 'toolong' || r.code === 'host') return r;
+  const s = clean(input), x = extract(s);
+  if (!x || x.text === s) return r;
+  if (x.prefix !== null && x.prefix > BITS[x.addr.family]) return r;
+  const prefix = x.prefix === null ? DEFAULT_PREFIX[x.addr.family] : x.prefix;
+  const notes = [`Read ${x.text}${x.prefix === null ? '' : ' with ' + x.how} from the pasted text.`];
+  const gw = s.match(/gateway[\s.:]*((?:\d{1,3}\.){3}\d{1,3})/i);
+  const taken = x.prefix === null ? [] : [{addr: x.addr.value, what: 'this device'}];
+  if (gw && x.addr.family === 4) {
+    const g = parseAddr(gw[1]), mk = maskOf(4, prefix);
+    if (g.kind !== 'error' && (g.value & mk) === (x.addr.value & mk) && g.value !== x.addr.value) taken.unshift({addr: g.value, what: 'gateway'});
+    if (g.kind !== 'error') notes.push((g.value & mk) === (x.addr.value & mk)
+      ? `Gateway ${gw[1]} is in this block.` : `Gateway ${gw[1]} is outside this block: check the mask.`);
+  }
+  return {kind: 'cidr', family: x.addr.family, addr: x.addr.value, prefix, source: x.prefix === null ? 'default' : 'text', notes, taken};
+}
+function parseStrict(input) {
+  if (String(input == null ? '' : input).length > 400) return err('toolong', `That is ${String(input).length.toLocaleString('en')} characters. Paste one address with its prefix, or one range.`);
+  const s = clean(input);
+  if (s === '') return {kind: 'empty'};
+  const notes = [];
+  // range: a - b, a to b, a .. b
+  const rm = s.match(/^(\S+?)\s*(?:-|–|\s+to\s+|\.\.)\s*(\S+)$/i);
+  if (rm && !rm[1].includes('/') && (!/^\d+$/.test(rm[2]) || rm[1].includes('.'))) {
+    let a = parseAddr(rm[1]); if (a.kind === 'error') return a.incomplete ? partial(a.message) : a;
+    let bs = rm[2];
+    // 10.0.0.5-20 : shorthand last octet
+    if (a.family === 4 && /^\d{1,3}$/.test(bs)) bs = fmt4(a.value).split('.').slice(0, 3).join('.') + '.' + bs;
+    let b = parseAddr(bs); if (b.kind === 'error') return b.incomplete ? partial(b.message) : b;
+    if (a.family !== b.family) return err('mix', 'Both ends of a range must be the same kind of address (IPv4 or IPv6).');
+    let start = a.value, end = b.value;
+    if (start > end) { [start, end] = [end, start]; notes.push('The two ends were given high to low; swapped.'); }
+    if (a.leadingZeros || b.leadingZeros) notes.push(LEADZ);
+    return {kind: 'range', family: a.family, start, end, notes};
+  }
+  if (/\s*-\s*$/.test(s) && !s.includes('/')) {
+    const a = parseAddr(s.replace(/\s*-\s*$/, ''));
+    if (a.kind !== 'error') return partial('Now the last address of the range.');
+  }
+  let addrStr = s, pfxStr = null;
+  const sl = s.indexOf('/');
+  if (sl >= 0) { addrStr = s.slice(0, sl).trim(); pfxStr = s.slice(sl + 1).trim(); }
+  else {
+    const sp = s.split(/\s+/);
+    if (sp.length === 2) { addrStr = sp[0]; pfxStr = sp[1]; }
+    else if (sp.length > 2) {
+      // "10.0.0.1 mask 255.255.255.0" / "netmask"
+      const i = sp.findIndex(w => /^(net)?mask$|^prefix(len)?$/i.test(w));
+      if (i === 1 && sp.length === 3) { addrStr = sp[0]; pfxStr = sp[2]; }
+      else return err('many', `Paste one address with its prefix, like 192.168.1.10/24, or a range like 10.0.0.1 - 10.0.0.50.`);
+    }
+  }
+  if (addrStr === '') return err('noaddr', 'Put the address before the slash, like 192.168.1.0/24.');
+  const a = parseAddr(addrStr);
+  if (a.kind === 'error') return a.incomplete && pfxStr === null ? partial(a.message) : a;
+  if (a.leadingZeros) notes.push(LEADZ);
+  if (a.zone) notes.push(`Zone index %${a.zone} only says which interface; it is not part of the address.`);
+  let prefix, source;
+  if (pfxStr === null) { prefix = DEFAULT_PREFIX[a.family]; source = 'default'; }
+  else {
+    const p = parsePrefix(a.family, pfxStr.replace(/^\//, ''), notes);
+    if (p.kind === 'error') return p.incomplete ? partial(p.message) : p;
+    prefix = p.prefix; source = p.source;
+  }
+  return {kind: 'cidr', family: a.family, addr: a.value, prefix, source, notes};
+}
+const LEADZ = 'Leading zeros read as decimal (some systems read 010 as octal 8).';
+
+function maskOf(fam, p) { return (ONES[fam] << BigInt(BITS[fam] - p)) & ONES[fam]; }
+
+function calc(fam, addr, prefix) {
+  const W = BITS[fam], mask = maskOf(fam, prefix), wild = ~mask & ONES[fam];
+  const network = addr & mask, last = network | wild, total = 1n << BigInt(W - prefix);
+  const r = {family: fam, prefix, addr, network, mask, wildcard: wild, total, end: last, hostBitsSet: addr !== network};
+  if (fam === 4) {
+    if (prefix === 32) Object.assign(r, {first: network, last: network, usable: 1n, broadcast: null});
+    else if (prefix === 31) Object.assign(r, {first: network, last, usable: 2n, broadcast: null});
+    else Object.assign(r, {first: network + 1n, last: last - 1n, usable: total - 2n, broadcast: last});
+  } else Object.assign(r, {first: network, last, usable: total, broadcast: null});
+  return r;
+}
+
+// IANA special-purpose registries (as of 2025). Order: most specific first is not needed; we test containment.
+const SPECIAL4 = [
+  ['0.0.0.0/8', 'This network (RFC 791)', 'reserved'],
+  ['10.0.0.0/8', 'Private (RFC 1918)', 'private'],
+  ['100.64.0.0/10', 'Shared address space, carrier-grade NAT (RFC 6598)', 'private'],
+  ['127.0.0.0/8', 'Loopback (RFC 1122)', 'reserved'],
+  ['169.254.0.0/16', 'Link-local (RFC 3927)', 'reserved'],
+  ['172.16.0.0/12', 'Private (RFC 1918)', 'private'],
+  ['192.0.0.0/24', 'IETF protocol assignments (RFC 6890)', 'reserved'],
+  ['192.0.2.0/24', 'Documentation, TEST-NET-1 (RFC 5737)', 'doc'],
+  ['192.31.196.0/24', 'AS112-v4 (RFC 7535)', 'reserved'],
+  ['192.52.193.0/24', 'AMT (RFC 7450)', 'reserved'],
+  ['192.88.99.0/24', 'Deprecated 6to4 relay anycast (RFC 7526)', 'reserved'],
+  ['192.168.0.0/16', 'Private (RFC 1918)', 'private'],
+  ['192.175.48.0/24', 'Direct delegation AS112 service (RFC 7534)', 'reserved'],
+  ['198.18.0.0/15', 'Benchmarking (RFC 2544)', 'reserved'],
+  ['198.51.100.0/24', 'Documentation, TEST-NET-2 (RFC 5737)', 'doc'],
+  ['203.0.113.0/24', 'Documentation, TEST-NET-3 (RFC 5737)', 'doc'],
+  ['224.0.0.0/4', 'Multicast (RFC 5771)', 'multicast'],
+  ['255.255.255.255/32', 'Limited broadcast (RFC 919)', 'reserved'],
+  ['240.0.0.0/4', 'Reserved for future use (RFC 1112)', 'reserved'],
+];
+const SPECIAL6 = [
+  ['::/128', 'Unspecified address (RFC 4291)', 'reserved'],
+  ['::1/128', 'Loopback (RFC 4291)', 'reserved'],
+  ['::ffff:0:0/96', 'IPv4-mapped (RFC 4291)', 'reserved'],
+  ['64:ff9b::/96', 'NAT64 well-known prefix (RFC 6052)', 'reserved'],
+  ['64:ff9b:1::/48', 'Local-use NAT64 (RFC 8215)', 'private'],
+  ['100::/64', 'Discard-only (RFC 6666)', 'reserved'],
+  ['2001::/32', 'Teredo (RFC 4380)', 'reserved'],
+  ['2001:2::/48', 'Benchmarking (RFC 5180)', 'reserved'],
+  ['2001:db8::/32', 'Documentation (RFC 3849)', 'doc'],
+  ['2001:20::/28', 'ORCHIDv2 (RFC 7343)', 'reserved'],
+  ['2001::/23', 'IETF protocol assignments (RFC 2928)', 'reserved'],
+  ['2002::/16', '6to4 (RFC 3056)', 'reserved'],
+  ['3fff::/20', 'Documentation (RFC 9637)', 'doc'],
+  ['5f00::/16', 'Segment Routing SIDs (RFC 9602)', 'reserved'],
+  ['fc00::/7', 'Unique local, private (RFC 4193)', 'private'],
+  ['fe80::/10', 'Link-local (RFC 4291)', 'reserved'],
+  ['ff00::/8', 'Multicast (RFC 4291)', 'multicast'],
+  ['2000::/3', 'Global unicast, public', 'public'],
+];
+const TABLE = {};
+for (const [fam, list] of [[4, SPECIAL4], [6, SPECIAL6]]) TABLE[fam] = list.map(([c, label, kind]) => {
+  const [a, p] = c.split('/'); const v = parseAddr(a).value; const pp = +p;
+  return {cidr: c, net: v & maskOf(fam, pp), prefix: pp, label, kind};
+});
+// The registry entry that holds the whole block (most specific), or a note that it straddles some.
+function classify(fam, network, prefix) {
+  const end = network | (~maskOf(fam, prefix) & ONES[fam]);
+  let best = null;
+  const overlaps = [];
+  for (const e of TABLE[fam]) {
+    const eEnd = e.net | (~maskOf(fam, e.prefix) & ONES[fam]);
+    if (network >= e.net && end <= eEnd) { if (!best || e.prefix > best.prefix) best = e; }
+    else if (network <= eEnd && end >= e.net) overlaps.push(e);
+  }
+  if (fam === 6 && best && best.kind === 'public') {
+    if (overlaps.length) return {label: 'Global unicast, includes special-purpose blocks', kind: 'mixed', overlaps: overlaps.map(e => e.cidr)};
+    return {label: best.label, kind: 'public'};
+  }
+  if (best) return {label: best.label, kind: best.kind, cidr: best.cidr};
+  if (overlaps.length) return {label: 'Mixed: includes ' + [...new Set(overlaps.map(e => e.label.replace(/ \(.*/, '').replace(/,.*/, '').toLowerCase()))].slice(0, 3).join(', ') + (overlaps.length > 3 ? ' and more' : ''), kind: 'mixed', overlaps: overlaps.map(e => e.cidr)};
+  return fam === 4 ? {label: 'Public', kind: 'public'} : {label: 'Reserved by IETF (not allocated)', kind: 'reserved'};
+}
+function classOf4(addr) {
+  const o = Number(addr >> 24n);
+  return o < 128 ? 'A' : o < 192 ? 'B' : o < 224 ? 'C' : o < 240 ? 'D (multicast)' : 'E (reserved)';
+}
+
+// Fewest CIDR blocks covering exactly [start, end] (RFC 4632 aggregation).
+function rangeToCidrs(fam, start, end, limit) {
+  const W = BITS[fam], out = [];
+  let cur = start;
+  limit = limit || 300;
+  while (cur <= end && out.length < limit) {
+    let size = 0; // host bits
+    while (size < W) {
+      const s = size + 1;
+      const blk = 1n << BigInt(s);
+      if ((cur & (blk - 1n)) !== 0n || cur + blk - 1n > end) break;
+      size = s;
+    }
+    out.push({network: cur, prefix: W - size});
+    cur += 1n << BigInt(size);
+    if (cur > ONES[fam]) break;
+  }
+  return out;
+}
+
+function subnetCount(prefix, newPrefix) { return 1n << BigInt(newPrefix - prefix); }
+function subnetAt(fam, network, newPrefix, index) {
+  const size = 1n << BigInt(BITS[fam] - newPrefix);
+  return network + BigInt(index) * size;
+}
+
+function ptr(fam, addr) {
+  if (fam === 4) return fmt4(addr).split('.').reverse().join('.') + '.in-addr.arpa';
+  return expand6(addr).replace(/:/g, '').split('').reverse().join('.') + '.ip6.arpa';
+}
+// The reverse zone a block is delegated as: whole octets (v4) or nibbles (v6), rounded down to the boundary.
+function reverseZone(fam, network, prefix) {
+  if (fam === 4) {
+    const k = Math.floor(prefix / 8), parts = fmt4(network).split('.').slice(0, k).reverse();
+    return {zone: (parts.length ? parts.join('.') + '.' : '') + 'in-addr.arpa', exact: prefix % 8 === 0};
+  }
+  const k = Math.floor(prefix / 4), nib = expand6(network).replace(/:/g, '').slice(0, k).split('').reverse();
+  return {zone: (nib.length ? nib.join('.') + '.' : '') + 'ip6.arpa', exact: prefix % 4 === 0};
+}
+
+function group3(s, sep) { return s.replace(/\B(?=(\d{3})+(?!\d))/g, sep == null ? ',' : sep); }
+// A count people can read: exact with separators, and a power of two beside it when it is large.
+function countText(n) {
+  n = BigInt(n);
+  const exact = group3(n.toString());
+  let pow = null;
+  if (n > 0n && (n & (n - 1n)) === 0n && n >= 1n << 20n) pow = '2^' + (n.toString(2).length - 1);
+  return {exact, pow};
+}
+function short(n) { // 18,446,744,073,709,551,616 -> 18.4 quintillion
+  n = BigInt(n);
+  const names = [[1n << 0n, ''], [10n ** 3n, 'thousand'], [10n ** 6n, 'million'], [10n ** 9n, 'billion'], [10n ** 12n, 'trillion'], [10n ** 15n, 'quadrillion'], [10n ** 18n, 'quintillion'], [10n ** 21n, 'sextillion'], [10n ** 24n, 'septillion'], [10n ** 27n, 'octillion'], [10n ** 30n, 'nonillion'], [10n ** 33n, 'decillion'], [10n ** 36n, 'undecillion']];
+  if (n < 1000000n) return group3(n.toString());
+  let i = names.length - 1; while (names[i][0] > n) i--;
+  const [u, name] = names[i];
+  const x = Number(n * 100n / u) / 100; // two decimals, truncated
+  return (x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixed(1) : x.toFixed(2)).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '') + ' ' + name;
+}
+
+function bin(fam, v) { return BigInt(v).toString(2).padStart(BITS[fam], '0'); }
+function hex(fam, v) { return '0x' + BigInt(v).toString(16).padStart(BITS[fam] / 4, '0'); }
+
+// The whole answer for one string, ready to render.
+function solve(input) {
+  const p = parse(input);
+  if (p.kind !== 'cidr' && p.kind !== 'range') return p;
+  if (p.kind === 'range') {
+    const blocks = rangeToCidrs(p.family, p.start, p.end, 5000);
+    const count = p.end - p.start + 1n;
+    return {...p, blocks, count, single: blocks.length === 1 ? blocks[0] : null};
+  }
+  const r = calc(p.family, p.addr, p.prefix);
+  const out = {...p, ...r, type: classify(p.family, r.network, p.prefix)};
+  return p.taken && p.taken.length ? withTaken(out, p.taken) : out;
+}
+// Addresses already in use (read from a paste: this device, its gateway) taken off the usable count.
+function withTaken(x, taken) {
+  const inside = taken.filter(t => t.addr >= x.first && t.addr <= x.last);
+  if (!inside.length) return x;
+  return {...x, taken: inside, free: x.usable - BigInt(new Set(inside.map(t => t.addr.toString())).size)};
+}
+
+function report(x) {
+  if (x.kind === 'range') {
+    return [`Range        ${fmt(x.family, x.start)} - ${fmt(x.family, x.end)}`, `Addresses    ${countText(x.count).exact}`,
+      `CIDR blocks  ${x.blocks.length}`, ...x.blocks.map(b => '  ' + fmt(x.family, b.network) + '/' + b.prefix)].join('\n');
+  }
+  const f = v => fmt(x.family, v), L = [];
+  L.push(`Address      ${f(x.addr)}`);
+  L.push(`Network      ${f(x.network)}/${x.prefix}`);
+  if (x.family === 4) {
+    L.push(`Netmask      ${f(x.mask)}`, `Wildcard     ${f(x.wildcard)}`);
+    if (x.broadcast !== null) L.push(`Broadcast    ${f(x.broadcast)}`);
+    L.push(`First host   ${f(x.first)}`, `Last host    ${f(x.last)}`, `Usable hosts ${countText(x.usable).exact}`, `Addresses    ${countText(x.total).exact}`);
+    if (x.taken && x.taken.length) L.push(`Free         ${countText(x.free).exact} (taken: ${x.taken.map(t => f(t.addr) + ' ' + t.what).join(', ')})`);
+  } else {
+    L.push(`First        ${f(x.first)}`, `Last         ${f(x.last)}`, `Addresses    ${countText(x.total).exact}`);
+  }
+  L.push(`Type         ${x.type.label}`);
+  return L.join('\n');
+}
+
+const api = {clean, parse, parseAddr, parseV4, parseV6, fmt4, fmt6, fmt, expand6, maskToPrefix, maskOf, calc, classify, classOf4,
+  rangeToCidrs, withTaken, subnetCount, subnetAt, ptr, reverseZone, countText, short, group3, bin, hex, solve, report, BITS, ONES, DEFAULT_PREFIX};
+if (typeof module !== 'undefined' && module.exports) module.exports = api; else self.Subnet = api;
+</script>
+<script>
+(() => {
+'use strict';
+const S = self.Subnet;
+const $ = id => document.getElementById(id);
+const q = $('q'), msg = $('msg'), top = $('top'), card = $('card'), body = $('body'), stalebar = $('stalebar');
+const KEY = 'subnet_calculator.q';
+const EXAMPLE = '192.168.1.130/26';
+let shown = null;          // the last valid result on screen
+let lastText = '';         // the input that produced it
+let splitPage = 0n, splitMark = -1n;
+let pasteNotes = null, pasteTaken = null, quiet = false;   // notes about a paste the field was tidied from
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const F = (fam, v) => S.fmt(fam, v);
+const brk = t => esc(t).replace(/([:,])(?=.)/g, '$1<wbr>');   // a line may break after a colon or comma, never inside a group
+const cp = (text, shownText) => `<button type="button" class="cp" data-copy="${esc(text)}" aria-label="Copy ${esc(text)}">${brk(shownText == null ? text : shownText)}</button>`;
+
+// ---- render ----
+function renderCidr(x) {
+  const f = v => F(x.family, v), v4 = x.family === 4;
+  card.classList.toggle('v6', !v4);
+  let label, sub;
+  if (v4) {
+    if (x.prefix === 32) { label = 'Single host'; sub = `<b>1</b> address: a /32 is one host, as in a host route or firewall rule`; }
+    else if (x.prefix === 31) { label = 'First host to last host'; sub = `<b>2</b> usable hosts: a /31 point-to-point link has no network or broadcast address (RFC 3021)`; }
+    else { label = 'First host to last host'; sub = `<b>${S.countText(x.usable).exact}</b> usable hosts, without the network and broadcast address`; }
+    if (x.taken && x.taken.length) sub += `<br><b>${S.countText(x.free).exact}</b> free for other devices: ${x.taken.map(t => `${esc(f(t.addr))} is ${t.what === 'gateway' ? 'the gateway' : 'this device'}`).join(', ')}`;
+  } else {
+    label = x.prefix === 128 ? 'Single address' : 'First address to last address';
+    const c = S.countText(x.total);
+    sub = `<b>${x.total < 1000000n ? c.exact : esc(S.short(x.total))}</b> addresses${c.pow ? ` (${c.pow.replace('^', '<sup>') + '</sup>'})` : ''} · IPv6 has no broadcast`;
+  }
+  const range = (x.first === x.last) ? `<span class="to"></span>${cp(f(x.first))}` : `<span class="to">from</span> ${cp(f(x.first))} <span class="to">to</span> ${cp(f(x.last))}`;
+  const rows = [];
+  rows.push(['Network', cp(`${f(x.network)}/${x.prefix}`) + (x.hostBitsSet ? `<small class="blk">the block that holds ${esc(f(x.addr))}</small>` : '')]);
+  if (v4) {
+    if (x.broadcast !== null) rows.push(['Broadcast', cp(f(x.broadcast))]);
+    rows.push(['Subnet mask', cp(f(x.mask))]);
+    rows.push(['Wildcard', cp(f(x.wildcard)) + '<small>for ACLs</small>']);
+    rows.push(['Addresses', cp(S.countText(x.total).exact)]);
+  } else {
+    rows.push(['Addresses', cp(S.countText(x.total).exact)]);
+    if (x.prefix <= 64) rows.push(['/64 subnets', cp(S.countText(S.subnetCount(x.prefix, 64)).exact) + '<small>LAN-sized blocks</small>']);
+    rows.push(['Expanded', cp(S.expand6(x.network) + '/' + x.prefix)]);
+  }
+  const bits = S.bin(x.family, x.addr), gsz = v4 ? 8 : 16;
+  let bh = '';
+  for (let g = 0; g < bits.length / gsz; g++) {
+    bh += '<span class="grp">';
+    for (let i = g * gsz; i < (g + 1) * gsz; i++) bh += `<i${i < x.prefix ? ' class="n"' : ''}>${bits[i]}</i>`;
+    bh += '</span>';
+  }
+  const hostBits = S.BITS[x.family] - x.prefix;
+  body.innerHTML = `
+    <div class="top"><span class="lbl" id="lbl">${label}</span><span class="acts"><button type="button" data-act="all">Copy all</button><button type="button" data-act="link">Copy link</button></span></div>
+    <div class="range">${range}</div>
+    <div class="sub">${sub}</div>
+    <dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
+    <div class="foot"><span class="tag ${x.type.kind}">${esc(x.type.label)}</span></div>
+    <div class="bitsbox" aria-hidden="true">
+      <div class="blbl"><code>${esc(f(x.addr))}</code> in binary, split at /${x.prefix}</div>
+      <div class="bits" id="bits">${bh}<span id="cut"></span></div>
+      <div class="legend"><span class="ln">${x.prefix} network bit${x.prefix === 1 ? '' : 's'}</span><span class="lh">${hostBits} host bit${hostBits === 1 ? '' : 's'}</span></div>
+    </div>
+    <p class="method">${v4 ? 'Usable hosts leave out the network and broadcast address; /31 and /32 follow RFC 3021.' : 'Addresses in the shortest standard form (RFC 5952); every address in the block counts.'}</p>`;
+  placeCut(x.prefix, x.family);
+  return `${label}: ${f(x.first)}${x.first === x.last ? '' : ' to ' + f(x.last)}. ${v4 ? S.countText(x.usable).exact + ' usable hosts' : S.short(x.total) + ' addresses'}. Network ${f(x.network)}/${x.prefix}.`;
+}
+
+function placeCut(prefix, fam) {
+  const cut = $('cut'), box = $('bits'); if (!cut || !box) return;
+  const cells = box.querySelectorAll('i'), W = S.BITS[fam];
+  if (prefix === 0 || prefix === W) { cut.style.display = 'none'; return; }
+  const c = cells[prefix], b = box.getBoundingClientRect(), r = c.getBoundingClientRect();
+  cut.style.display = '';
+  cut.style.left = (r.left - b.left - 1) + 'px'; cut.style.top = (r.top - b.top - 3) + 'px'; cut.style.height = (r.height + 6) + 'px';
+}
+
+function renderRange(x) {
+  const f = v => F(x.family, v);
+  card.classList.toggle('v6', x.family === 6);
+  const n = x.blocks.length;
+  body.innerHTML = `
+    <div class="top"><span class="lbl" id="lbl">Range as CIDR blocks</span><span class="acts"><button type="button" data-act="all">Copy all</button><button type="button" data-act="link">Copy link</button></span></div>
+    <div class="range"><span class="to">from</span> ${cp(f(x.start))} <span class="to">to</span> ${cp(f(x.end))}</div>
+    <div class="sub"><b>${x.count < 1000000n ? S.countText(x.count).exact : esc(S.short(x.count))}</b> addresses in <b>${n}</b> CIDR block${n === 1 ? '' : 's'}${n === 1 ? '' : ', the fewest that cover it exactly'}</div>
+    <ul class="blocks">${x.blocks.map(b => {
+      const last = b.network + (1n << BigInt(S.BITS[x.family] - b.prefix)) - 1n;
+      return `<li>${cp(f(b.network) + '/' + b.prefix)}<small>${b.network === last ? '1 address' : esc(S.short(last - b.network + 1n)) + ' addresses'}</small></li>`;
+    }).join('')}</ul>
+    <p class="method">Blocks follow RFC 4632: each starts on a multiple of its own size. Use the list as is in a firewall or route table.</p>`;
+  return `${n} CIDR blocks cover ${f(x.start)} to ${f(x.end)}.`;
+}
+
+function renderEmpty() {
+  card.classList.remove('v6');
+  body.innerHTML = `<div class="top"><span class="lbl" id="lbl">Waiting for an address</span></div>
+    <div class="sub">Type an address above. It can be <b>10.0.0.1/24</b>, <b>10.0.0.1 255.255.255.0</b>, <b>2001:db8::/48</b> or a range like <b>10.0.0.5 - 10.0.0.20</b>.</div>`;
+}
+
+let prevSig = '';
+function flashChanged() {   // the motion's one job: say "this is new". A single quick fade of the numbers, no per-value marks.
+  const sig = [...body.querySelectorAll('.range, dd, .blocks')].map(e => e.textContent).join('|');
+  const rng = body.querySelector('.range');
+  if (prevSig && sig !== prevSig && rng) { for (const e of body.querySelectorAll('.range, .sub, dl, .blocks')) { e.classList.remove('fade'); void e.offsetWidth; e.classList.add('fade'); } }
+  prevSig = sig;
+}
+
+let liveTimer = 0;
+function announce(t) { clearTimeout(liveTimer); liveTimer = setTimeout(() => { $('live').textContent = t; }, 700); }
+
+function setMsg(html, bad) { msg.innerHTML = html; top.classList.toggle('bad', !!bad); q.setAttribute('aria-invalid', bad ? 'true' : 'false'); }
+
+function update(opts) {
+  const text = q.value;
+  let x = S.solve(text);
+  if (pasteTaken && x.kind === 'cidr' && x.family === 4) x = S.withTaken(x, pasteTaken);
+  const blurred = opts && opts.blurred;
+  if (x.kind === 'cidr' || x.kind === 'range') {
+    shown = x; lastText = text;
+    card.classList.remove('stale');
+    const say = x.kind === 'cidr' ? renderCidr(x) : renderRange(x);
+    flashChanged();
+    const notes = [...(pasteNotes || x.notes || [])];
+    if (x.kind === 'cidr' && x.source === 'default') notes.unshift(`No prefix given, so this shows the usual ${x.family === 4 ? 'LAN size, /24' : 'subnet size, /64'}. Add /n or a mask, or use − and +.`);
+    if (text.trim() === EXAMPLE) setMsg(`This is an example: type yours, or try <button type="button" data-try="2001:db8:abcd:12::/56">2001:db8::/56</button> or a range <button type="button" data-try="10.0.0.5 - 10.0.0.20">10.0.0.5-20</button>`);
+    else setMsg(notes.length ? notes.map(esc).join(' ') : `<span style="color:var(--faint)">Tap any value to copy it${x.kind === 'cidr' ? '; − and + change the prefix' : ''}.</span>`);
+    announce(say);
+  } else if (x.kind === 'empty') {
+    shown = null; card.classList.remove('stale'); renderEmpty(); setMsg('');
+  } else {
+    const isPartial = x.kind === 'partial' && !blurred;
+    setMsg(esc(x.message), !isPartial);
+    if (isPartial && shown) { /* still typing: leave the last result as it is */ }
+    else if (shown) {
+      card.classList.add('stale');
+      stalebar.textContent = `Still showing ${lastText.trim()}, the last address that worked.`;
+      body.querySelectorAll('button').forEach(b => b.disabled = true);
+    } else renderEmpty();
+    if (!isPartial) announce(x.message);
+  }
+  syncPrefix();
+  syncSplit();
+  syncMore();
+  save();
+}
+
+// ---- prefix stepper: rewrites the field so the field stays the one source ----
+function curPrefix() { return shown && shown.kind === 'cidr' && !card.classList.contains('stale') ? shown : null; }
+function syncPrefix() {
+  const x = curPrefix();
+  const isRange = !x && shown && shown.kind === 'range' && !card.classList.contains('stale');
+  $('pfx').classList.toggle('off', !x && !isRange);
+  $('pfx').classList.toggle('blocks', !!isRange);
+  $('plen').textContent = x ? '/' + x.prefix : isRange ? `${shown.blocks.length} block${shown.blocks.length === 1 ? '' : 's'}` : (shown && shown.kind === 'cidr' ? '/' + shown.prefix : '/–');
+  $('minus').disabled = !x || x.prefix === 0;
+  $('plus').disabled = !x || x.prefix === S.BITS[x.family];
+}
+function setField(text) {
+  q.focus();
+  q.select();
+  // insertText keeps the browser's own undo (Ctrl+Z) working; fall back where it is gone
+  let ok = false;
+  quiet = true;
+  try { ok = document.execCommand('insertText', false, text); } catch (e) { ok = false; }
+  quiet = false;
+  if (!ok || q.value !== text) { q.value = text; }
+  update();
+}
+function stepPrefix(d) {
+  const x = curPrefix(); if (!x) return;
+  const p = Math.max(0, Math.min(S.BITS[x.family], x.prefix + d));
+  const addr = F(x.family, x.addr);
+  // keep the user's style: a mask stays a mask, a slash stays a slash
+  const t = x.source === 'mask' && x.family === 4 ? `${addr} ${S.fmt4(S.maskOf(4, p))}` : `${addr}/${p}`;
+  const keep = document.activeElement;
+  setField(t);
+  if (keep && keep !== q) keep.focus();
+}
+$('minus').addEventListener('click', () => stepPrefix(-1));
+$('plus').addEventListener('click', () => stepPrefix(1));
+q.addEventListener('keydown', e => {
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    if (!curPrefix()) return;
+    e.preventDefault(); stepPrefix(e.key === 'ArrowUp' ? 1 : -1);
+  }
+});
+
+// ---- split ----
+const PAGE = 64n;
+function syncSplit() {
+  const x = curPrefix(), sel = $('splitTo'), box = $('splitBox');
+  if (!x || x.prefix >= S.BITS[x.family]) { box.hidden = true; return; }
+  box.hidden = false;
+  const W = S.BITS[x.family];
+  $('splitFrom').textContent = `${F(x.family, x.network)}/${x.prefix}`;
+  const want = +sel.dataset.want || 0;
+  const opts = [];
+  for (let p = x.prefix + 1; p <= W; p++) opts.push(p);
+  let pick = opts.includes(want) ? want : (x.family === 6 ? (x.prefix < 64 ? 64 : x.prefix + 1) : (x.prefix < 24 ? 24 : x.prefix + 1));
+  sel.innerHTML = opts.map(p => `<option value="${p}"${p === pick ? ' selected' : ''}>/${p} — ${esc(S.short(S.subnetCount(x.prefix, p)))} subnet${p === x.prefix + 1 ? 's' : 's'}</option>`).join('');
+  sel.dataset.cur = pick;
+  if (sel.dataset.key !== `${x.network}/${x.prefix}/${pick}`) { splitPage = 0n; sel.dataset.key = `${x.network}/${x.prefix}/${pick}`; }
+  if (box.open) drawSplit();
+}
+function splitRows(x, np, from, n) {
+  const out = [], count = S.subnetCount(x.prefix, np);
+  for (let i = from; i < from + n && i < count; i++) {
+    const net = S.subnetAt(x.family, x.network, np, i), r = S.calc(x.family, net, np);
+    out.push({i, net, r});
+  }
+  return out;
+}
+function drawSplit() {
+  const x = curPrefix(); if (!x) return;
+  const np = +$('splitTo').dataset.cur, count = S.subnetCount(x.prefix, np), pages = (count + PAGE - 1n) / PAGE;
+  if (splitPage >= pages) splitPage = pages - 1n;
+  const from = splitPage * PAGE, rows = splitRows(x, np, from, PAGE);
+  const per = x.family === 4 ? (np >= 31 ? S.calc(4, 0n, np).usable : S.calc(4, 0n, np).usable) : S.calc(6, 0n, np).total;
+  $('splitInfo').innerHTML = `<b>${esc(S.countText(count).exact)}</b> subnets of /${np}, ${esc(S.short(per))} ${x.family === 4 ? 'usable hosts' : 'addresses'} each. Showing ${esc(S.group3((from + 1n).toString()))}–${esc(S.group3((from + BigInt(rows.length)).toString()))}.`;
+  $('splitRangeHead').textContent = x.family === 4 ? 'Usable range' : '';
+  $('splitRangeHead').hidden = x.family !== 4;
+  $('splitRows').innerHTML = rows.map(({i, net, r}) => `<tr data-i="${i}"${i === splitMark ? ' class="mark"' : ''}><td>${S.group3((i + 1n).toString())}</td><td><span>${cp(F(x.family, net) + '/' + np)}</span></td>${x.family === 6 ? '' : `<td><span>${esc(F(x.family, r.first))}</span>${r.first === r.last ? '' : ' – <span>' + esc(F(x.family, r.last)) + '</span>'}</td>`}</tr>`).join('');
+  $('pageof').textContent = `page ${S.group3((splitPage + 1n).toString())} of ${S.group3(pages.toString())}`;
+  $('prev').disabled = splitPage === 0n; $('next').disabled = splitPage >= pages - 1n;
+  $('jump').placeholder = '1';
+  $('ofCount').textContent = 'of ' + S.countText(count).exact;
+}
+$('splitTo').addEventListener('change', e => { e.target.dataset.want = e.target.value; e.target.dataset.cur = e.target.value; splitPage = 0n; drawSplit(); save(); });
+$('splitBox').addEventListener('toggle', () => { if ($('splitBox').open) drawSplit(); });
+$('prev').addEventListener('click', () => { if (splitPage > 0n) { splitPage--; drawSplit(); } });
+$('next').addEventListener('click', () => { splitPage++; drawSplit(); });
+$('jump').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.dispatchEvent(new Event('change')); });
+$('jump').addEventListener('change', e => {
+  const t = e.target.value.replace(/[\s,._']/g, '');
+  if (!/^\d+$/.test(t) || BigInt(t) < 1n) { e.target.value = ''; return; }
+  splitMark = BigInt(t) - 1n; splitPage = splitMark / PAGE; drawSplit();
+  const row = $('splitRows').querySelector('tr.mark');
+  if (row) row.scrollIntoView({block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+});
+$('copySplit').addEventListener('click', () => {
+  const x = curPrefix(); if (!x) return;
+  const np = +$('splitTo').dataset.cur;
+  const rows = splitRows(x, np, splitPage * PAGE, PAGE).map(({net, r}) => `${F(x.family, net)}/${np}\t${F(x.family, r.first)} - ${F(x.family, r.last)}`);
+  copy(rows.join('\n'), `${rows.length} subnets copied`);
+});
+
+// ---- more ----
+function syncMore() {
+  const x = curPrefix(), box = $('moreBox');
+  if (!x) { box.hidden = true; return; }
+  box.hidden = false;
+  const v4 = x.family === 4, z = S.reverseZone(x.family, x.network, x.prefix);
+  const rows = [
+    ['Integer', cp(BigInt(x.addr).toString())],
+    ['Hex', cp(S.hex(x.family, x.addr))],
+    ['PTR name', cp(S.ptr(x.family, x.addr))],
+    ['Reverse zone', cp(z.zone) + (z.exact ? '' : `<small>whole ${v4 ? 'octets' : 'nibbles'} only; /${x.prefix} needs ${v4 ? 'RFC 2317 delegation' : 'the enclosing zone'}</small>`)],
+  ];
+  if (v4) {
+    rows.push(['As IPv6', cp('::ffff:' + S.fmt4(x.addr))]);
+    rows.push(['Mask in binary', cp(S.bin(4, x.mask).replace(/(.{8})(?!$)/g, '$1.'))]);
+    rows.push(['Class', esc(S.classOf4(x.addr)) + '<small>pre-1993, before CIDR</small>']);
+  } else {
+    rows.push(['Expanded', cp(S.expand6(x.addr))]);
+  }
+  $('moreRows').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+}
+
+// ---- copy ----
+let toastT = 0;
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 1400); }
+async function copy(text, said) {
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e2) { /* nothing more to try */ } ta.remove();
+  }
+  toast(said || `Copied ${text.length > 40 ? text.slice(0, 38) + '…' : text}`);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-copy]'); if (b) { copy(b.dataset.copy); return; }
+  const a = e.target.closest('[data-act]');
+  if (a && shown) {
+    if (a.dataset.act === 'all') copy(S.report(shown), 'Result copied as text');
+    else { const u = new URL(location.href); u.search = '?ip=' + encodeURIComponent(lastText.trim()); u.hash = ''; copy(u.toString(), 'Link copied'); }
+    return;
+  }
+  const t = e.target.closest('[data-try]'); if (t) setField(t.dataset.try);
+});
+$('clear').addEventListener('click', () => { setField(''); q.focus(); });
+
+// ---- keep it ----
+let saveT = 0;
+function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify({q: q.value, split: $('splitTo').dataset.want || ''})); } catch (e) { /* private mode */ } }, 250); }
+
+q.addEventListener('input', () => { if (quiet) return; pasteNotes = pasteTaken = null; update(); });
+// A paste with words around the address (ipconfig, a router page) is tidied to the address and its prefix, so the
+// field shows what was read; the paste stays one Ctrl+Z away.
+q.addEventListener('paste', () => setTimeout(() => {
+  const x = S.parse(q.value);
+  if (x.kind === 'range' || (x.kind === 'cidr' && x.source !== 'text')) {   // a clean paste with labels or stray spacing
+    const t = x.kind === 'range' ? `${S.fmt(x.family, x.start)} - ${S.fmt(x.family, x.end)}`
+      : x.source === 'mask' ? `${S.fmt4(x.addr)} ${S.fmt4(S.maskOf(4, x.prefix))}` : x.source === 'default' ? S.fmt(x.family, x.addr) : `${S.fmt(x.family, x.addr)}/${x.prefix}`;
+    if (t !== q.value && S.clean(q.value) !== t.replace(/ - /, '-')) setField(t);
+    q.setSelectionRange(q.value.length, q.value.length);
+    return;
+  }
+  if (x.kind !== 'cidr' || x.source !== 'text') return;
+  const keep = x.notes.map(n => /from the pasted text/.test(n) ? 'Read from your paste (Ctrl+Z undoes).' : n);
+  setField(`${S.fmt(x.family, x.addr)}/${x.prefix}`);
+  pasteNotes = keep; pasteTaken = x.taken || null; update();
+}, 0));
+q.addEventListener('blur', () => { q.scrollLeft = 0; const x = S.parse(q.value); if (x.kind === 'partial') update({blurred: true}); });
+addEventListener('resize', () => { const x = curPrefix(); if (x) placeCut(x.prefix, x.family); });
+
+let start = EXAMPLE;
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+  if (saved && typeof saved.q === 'string') { start = saved.q; if (saved.split) $('splitTo').dataset.want = saved.split; }
+} catch (e) { /* ignore */ }
+const fromLink = new URLSearchParams(location.search).get('ip');
+if (fromLink) start = fromLink.slice(0, 400);
+q.value = start;
+update();
+if (fromLink) history.replaceState(null, '', location.pathname);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { const x = curPrefix(); if (x) placeCut(x.prefix, x.family); });
+})();
+</script>
+<script src="../logo.js"></script>
+</body>
+</html>
