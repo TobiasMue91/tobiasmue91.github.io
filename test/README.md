@@ -3902,3 +3902,17 @@ npm run test:mastermind                  # or: node test/mastermind.mjs - no bro
 page stands on: black/white key-peg scoring with repeated colours, the size of the code pool for each setting,
 that the end-of-game analysis narrows to exactly the codes a brute-force filter finds, and that the daily code
 is the same for everyone on a date.
+
+## Pulseforge
+
+```sh
+npm run test:pulseforge                  # or: node test/pulseforge.mjs - plain Node, no browser, no server
+```
+
+`pulseforge.mjs` runs the DOM-free block between `PF_CORE_BEGIN` and `PF_CORE_END` in
+`games/pulseforge.html` (composer, chart builder, judging, scoring) as it ships. It promises that a
+seed is a song (same seed and style, same song and chart), that the four difficulties get strictly
+denser and use all four lanes, that every chart is playable (no note in a held lane, no same-lane
+repeat faster than 110 ms, holds end after they start), that every chart note is a melody note (or an
+insane chord partner) so a hit always plays the song, that every style composes inside its tempo
+range and length, and that judging windows and the 1,000,000-point score behave at their edges.
