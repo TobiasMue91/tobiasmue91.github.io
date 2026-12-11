@@ -1626,6 +1626,7 @@ npm run test:textshadow     # CSS Text Shadow Generator suite (plain Node; its b
 npm run test:gradient       # CSS Gradient Generator suite (plain Node; its browser suite uses Playwright's Chromium)
 npm run test:clippath       # CSS clip-path Generator suite (plain Node; its browser suite uses Playwright's Chromium and serves the page itself)
 npm run test:bmi            # BMI Calculator suite (plain Node, no server or browser)
+npm run test:pace           # Running Pace Calculator suite (plain Node, no server or browser)
 npm run test:tip            # Tip Calculator & Bill Splitter suite (plain Node, no server or browser)
 npm run test:animalage      # Animal Age Calculator suite (plain Node, no server or browser)
 npm run test:hourlyrate     # Hourly Rate Calculator suite (plain Node, no server or browser)
@@ -2278,6 +2279,12 @@ WHO's adult cut-offs (and the lower ones WHO 2004 and NICE give for Asian, Black
 boundary, a shown BMI and its category that always agree, a healthy range whose every weight is healthy and is not 0.1 kg too
 narrow, and for ages 2 to 19 the percentile curves CDC publishes beside its LMS table reproduced from L, M and S alone. It also
 reads what people type (decimal commas, units, feet and inches, stone) and the old page's `bmiData`. Run it after touching the core.
+
+`test/running_pace_calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/running_pace_calculator.html` against
+values worked out from the definitions (1 mile = 1609.344 m, marathon 42.195 km, Riegel's T2 = T1 x (D2/D1)^1.06): pace, finish
+time and distance both ways, race predictions, training paces, splits that always add up to the finish time (a seeded sweep of
+2,000 runs), and what runners type (race names, "21,1", "1h52m07s", "8:45 /mi", "12 km/h", "3:30" for a marathon read as h:mm).
+Run it after touching the core.
 
 `test/animal_age_calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/animal_age_calculator.html` against the
 published charts: every row of the AVMA dog chart for all four sizes (as the AKC prints it) and every row of International Cat Care's
