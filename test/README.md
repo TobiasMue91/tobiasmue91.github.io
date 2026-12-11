@@ -1643,6 +1643,7 @@ npm run test:names          # Baby Name Generator suite (plain Node, no server o
 npm run test:cmv            # Contents May Vary suite (plain Node; its browser suite needs Playwright's Chromium)
 npm run test:aspect         # Aspect Ratio Calculator suite (plain Node; its page suite needs Playwright's Chromium and a server on :8099)
 npm run test:datecalc       # Date Calculator suite (plain Node; its page suite needs Playwright's Chromium and a server on :8099)
+npm run test:subnet         # Subnet Calculator suite (plain Node; its page suite needs Playwright's Chromium and a server on :8099)
 npm run test:roman          # Roman Numeral Converter suite (plain Node; its page suite needs Playwright's Chromium and a server on :8099)
 npm run test:maze           # Escape the Maze suite (plain Node, no server or browser)
 npm run test:imagecompare   # Image Comparison Slider suite (plain Node; npm i --no-save pixelmatch@5.3.0 adds the pixelmatch cross-check)
@@ -2874,6 +2875,31 @@ JSON by hand.
 Each core check was seen failing on purpose: no month back-off in the breakdown, weekend holidays subtracted, months
 overflowing instead of clamping, the wrong window for the working-day week jump, Juneteenth a year early, a Saturday
 US holiday moved to Monday, dotted dates read in the reader's order and the two-digit-year pivot moved.
+
+## Subnet Calculator
+
+```sh
+npm run test:subnet                                  # or: node test/subnet_calculator.mjs
+node test/subnet_calculator.mjs parse edges          # named suites only
+npx http-server -p 8099                              # the page suite needs it, and is skipped without it
+python util/subnet_calculator/vectors.py             # re-make test/subnet_calculator.vectors.json (standard library only)
+```
+
+`subnet_calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/subnet_calculator.html` in Node's `vm`.
+The page promises the right network, usable range, host count, mask and wildcard for whatever people paste, IPv6
+written the RFC 5952 way, the fewest CIDR blocks for a range, and an honest type for the block. Expected values live in
+`subnet_calculator.vectors.json`, built by `util/subnet_calculator/vectors.py` from Python's `ipaddress` module, which
+shares no code with the page. Never edit the JSON by hand. The browser checks live in `subnet_calculator.page.mjs`.
+
+| suite | what it checks |
+| --- | --- |
+| `vectors` | 3,000 IPv4 and 3,000 IPv6 address/prefix pairs (network, last address, mask, wildcard, size), 1,600 ranges against `summarize_address_range`, 3,000 IPv6 texts compressed, expanded and round-tripped |
+| `parse` | `/n`, masks, wildcards, `netmask`, labels, full-width digits, odd dashes and slashes, brackets, zone ids, leading zeros, ranges four ways and a short last octet, address and mask picked out of ipconfig / ifconfig / `ip addr` output with the gateway checked against the block; half-typed input is `partial` not an error; every error says what would be accepted; huge pastes refused fast |
+| `format` | RFC 5952's own rules one by one (longest run, first of equal runs, no `::` for one group, lowercase), mapped addresses dotted |
+| `edges` | /0, /30, /31 (RFC 3021), /32, /127, /128, both ends of both spaces, host bits set, the last of 4,194,304 and of 2^32 subnets by index, every mask round trip |
+| `types` | the IANA special-purpose registries: RFC 1918, CGNAT, loopback, link-local, the three TEST-NETs, benchmarking, multicast, reserved, ULA, documentation (both IPv6 prefixes), Teredo; blocks that straddle are "Mixed", not mislabelled |
+| `text` | counts with separators and powers of two, short names for huge counts, PTR names (RFC 3596's example), reverse zones and when a block is not on a boundary, the copied report |
+| `page` | in Chromium at phone size: the example above the fold, live results, the stepper rewriting the field with undo working, a mask kept a mask, arrow keys, an error by the field without moving the card and the old result marked as old with copy off, partial input red only on blur, IPv6, ranges, a pasted ipconfig block, a 2^32 split paged and jumped, copy all and copy link, the address never in the URL unasked, a reload and a shared link, empty, a huge paste, dark mode, no console errors, no request leaving the site |
 
 ## Escape the Maze
 
