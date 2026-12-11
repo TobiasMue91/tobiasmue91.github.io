@@ -52,8 +52,12 @@ const suites = {
   parse() {
     eq(P.parseDistance('Marathon', 'km').m, 42195, 'marathon word');
     eq(P.parseDistance('half marathon', 'mi').m, 21097.5, 'half word');
-    eq(P.parseDistance('21,1', 'km').m, 21097.5, '21,1 is the half');
-    eq(P.parseDistance('13,1 mi', 'km').m, 13.1 * 1609.344, 'decimal comma with miles');
+    eq(P.parseDistance('21,1', 'km').m, 21097.5, '21,1 in km mode is the half');
+    eq(P.parseDistance('21,1', 'mi').m, 21.1 * 1609.344, '21,1 in miles mode is 21.1 miles');
+    eq(P.parseDistance('13.1', 'mi').m, 21097.5, '13.1 in miles mode is the half');
+    eq(P.parseDistance('13.1', 'km').m, 13100, '13.1 in km mode is 13.1 km');
+    eq(P.parseDistance('26.2 mi', 'km').m, 42195, '26.2 mi is the marathon');
+    eq(P.parseDistance('13,2 mi', 'km').m, 13.2 * 1609.344, 'decimal comma with miles'); eq(P.parseDistance('13,1 mi', 'km').m, 21097.5, '13,1 mi is the half');
     eq(P.parseDistance(' 10K ', 'mi').m, 10000, '10K in miles mode stays km');
     eq(P.parseDistance('5000 m', 'mi').m, 5000, 'metres');
     eq(P.parseDistance('１０', 'km').m, 10000, 'full-width digits');

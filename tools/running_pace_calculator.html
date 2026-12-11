@@ -36,8 +36,8 @@ h1 span{color:var(--track)}
 .find .lab{font-size:.85rem;color:var(--mute)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px}
 .inputs{display:grid;grid-template-columns:1fr 1fr;gap:0}
-.field{padding:12px 14px 10px;border-right:1px solid var(--line)}
-.field:last-child{border-right:0}
+.field{padding:12px 14px 10px}
+.field:not([hidden])~.field:not([hidden]){border-left:1px solid var(--line)}
 .field[hidden]{display:none}
 .field label{display:block;font-size:.8rem;font-weight:650;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px}
 .field input{width:100%;font:600 1.45rem var(--num);font-variant-numeric:tabular-nums;border:0;border-bottom:2px solid var(--line);padding:4px 0 5px;background:none;color:var(--ink);border-radius:0}
@@ -78,11 +78,11 @@ th{font-family:system-ui,sans-serif;font-size:.75rem;color:var(--mute);font-weig
 th:first-child,td:first-child{text-align:left}
 tr.you td{background:var(--track-soft);font-weight:700}
 tr.half td{background:#faf8f4}
-.scroll{max-height:420px;overflow:auto}
+.more{display:block;margin:8px 16px 6px;border:1px solid var(--line);background:#faf8f4;border-radius:10px;font:inherit;font-size:.9rem;padding:8px 12px;cursor:pointer;min-height:40px;width:calc(100% - 32px)}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:10px;font-size:.9rem;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:560px){.inputs{grid-template-columns:1fr}.field{border-right:0;border-bottom:1px solid var(--line)}.field:last-child{border-bottom:0}
+@media (max-width:560px){.inputs{grid-template-columns:1fr}.field:not([hidden])~.field:not([hidden]){border-left:0;border-top:1px solid var(--line)}
  .seg button{padding:7px 11px}.hint{min-height:1.2em}th,td{padding:7px 12px}}
 </style>
 </head>
@@ -145,8 +145,9 @@ tr.half td{background:#faf8f4}
 
 <section class="card" aria-labelledby="sp-h">
   <h2 id="sp-h">Splits</h2>
-  <p class="sub">Even pace. Each total is rounded to the second, so the last row is your finish time and a split can alternate by a second (4:59, 4:58).</p>
-  <div class="scroll"><table id="splits"><thead><tr><th scope="col" id="sp-col">km</th><th scope="col">Split</th><th scope="col">Total</th></tr></thead><tbody></tbody></table></div>
+  <p class="sub">Even pace. Each total is rounded to the second, so the last row is your finish time and neighbouring splits can differ by a second.</p>
+  <div><table id="splits"><thead><tr><th scope="col" id="sp-col">km</th><th scope="col">Split</th><th scope="col">Total</th></tr></thead><tbody></tbody></table></div>
+  <button type="button" class="more" id="more" hidden>Show all</button>
 </section>
 
 <details class="card" style="margin-top:12px;padding-bottom:6px">
@@ -155,6 +156,7 @@ tr.half td{background:#faf8f4}
   <table id="zones"><thead><tr><th scope="col">Run</th><th scope="col">Pace</th><th scope="col">vs. yours</th></tr></thead><tbody></tbody></table>
 </details>
 </div>
+<p style="text-align:center;font-size:.8rem;color:var(--mute);margin:-40px 0 24px">Runs in your browser; nothing you type is sent anywhere. <a href="/" style="color:inherit">gptgames.dev</a></p>
 <div class="toast" id="toast" role="status"></div>
 <script id="core">
 (function () {
@@ -193,15 +195,19 @@ tr.half td{background:#faf8f4}
   }
 
   // Distance in metres. unit: 'km' | 'mi' (the unit a bare number means).
+  // A rounded race distance in the unit it is usually quoted in means the race: 42.2 km / 26.2 mi, 21.1 km / 13.1 mi.
   var DIST_WORDS = [
-    [/^(full\s*)?marathon$|^mara$|^42[.,]2\s*k?$/, 42195],
-    [/^half(\s*marathon)?$|^hm$|^21[.,]1\s*k?$/, 21097.5],
+    [/^(full\s*)?marathon$|^mara$|^42[.,]2\s*km?$|^26[.,]2\s*mi(les?)?$/, 42195],
+    [/^half(\s*marathon)?$|^hm$|^21[.,]1\s*km?$|^13[.,]1\s*mi(les?)?$/, 21097.5],
     [/^ultra$/, 50000]
   ];
+  var DIST_BARE = {km: [[/^42[.,]2$/, 42195], [/^21[.,]1$/, 21097.5]], mi: [[/^26[.,]2$/, 42195], [/^13[.,]1$/, 21097.5]]};
   function parseDistance(input, unit) {
     var s = clean(input);
     if (!s) return {empty: true};
     for (var i = 0; i < DIST_WORDS.length; i++) if (DIST_WORDS[i][0].test(s)) return {m: DIST_WORDS[i][1], word: true};
+    var bare = DIST_BARE[unit === 'mi' ? 'mi' : 'km'];
+    for (var j = 0; j < bare.length; j++) if (bare[j][0].test(s)) return {m: bare[j][1], word: true};
     var m = s.match(/^([\d.,]+)\s*(km|k|kilometers?|kilometres?|mi|miles?|m|meters?|metres?|yd|yards?)?\.?$/);
     if (!m) return {error: 'Enter a distance like 10, 5 km, 13.1 mi or marathon.'};
     var v = num(m[1]);
@@ -383,7 +389,7 @@ tr.half td{background:#faf8f4}
   if (['pace', 'time', 'distance'].indexOf(st.find) < 0) st.find = 'pace';
   if (st.unit !== 'mi') st.unit = 'km';
   var inputs = {dist: $('dist'), time: $('time'), pace: $('pace')};
-  var last = null, lastBig = '';
+  var last = null, lastBig = '', showAll = false;
 
   function U(u) { return u === 'mi' ? 'mi' : 'km'; }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
@@ -414,7 +420,7 @@ tr.half td{background:#faf8f4}
     if (!r.ok) {
       $('ralt').innerHTML = '<span>' + (Object.keys(r.errors).length ? 'Fix the field marked in red to see the result.' : 'Fill in both fields above.') + '</span>';
       $('runit').textContent = st.find === 'pace' ? '/' + u : st.find === 'distance' ? u : '';
-      $('rbig').textContent = '—';
+      $('rbig').textContent = '\u00a0'; $('runit').textContent = '';
       $('rnote').textContent = ''; $('copy').disabled = $('link').disabled = true;
       ['pred', 'splits', 'zones'].forEach(function (id) { $(id).tBodies[0].innerHTML = '<tr><td colspan="3" style="text-align:left;color:var(--mute)">Appears with a result.</td></tr>'; });
       last = null; lastBig = ''; return;
@@ -449,6 +455,13 @@ tr.half td{background:#faf8f4}
       html += '<tr' + (x.halfway ? ' class="half"' : '') + '><td>' + lab + (x.halfway ? ' · halfway' : '') + '</td><td>' + P.fmt(x.split) + '</td><td>' + P.fmt(x.cum) + '</td></tr>';
     });
     $('splits').tBodies[0].innerHTML = html;
+    var trs = $('splits').tBodies[0].rows, many = trs.length > 14;
+    if (many && !showAll) {
+      for (var i = 12; i < trs.length - 1; i++) trs[i].hidden = true;
+      var gap = document.createElement('tr'); gap.innerHTML = '<td colspan="3" style="text-align:center;color:var(--mute)">⋯ ' + (trs.length - 13) + ' more ⋯</td>';
+      $('splits').tBodies[0].insertBefore(gap, trs[trs.length - 1]);
+    }
+    $('more').hidden = !many; $('more').textContent = showAll ? 'Show fewer' : 'Show all ' + trs.length + ' rows';
     // predictions
     $('pr-pace').textContent = 'Pace /' + u;
     var preds = r.predict.slice(); var exact = preds.some(function (x) { return x.same; });
@@ -458,8 +471,8 @@ tr.half td{background:#faf8f4}
       return '<tr' + (x.same ? ' class="you"' : '') + '><td>' + esc(x.label) + '</td><td>' + P.fmt(x.s) + '</td><td>' + P.fmt(u === 'mi' ? x.spmMi : x.spmKm) + '</td></tr>';
     }).join('');
     $('pr-note').textContent = r.predictWeak
-      ? 'Riegel\'s formula, T₂ = T₁ × (D₂ / D₁)^1.06, is fitted to races of about 1.5 to 50 km; from a run this ' + (r.m < 1500 ? 'short' : 'long') + ' treat these as rough.'
-      : 'Riegel\'s formula, T₂ = T₁ × (D₂ / D₁)^1.06. It assumes you have trained for the distance; marathon times predicted from short races tend to be optimistic.';
+      ? 'Riegel\'s formula (exponent 1.06) is fitted to races of about 1.5 to 50 km; from a run this ' + (r.m < 1500 ? 'short' : 'long') + ' treat these as rough.'
+      : 'Riegel\'s formula (time grows with distance to the power 1.06). It assumes you have trained for the distance; marathon times predicted from short races tend to be optimistic.';
     $('zones').tBodies[0].innerHTML = r.zones.map(function (z) {
       var pct = Math.round((z.f - 1) * 100);
       return '<tr><td>' + z.label + '</td><td>' + P.fmt(z.spm * per) + ' /' + u + '</td><td>' + (pct > 0 ? '+' : '−') + Math.abs(pct) + '%</td></tr>';
@@ -513,9 +526,9 @@ tr.half td{background:#faf8f4}
     if (st.find !== 'distance') q.set('d', st.dist); if (st.find !== 'time') q.set('t', st.time); if (st.find !== 'pace') q.set('p', st.pace);
     copy(location.origin + location.pathname + '?' + q.toString(), 'Link copied');
   });
+  $('more').addEventListener('click', function () { showAll = !showAll; render(); });
   fill(); layout(); render();
 })();
 </script>
-<script src="../logo.js" data-position="bottom-left"></script>
 </body>
 </html>
