@@ -50,6 +50,14 @@ eq(A('purple lamp river cactus').score, 4, 'passphrase stays very strong');
 eq(A('purple lamp river cactus').parts.some(p => /^\s+$/.test(p.token)), false, 'no lone-space parts');
 ok(/common/.test(A('correct horse battery staple').parts[1].text), 'spaced word named');
 eq(A('Tr0ub4dor&3 ').score, 2, 'trailing space judged trimmed'); eq(A(' x ').policy.find(p=>p.id==='space').ok, false, 'rule sees raw');
+// generated passwords: exact pool^length replaces zxcvbn's 10-per-character guess
+{ const all = {upper: true, lower: true, digits: true, symbols: true}, g = 'aB3$' + 'xY7!'.repeat(3);
+  const a = P.analyze(zxcvbn, g, {password: g, sets: all});
+  eq(P.generatedGuesses(16, all).pool, 88, 'pool 26+26+10+26'); ok(Math.abs(a.log10 - 16 * Math.log10(88)) < 1e-9, 'exact guesses');
+  eq(a.score, 4, 'generated 16 very strong'); ok(/exact count/.test(a.parts[0].text), 'generated part');
+  ok(!P.analyze(zxcvbn, g + 'z', {password: g, sets: all}).parts.some(p => /exact count/.test(p.text)), 'edited password goes back to zxcvbn');
+  eq(P.analyze(zxcvbn, '12345678', {password: '12345678', sets: {digits: true}}).score, 2, '8 random digits = 1e8: capped at Fair (seconds on a GPU)');
+}
 // recent years
 ok(A('Summer2024').parts.some(p => p.text === 'a recent year'), '2024 is a year');
 ok(A('Summer2024').guesses < zxcvbn('Summer2024').guesses / 50, 'year lowers guesses');
@@ -66,8 +74,8 @@ const D = P.duration;
 eq(D(0), 'instantly'); eq(D(0.99), 'instantly'); eq(D(1), '1 second'); eq(D(59), '59 seconds'); eq(D(60), '1 minute');
 eq(D(3600 * 5), '5 hours'); eq(D(86400 * 3), '3 days'); eq(D(31557600), '1 year'); eq(D(31557600 * 2500), '2,500 years');
 eq(D(31557600 * 3.4e6), '3.4 million years'); eq(D(31557600 * 2e12), '2 trillion years');
-eq(D(31557600 * 1e20), 'longer than the universe has existed'); eq(D(NaN), 'instantly');
-eq(P.guessesText(3), '3'); eq(P.guessesText(18316), '18,316'); eq(P.guessesText(2.7e14), '270 trillion'); eq(P.guessesText(1e30), '10^30'); eq(P.guessesText(1e21), '1 sextillion');
+eq(D(31557600 * 1e20), 'over a billion billion years'); eq(D(NaN), 'instantly');
+eq(P.guessesText(3), '3'); eq(P.guessesText(18316), '18,316'); eq(P.guessesText(2.7e14), '270 trillion'); eq(P.guessesText(1e30), '10³⁰'); eq(P.guessesText(1e21), '1 sextillion');
 // policy
 const pol = pw => Object.fromEntries(P.policy(pw).map(x => [x.id, x.ok]));
 eq(pol('Password1!'), {len12: false, lower: true, upper: true, digit: true, symbol: true, space: true}, 'policy');
