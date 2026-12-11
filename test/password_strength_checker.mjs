@@ -42,6 +42,11 @@ eq(A('p@ssw0rd').parts[0].text.includes('look-alikes'), true, 'l33t');
 eq(A('').empty, true, 'empty'); eq(A('').suggestions, [], 'empty no tips');
 eq(A(' ').score, 0, 'space');
 ok(A('ñandú€Ω日本語').score >= 2, 'unicode does not crash');
+eq(A('Tr0ub4dor&3').score, 2, 'fast-hash cap: Fair'); eq(zxcvbn('Tr0ub4dor&3').score, 4, 'zxcvbn alone says 4');
+eq(A('purple lamp river cactus').score, 4, 'passphrase stays very strong');
+eq(A('purple lamp river cactus').parts.some(p => /^\s+$/.test(p.token)), false, 'no lone-space parts');
+ok(/common/.test(A('correct horse battery staple').parts[1].text), 'spaced word named');
+eq(A('Tr0ub4dor&3 ').score, 2, 'trailing space judged trimmed'); eq(A(' x ').policy.find(p=>p.id==='space').ok, false, 'rule sees raw');
 // recent years
 ok(A('Summer2024').parts.some(p => p.text === 'a recent year'), '2024 is a year');
 ok(A('Summer2024').guesses < zxcvbn('Summer2024').guesses / 50, 'year lowers guesses');
