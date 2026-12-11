@@ -3936,3 +3936,18 @@ that copy byte for byte against the published package). Checks agreement with
 zxcvbn's scores, that 2020-2039 count as years, duration and guess wording at every unit boundary, Unicode-aware
 site rules, that 10,000-character input is cut to 100 and answers in under two seconds, and that the generator
 uses every chosen set, stays in bounds and refuses an empty choice. No browser, no server.
+
+## Palindrome Checker
+
+```sh
+npm run test:palindrome                  # or: node test/palindrome_checker.mjs - plain Node, no browser, no server
+```
+
+`palindrome_checker.mjs` runs the DOM-free `<script id="core">` of `tools/palindrome_checker.html`. It promises
+that accented letters fold to their base letter instead of vanishing, that Greek final sigma and Hebrew final
+letters equal their plain forms, that Hangul, Devanagari, kana and Chinese are compared one character (grapheme)
+at a time and emoji are never split, that empty, whitespace-only and symbol-only input is never a palindrome,
+that the first break, the off-by-one removal and the longest palindrome inside agree with brute force, that the
+strip of pairs never hides the first break and its hidden counts add up, that a pasted list loses its numbering
+and bullets, and that cutting long text into pieces before `Intl.Segmenter` (which is quadratic on one long
+string in V8) gives the same clusters as segmenting it whole. The `segment` suite walks 196,000 code points.
