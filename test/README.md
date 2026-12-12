@@ -1626,6 +1626,7 @@ npm run test:textshadow     # CSS Text Shadow Generator suite (plain Node; its b
 npm run test:gradient       # CSS Gradient Generator suite (plain Node; its browser suite uses Playwright's Chromium)
 npm run test:clippath       # CSS clip-path Generator suite (plain Node; its browser suite uses Playwright's Chromium and serves the page itself)
 npm run test:bmi            # BMI Calculator suite (plain Node, no server or browser)
+npm run test:repcounter     # Workout Rep Counter suite (plain Node, no server or browser)
 npm run test:pace           # Running Pace Calculator suite (plain Node, no server or browser)
 npm run test:tip            # Tip Calculator & Bill Splitter suite (plain Node, no server or browser)
 npm run test:animalage      # Animal Age Calculator suite (plain Node, no server or browser)
@@ -2280,6 +2281,15 @@ WHO's adult cut-offs (and the lower ones WHO 2004 and NICE give for Asian, Black
 boundary, a shown BMI and its category that always agree, a healthy range whose every weight is healthy and is not 0.1 kg too
 narrow, and for ages 2 to 19 the percentile curves CDC publishes beside its LMS table reproduced from L, M and S alone. It also
 reads what people type (decimal commas, units, feet and inches, stone) and the old page's `bmiData`. Run it after touching the core.
+
+`test/workout_rep_counter.mjs` runs the DOM-free `<script id="core">` block of `tools/workout_rep_counter.html`. It promises a
+count nobody has to check: totals derived from the log and never drifting (a lowered count lowers the total, 1,000 sets add up
+exactly), the target chime once on the way up, no empty set logged, rest that +30 s really extends, per-exercise set numbers and
+the "done" state; the settings parsers on what people type ("12 reps", "12,0", "1:30", "1,5 min", thousands separators, empty,
+negative, huge); voice transcripts interim and final (number words to 999, "next set" finishing one set, repeated words each
+counting, "to"/"for" read as numbers only when said alone); joint angles against hand-computed geometry and the camera's
+hysteresis tracker (no reps while standing half-way, none from frames where the body is lost, none before the start position);
+and the copied summary and CSV (quoting, formula injection). Run it after touching the core.
 
 `test/running_pace_calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/running_pace_calculator.html` against
 values worked out from the definitions (1 mile = 1609.344 m, marathon 42.195 km, Riegel's T2 = T1 x (D2/D1)^1.06): pace, finish
