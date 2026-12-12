@@ -1626,6 +1626,7 @@ npm run test:textshadow     # CSS Text Shadow Generator suite (plain Node; its b
 npm run test:gradient       # CSS Gradient Generator suite (plain Node; its browser suite uses Playwright's Chromium)
 npm run test:clippath       # CSS clip-path Generator suite (plain Node; its browser suite uses Playwright's Chromium and serves the page itself)
 npm run test:bmi            # BMI Calculator suite (plain Node, no server or browser)
+npm run test:sleep          # Sleep Cycle Calculator suite (plain Node, no server or browser)
 npm run test:pace           # Running Pace Calculator suite (plain Node, no server or browser)
 npm run test:tip            # Tip Calculator & Bill Splitter suite (plain Node, no server or browser)
 npm run test:animalage      # Animal Age Calculator suite (plain Node, no server or browser)
@@ -2280,6 +2281,13 @@ WHO's adult cut-offs (and the lower ones WHO 2004 and NICE give for Asian, Black
 boundary, a shown BMI and its category that always agree, a healthy range whose every weight is healthy and is not 0.1 kg too
 narrow, and for ages 2 to 19 the percentile curves CDC publishes beside its LMS table reproduced from L, M and S alone. It also
 reads what people type (decimal commas, units, feet and inches, stone) and the old page's `bmiData`. Run it after touching the core.
+
+`test/sleep_cycle_calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/sleep_cycle_calculator.html` in a fixed
+time zone against times worked out by hand from the rule (bedtime = wake-up time minus whole cycles minus the time to fall asleep;
+alarm = bedtime plus both): the old page's samples where it was right, a bedtime after midnight read as tonight, the nap that is
+still possible when every bedtime has passed, both DST nights in Berlin and New York (real minutes asleep, not wall-clock ones),
+what people type for a time ("7am", "19.30", "0730", "noon", other digit scripts), errors that name what was wrong, the old
+`sleepCalcPrefs`, links, and a seeded sweep of 20,000 nights. Run it after touching the core.
 
 `test/running_pace_calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/running_pace_calculator.html` against
 values worked out from the definitions (1 mile = 1609.344 m, marathon 42.195 km, Riegel's T2 = T1 x (D2/D1)^1.06): pace, finish
