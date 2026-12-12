@@ -186,6 +186,7 @@ textarea.code{width:100%;min-height:220px;font-family:var(--mono);font-size:12.5
     <div class="tokens" role="group" aria-label="Insert into the new name">
       <button class="tok" type="button" data-tok="{name}" title="Insert the old name" aria-label="Insert {name}, the old name">{name}</button>
       <button class="tok" type="button" data-tok="{n}" title="Insert a counting number" aria-label="Insert {n}, a counting number">{n}</button>
+      <button class="tok" type="button" data-tok="{num}" title="Insert the number already in the old name" aria-label="Insert {num}, the number already in the old name">{num}</button>
       <button class="tok" type="button" data-tok="{date}" title="Insert the date taken or modified" aria-label="Insert {date}, the date taken or modified">{date}</button>
       <button class="tok" type="button" data-tok="{time}" title="Insert the time taken or modified" aria-label="Insert {time}, the time taken or modified">{time}</button>
       <button class="tok" type="button" data-tok="{today}" title="Insert today's date" aria-label="Insert {today}, today's date">{today}</button>
@@ -219,10 +220,10 @@ textarea.code{width:100%;min-height:220px;font-family:var(--mono);font-size:12.5
           <div><label class="lab" for="step">Count by</label><input class="inp num-inp" id="step" type="text" inputmode="numeric" autocomplete="off" aria-describedby="startErr"></div>
         </div>
         <div class="two">
-          <div><label class="lab" for="digits">Digits</label>
-            <select class="inp" id="digits"><option value="auto">Automatic</option><option value="1">1 (1, 2 … 10)</option><option value="2">2 (01, 02)</option><option value="3">3 (001)</option><option value="4">4 (0001)</option><option value="5">5</option><option value="6">6</option></select></div>
+          <div><label class="lab" for="digits">Digits for {n} and {num}</label>
+            <select class="inp" id="digits"><option value="auto">Automatic ({n}: 01, 02 … · {num}: as written)</option><option value="1">1 (1, 2 … 10)</option><option value="2">2 (01, 02)</option><option value="3">3 (001)</option><option value="4">4 (0001)</option><option value="5">5</option><option value="6">6</option></select></div>
           <div><label class="lab" for="sort">Order</label>
-            <select class="inp" id="sort"><option value="name">By name (2 before 10)</option><option value="date">By date, oldest first</option><option value="size">By size, smallest first</option><option value="added">In the order added</option><option value="manual">Custom (drag rows)</option></select></div>
+            <select class="inp" id="sort"><option value="name">By name (2 before 10)</option><option value="date">By date taken, oldest first</option><option value="size">By size, smallest first</option><option value="added">In the order added</option><option value="manual">Custom (drag rows)</option></select></div>
         </div>
         <p class="err" id="startErr" role="alert"></p>
         <div class="two">
@@ -331,9 +332,11 @@ textarea.code{width:100%;min-height:220px;font-family:var(--mono);font-size:12.5
   function joinName(base, ext) { return ext ? base + '.' + ext : base; }
 
   // Natural order: "IMG_2" before "IMG_10", case and accents ignored.
-  var collator = typeof Intl !== 'undefined' ? new Intl.Collator(undefined, {numeric: true, sensitivity: 'base'}) : null;
+  // Spaces, underscores and other punctuation are ignored too: "LECTURE 2 final" comes before "Lecture_03".
+  var collator = typeof Intl !== 'undefined' ? new Intl.Collator('en', {numeric: true, sensitivity: 'base', ignorePunctuation: true}) : null;
+  var collator2 = typeof Intl !== 'undefined' ? new Intl.Collator('en', {numeric: true, sensitivity: 'base'}) : null;
   function naturalCompare(a, b) {
-    if (collator) return collator.compare(a, b) || (a < b ? -1 : a > b ? 1 : 0);
+    if (collator) return collator.compare(a, b) || collator2.compare(a, b) || (a < b ? -1 : a > b ? 1 : 0);
     return a < b ? -1 : a > b ? 1 : 0;
   }
 
@@ -426,8 +429,16 @@ textarea.code{width:100%;min-height:220px;font-family:var(--mono);font-size:12.5
     return a.slice(first, a.length - last).join('');
   }
 
-  // Template tokens: {name} {n} {date} {time} {today} {ext} {folder}. Unknown braces are left as they are.
-  var TOKEN = /\{(name|n|date|time|today|ext|folder)\}/gi;
+  // Template tokens: {name} {n} {num} {date} {time} {today} {ext} {folder}. Unknown braces are left as they are.
+  var TOKEN = /\{(name|num|n|date|time|today|ext|folder)\}/gi;
+
+  // {num}: the first number already in the name. As written ("0001", "03", "7") unless a digit count is set.
+  function firstNumber(s, digits) {
+    var m = /\d+/.exec(s);
+    if (!m) return null;
+    if (digits === 'auto') return m[0];
+    return pad(parseInt(m[0].replace(/^0+(?=\d)/, ''), 10), digits);
+  }
   function fillTemplate(tpl, v) {
     return tpl.replace(TOKEN, function (_, k) {
       k = k.toLowerCase();
@@ -510,7 +521,8 @@ textarea.code{width:100%;min-height:220px;font-family:var(--mono);font-size:12.5
     var useTaken = o.dateFrom !== 'modified';
     var order = o.sort === 'manual' ? files.map(function (f, i) { return i; }) : sortFiles(files, o.sort, useTaken);
     var last = o.start + o.step * Math.max(0, files.length - 1);
-    var width = o.digits === 'auto' ? Math.max(String(Math.abs(o.start)).length, String(Math.abs(last)).length) : o.digits;
+    // Automatic: at least two digits (01, 02 - what people expect), more when the last number needs them.
+    var width = o.digits === 'auto' ? Math.max(2, String(Math.abs(o.start)).length, String(Math.abs(last)).length) : o.digits;
     var rows = [];
     order.forEach(function (fi, pos) {
       var f = files[fi], sp = splitName(f.name);
@@ -519,8 +531,9 @@ textarea.code{width:100%;min-height:220px;font-family:var(--mono);font-size:12.5
       var d = new Date(taken ? f.taken : (f.lastModified || 0));
       var folder = folderOf(f.path);
       var tpl = o.template && o.template.trim() !== '' ? o.template : '{name}';
+      var num = /\{num\}/i.test(tpl) ? firstNumber(base, o.digits) : '';
       var nb = fillTemplate(tpl, {
-        name: base, n: pad(o.start + o.step * pos, width), date: fmtDate(d, o.dateFormat), time: fmtTime(d, o.dateFormat), today: today,
+        name: base, n: pad(o.start + o.step * pos, width), num: num == null ? '' : num, date: fmtDate(d, o.dateFormat), time: fmtTime(d, o.dateFormat), today: today,
         ext: sp.ext, folder: folder ? folder.split('/').pop() : ''
       });
       nb = applySpaces(applyCase(nb, o.caseMode), o.spaces);
@@ -530,6 +543,7 @@ textarea.code{width:100%;min-height:220px;font-family:var(--mono);font-size:12.5
       else if (o.extMode === 'set') ext = String(o.newExt || '').trim().replace(/^\.+/, '');
       else if (o.extMode === 'remove') ext = '';
       var notes = [];
+      if (num == null) notes.push('nonum');
       // A name the rules emptied keeps what it had: ".txt" alone would turn a file into a hidden one.
       if (nb.replace(/[\s.]/g, '') === '' && sp.base.replace(/[\s.]/g, '') !== '') { nb = sp.base; notes.push('empty'); }
       var s = sanitize(joinName(nb, ext));
@@ -553,7 +567,7 @@ textarea.code{width:100%;min-height:220px;font-family:var(--mono);font-size:12.5
     rows.forEach(function (r) {
       r.changed = r.to !== r.from;
       if (r.changed) changed++;
-      if (r.notes.some(function (n) { return n !== 'duplicate'; })) fixed++;
+      if (r.notes.some(function (n) { return n !== 'duplicate' && n !== 'nonum'; })) fixed++;
     });
     return {rows: rows, changed: changed, conflicts: conflicts, fixed: fixed, digits: width};
   }
@@ -901,12 +915,16 @@ textarea.code{width:100%;min-height:220px;font-family:var(--mono);font-size:12.5
   function hints(o, p) {
     var t = o.template.trim() === '' ? '{name}' : o.template;
     var bits = [];
-    if (/\{n\}/i.test(t)) bits.push('{n} runs ' + firstLast(o) + ' ' + sortWords(o.sort) + (o.digits === 'auto' && /^0/.test(firstLast(o)) ? ', zero-padded so they sort in order' : '') + '.');
+    if (/\{n\}/i.test(t)) bits.push('{n} runs ' + firstLast(o) + ' ' + sortWords(o.sort) + (o.digits === 'auto' && /^0/.test(firstLast(o)) ? '' : '') + '.');
+    if (/\{num\}/i.test(t)) {
+      var none = p.rows.filter(function (r) { return r.notes.indexOf('nonum') >= 0; }).length;
+      bits.push('{num} keeps the first number in each old name' + (o.digits === 'auto' ? ', as written' : ', with ' + o.digits + ' digit' + (o.digits == 1 ? '' : 's')) + (none ? ' (' + none + ' have none)' : '') + '.');
+    }
     if (/\{(date|time)\}/i.test(t)) {
       var taken = p.rows.filter(function (r) { return r.usedDate === 'taken'; }).length;
       bits.push(o.dateFrom === 'taken' && taken ? '{date}: when the photo was taken (' + taken + ' of ' + p.rows.length + '), else last modified.' : '{date}: each file’s last-modified date.');
     }
-    if (!/\{name\}/i.test(t)) bits.push('Old names are dropped; add {name} to keep them.');
+    if (!/\{(name|num)\}/i.test(t)) bits.push('Old names are dropped; add {name} to keep them.');
     else if (!/\{n\}/i.test(t) && p.rows.length > 1 && !/\{(date|time)\}/i.test(t) && t.trim().toLowerCase() === '{name}') bits.push('Type around {name} to add text, or tap {n} to number the files.');
     $('patHint').textContent = bits.join(' ');
     $('numNote').textContent = '{n} ' + firstLast(o) + ' · ' + sortWords(o.sort);
@@ -923,7 +941,7 @@ textarea.code{width:100%;min-height:220px;font-family:var(--mono);font-size:12.5
     var p = C.plan([{name: 'a'}, {name: 'b'}], {template: '{n}', start: s, step: k, digits: o.digits}).rows;
     var last = s + k * Math.max(0, n - 1);
     var w = p.length ? 0 : 0;
-    var width = o.digits === 'auto' ? Math.max(String(Math.abs(s)).length, String(Math.abs(last)).length) : +o.digits;
+    var width = o.digits === 'auto' ? Math.max(2, String(Math.abs(s)).length, String(Math.abs(last)).length) : +o.digits;
     function f(x) { var neg = x < 0, t = String(Math.abs(x)); while (t.length < width) t = '0' + t; return (neg ? '-' : '') + t; }
     return n > 1 ? f(s) + '–' + f(last) : f(s);
   }
@@ -932,7 +950,7 @@ textarea.code{width:100%;min-height:220px;font-family:var(--mono);font-size:12.5
   /* ---------- the list (only the rows in view are in the page) ---------- */
   var list = $('list'), spacer = $('spacer'), pool = new Map(), flashSet = new Set();
   var esc = function (s) { return s.replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); };
-  var NOTE = {duplicate: 'name taken → (2)', illegal: 'bad characters → _', reserved: 'reserved name', trimmed: 'trailing dot or space removed', empty: 'would be empty — kept'};
+  var NOTE = {nonum: 'no number in the old name', duplicate: 'name taken → (2)', illegal: 'bad characters → _', reserved: 'reserved name', trimmed: 'trailing dot or space removed', empty: 'would be empty — kept'};
   function noteText(r) {
     return r.notes.map(function (n) { return n === 'duplicate' ? 'used twice → (' + r.dup + ')' : NOTE[n]; }).join(', ');
   }

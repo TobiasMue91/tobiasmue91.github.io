@@ -55,6 +55,9 @@ if (suites.includes('names')) {
   eq(C.splitName('.hiddenrc'), {base: '.hiddenrc', ext: ''}, 'leading dot is part of the name');
   eq(C.splitName('notes.'), {base: 'notes.', ext: ''}, 'trailing dot is not an extension');
   eq(C.splitName(''), {base: '', ext: ''}, 'empty');
+  eq(many(['Lecture_03_FINAL (1).MP4', 'lecture_1_final.mp4', 'LECTURE 2 final.mp4', 'Lecture_10_final.MP4', 'lecture_04_FINAL.mp4', 'Lecture 5 - final - final.mp4'], {template: '{n}', digits: 1}).length, 6, 'messy names plan');
+  eq(C.plan(['Lecture_03_FINAL (1).MP4', 'lecture_1_final.mp4', 'LECTURE 2 final.mp4', 'Lecture_10_final.MP4', 'lecture_04_FINAL.mp4', 'Lecture 5 - final - final.mp4'].map(name => ({name})), {}).rows.map(r => r.from),
+    ['lecture_1_final.mp4', 'LECTURE 2 final.mp4', 'Lecture_03_FINAL (1).MP4', 'lecture_04_FINAL.mp4', 'Lecture 5 - final - final.mp4', 'Lecture_10_final.MP4'], 'by name: spaces, _ and case ignored, numbers in order');
   eq(many(['IMG_10.jpg', 'IMG_2.jpg', 'img_1.jpg', 'IMG_100.jpg'], {}), ['img_1.jpg', 'IMG_2.jpg', 'IMG_10.jpg', 'IMG_100.jpg'], 'natural order, case ignored');
 }
 
@@ -111,22 +114,36 @@ if (suites.includes('numbers')) {
   section('numbers: {n}');
   const ten = Array.from({length: 12}, (_, i) => `f${String(i + 1).padStart(2, '0')}.jpg`);
   eq(many(ten, {template: '{n}'}).slice(0, 3).concat(many(ten, {template: '{n}'}).slice(-1)), ['01.jpg', '02.jpg', '03.jpg', '12.jpg'], 'automatic digits: as many as the last number');
-  eq(many(['a', 'b', 'c'], {template: '{n}'}), ['1', '2', '3'], 'automatic: 1 digit for 3 files');
-  eq(many(['a', 'b'], {template: '{n}', start: 0}), ['0', '1'], 'start at 0 works');
+  eq(many(['a', 'b', 'c'], {template: '{n}'}), ['01', '02', '03'], 'automatic: at least 2 digits');
+  eq(many(Array.from({length: 101}, (_, i) => 'f' + i), {template: '{n}'}).slice(-1), ['101'], 'automatic: 3 digits once past 99');
+  eq(many(['a', 'b'], {template: '{n}', start: 0, digits: 1}), ['0', '1'], 'start at 0 works');
   eq(many(['a', 'b', 'c'], {template: '{n}', start: 10, step: 10}), ['10', '20', '30'], 'count by 10');
-  eq(many(['a', 'b', 'c'], {template: 'x{n}', start: 3, step: -1}), ['x3', 'x2', 'x1'], 'count down');
+  eq(many(['a', 'b', 'c'], {template: 'x{n}', start: 3, step: -1}), ['x03', 'x02', 'x01'], 'count down');
   eq(many(['a', 'b'], {template: 'x{n}', start: -1, digits: 3}), ['x-001', 'x000'], 'negative numbers keep their sign in front');
   eq(many(['a', 'b'], {template: '{n}', digits: 4}), ['0001', '0002'], 'four digits');
   eq(many(['a', 'b'], {template: '{n}', digits: 1, start: 99}), ['99', '100'], 'too many for the digits: never cut');
-  eq(many(['a', 'b'], {template: '{n}', start: 'x', step: '1.5'}), ['1', '2'], 'nonsense numbers fall back to 1');
-  eq(many(['a', 'b'], {template: '{n}', start: ' 5 '}), ['5', '6'], 'numbers typed with spaces');
-  eq(many(['b.jpg', 'a.jpg', 'c.jpg'], {template: '{n}', sort: 'added'}), ['1.jpg', '2.jpg', '3.jpg'], 'order added');
-  eq(C.plan([{name: 'b.jpg'}, {name: 'a.jpg'}], {template: '{n}-{name}', sort: 'added'}).rows.map(r => r.to), ['1-b.jpg', '2-a.jpg'], 'numbers follow the order shown');
-  eq(C.plan([{name: 'b.jpg'}, {name: 'a.jpg'}], {template: '{n}-{name}', sort: 'manual'}).rows.map(r => r.to), ['1-b.jpg', '2-a.jpg'], 'custom order is the files array order');
-  eq(C.plan([{name: 'b', size: 5}, {name: 'a', size: 9}, {name: 'c', size: 1}], {template: '{n}{name}', sort: 'size'}).rows.map(r => r.to), ['1c', '2b', '3a'], 'by size');
-  eq(C.plan([{name: 'b', lastModified: 5}, {name: 'a', lastModified: 9}, {name: 'c', lastModified: 1}], {template: '{n}{name}', sort: 'date'}).rows.map(r => r.to), ['1c', '2b', '3a'], 'by date');
-  eq(C.plan([{name: 'b', lastModified: 5, taken: 100}, {name: 'a', lastModified: 9}], {template: '{n}{name}', sort: 'date'}).rows.map(r => r.to), ['1a', '2b'], 'by date uses the date taken');
-  eq(C.plan([{name: 'b', lastModified: 5, taken: 100}, {name: 'a', lastModified: 9}], {template: '{n}{name}', sort: 'date', dateFrom: 'modified'}).rows.map(r => r.to), ['1b', '2a'], 'by date, last modified');
+  eq(many(['a', 'b'], {template: '{n}', start: 'x', step: '1.5', digits: 1}), ['1', '2'], 'nonsense numbers fall back to 1');
+  eq(many(['a', 'b'], {template: '{n}', start: ' 5 ', digits: 1}), ['5', '6'], 'numbers typed with spaces');
+  eq(many(['b.jpg', 'a.jpg', 'c.jpg'], {template: '{n}', sort: 'added', digits: 1}), ['1.jpg', '2.jpg', '3.jpg'], 'order added');
+  eq(C.plan([{name: 'b.jpg'}, {name: 'a.jpg'}], {template: '{n}-{name}', sort: 'added', digits: 1}).rows.map(r => r.to), ['1-b.jpg', '2-a.jpg'], 'numbers follow the order shown');
+  eq(C.plan([{name: 'b.jpg'}, {name: 'a.jpg'}], {template: '{n}-{name}', sort: 'manual', digits: 1}).rows.map(r => r.to), ['1-b.jpg', '2-a.jpg'], 'custom order is the files array order');
+  eq(C.plan([{name: 'b', size: 5}, {name: 'a', size: 9}, {name: 'c', size: 1}], {template: '{n}{name}', sort: 'size', digits: 1}).rows.map(r => r.to), ['1c', '2b', '3a'], 'by size');
+  eq(C.plan([{name: 'b', lastModified: 5}, {name: 'a', lastModified: 9}, {name: 'c', lastModified: 1}], {template: '{n}{name}', sort: 'date', digits: 1}).rows.map(r => r.to), ['1c', '2b', '3a'], 'by date');
+  eq(C.plan([{name: 'b', lastModified: 5, taken: 100}, {name: 'a', lastModified: 9}], {template: '{n}{name}', sort: 'date', digits: 1}).rows.map(r => r.to), ['1a', '2b'], 'by date uses the date taken');
+  eq(C.plan([{name: 'b', lastModified: 5, taken: 100}, {name: 'a', lastModified: 9}], {template: '{n}{name}', sort: 'date', dateFrom: 'modified', digits: 1}).rows.map(r => r.to), ['1b', '2a'], 'by date, last modified');
+}
+
+if (suites.includes('numbers')) {
+  section('numbers: {num}, the number already in the name');
+  const lect = ['Lecture_03_FINAL (1).MP4', 'lecture_1_final.mp4', 'LECTURE 2 final.mp4', 'Lecture_10_final.MP4', 'lecture_04_FINAL.mp4', 'Lecture 5 - final - final.mp4'];
+  eq(many(lect, {template: 'Lecture {num}', digits: 1, extMode: 'lower'}), ['Lecture 1.mp4', 'Lecture 2.mp4', 'Lecture 3.mp4', 'Lecture 4.mp4', 'Lecture 5.mp4', 'Lecture 10.mp4'], 'lectures keep their own numbers, 10 stays 10');
+  eq(many(['scan0001.tif', 'scan0040.tif'], {template: 'Invoice-{num}'}), ['Invoice-0001.tif', 'Invoice-0040.tif'], 'automatic: as written, zeros kept');
+  eq(many(['a7.txt', 'b12.txt'], {template: '{num}', digits: 3}), ['007.txt', '012.txt'], 'with a digit count');
+  eq(one('2024 report 3.txt', {template: '{num}'}), '2024.txt', 'the first number');
+  eq(one('2024 report 3.txt', {find: '2024 ', template: '{num}'}), '3.txt', 'after Find removed a year');
+  eq(one('x.txt', {template: 'v{num}'}), 'v.txt', 'no number: empty');
+  eq(C.plan([{name: 'x.txt'}], {template: 'v{num}'}).rows[0].notes, ['nonum'], 'and flagged');
+  eq(one('IMG_0001.JPG', {template: '{n}'}), '01.JPG', '{n} is not {num}');
 }
 
 if (suites.includes('dates')) {
@@ -215,7 +232,7 @@ if (suites.includes('script')) {
   let r = run(['a.txt', 'b.txt'], {template: '{n}', digits: 1});
   eq(r.out, {'1.txt': 'content 0', '2.txt': 'content 1'}, 'simple renames');
   r = run(['a.txt', 'b.txt'], {find: '^(a|b)$', regex: true, replace: 'x', template: '{name}'});
-  r = run(['1.txt', '2.txt'], {template: '{n}', start: 2, step: -1, sort: 'name'});
+  r = run(['1.txt', '2.txt'], {template: '{n}', start: 2, step: -1, sort: 'name', digits: 1});
   eq(r.out, {'2.txt': 'content 0', '1.txt': 'content 1'}, 'swap two names (needs a temporary name)');
   check(/\.rn-test/.test(r.sh), 'swap goes through temporary names');
   r = run(['IMG.JPG'], {caseMode: 'lower', extMode: 'lower'});
