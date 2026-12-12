@@ -2291,6 +2291,7 @@ negative, huge); voice transcripts interim and final (number words to 999, "next
 counting, "to"/"for" read as numbers only when said alone); joint angles against hand-computed geometry and the camera's
 hysteresis tracker (no reps while standing half-way, none from frames where the body is lost, none before the start position);
 and the copied summary and CSV (quoting, formula injection). Run it after touching the core.
+
 `test/sleep_cycle_calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/sleep_cycle_calculator.html` in a fixed
 time zone against times worked out by hand from the rule (bedtime = wake-up time minus whole cycles minus the time to fall asleep;
 alarm = bedtime plus both): the old page's samples where it was right, a bedtime after midnight read as tonight, the nap that is
