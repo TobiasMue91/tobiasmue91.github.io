@@ -1627,6 +1627,7 @@ npm run test:gradient       # CSS Gradient Generator suite (plain Node; its brow
 npm run test:clippath       # CSS clip-path Generator suite (plain Node; its browser suite uses Playwright's Chromium and serves the page itself)
 npm run test:bmi            # BMI Calculator suite (plain Node, no server or browser)
 npm run test:repcounter     # Workout Rep Counter suite (plain Node, no server or browser)
+npm run test:sleep          # Sleep Cycle Calculator suite (plain Node, no server or browser)
 npm run test:pace           # Running Pace Calculator suite (plain Node, no server or browser)
 npm run test:tip            # Tip Calculator & Bill Splitter suite (plain Node, no server or browser)
 npm run test:animalage      # Animal Age Calculator suite (plain Node, no server or browser)
@@ -2290,6 +2291,12 @@ negative, huge); voice transcripts interim and final (number words to 999, "next
 counting, "to"/"for" read as numbers only when said alone); joint angles against hand-computed geometry and the camera's
 hysteresis tracker (no reps while standing half-way, none from frames where the body is lost, none before the start position);
 and the copied summary and CSV (quoting, formula injection). Run it after touching the core.
+`test/sleep_cycle_calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/sleep_cycle_calculator.html` in a fixed
+time zone against times worked out by hand from the rule (bedtime = wake-up time minus whole cycles minus the time to fall asleep;
+alarm = bedtime plus both): the old page's samples where it was right, a bedtime after midnight read as tonight, the nap that is
+still possible when every bedtime has passed, both DST nights in Berlin and New York (real minutes asleep, not wall-clock ones),
+what people type for a time ("7am", "19.30", "0730", "noon", other digit scripts), errors that name what was wrong, the old
+`sleepCalcPrefs`, links, and a seeded sweep of 20,000 nights. Run it after touching the core.
 
 `test/running_pace_calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/running_pace_calculator.html` against
 values worked out from the definitions (1 mile = 1609.344 m, marathon 42.195 km, Riegel's T2 = T1 x (D2/D1)^1.06): pace, finish
@@ -3997,3 +4004,19 @@ that the first break, the off-by-one removal and the longest palindrome inside a
 strip of pairs never hides the first break and its hidden counts add up, that a pasted list loses its numbering
 and bullets, and that cutting long text into pieces before `Intl.Segmenter` (which is quadratic on one long
 string in V8) gives the same clusters as segmenting it whole. The `segment` suite walks 196,000 code points.
+
+## Batch File Renamer
+
+```sh
+npm run test:renamer                     # or: node test/file_renamer.mjs - plain Node, no browser, no server
+```
+
+`file_renamer.mjs` runs the DOM-free `<script id="core">` of `tools/file_renamer.html`. It promises that the name the
+preview shows is the name the file gets, that no two files in one folder end up with one name (case ignored, as on
+Windows and macOS), that every new name is one Windows, macOS and Linux all accept, and that what the tool hands over
+does exactly what the preview says. The `script` suite writes real files into a temp folder and runs the generated
+shell script on them (swaps, chains onto names being freed, case-only changes, hostile quotes and `$(...)`, subfolders);
+the `zip` suite opens the generated ZIP with Python's `zipfile` and `unzip -t` (skipped, and said so, without them) and
+reads the ZIP64 records a 5 GiB entry gets; the `exif` suite reads dates taken from Exif blocks written byte by byte from
+the TIFF 6.0 / Exif 2.32 layout, in both byte orders, and cuts a JPEG at every length to be sure nothing throws. Suites:
+`names`, `rules`, `numbers`, `dates`, `safety`, `plan`, `script`, `zip`, `exif`. It runs with `TZ=UTC`.
