@@ -3977,3 +3977,19 @@ that the first break, the off-by-one removal and the longest palindrome inside a
 strip of pairs never hides the first break and its hidden counts add up, that a pasted list loses its numbering
 and bullets, and that cutting long text into pieces before `Intl.Segmenter` (which is quadratic on one long
 string in V8) gives the same clusters as segmenting it whole. The `segment` suite walks 196,000 code points.
+
+## Verbose-O-Matic
+
+```sh
+npm run test:verbose                     # or: node test/verbose_o_matic.mjs - `page` needs Playwright's Chromium, no server
+node test/verbose_o_matic.mjs reply meter  # named suites only
+```
+
+`verbose_o_matic.mjs` runs the DOM-free `<script id="core">` of `tools/verbose_o_matic.html`. The rewrite comes
+from a language model, so it promises what surrounds it: empty, whitespace, symbol-only and over-long text is
+refused in plain words and never cut or sent; characters are counted as people see them, in linear time; only the
+text and the strength go out, as JSON the model is told is data and not instructions; a reply is shown only when
+it is a rewrite (not empty, cut off, a refusal or the text sent back); the meter's word counts and ratio; and a
+save is trusted for nothing. `page` loads the real page from file:// at phone size with the model replaced by
+canned replies: the worked example with Copy above the fold, an example chip that fills and inflates, stale
+results marked as earlier, failure, retry, cancel, takes, and everything back after a reload.
