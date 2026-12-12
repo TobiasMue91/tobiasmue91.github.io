@@ -86,12 +86,12 @@ details.card>summary .sum-note{font-weight:400;color:var(--muted);font-size:13px
 .add .linkbtn{padding:4px 0}
 @media (pointer:coarse){#addFolder,.add .count.idle{display:none}}
 @media (max-width:760px){
-  .tokens{display:flex;flex-wrap:nowrap;overflow-x:auto;margin:8px -14px 0;padding:0 14px 2px;scrollbar-width:none}
-  .tokens::-webkit-scrollbar{display:none}
+  .tokens{display:flex;flex-wrap:wrap}
   .tok{flex:none;min-height:38px;padding:4px 9px}
   .tok span{display:none}
   .row:not(.open) .to{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-  .row:not(.open) .from{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row:not(.open) .from{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .row .flag{white-space:normal}
   .bar .status:not(.bad):not(.good){display:none}
   body.busy .bar .status{display:block}
   .lede{font-size:13px}
@@ -324,7 +324,7 @@ textarea.code{width:100%;min-height:200px;font-family:var(--mono);font-size:12.5
       <div class="preview-list" id="scriptPreview"></div>
       <label class="sr" for="scriptText">Script</label>
       <textarea class="code" id="scriptText" readonly spellcheck="false"></textarea>
-      <p class="hint" style="margin:0">The script only renames; it never overwrites a file that already exists. Only the file names were read to make it.</p>
+      <p class="hint" style="margin:0">It only renames: a name that is already taken is skipped and listed, never overwritten. At the end it says how many were renamed. Nothing but names and dates was read to make it.</p>
     </div>
     <div class="dlg-f">
       <button class="btn" id="scriptSave" type="button">Download script</button>
@@ -614,30 +614,40 @@ textarea.code{width:100%;min-height:200px;font-family:var(--mono);font-size:12.5
     var tag = '.rn-' + (stamp || 'tmp');
     var lines = [];
     function p(r, name) { return r.folder ? r.folder + '/' + name : name; }
-    if (kind === 'powershell') {
-      lines.push('# Renames ' + todo.length + ' file' + (todo.length === 1 ? '' : 's') + '.');
-      lines.push('# Run it in the folder that holds them.');
-      lines.push('# gptgames.dev/tools/file_renamer.html');
-      lines.push('$ErrorActionPreference = "Stop"');
+    var n = todo.length, what = n + ' file' + (n === 1 ? '' : 's');
+    function plan2(emit) {
       if (two) {
-        todo.forEach(function (r, i) { lines.push('Rename-Item -LiteralPath ' + psQuote(p(r, r.from).replace(/\//g, '\\')) + ' -NewName ' + psQuote(r.from + tag + i)); });
-        todo.forEach(function (r, i) { lines.push('Rename-Item -LiteralPath ' + psQuote(p(r, r.from + tag + i).replace(/\//g, '\\')) + ' -NewName ' + psQuote(r.to)); });
-      } else {
-        todo.forEach(function (r) { lines.push('Rename-Item -LiteralPath ' + psQuote(p(r, r.from).replace(/\//g, '\\')) + ' -NewName ' + psQuote(r.to)); });
-      }
+        todo.forEach(function (r, i) { emit(p(r, r.from), r.from + tag + i, p(r, r.from + tag + i), 0); });
+        todo.forEach(function (r, i) { emit(p(r, r.from + tag + i), r.to, p(r, r.to), 1); });
+      } else todo.forEach(function (r) { emit(p(r, r.from), r.to, p(r, r.to), 1); });
+    }
+    if (kind === 'powershell') {
+      lines.push('# Renames ' + what + '. Run it in the folder that holds them.');
+      lines.push('# A name that is already taken is skipped and listed, never overwritten.');
+      lines.push('# gptgames.dev/tools/file_renamer.html');
+      lines.push('$renamed = 0; $skipped = 0');
+      lines.push('function Step($from, $to, $final) {');
+      lines.push('  $dir = [System.IO.Path]::GetDirectoryName($from)');
+      lines.push('  $target = if ($dir) { [System.IO.Path]::Combine($dir, $to) } else { $to }');
+      lines.push('  if (Test-Path -LiteralPath $target) { Write-Host "skipped: $from ($to already exists)"; if ($final) { $script:skipped++ }; return }');
+      lines.push('  try { Rename-Item -LiteralPath $from -NewName $to -ErrorAction Stop; if ($final) { $script:renamed++ } }');
+      lines.push('  catch { Write-Host "skipped: $from ($($_.Exception.Message))"; if ($final) { $script:skipped++ } }');
+      lines.push('}');
+      plan2(function (from, to, full, fin) { lines.push('Step ' + psQuote(from.replace(/\//g, '\\')) + ' ' + psQuote(to) + ' ' + fin); });
+      lines.push('Write-Host "Renamed $renamed of ' + n + '. Skipped: $skipped."');
     } else {
       lines.push('#!/bin/sh');
-      lines.push('# Renames ' + todo.length + ' file' + (todo.length === 1 ? '' : 's') + '.');
-      lines.push('# Run it in the folder that holds them.');
-      lines.push('# mv -n never overwrites an existing file.');
+      lines.push('# Renames ' + what + '. Run it in the folder that holds them.');
+      lines.push('# A name that is already taken is skipped and listed, never overwritten.');
       lines.push('# gptgames.dev/tools/file_renamer.html');
-      lines.push('set -e');
-      if (two) {
-        todo.forEach(function (r, i) { lines.push('mv -n -- ' + shQuote(p(r, r.from)) + ' ' + shQuote(p(r, r.from + tag + i))); });
-        todo.forEach(function (r, i) { lines.push('mv -n -- ' + shQuote(p(r, r.from + tag + i)) + ' ' + shQuote(p(r, r.to))); });
-      } else {
-        todo.forEach(function (r) { lines.push('mv -n -- ' + shQuote(p(r, r.from)) + ' ' + shQuote(p(r, r.to))); });
-      }
+      lines.push('renamed=0; skipped=0');
+      lines.push('step() {');
+      lines.push('  if [ -e "$2" ] || [ -h "$2" ]; then echo "skipped: $1 ($2 already exists)"; [ "$3" = 1 ] && skipped=$((skipped+1)); return 0; fi');
+      lines.push('  if mv -- "$1" "$2"; then [ "$3" = 1 ] && renamed=$((renamed+1)); else [ "$3" = 1 ] && skipped=$((skipped+1)); fi');
+      lines.push('  return 0');
+      lines.push('}');
+      plan2(function (from, to, full, fin) { lines.push('step ' + shQuote(from) + ' ' + shQuote(full) + ' ' + fin); });
+      lines.push('echo "Renamed $renamed of ' + n + '. Skipped: $skipped."');
     }
     return lines.join(kind === 'powershell' ? '\r\n' : '\n') + (kind === 'powershell' ? '\r\n' : '\n');
   }
@@ -923,7 +933,7 @@ textarea.code{width:100%;min-height:200px;font-family:var(--mono);font-size:12.5
       return;
     }
     $('find').setAttribute('aria-invalid', 'false');
-    $('findNote').textContent = o.find ? '“' + o.find + '” → “' + o.replace + '”' : '';
+    $('findNote').textContent = o.find ? (o.replace ? '“' + o.find + '” → “' + o.replace + '”' : 'removes “' + o.find + '”') : '';
     $('findErr').textContent = '';
     $('list').classList.remove('dim');
     var prev = current;
@@ -994,10 +1004,11 @@ textarea.code{width:100%;min-height:200px;font-family:var(--mono);font-size:12.5
     cpl.to = Math.max(8, Math.floor(avail / w));
     cpl.from = Math.max(8, Math.floor((avail - 40) / (w * 12 / 14.5)));
   }
-  function cols(s) { var n = 0; for (var ch of s) n += /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]|[\ud83c-\ud83e][\udc00-\udfff]/.test(ch) ? 2 : 1; return n; }
+  var NARROW = /^[\u0000-\u10ff]*$/;
+  function cols(s) { if (NARROW.test(s)) return s.length; var n = 0; for (var ch of s) n += /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]|[\ud83c-\ud83e][\udc00-\udfff]/.test(ch) ? 2 : 1; return n; }
   var clampRows = window.matchMedia('(max-width: 760px)');
   function estimate(r) {
-    if (clampRows.matches && !opened.has(r.index)) return Math.max(54, 14 + Math.min(2, Math.ceil(cols(r.to) / cpl.to)) * 21 + 17);
+    if (clampRows.matches && !opened.has(r.index)) return Math.max(54, 14 + Math.min(2, Math.ceil(cols(r.to) / cpl.to)) * 21 + Math.min(2, Math.ceil((cols(r.from) + (r.notes.length ? noteText(r).length + 3 : 0)) / cpl.from)) * 17);
     var f = r.folder ? r.folder.length + 1 : 0;
     var lt = Math.max(1, Math.ceil(cols(r.to) / cpl.to));
     var lf = r.changed ? Math.max(1, Math.ceil((cols(r.from) + (r.notes.length ? noteText(r).length + 3 : 0)) / cpl.from)) : 1;
@@ -1265,7 +1276,7 @@ textarea.code{width:100%;min-height:200px;font-family:var(--mono);font-size:12.5
     } else {
       dl.disabled = false; dl.dataset.mode = 'zip';
       dl.innerHTML = 'Download ZIP <small>' + bytes(totalSize()) + '</small>';
-      s.textContent = current.changed ? current.changed.toLocaleString('en') + ' of ' + files.length.toLocaleString('en') + ' will be renamed. The ZIP holds every file.' : 'No name changes yet — edit the new name above.';
+      s.textContent = current.changed ? 'The ZIP holds all ' + files.length.toLocaleString('en') + ' file' + (files.length === 1 ? '' : 's') + ' under their new names, made on this device.' : 'No name changes yet — edit the new name above.';
     }
     var real = !example && !!current;
     $('moreBtn').disabled = !real;
@@ -1404,9 +1415,12 @@ textarea.code{width:100%;min-height:200px;font-family:var(--mono);font-size:12.5
     $('scriptText').value = C.script(s.rows, kind, stamp);
     document.querySelectorAll('.seg button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.kind === kind); });
     var where = s.top ? 'the folder “' + s.top + '”' : 'the folder that holds these files';
+    // Files picked one by one carry no folder: the script can only work if they all sit in one folder.
+    var loose = current.rows.some(function (r) { return !r.folder; }) && current.rows.some(function (r) { return r.folder; });
     $('scriptHow').textContent = kind === 'powershell'
       ? 'In File Explorer, open ' + where + ', right-click an empty spot, choose “Open in Terminal”, paste the script and press Enter.'
       : 'Open Terminal, type cd and a space, drag ' + where + ' onto the window and press Enter. Then paste the script and press Enter.';
+    if (!s.top || loose) $('scriptHow').textContent += ' All the files must be in that one folder; a file that is not is reported as skipped.';
     $('scriptSave').textContent = 'Download ' + (kind === 'powershell' ? 'rename.ps1' : 'rename.sh');
     var todo = s.rows.filter(function (r) { return r.changed; });
     $('scriptPreview').innerHTML = '<b>Renames ' + todo.length.toLocaleString('en') + ' file' + (todo.length === 1 ? '' : 's') + '</b>' + (todo.length ? ', for example:' : '.') +

@@ -209,10 +209,11 @@ if (suites.includes('script')) {
   eq(C.shQuote("it's"), `'it'\\''s'`, 'sh quoting');
   eq(C.psQuote("it's"), `'it''s'`, 'PowerShell quoting');
   eq(C.psQuote('it’s'), `'it’’s'`, 'PowerShell treats curly quotes as quotes too');
-  const run = (names, opts, dirs) => {
+  const run = (names, opts, dirs, pre) => {
     const d = mkdtempSync(join(tmpdir(), 'frn-'));
     try {
       (dirs || []).forEach(x => mkdirSync(join(d, x), {recursive: true}));
+      Object.entries(pre || {}).forEach(([n, body]) => writeFileSync(join(d, n), body));
       const files = names.map((n, i) => { const path = n.includes('/') ? n : ''; const name = n.split('/').pop(); writeFileSync(join(d, n), 'content ' + i); return {name, path, i}; });
       const p = C.plan(files, opts);
       const sh = C.script(p.rows, 'sh', 'test');
@@ -226,7 +227,7 @@ if (suites.includes('script')) {
         if (e.isDirectory()) walk(p2); else out[p2] = readFileSync(join(d, p2), 'utf8');
       });
       walk('');
-      return {out, plan: p, sh};
+      return {out, plan: p, sh, stdout: r.stdout};
     } finally { rmSync(d, {recursive: true, force: true}); }
   };
   let r = run(['a.txt', 'b.txt'], {template: '{n}', digits: 1});
@@ -247,10 +248,15 @@ if (suites.includes('script')) {
   eq(r.out, {'sub/x.txt': 'content 0', 'sub/x (2).txt': 'content 1', 'x.txt': 'content 2'}, 'subfolders: each file stays in its folder');
   r = run(['ünï.txt', '東京.txt'], {template: '{name} ✓'});
   eq(r.out, {'ünï ✓.txt': 'content 0', '東京 ✓.txt': 'content 1'}, 'non-ASCII names');
+  r = run(['a.txt', 'b.txt'], {template: '{n}', digits: 1}, [], {'1.txt': 'already here'});
+  eq(r.out, {'1.txt': 'already here', 'a.txt': 'content 0', '2.txt': 'content 1'}, 'a name taken outside the batch is not overwritten');
+  check(/skipped: a\.txt \(1\.txt already exists\)/.test(r.stdout) && /Renamed 1 of 2\. Skipped: 1\./.test(r.stdout), 'and the script says so, with a count', r.stdout);
+  r = run(['a.txt'], {template: 'z'});
+  check(/Renamed 1 of 1\. Skipped: 0\./.test(r.stdout), 'clean run reports its count', r.stdout);
   const nothing = C.script(C.plan([{name: 'a.txt'}], {}).rows, 'sh', 't');
-  check(!/^mv /m.test(nothing), 'unchanged files are not in the script');
+  check(!/^step /m.test(nothing), 'unchanged files are not in the script');
   const ps = C.script(C.plan([{name: '[x].txt', path: 'd/[x].txt'}], {template: 'y'}).rows, 'powershell', 't');
-  check(/Rename-Item -LiteralPath 'd\\\[x\]\.txt' -NewName 'y\.txt'/.test(ps), 'PowerShell: -LiteralPath (brackets are not wildcards), backslash folders', ps);
+  check(/^Step 'd\\\[x\]\.txt' 'y\.txt' 1$/m.test(ps) && /Rename-Item -LiteralPath \$from/.test(ps) && /Test-Path -LiteralPath/.test(ps), 'PowerShell: literal paths (brackets are not wildcards), backslash folders, taken names skipped', ps);
   check(ps.includes('\r\n'), 'PowerShell script has Windows line ends');
   check(C.needsTwoPhase(C.plan([{name: 'A.txt'}], {caseMode: 'lower'}).rows), 'case-only change goes via a temporary name (Windows)');
   check(!C.needsTwoPhase(C.plan([{name: 'a.txt'}], {template: 'b'}).rows), 'a plain rename does not');
