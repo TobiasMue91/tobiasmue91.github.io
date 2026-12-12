@@ -63,8 +63,10 @@ h1{font-size:17px;font-weight:600;margin:0;letter-spacing:.01em}
 @keyframes roll{from{transform:translateY(.45em);opacity:0}to{transform:none;opacity:1}}
 .rel{margin:2px 0 0;color:var(--amber);font-size:16px;min-height:23px}
 .facts{margin:8px 0 0;color:var(--soft);font-size:15px;min-height:44px}
-.altnow{display:block;width:100%;margin:10px 0 0;font:inherit;font-size:15px;text-align:left;color:var(--soft);background:var(--raise);border:1px solid var(--line2);border-radius:10px;padding:9px 12px;cursor:pointer}
+.altnow{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;margin:10px 0 0;font:inherit;font-size:15px;text-align:left;color:var(--soft);background:var(--raise);border:1px solid var(--line2);border-radius:10px;padding:9px 12px;cursor:pointer}
 .altnow b{color:var(--text);font-weight:600}
+.altnow .chev{color:var(--amber);white-space:nowrap;font-size:14px}
+@media (max-width:479px){.result .tl{display:none}}
 .altnow:hover{border-color:var(--amber-dim)}
 .notice{margin:0 0 10px;padding:10px 12px;border:1px solid #6b3a2e;border-radius:10px;color:var(--err);font-size:14px}
 .facts .warn{color:var(--text);font-weight:600}
@@ -321,9 +323,13 @@ footer a{color:var(--muted)}
         sleepNow = { isNow: true, bed: nb, asleep: na, wake: a, target: nb, sleepMin: nm, cycles: nm / C, passed: false,
           recommended: nm >= NEED.min && nm <= NEED.max };
     }
-    /* Going to bed now leads once it buys half an hour or more over the best bedtime still ahead. */
-    var lead = sleepNow && (!best || sleepNow.sleepMin - best.sleepMin >= 30) ? 'now' : 'cycle';
-    return { mode: mode, anchor: a, rows: rows, best: best ? best.cycles : null, nap: nap, sleepNow: sleepNow, lead: lead };
+    /* Going to bed now is offered beside the answer once it buys half an hour or more over the best
+       bedtime still ahead, and becomes the answer when that bedtime is a nap of one or two cycles:
+       nobody should be told to stay up at 3:40 for one clean cycle. */
+    var gain = sleepNow ? sleepNow.sleepMin - (best ? best.sleepMin : 0) : 0;
+    var lead = sleepNow && (!best || (gain >= 30 && best.cycles <= 2)) ? 'now' : 'cycle';
+    var offerNow = !!sleepNow && lead === 'cycle' && gain >= 30;
+    return { mode: mode, anchor: a, rows: rows, best: best ? best.cycles : null, nap: nap, sleepNow: sleepNow, lead: lead, offerNow: offerNow };
   }
 
   function clock(d, hour12) {
@@ -445,7 +451,7 @@ footer a{color:var(--muted)}
      which is how sleep stages are spread over a real night. */
   function drawNight(row, h12) {
     var g = $('tl'); g.textContent = '';
-    if (!row) { g.setAttribute('aria-label', ''); return; }
+    if (!row || innerWidth < 480) { g.setAttribute('aria-label', ''); return; }
     var W = Math.max(240, Math.round(g.getBoundingClientRect().width) || 560), narrow = W < 480, H = narrow ? 46 : 70;
     g.setAttribute('viewBox', '0 0 ' + W + ' ' + H); g.style.height = H + 'px';
     var x0 = 1, x1 = W - 1, base = 6, depth = narrow ? 16 : 30;
@@ -507,13 +513,13 @@ footer a{color:var(--muted)}
     var bestRow = res.rows.filter(function (r) { return r.cycles === res.best; })[0] || null;
     if (picked === 'now' && res.sleepNow) row = res.sleepNow;
     else if (picked != null && picked !== 'now') row = res.rows.filter(function (r) { return r.cycles === picked; })[0] || null;
-    if (!row) row = bestRow || res.sleepNow;
+    if (!row) row = res.lead === 'now' ? res.sleepNow : bestRow || res.sleepNow;
     $('copy').disabled = $('share').disabled = !row || stale;
 
     var at = C.clock(res.anchor, h12), list = $('list'); list.textContent = '';
     $('altsh').textContent = S.mode === 'wake' ? 'Every bedtime for a ' + at + ' alarm' : S.mode === 'now' ? 'Every alarm time if you sleep now' : 'Every alarm time for bed at ' + at;
     var passed = res.rows.filter(function (r) { return r.passed; }), ahead = res.rows.filter(function (r) { return !r.passed; });
-    if (res.sleepNow) {
+    if (res.sleepNow && !(res.offerNow && row !== res.sleepNow)) {
       var sn = res.sleepNow, nl = el('li'), nd = el('button', 'opt');
       nd.type = 'button'; nd.dataset.cycles = 'now'; nd.setAttribute('aria-pressed', String(row === sn));
       nd.appendChild(el('span', 't', 'Now'));
@@ -551,18 +557,19 @@ footer a{color:var(--muted)}
       f.appendChild(document.createTextNode('Asleep by ' + C.clock(row.asleep, h12) + ' · ' + C.duration(row.sleepMin) + ' of sleep'));
       f.appendChild(document.createElement('br'));
       f.appendChild(el('span', 'warn', 'The alarm rings mid-cycle.'));
-      if (bestRow) f.appendChild(document.createTextNode(' To wake between cycles: ' + C.clock(bestRow.bed, h12) + ' (' + C.duration(bestRow.sleepMin) + ').'));
+      if (bestRow) f.appendChild(document.createTextNode(' To wake between cycles instead: bed at ' + C.clock(bestRow.bed, h12) + ', ' + C.duration(bestRow.sleepMin) + '.'));
       drawNight(row, h12);
       announce('Go to bed now: ' + C.duration(row.sleepMin) + ' of sleep before the ' + C.clock(row.wake, h12) + ' alarm, which rings mid-cycle.');
     } else {
       setBig(C.clock(row.target, h12), animate);
       $('rel').textContent = C.relative(row.target, now);
-      f.appendChild(document.createTextNode('Asleep by ' + C.clock(row.asleep, h12) + ' · ' + row.cycles + ' cycle' + (row.cycles > 1 ? 's' : '') + ' · ' + C.duration(row.sleepMin) + ' of sleep'));
-      if (row.sleepMin < C.NEED.min) { f.appendChild(document.createElement('br')); f.appendChild(el('span', 'warn', 'Less than the 7 hours adults need.')); }
-      if (res.lead === 'now') {
+      f.appendChild(document.createTextNode('Asleep by ' + C.clock(row.asleep, h12) + ' · ' + row.cycles + ' cycle' + (row.cycles > 1 ? 's' : '') + ' · ' + C.duration(row.sleepMin)));
+      if (row.sleepMin < C.NEED.min && !res.sleepNow) { f.appendChild(document.createElement('br')); f.appendChild(el('span', 'warn', 'Less than the 7 hours adults need.')); }
+      if (res.offerNow) {
         var ab = el('button', 'altnow'); ab.type = 'button'; ab.dataset.cycles = 'now';
-        ab.appendChild(el('b', null, 'Or go to bed now: ' + C.duration(res.sleepNow.sleepMin)));
-        ab.appendChild(document.createTextNode(' of sleep, but the alarm rings mid-cycle'));
+        var at2 = el('span'); at2.appendChild(el('b', null, 'Or go to bed now: ' + C.duration(res.sleepNow.sleepMin)));
+        at2.appendChild(document.createTextNode(', but the alarm rings mid-cycle'));
+        ab.appendChild(at2); ab.appendChild(el('span', 'chev', 'Use this \u203a'));
         f.appendChild(ab);
       }
       else if (row.sleepMin > C.NEED.max) { f.appendChild(document.createElement('br')); f.appendChild(el('span', null, 'More than the 9 hours most adults need.')); }
