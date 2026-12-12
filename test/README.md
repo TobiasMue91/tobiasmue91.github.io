@@ -3987,3 +3987,19 @@ that the first break, the off-by-one removal and the longest palindrome inside a
 strip of pairs never hides the first break and its hidden counts add up, that a pasted list loses its numbering
 and bullets, and that cutting long text into pieces before `Intl.Segmenter` (which is quadratic on one long
 string in V8) gives the same clusters as segmenting it whole. The `segment` suite walks 196,000 code points.
+
+## Batch File Renamer
+
+```sh
+npm run test:renamer                     # or: node test/file_renamer.mjs - plain Node, no browser, no server
+```
+
+`file_renamer.mjs` runs the DOM-free `<script id="core">` of `tools/file_renamer.html`. It promises that the name the
+preview shows is the name the file gets, that no two files in one folder end up with one name (case ignored, as on
+Windows and macOS), that every new name is one Windows, macOS and Linux all accept, and that what the tool hands over
+does exactly what the preview says. The `script` suite writes real files into a temp folder and runs the generated
+shell script on them (swaps, chains onto names being freed, case-only changes, hostile quotes and `$(...)`, subfolders);
+the `zip` suite opens the generated ZIP with Python's `zipfile` and `unzip -t` (skipped, and said so, without them) and
+reads the ZIP64 records a 5 GiB entry gets; the `exif` suite reads dates taken from Exif blocks written byte by byte from
+the TIFF 6.0 / Exif 2.32 layout, in both byte orders, and cuts a JPEG at every length to be sure nothing throws. Suites:
+`names`, `rules`, `numbers`, `dates`, `safety`, `plan`, `script`, `zip`, `exif`. It runs with `TZ=UTC`.
