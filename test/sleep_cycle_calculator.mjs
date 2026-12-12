@@ -112,6 +112,11 @@ if (suites.includes('compute')) {
   r = run('wake', '06:45', local(2026, 12, 12, 23, 52));
   eq(r.sleepNow && r.sleepNow.sleepMin, 399, 'wake 06:45 at 23:52: bed now gives 6 h 39 min against 6 h at 00:31');
   eq(run('sleep', '23:00', NIGHT).sleepNow, null, 'bed mode never offers it');
+  eq(run('wake', '06:00', local(2026, 12, 13, 3, 40)).lead, 'now', 'at 03:40 bed now (2 h 6 min) leads over 04:16 (1 h 30 min)');
+  eq(run('wake', '06:45', local(2026, 12, 12, 23, 52)).lead, 'now', 'at 23:52 bed now (6 h 39 min) leads over 00:31 (6 h)');
+  eq(run('wake', '07:00', NIGHT).lead, 'cycle', 'at 22:00 the 23:16 bedtime leads');
+  r = run('wake', '06:30', local(2026, 12, 13, 0, 0));
+  eq([r.lead, r.best, r.sleepNow && r.sleepNow.sleepMin], ['cycle', 4, 376], 'at 00:00 for 06:30: bed now gains 16 min over 00:16 (6 h), offered but does not lead');
   r = run('wake', '06:00', local(2026, 12, 13, 4, 30));
   eq([r.best, r.nap], [null, false], 'wake 06:00 at 04:30: nothing left, no pick');
   eq(run('wake', '07:00', local(2026, 12, 12, 7, 0)).anchor.getDate(), 13, 'wake 07:00 asked at 07:00: tomorrow');
