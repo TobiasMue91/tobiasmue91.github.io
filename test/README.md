@@ -1626,6 +1626,8 @@ npm run test:textshadow     # CSS Text Shadow Generator suite (plain Node; its b
 npm run test:gradient       # CSS Gradient Generator suite (plain Node; its browser suite uses Playwright's Chromium)
 npm run test:clippath       # CSS clip-path Generator suite (plain Node; its browser suite uses Playwright's Chromium and serves the page itself)
 npm run test:bmi            # BMI Calculator suite (plain Node, no server or browser)
+npm run test:repcounter     # Workout Rep Counter suite (plain Node, no server or browser)
+npm run test:sleep          # Sleep Cycle Calculator suite (plain Node, no server or browser)
 npm run test:pace           # Running Pace Calculator suite (plain Node, no server or browser)
 npm run test:tip            # Tip Calculator & Bill Splitter suite (plain Node, no server or browser)
 npm run test:animalage      # Animal Age Calculator suite (plain Node, no server or browser)
@@ -2281,6 +2283,22 @@ boundary, a shown BMI and its category that always agree, a healthy range whose 
 narrow, and for ages 2 to 19 the percentile curves CDC publishes beside its LMS table reproduced from L, M and S alone. It also
 reads what people type (decimal commas, units, feet and inches, stone) and the old page's `bmiData`. Run it after touching the core.
 
+`test/workout_rep_counter.mjs` runs the DOM-free `<script id="core">` block of `tools/workout_rep_counter.html`. It promises a
+count nobody has to check: totals derived from the log and never drifting (a lowered count lowers the total, 1,000 sets add up
+exactly), the target chime once on the way up, no empty set logged, rest that +30 s really extends, per-exercise set numbers and
+the "done" state; the settings parsers on what people type ("12 reps", "12,0", "1:30", "1,5 min", thousands separators, empty,
+negative, huge); voice transcripts interim and final (number words to 999, "next set" finishing one set, repeated words each
+counting, "to"/"for" read as numbers only when said alone); joint angles against hand-computed geometry and the camera's
+hysteresis tracker (no reps while standing half-way, none from frames where the body is lost, none before the start position);
+and the copied summary and CSV (quoting, formula injection). Run it after touching the core.
+
+`test/sleep_cycle_calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/sleep_cycle_calculator.html` in a fixed
+time zone against times worked out by hand from the rule (bedtime = wake-up time minus whole cycles minus the time to fall asleep;
+alarm = bedtime plus both): the old page's samples where it was right, a bedtime after midnight read as tonight, the nap that is
+still possible when every bedtime has passed, both DST nights in Berlin and New York (real minutes asleep, not wall-clock ones),
+what people type for a time ("7am", "19.30", "0730", "noon", other digit scripts), errors that name what was wrong, the old
+`sleepCalcPrefs`, links, and a seeded sweep of 20,000 nights. Run it after touching the core.
+
 `test/running_pace_calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/running_pace_calculator.html` against
 values worked out from the definitions (1 mile = 1609.344 m, marathon 42.195 km, Riegel's T2 = T1 x (D2/D1)^1.06): pace, finish
 time and distance both ways, race predictions, training paces, splits that always add up to the finish time (a seeded sweep of
@@ -2496,6 +2514,16 @@ copied and downloaded is the text on the sheet (Chrome's `<div>` lines, line bre
 note and back, Markdown escapes what would change its meaning, words and characters are counted as a person counts them
 (graphemes, no line breaks), the old page's `notes` (a blank title stored as "Untitled", a missing title, a script in a title)
 load without loss or crash, and a backup imports back whole while adding nothing twice. Run it after touching the core.
+
+`test/online_kanban_board.mjs` runs the DOM-free `<script id="core">` block of `tools/online_kanban_board.html` (Online Kanban
+Board) in Node, no browser needed (`npm run test:kanban`). Its promise is that a board kept only in the browser is never lost
+or misread: the old page's `kanbanBoard` array (its seed, its untrimmed titles, a `null` or object left by a bad import, duplicate
+and string ids) loads into the current `kanbanBoards` state without losing a card or crashing, and a broken or unreadable store
+falls back to the example; a file brought in is either a board (the old export, this page's backup, a whole saved state, a Trello
+board export with lists, archived cards, checklists, members and its label colours folded onto the six) or a plain-words refusal;
+moves never lose or double a card; due dates count calendar days across year ends, leap days and clock changes; search ignores case
+and accents; the CSV follows RFC 4180 and defuses formulas; the Markdown escapes what would change its meaning; and a backup
+imports back to the same board. Run it after touching the core, and under a few `TZ=` values after touching dates.
 
 
 `test/paste_to_markdown.mjs` runs the DOM-free `<script id="core">` block of `tools/paste_to_markdown.html` (Paste to
@@ -3982,3 +4010,50 @@ light while the game quietly lies. Four suites:
 | `gen` | journey 1-80, 30 dailies and every free size: builds, starts unsolved, its solution solves, every detector wants a colour, par inside the level's bounds, the level's new piece lit in the par solution, determinism, and the slowest build time |
 | `rotate` | the quarter turn the page applies to fit a board to the screen: sides swap, the start reads the same, the turned solution solves, the solver finds the same par, four turns are the identity |
 
+## Palindrome Checker
+
+```sh
+npm run test:palindrome                  # or: node test/palindrome_checker.mjs - plain Node, no browser, no server
+```
+
+`palindrome_checker.mjs` runs the DOM-free `<script id="core">` of `tools/palindrome_checker.html`. It promises
+that accented letters fold to their base letter instead of vanishing, that Greek final sigma and Hebrew final
+letters equal their plain forms, that Hangul, Devanagari, kana and Chinese are compared one character (grapheme)
+at a time and emoji are never split, that empty, whitespace-only and symbol-only input is never a palindrome,
+that the first break, the off-by-one removal and the longest palindrome inside agree with brute force, that the
+strip of pairs never hides the first break and its hidden counts add up, that a pasted list loses its numbering
+and bullets, and that cutting long text into pieces before `Intl.Segmenter` (which is quadratic on one long
+string in V8) gives the same clusters as segmenting it whole. The `segment` suite walks 196,000 code points.
+
+## Batch File Renamer
+
+```sh
+npm run test:renamer                     # or: node test/file_renamer.mjs - plain Node, no browser, no server
+```
+
+`file_renamer.mjs` runs the DOM-free `<script id="core">` of `tools/file_renamer.html`. It promises that the name the
+preview shows is the name the file gets, that no two files in one folder end up with one name (case ignored, as on
+Windows and macOS), that every new name is one Windows, macOS and Linux all accept, and that what the tool hands over
+does exactly what the preview says. The `script` suite writes real files into a temp folder and runs the generated
+shell script on them (swaps, chains onto names being freed, case-only changes, hostile quotes and `$(...)`, subfolders);
+the `zip` suite opens the generated ZIP with Python's `zipfile` and `unzip -t` (skipped, and said so, without them) and
+reads the ZIP64 records a 5 GiB entry gets; the `exif` suite reads dates taken from Exif blocks written byte by byte from
+the TIFF 6.0 / Exif 2.32 layout, in both byte orders, and cuts a JPEG at every length to be sure nothing throws. Suites:
+`names`, `rules`, `numbers`, `dates`, `safety`, `plan`, `script`, `zip`, `exif`. It runs with `TZ=UTC`.
+
+## Random Number Generator
+
+```sh
+npm run test:rng                                    # or: node test/random_number_generator.mjs
+node test/random_number_generator.mjs parse fair    # named suites only
+npx http-server -p 8099                             # for the `page` suite (Chromium); skipped without a server
+```
+
+`random_number_generator.mjs` runs the DOM-free `<script id="core">` of `tools/random_number_generator.html` in Node's
+`vm`. It promises that every number the page can give was equally likely, that a typed range is read the way it was
+meant (1,000 and 1,5 and 10^100 and −5), and that "no repeats" never repeats. Fairness is checked exactly, by feeding
+the samplers chosen 32-bit words and checking that precisely the words above the largest multiple of the range are
+thrown away (n = 3, 6, 10, 2^32+1, 2^53, 2^64+1), and statistically, by chi-square tests over Node's own
+`crypto.getRandomValues` at a significance of one in a million (a modulo-biased sampler fails the 3·2^31 test with a
+statistic about a thousand times the bound). Suites: `parse`, `grid`, `plan`, `list`, `reject`, `nth`, `fair`,
+`unique`, `huge`, `format`, `page`. The `page` suite needs Playwright's Chromium and a server on port 8099.
