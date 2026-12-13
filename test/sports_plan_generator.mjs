@@ -94,8 +94,9 @@ const hasBalance = d => /Balance|balance:/.test(JSON.stringify(d.blocks));
 if (suites.includes('plan')) {
   section('plan');
   const def = W({});
-  eq(def.days.map(d => d.title), ['Full body A', 'Easy run', 'Rest', 'Full body B', 'Rest', 'Run intervals', 'Rest'], 'default week');
-  eq(def.days.map(d => d.minutes), [45, 45, 0, 45, 0, 45, 0], 'default minutes');
+  eq(def.days.map(d => d.title), ['Full body A', 'Easy run', 'Rest day + brisk walk', 'Full body B', 'Rest day + brisk walk', 'Run intervals', 'Rest day + brisk walk'], 'default week');
+  eq(def.days.map(d => d.minutes), [45, 45, 20, 45, 20, 45, 20], 'default minutes');
+  eq(W({walks: false}).days.map(d => d.title), ['Full body A', 'Easy run', 'Rest', 'Full body B', 'Rest', 'Run intervals', 'Rest'], 'default week without walks');
   check(items(def.days[0]).includes('Back squat'), 'full gym, intermediate: back squat');
   eq(JSON.stringify(W({})) === JSON.stringify(W({})), true, 'same settings, same plan');
 
@@ -205,21 +206,23 @@ if (suites.includes('grid')) {
 
 if (suites.includes('who')) {
   section('who');
-  const def = W({});
+  const def = W({walks: false});
+  eq(W({}).summary.meetsAerobic, true, 'the default example meets the guideline (walks on)');
   // easy run 45 + intervals 45 (6 x 3 min hard counted twice) = 45 + 45 + 18
   eq(def.summary.aerobicMinutes, 108, 'default: 45 easy + 45 intervals + 18 hard minutes');
   eq(def.summary.aerobicParts.map(p => p.day + p.minutes + '+' + p.hard), ['Tue45+0', 'Sat45+18'], 'aerobic parts labelled by day');
   eq(def.summary.strengthDays, 2, 'default: 2 strength days');
   eq(def.summary.meetsAerobic, false, 'default week 1 is under 150');
-  const adv = plain(C.advice(C.buildWeek({}, 0)));
+  const adv = plain(C.advice(C.buildWeek({walks: false}, 0)));
   eq(adv.map(a => a.kind), ['aerobic'], 'default advice: aerobic only');
   check(/3 brisk 20-minute walks on rest days/.test(adv[0].text) && adv[0].fix && adv[0].fix.walks, 'three walks close a 42-minute gap, with a fix', adv[0].text);
-  const walked = W({walks: true});
+  const walked = W({});
   eq(walked.days.filter(d => d.walk).map(d => d.day), ['Wed', 'Fri', 'Sun'], 'walks go on the three rest days');
   eq([walked.summary.aerobicMinutes, walked.summary.meetsAerobic, walked.summary.restDays], [168, true, 3], 'with walks: 168 min, rest days stay rest days');
   eq(W({walks: true, goal: 'muscle', days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], activities: ['gym']}).days.filter(d => d.walk).length, 1, 'walks never exceed the rest days');
-  eq(W({}, 1).summary.aerobicMinutes, 118, 'week 2: 50 + 50 + 18 hard');
-  eq(plain(C.fromQuery(C.toQuery({walks: true})).settings).walks, true, 'walks survive a link');
+  eq(W({walks: false}, 1).summary.aerobicMinutes, 118, 'week 2: 50 + 50 + 18 hard');
+  eq(plain(C.normalize({fitnessLevel: 'beginner'})).walks, true, 'old prefs get walks on');
+  eq(plain(C.normalize(C.fromQuery(C.toQuery({walks: false})).settings)).walks, false, 'walks off survives a link');
   const run = plain(C.advice(C.buildWeek({activities: ['running'], days: ['Mon', 'Wed', 'Sat']}, 0)));
   check(run.some(a => a.kind === 'strength' && a.fix && a.fix.addActivity === 'calisthenics'), 'running only: suggests calisthenics');
   const one = plain(C.advice(C.buildWeek({activities: ['gym'], days: ['Mon'], goal: 'muscle'}, 0)));
@@ -227,10 +230,11 @@ if (suites.includes('who')) {
   check(!one.some(a => a.kind === 'aerobic'), 'muscle goal: no cardio nagging');
   eq(plain(C.advice(C.buildWeek({days: []}, 0))), [], 'no days: no advice');
   // 55+ sessions carry balance work; that must not drop them from the cardio count (tester found 0 min)
-  const swim = W({days: ['Tue', 'Thu', 'Sat', 'Sun'], activities: ['swimming', 'yoga'], duration: '30-45', level: 'beginner', equipment: 'none', intensity: 'low', age: '55+', limits: ['knee', 'nojump']});
+  const swim = W({walks: false, days: ['Tue', 'Thu', 'Sat', 'Sun'], activities: ['swimming', 'yoga'], duration: '30-45', level: 'beginner', equipment: 'none', intensity: 'low', age: '55+', limits: ['knee', 'nojump']});
   eq(swim.summary.aerobicMinutes, 90, '55+ swimmer: three 30-min swims count');
   eq(swim.unused, [], 'yoga gets a day of its own instead of being left out');
   check(swim.days.some(d => d.activity === 'yoga'), 'yoga is in the week');
+  check(!/Cat-cow|Child\u2019s pose|Thread the needle|Bird dog|kneeling/i.test(JSON.stringify(swim.days.map(d => d.blocks)).replace(/Standing cat-cow|standing cat-cow/g, '')), 'knees: nothing on hands and knees');
   const big = W({goal: 'endurance', activities: ['running', 'gym'], days: ['Mon', 'Tue', 'Wed', 'Thu', 'Sat', 'Sun']});
   eq([big.summary.meetsAerobic, big.summary.meetsStrength], [true, true], 'endurance 6 days meets both');
 }
