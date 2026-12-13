@@ -308,9 +308,12 @@ async function pageSuite(chromium) {
     check(/^\d+$/.test(first) && +first >= 1 && +first <= 100, 'a worked example on arrival: one number from 1 to 100', first);
     const box = await page.$eval('#result', e => e.getBoundingClientRect().bottom); const btn = await page.$eval('#go', e => e.getBoundingClientRect().bottom);
     check(box < 844 && btn < 844, 'result and Generate visible without scrolling on a phone', `${box} ${btn}`);
+    check(/^Example/.test(await page.$eval('#stubL', e => e.textContent)) && (await page.$eval('#histn', e => e.textContent)) === '',
+      'the number on arrival is labelled Example and is not kept as a draw (a host\'s first draw is Draw 1)');
     const n0 = await page.$eval('#result', e => e.dataset.draw);
     await page.click('#go'); const n1 = await page.$eval('#result', e => e.dataset.draw);
     check(+n1 === +n0 + 1, 'Generate makes a new draw', `${n0} -> ${n1}`);
+    eq(await page.$eval('#stubL', e => e.textContent), 'Draw 1', 'the first Generate is Draw 1');
     await page.fill('#max', '6'); await page.waitForTimeout(400);
     check((await result()) === '' && /1 to 6 · each of 6 whole numbers/.test(await page.$eval('#trust', e => e.textContent)) && +(await page.$eval('#result', e => e.dataset.draw)) === +n1,
       'typing never draws (a draw is an act): the ticket shows the new range ready');
