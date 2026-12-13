@@ -273,11 +273,16 @@ if (suites.includes('format')) {
   eq(C.joinOut([1n, -2n, 30n], 0, 'comma'), '1, -2, 30', 'copy with commas'); eq(C.joinOut([1n, 2n], 0, 'newline'), '1\n2', 'copy one per line');
   eq(C.joinOut([15n, 25n], 1, 'space'), '1.5 2.5', 'copy with spaces'); eq(C.joinOut([1n, 2n], 0, 'tab'), '1\t2', 'copy with tabs');
   eq(C.csv([4n, 8n], 0), 'n,number\n1,4\n2,8\n', 'csv');
-  eq(C.oddsLine(C.plan({min: 1, max: 100, count: 1})), '1 to 100 · 100 whole numbers · each equally likely', 'odds line, one number');
-  eq(C.oddsLine(C.plan({min: 1, max: 49, count: 6, unique: true})), '6 from 1 to 49 · 49 whole numbers · no repeats · each equally likely', 'odds line, unique');
-  eq(C.oddsLine(C.plan({min: 0, max: 1, places: 2, count: 1})), '0.00 to 1.00 · 101 values (steps of 0.01) · each equally likely', 'odds line, decimals');
-  eq(C.oddsLine(C.plan({min: 1, max: 10, exclude: '3', count: 1})), '1 to 10 · 9 whole numbers · 1 excluded · each equally likely', 'odds line, exclusions');
-  eq(C.oddsLine(C.plan({min: '10^99', max: '10^100', count: 1})), '1×10⁹⁹ to 1×10¹⁰⁰ · ~9×10⁹⁹ whole numbers · each equally likely', 'odds line, astronomical');
+  eq(C.oddsLine(C.plan({min: 1, max: 100, count: 1})), '1 to 100 · each of 100 whole numbers equally likely', 'odds line, one number');
+  eq(C.oddsLine(C.plan({min: 1, max: 49, count: 6, unique: true})), '6 from 1 to 49 · no repeats · each of 49 whole numbers equally likely', 'odds line, unique');
+  eq(C.oddsLine(C.plan({min: 0, max: 1, places: 2, count: 1})), '0.00 to 1.00 · each of 101 values (steps of 0.01) equally likely', 'odds line, decimals');
+  eq(C.oddsLine(C.plan({min: 1, max: 10, exclude: '3', count: 1})), '1 to 10 · 1 excluded · each of 9 whole numbers equally likely', 'odds line, exclusions');
+  eq(C.oddsLine(C.plan({min: 1, max: 28, exclude: '7 15 19 6', count: 1}), 2), '1 to 28 · 2 excluded · 2 drawn before · each of 24 whole numbers equally likely', 'odds line, drawing without putting back');
+  eq(C.oddsLine(C.plan({min: 1, max: 3, exclude: '1 2', count: 1}), 2), '1 to 3 · 2 drawn before · only one number left', 'odds line, the last one left');
+  eq(C.oddsLine(C.plan({min: 5, max: 5, count: 1})), '5 is the only number in the range', 'odds line, one-number range');
+  eq(C.oddsLine(C.plan({min: '10^99', max: '10^100', count: 1})), '1×10⁹⁹ to 1×10¹⁰⁰ · each of ~9×10⁹⁹ whole numbers equally likely', 'odds line, astronomical');
+  { const fr = []; const p = C.plan({min: 1, max: '1e18', count: 50000, unique: true}); C.draw(p, crypto(), f => fr.push(f));
+    check(fr.length > 4 && fr.every((f, i) => f >= 0 && f <= 1 && (i === 0 || f >= fr[i - 1])), 'progress only moves forward, from 0 to 1', fr.map(f => f.toFixed(2)).join(' ')); }
 }
 
 if (suites.includes('page')) {
@@ -307,7 +312,7 @@ async function pageSuite(chromium) {
     await page.click('#go'); const n1 = await page.$eval('#result', e => e.dataset.draw);
     check(+n1 === +n0 + 1, 'Generate makes a new draw', `${n0} -> ${n1}`);
     await page.fill('#max', '6'); await page.waitForTimeout(400);
-    check((await result()) === '' && /1 to 6 · 6 whole numbers/.test(await page.$eval('#trust', e => e.textContent)) && +(await page.$eval('#result', e => e.dataset.draw)) === +n1,
+    check((await result()) === '' && /1 to 6 · each of 6 whole numbers/.test(await page.$eval('#trust', e => e.textContent)) && +(await page.$eval('#result', e => e.dataset.draw)) === +n1,
       'typing never draws (a draw is an act): the ticket shows the new range ready');
     await page.focus('#max'); await page.keyboard.press('Enter');
     check(+(await page.$eval('#result', e => e.dataset.draw)) === +n1 + 1 && /^[1-6]$/.test(await result()), 'Enter draws from the new range');
@@ -346,7 +351,7 @@ async function pageSuite(chromium) {
     await page.uncheck('#pool');
     // a decimal comma typed is a decimal comma copied
     await page.fill('#min', '4,99 €'); await page.fill('#max', '19,99 €'); await page.fill('#count', '3'); await page.click('#go');
-    await page.selectOption('#sep2', 'newline'); await page.click('#copy');
+    await page.selectOption('#sep', 'newline'); await page.click('#copy');
     const prices = (await page.evaluate(() => navigator.clipboard.readText())).split('\n');
     check(prices.length === 3 && prices.every(x => /^\d{1,2},\d\d$/.test(x) && +x.replace(',', '.') >= 4.99 && +x.replace(',', '.') <= 19.99), 'prices typed as 4,99 € come back as 12,34, one per line', prices.join(' | '));
     check(errors.length === 0, 'no console errors', errors.join(' | '));
