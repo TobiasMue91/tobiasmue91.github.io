@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Font Pixel Preview – Compare small text sizes</title>
+<meta name="description" content="Compare small text at three adjacent sizes, inspect enlarged pixels and save a PNG. Try a local TTF, OTF, WOFF or WOFF2 font in your browser.">
+<link rel="canonical" href="https://www.gptgames.dev/tools/font_pixel_preview.html">
+<meta property="og:url" content="https://www.gptgames.dev/tools/font_pixel_preview.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Font Pixel Preview">
+<meta property="og:description" content="Compare the actual pixels of small type at three adjacent sizes. Save a PNG or try your own font locally.">
+<meta property="og:image" content="https://www.gptgames.dev/screenshots/screenshot_363.webp">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f3ee;color:#192124;font:16px/1.45 system-ui}
+main{width:min(920px,94%);margin:4vh auto}
+header,.bar,label,section{display:flex;align-items:center;gap:12px}
+header,.bar{justify-content:space-between}
+h1{font-size:clamp(21px,4vw,36px);letter-spacing:-.05em;margin:0}
+button,input,select{font:inherit;color:inherit;padding:9px 12px;border:1px solid #aaaead;background:white;border-radius:7px;min-width:0}
+button,select{cursor:pointer}
+button:hover,select:hover{border-color:#164ace}
+#save{background:#154ada;color:white;border:0;font-weight:600}
+.controls{display:grid;grid-template-columns:1fr 106px;gap:12px;margin:20px 0 8px}
+label{align-items:stretch;flex-direction:column;gap:4px;font-weight:600;font-size:14px}
+input{font:16px system-ui}
+#msg{min-height:26px;color:#ae3214}
+.bar,#msg,footer{font-size:14px}
+.bar{margin:8px 0}
+article{border:1px solid #bbc1c0;border-radius:10px;background:white;overflow:hidden}
+section{padding:14px;border:2px solid transparent;gap:18px}
+section+section{border-top-color:#ddd}
+section.active{border-color:#154ada;background:white;color:#154ada;border-radius:8px}
+b{font:600 19px monospace;white-space:nowrap}
+canvas{display:block}
+.proof{overflow:auto;min-width:0;flex:1}
+small{font-size:13px;color:#465258}
+footer{margin-top:16px;color:#465258}
+@media(max-width:600px){main{margin:16px auto}section{padding:8px;gap:8px}b{font-size:15px}.controls{margin-top:12px;grid-template-columns:1fr 80px}button,select{padding:10px 8px;font-size:14px}.bar{gap:6px;flex-wrap:wrap}}
+
+#save:disabled{background:#ddd;color:#555;cursor:default}
+[aria-invalid=true]{border-color:#ae3214}
+#msg{text-align:right}
+#notice{min-height:22px;font-size:14px;overflow-wrap:anywhere}
+#family{max-width:53%}
+.bar:has(#family){justify-content:flex-start}
+article{min-height:330px}
+article p{padding:50px 20px}
+.proof{background:#fff}
+section{padding-block:6px}
+@media(prefers-reduced-motion:no-preference){section{transition:border-color .15s}}
+</style>
+<main><header><h1>Font Pixel Preview</h1><button id="save">Save PNG</button></header>
+<div class="controls"><label>Sample text<input id="sample" value="Il1 O0"></label><label>Size (px)<input id="size" aria-describedby="msg" inputmode="numeric" value="11"></label></div>
+
+<div id="msg" role="alert"></div>
+<div class="bar"><select id="family" aria-label="Typeface">
+<option value="system-ui">System sans</option><option value="serif">Serif</option><option value="monospace">Monospace</option>
+</select><button id="openFont">Open font file</button><input id="file" type="file" hidden accept=".ttf,.otf,.woff,.woff2"></div>
+<div id="notice" role="status">TTF, OTF, WOFF or WOFF2 · stays on this device</div>
+<div class="bar"><strong>Pixel comparison</strong><select id="zoom" aria-label="Pixel zoom"><option value="2">2× zoom</option><option value="4">4× zoom</option><option selected value="8">8× zoom</option><option value="12">12× zoom</option></select></div>
+<small id="summary" role="status"></small>
+<article></article>
+<footer>Each pixel comes from this browser’s canvas at 1 pixel per CSS px. Other browsers and displays may differ. Missing glyphs may use fallback fonts. Text and size stay in this tab until it closes. Reopen local fonts after reload. <a href="/">GPTGames</a></footer></main>
+<script id="core">
+function parseSize(raw) {
+  const match = /^([0-9]+)(?:[.,]0+)?\s*(?:px)?$/i.exec(String(raw).trim());
+  const n = match && Number(match[1]);
+  return n >= 6 && n <= 96 ? n : null;
+}
+
+function sizes(n) {
+  const start = Math.max(6, Math.min(94, n - 1));
+  return [start, start + 1, start + 2];
+}
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+function sampleText(raw) {
+  const line = String(raw ?? '').trimStart().split(/[\r\n\u2028\u2029]/, 1)[0].trimEnd();
+  let count = 0;
+  for (const { index } of graphemes.segment(line)) {
+    if (count++ === 60) return line.slice(0, index);
+  }
+  return line;
+}
+
+// OpenType sfntVersion and WOFF/WOFF2 signatures. The browser validates the actual font.
+function fontFormat(bytes) {
+  if (!bytes || bytes.length < 4) return null;
+  switch (String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3])) {
+    case '\x00\x01\x00\x00':
+    case 'true': return 'TTF';
+    case 'OTTO': return 'OTF';
+    case 'wOFF': return 'WOFF';
+    case 'wOF2': return 'WOFF2';
+    default: return null;
+  }
+}
+</script>
+<script>
+const byId = id => document.getElementById(id);
+const [sample,size,family,zoom,save,file,msg,notice,summary] =
+  'sample size family zoom save file msg notice summary'.split(' ').map(byId);
+const sheet = document.querySelector('article');
+let font, revision = 0, proofs = [], loading = false;
+const key = 'font_pixel_preview.v1';
+try {
+  const prior = JSON.parse(sessionStorage.getItem(key));
+  if (prior) {
+    sample.value = prior.sample;
+    size.value = prior.size;
+    if (prior.custom) notice.textContent = 'Reopen your font file. Showing system sans.';
+    else family.value = prior.family;
+    zoom.value = prior.zoom;
+  }
+} catch {}
+
+function bitmap(text, n) {
+  const a = document.createElement('canvas');
+  const c = a.getContext('2d');
+  const style = n + 'px ' + family.value;
+  c.font = style;
+  const m = c.measureText(text);
+  const x = Math.max(0, Math.ceil(m.actualBoundingBoxLeft)) + 1;
+  const y = Math.max(n, Math.ceil(m.actualBoundingBoxAscent)) + 1;
+  a.width = x + Math.ceil(Math.max(m.width,m.actualBoundingBoxRight)) + 1;
+  a.height = y + Math.max(Math.ceil(n/4),Math.ceil(m.actualBoundingBoxDescent)) + 1;
+  if (a.width > 8000 || a.height > 400) throw Error();
+  c.fillStyle = 'white';
+  c.fillRect(0,0,a.width,a.height);
+  c.fillStyle = 'black';
+  c.font = style;
+  c.fillText(text,x,y);
+  return a;
+}
+
+function render() {
+  const n = parseSize(size.value);
+  const text = sampleText(sample.value);
+  const z = Number(zoom.value);
+  try {
+    sessionStorage.setItem(key,JSON.stringify({sample:sample.value,size:size.value,
+      custom:family.value.startsWith('Local'),family:family.value,zoom:zoom.value}));
+  } catch {}
+  msg.textContent = !n ? 'Enter a whole size from 6 to 96 px.' : !text ? 'Enter sample text.' : '';
+  size.setAttribute('aria-invalid',String(!n));
+  sample.setAttribute('aria-invalid',String(!text));
+  if (!n && text && proofs.length && document.activeElement === size) {
+    save.disabled = true;
+    summary.textContent = "Previous preview · " + proofs.map(p => p.px).join(" / ") + " px";
+    return;
+  }
+  sheet.replaceChildren();
+  save.disabled = true;
+  summary.textContent = '';
+  proofs = [];
+  if (!n || !text) {
+    sheet.innerHTML = '<p>Preview paused. Correct the field above to resume.</p>';
+    return;
+  }
+  try {
+    for (const px of sizes(n)) {
+      const original = bitmap(text,px);
+      if (original.width*z > 12000 || original.height*z > 2000) throw Error();
+      const row = document.createElement('section');
+      if (n === px) row.className = 'active';
+      row.innerHTML = '<b>'+px+' px</b><div class="proof" tabindex="0" role="group" aria-label="'+px+' px"></div>';
+      const panel = row.lastElementChild;
+      const big = document.createElement('canvas');
+      big.width = original.width*z;
+      big.height = original.height*z;
+      const ctx = big.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(original,0,0,big.width,big.height);
+      panel.append(original,big);
+      sheet.append(row);
+      proofs.push({px,original,big,panel});
+    }
+  } catch {
+    sheet.innerHTML = '<p>Preview too large. Shorten the sample or lower the zoom.</p>';
+    proofs = [];
+    return;
+  }
+  let leader;
+  for (const {panel} of proofs) {
+    panel.onscroll = () => {
+      if (leader && leader !== panel) return;
+      leader = panel;
+      const fraction = panel.scrollLeft / Math.max(1,panel.scrollWidth-panel.clientWidth);
+      for (const other of proofs) if (other.panel !== panel)
+        other.panel.scrollLeft = fraction*(other.panel.scrollWidth-other.panel.clientWidth);
+      requestAnimationFrame(() => {leader = null;});
+    };
+  }
+  summary.textContent = sizes(n).join(' / ')+' px · 1× above '+z+'×' +
+    (proofs.some(p => p.panel.scrollWidth > p.panel.clientWidth) ? ' · Scroll together →' : '') +
+    (text !== sample.value.trim() ? ' · First 60 characters' : '');
+  save.disabled = loading;
+}
+
+byId('openFont').onclick = () => file.click();
+file.onchange = async () => {
+  const chosen = file.files[0];
+  if (!chosen) return;
+  file.value = '';
+  const token = ++revision;
+  loading = save.disabled = true;
+  notice.textContent = 'Loading font…';
+  try {
+    if (chosen.size > 20000000) throw Error();
+    const bytes = await chosen.arrayBuffer();
+    if (!fontFormat(new Uint8Array(bytes))) throw Error();
+    const face = await new FontFace('Local'+token,bytes).load();
+    if (token !== revision) return;
+    if (font) {
+      document.fonts.delete(font);
+      family.options[3].remove();
+    }
+    font = face;
+    document.fonts.add(face);
+    family.add(new Option(chosen.name,face.family));
+    family.value = face.family;
+    notice.textContent = chosen.name + ' · loaded locally';
+  } catch {
+    if (token === revision) notice.textContent = 'Could not open font. Try a valid TTF, OTF, WOFF or WOFF2 up to 20 MB. Previous selection kept.';
+  } finally {
+    if (token === revision) {loading = false; render();}
+  }
+};
+save.onclick = () => {
+  const png = document.createElement('canvas');
+  png.width = Math.max(360,...proofs.map(p=>p.big.width+32));
+  png.height = 48+proofs.reduce((sum,p)=>sum+48+p.original.height+p.big.height,0);
+  if (png.width*png.height > 16000000) {
+    notice.textContent = 'PNG too large. Reduce zoom or shorten the text.';
+    return;
+  }
+  const c = png.getContext('2d');
+  c.fillStyle = 'white';
+  c.fillRect(0,0,png.width,png.height);
+  c.fillStyle = '#192124';
+  c.font = 'bold 16px system-ui';
+  c.fillText(family.selectedOptions[0].text+' · 1× and '+zoom.value+'×',16,28,png.width-32);
+  let y = 48;
+  for (const {px,original,big} of proofs) {
+    c.fillText(px+' px',16,y+18);
+    c.drawImage(original,16,y+24);
+    c.drawImage(big,16,y+24+original.height);
+    y += 48+original.height+big.height;
+  }
+  png.toBlob(blob => {
+    if (!blob) {notice.textContent = 'PNG failed. Try a smaller zoom.'; return;}
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'font-pixels.png';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+    notice.textContent = 'PNG download started.';
+  });
+};
+sample.oninput = size.oninput = zoom.onchange = render;
+family.onchange = () => {
+  revision++;
+  loading = false;
+  notice.textContent = family.selectedOptions[0].text;
+  render();
+};
+render();
+</script></html>

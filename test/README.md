@@ -4057,3 +4057,7 @@ thrown away (n = 3, 6, 10, 2^32+1, 2^53, 2^64+1), and statistically, by chi-squa
 `crypto.getRandomValues` at a significance of one in a million (a modulo-biased sampler fails the 3·2^31 test with a
 statistic about a thousand times the bound). Suites: `parse`, `grid`, `plan`, `list`, `reject`, `nth`, `fair`,
 `unique`, `huge`, `format`, `page`. The `page` suite needs Playwright's Chromium and a server on port 8099.
+
+## Font Pixel Preview
+
+`npm run test:font_pixel_preview` checks the inline size parser, adjacent sizes, Unicode samples and font signatures in Node. Run `node test/font_pixel_preview.mjs browser` with Playwright Chromium installed to check exact pixel replication, reload, errors and downloads at two viewport sizes.
