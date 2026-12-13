@@ -4071,3 +4071,4 @@ Run `npm run test:redshift` in Node. The suite extracts the inline racing core, 
 Run `npm run test:clock` with Node alone. The inline core is tested against fixed
 calendar and UTC values, including leap day, New York DST gaps and folds,
 Kathmandu's fractional offset, alarm recurrence and both time services' formats.
+Run `npm run test:redshift` in Node. The suite extracts the inline racing core, checks seeded layouts and gate thresholds, then drives 100 tracks with four reaction delays to check reachability, penalties, steering bounds and the finish state. Another 100 runs take all five violet gates and check clearance, overdrive, lateral and vertical slopes, and single scoring at a fork.
