@@ -3962,3 +3962,23 @@ that copy byte for byte against the published package). Checks agreement with
 zxcvbn's scores, that 2020-2039 count as years, duration and guess wording at every unit boundary, Unicode-aware
 site rules, that 10,000-character input is cut to 100 and answers in under two seconds, and that the generator
 uses every chosen set, stays in bounds and refuses an empty choice. No browser, no server.
+
+## Lumenwright
+
+```sh
+npm run test:lumenwright                  # or: node test/lumenwright.mjs
+node test/lumenwright.mjs optics par      # named suites only
+```
+
+`lumenwright.mjs` runs the DOM-free `<script id="core">` of `games/lumenwright.html` in Node - no
+browser, no server. The page draws whatever the core's trace says, shows the par its solver proves,
+and builds every journey, daily and free board with its generator, so a slip there still draws pretty
+light while the game quietly lies. Four suites:
+
+| suite | what it checks |
+| --- | --- |
+| `optics` | every optic against a hand-written table (mirror, splitter, dichroic, prism, filter), additive merging into a detector, exactness (a stray primary spoils a reading), absorption, loops settling |
+| `par` | the solver's par against a brute force over every orientation on 40+ boards small enough to enumerate, and that its solution solves at exactly that cost |
+| `gen` | journey 1-80, 30 dailies and every free size: builds, starts unsolved, its solution solves, every detector wants a colour, par inside the level's bounds, the level's new piece lit in the par solution, determinism, and the slowest build time |
+| `rotate` | the quarter turn the page applies to fit a board to the screen: sides swap, the start reads the same, the turned solution solves, the solver finds the same par, four turns are the identity |
+
