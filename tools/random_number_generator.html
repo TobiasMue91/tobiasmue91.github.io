@@ -186,7 +186,7 @@ footer a { color: inherit; }
   <div class="actions">
     <button class="go" id="go" type="button">Generate<kbd aria-hidden="true">Enter</kbd></button>
     <button class="ghost" id="copy" type="button">Copy</button>
-    <select id="sep" class="ghost sepsel" aria-label="Copy and download format"><option value="comma">as 1, 2, 3</option><option value="newline">as lines</option><option value="space">as 1 2 3</option><option value="tab">as tabs</option></select>
+    <select id="sep" class="ghost sepsel" aria-label="Copy and download format" title="Copy as"><option value="comma">1, 2, 3</option><option value="newline">lines</option><option value="space">1 2 3</option><option value="tab">tabs</option></select>
   </div>
 
   <div class="fields">
@@ -206,11 +206,11 @@ footer a { color: inherit; }
       <div class="lab"><label for="count">How many</label></div>
       <div class="inp"><input id="count" type="text" inputmode="numeric" enterkeyhint="go" autocomplete="off" value="1" aria-describedby="count-err count-hint"></div>
     </div>
-    <div class="tg" id="slotA"><label id="l-unique"><input type="checkbox" id="unique" checked> No repeats</label>
+    <div class="tg" id="slotA"><label id="l-unique"><input type="checkbox" id="unique" checked> No repeats in this draw</label>
       <label id="l-sort"><span>Order</span> <select id="sort" aria-label="Order of the numbers"><option value="none">as drawn</option><option value="asc">smallest first</option><option value="desc">largest first</option></select></label></div>
   </div>
   <div class="hint" id="count-hint"></div>
-  <div class="row4"><label id="l-pool"><input type="checkbox" id="pool"> Never draw a number twice — remember earlier draws</label></div>
+  <div class="row4"><label id="l-pool"><input type="checkbox" id="pool"> Also skip numbers from earlier draws</label></div>
   <div class="errs" role="alert"><div id="min-err"></div><div id="max-err"></div><div id="count-err"></div><div id="range-err"></div></div>
 
   <div class="presets" role="group" aria-label="Quick ranges">
@@ -702,14 +702,15 @@ function beforeCount(p) {
 function renderDrawn(p) {
   const d = $('drawn');
   if (!els.pool.checked || !drawn.length) { d.hidden = true; return; }
-  const shown = drawn.slice(-12).map(x => x.replace('.', p && p.mark === ',' ? ',' : '.'));
+  const shown = drawn.slice(-12).map(x => esc(x.replace('.', p && p.mark === ',' ? ',' : '.')));
+  if (last && last.pick) shown[shown.length - 1] = `<b>${shown[shown.length - 1]}</b>`;
   let left = p && p.ok ? ` · ${C.commas(p.pool)} left` : p && p.poolOut ? ' · none left' : '';
-  if (p && p.ok && p.pool <= 30n) {
+  if (p && p.ok && p.pool <= 12n) {
     const exn = p.ex.map(Number), rest = []; for (let i = 0; i < Number(p.pool); i++) rest.push(C.display(p.lo + BigInt(C.nth(exn, i, false)), p.places, p.mark));
-    left = ` · left: ${rest.join(', ')}`;
+    left = ` · still to come: ${rest.join(', ')}`;
   }
   d.hidden = false;
-  d.innerHTML = `Drawn so far: ${drawn.length > 12 ? '… ' : ''}${esc(shown.join(', '))}${left} <button class="showall" type="button" id="restart">Start over</button>`;
+  d.innerHTML = `Drawn so far: ${drawn.length > 12 ? '… ' : ''}${shown.join(', ')}${esc(left)} <button class="showall" type="button" id="restart">Start over</button>`;
   $('restart').onclick = startOver;
 }
 function startOver() { drawn = []; saveSettings(); preview(); $('live').textContent = 'Started over: every number can come up again.'; }
@@ -864,7 +865,7 @@ function render(fresh) {
   r.dataset.values = values.length <= 2000 ? values.map(v => C.format(v, p.places)).join(',') : '';
   r.dataset.draw = String(drawNo);
   $('stubL').innerHTML = last.example ? '<b>Example</b> — press Generate for your draw' : last.pick ? `<b>Pick ${last.pick}</b>${last.values.length > 1 ? ' (with this list)' : ''}` : `<b>Draw ${drawNo}</b>`;
-  $('stubR').textContent = last.example ? '' : at.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'});
+  $('stubR').textContent = last.example ? '' : at.toLocaleString([], {day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit'});
   const digits = C.digitsOf(values.reduce((a, v) => (v < 0n ? -v : v) > a ? (v < 0n ? -v : v) : a, 0n), p.places);
   let html = '', extra = '';
   if (values.length === 1) {
@@ -891,9 +892,9 @@ function render(fresh) {
   $('stats').innerHTML = extra;
   const sa = $('showall'); if (sa) sa.onclick = () => { showAll = !showAll; render(false); };
   els.sep.hidden = values.length === 1;
-  els.sep.options[0].textContent = p.mark === ',' ? 'as 1; 2; 3' : 'as 1, 2, 3';
+  els.sep.options[0].textContent = p.mark === ',' ? '1; 2; 3' : '1, 2, 3';
   document.querySelector('.actions').classList.toggle('single', values.length === 1);
-  $('trust').innerHTML = esc(namedEx(C.oddsLine(p, last.before), p, last.before)) + ' · <a href="#method" class="how">crypto&nbsp;RNG</a>';
+  $('trust').innerHTML = (last.pick ? 'This pick: ' : '') + esc(namedEx(C.oddsLine(p, last.before), p, last.before)) + ' · <a href="#method" class="how">crypto&nbsp;RNG</a>';
   $('copy').disabled = false;
   if (fresh) {
     const said = values.length === 1 ? C.format(values[0], p.places) : values.slice(0, 20).map(v => C.format(v, p.places)).join(', ') + (values.length > 20 ? ` and ${values.length - 20} more` : '');
