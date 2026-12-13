@@ -94,7 +94,7 @@ const hasBalance = d => /Balance|balance:/.test(JSON.stringify(d.blocks));
 if (suites.includes('plan')) {
   section('plan');
   const def = W({});
-  eq(def.days.map(d => d.title), ['Full body A', 'Easy run', 'Rest day + brisk walk', 'Full body B', 'Rest day + brisk walk', 'Run intervals', 'Rest day + brisk walk'], 'default week');
+  eq(def.days.map(d => d.title), ['Full body A', 'Easy run', 'Walk day: 20-min brisk walk', 'Full body B', 'Walk day: 20-min brisk walk', 'Run intervals', 'Walk day: 20-min brisk walk'], 'default week');
   eq(def.days.map(d => d.minutes), [45, 45, 20, 45, 20, 45, 20], 'default minutes');
   eq(W({walks: false}).days.map(d => d.title), ['Full body A', 'Easy run', 'Rest', 'Full body B', 'Rest', 'Run intervals', 'Rest'], 'default week without walks');
   check(items(def.days[0]).includes('Back squat'), 'full gym, intermediate: back squat');
@@ -172,7 +172,7 @@ if (suites.includes('grid')) {
       for (const d of p.days) {
         const chosen = days.includes(d.day);
         if (chosen !== (d.kind !== 'rest')) fail('chosen days train, others rest', s, d.day);
-        if (d.kind === 'training' && (d.minutes < Math.round(band[0] * 0.8) || d.minutes > band[1] + (goal === 'endurance' ? 30 : 0))) fail('minutes in band', s, d.day + ' ' + d.minutes);
+        if (d.kind === 'training' && (d.minutes < Math.round(band[0] * 0.8) || d.minutes - (d.topup || 0) > band[1] + (goal === 'endurance' ? 30 : 0) || (d.topup || 0) > 20)) fail('minutes in band', s, d.day + ' ' + d.minutes);
         if (!d.title || /undefined|NaN|\bnull\b|\[object/.test(d.title + JSON.stringify(d.blocks)) || !Number.isFinite(d.minutes)) fail('no undefined/NaN', s, JSON.stringify(d.blocks).slice(0, 200));
         for (const it of d.blocks.flatMap(b => b.items || [])) {
           if (FLAGS[it.name] != null) {
@@ -188,7 +188,7 @@ if (suites.includes('grid')) {
       const hard = p.days.filter(isHard);
       if (hard.length > (level === 'beginner' ? 1 : 3)) fail('hard-day cap', s, hard.length);
       const sum = p.summary;
-      if (sum.trainingDays + sum.activeDays + sum.restDays !== 7) fail('7 = training + active + rest', s);
+      if (sum.trainingDays + sum.activeDays + sum.restDays + sum.walkDays !== 7) fail('7 = training + active + rest + walk days', s);
       if (sum.minutes !== p.days.reduce((a, d) => a + d.minutes, 0)) fail('minutes add up', s);
     }
   }
@@ -218,7 +218,17 @@ if (suites.includes('who')) {
   check(/3 brisk 20-minute walks on rest days/.test(adv[0].text) && adv[0].fix && adv[0].fix.walks, 'three walks close a 42-minute gap, with a fix', adv[0].text);
   const walked = W({});
   eq(walked.days.filter(d => d.walk).map(d => d.day), ['Wed', 'Fri', 'Sun'], 'walks go on the three rest days');
-  eq([walked.summary.aerobicMinutes, walked.summary.meetsAerobic, walked.summary.restDays], [168, true, 3], 'with walks: 168 min, rest days stay rest days');
+  eq([walked.summary.aerobicMinutes, walked.summary.meetsAerobic, walked.summary.restDays, walked.summary.walkDays], [168, true, 0, 3], 'with walks: 168 min, three walk days');
+  // every day used and short sessions: the plan mends itself with a walk after each session
+  const tight = W({goal: 'weightloss', days: C.DAYS.slice(), duration: '20-30', activities: ['gym', 'running']});
+  check(tight.summary.meetsAerobic && tight.summary.topup > 0, 'all 7 days, 20-30 min: walks after sessions reach 150', tight.summary.aerobicMinutes);
+  check(tight.days.every(d => !d.topup || d.topup <= 20), 'walk after a session is at most 20 min');
+  eq(plain(C.advice(tight)).filter(a => a.kind === 'aerobic'), [], 'mended plan: no cardio warning');
+  const tightOff = W({goal: 'weightloss', days: C.DAYS.slice(), duration: '20-30', activities: ['gym', 'running'], walks: false});
+  check(!tightOff.days.some(d => d.topup), 'walks off: no walks added after sessions');
+  const short = W({duration: '20-30', walks: false});
+  check(/^3 min/.test(short.days[0].blocks[0].lines[0]), '20-30 min strength: 3-min warm-up', short.days[0].blocks[0].lines[0]);
+  check(/circuit|supersets/.test(W({goal: 'weightloss', activities: ['gym'], days: ['Mon', 'Wed', 'Fri']}).days[0].blocks[1].label), 'weight loss strength is a superset or circuit');
   eq(W({walks: true, goal: 'muscle', days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], activities: ['gym']}).days.filter(d => d.walk).length, 1, 'walks never exceed the rest days');
   eq(W({walks: false}, 1).summary.aerobicMinutes, 118, 'week 2: 50 + 50 + 18 hard');
   eq(plain(C.normalize({fitnessLevel: 'beginner'})).walks, true, 'old prefs get walks on');
