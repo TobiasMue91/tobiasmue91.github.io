@@ -4061,3 +4061,7 @@ statistic about a thousand times the bound). Suites: `parse`, `grid`, `plan`, `l
 ## Font Pixel Preview
 
 `npm run test:font_pixel_preview` checks the inline size parser, adjacent sizes, Unicode samples and font signatures in Node. Run `node test/font_pixel_preview.mjs browser` with Playwright Chromium installed to check exact pixel replication, reload, errors and downloads at two viewport sizes.
+
+## Redshift
+
+Run `npm run test:redshift` in Node. The suite extracts the inline racing core, checks seeded layouts and gate thresholds, then drives 100 tracks with four reaction delays to check reachability, penalties, steering bounds and the finish state.
