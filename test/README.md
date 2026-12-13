@@ -4065,3 +4065,14 @@ statistic about a thousand times the bound). Suites: `parse`, `grid`, `plan`, `l
 ## Redshift
 
 Run `npm run test:redshift` in Node. The suite extracts the inline racing core, checks seeded layouts and gate thresholds, then drives 100 tracks with four reaction delays to check reachability, penalties, steering bounds and the finish state. Another 100 runs take all five violet gates and check clearance, overdrive, lateral and vertical slopes, and single scoring at a fork.
+
+## Sports Plan Generator
+
+Run `npm run test:sportsplan` in Node (no browser, no network). The suite extracts the page's `<script id="core">` and
+checks what a visitor is promised: every chosen day gets a session and every other day rests; sessions fit the chosen
+length; across a grid of about 58,000 plans (goal × level × equipment × day sets × activity sets × limitations), nothing is
+prescribed that loads a body part marked "go easy on" or needs kit the person lacks; hard days are capped (one for
+beginners) and kept apart when the days allow it; the WHO 2020 check counts hard minutes double against 150 and wants 2
+strength days; weeks 2-3 add about 10% and week 4 backs off. It also checks that the old AI page's `sportsPlanPrefs` and
+`sportsPlanHistory` still load, that links round-trip without the notes, and that the `.ics` export is valid RFC 5545
+(CRLF, folded lines, escaped commas, all-day events across New Year).
