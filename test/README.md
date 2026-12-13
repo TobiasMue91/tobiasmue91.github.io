@@ -4021,3 +4021,20 @@ the `zip` suite opens the generated ZIP with Python's `zipfile` and `unzip -t` (
 reads the ZIP64 records a 5 GiB entry gets; the `exif` suite reads dates taken from Exif blocks written byte by byte from
 the TIFF 6.0 / Exif 2.32 layout, in both byte orders, and cuts a JPEG at every length to be sure nothing throws. Suites:
 `names`, `rules`, `numbers`, `dates`, `safety`, `plan`, `script`, `zip`, `exif`. It runs with `TZ=UTC`.
+
+## Random Number Generator
+
+```sh
+npm run test:rng                                    # or: node test/random_number_generator.mjs
+node test/random_number_generator.mjs parse fair    # named suites only
+npx http-server -p 8099                             # for the `page` suite (Chromium); skipped without a server
+```
+
+`random_number_generator.mjs` runs the DOM-free `<script id="core">` of `tools/random_number_generator.html` in Node's
+`vm`. It promises that every number the page can give was equally likely, that a typed range is read the way it was
+meant (1,000 and 1,5 and 10^100 and −5), and that "no repeats" never repeats. Fairness is checked exactly, by feeding
+the samplers chosen 32-bit words and checking that precisely the words above the largest multiple of the range are
+thrown away (n = 3, 6, 10, 2^32+1, 2^53, 2^64+1), and statistically, by chi-square tests over Node's own
+`crypto.getRandomValues` at a significance of one in a million (a modulo-biased sampler fails the 3·2^31 test with a
+statistic about a thousand times the bound). Suites: `parse`, `grid`, `plan`, `list`, `reject`, `nth`, `fair`,
+`unique`, `huge`, `format`, `page`. The `page` suite needs Playwright's Chromium and a server on port 8099.
