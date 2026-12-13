@@ -4061,3 +4061,9 @@ statistic about a thousand times the bound). Suites: `parse`, `grid`, `plan`, `l
 ## Font Pixel Preview
 
 `npm run test:font_pixel_preview` checks the inline size parser, adjacent sizes, Unicode samples and font signatures in Node. Run `node test/font_pixel_preview.mjs browser` with Playwright Chromium installed to check exact pixel replication, reload, errors and downloads at two viewport sizes.
+
+### Precision Clock
+
+Run `npm run test:clock` with Node alone. The inline core is tested against fixed
+calendar and UTC values, including leap day, New York DST gaps and folds,
+Kathmandu's fractional offset, alarm recurrence and both time services' formats.
