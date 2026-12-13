@@ -86,6 +86,7 @@ const TIER = {none: 0, minimal: 1, home: 2, gym: 3};
 const BAND = {'20-30': [20, 30], '30-45': [30, 45], '45-60': [45, 60], '60-90': [60, 90]};
 const adjacent = (a, b) => { const i = C.DAYS.indexOf(a), j = C.DAYS.indexOf(b); return Math.abs(i - j) === 1 || Math.abs(i - j) === 6; };
 const isHard = d => d.role === 'hard' || d.role === 'sport';
+const hasBalance = d => /Balance|balance:/.test(JSON.stringify(d.blocks));
 
 if (suites.includes('plan')) {
   section('plan');
@@ -110,7 +111,12 @@ if (suites.includes('plan')) {
   const wrist = W({limits: ['wrist'], activities: ['gym', 'yoga'], days: ['Mon', 'Wed', 'Fri'], equipment: 'none'});
   check(!wrist.days.some(d => /Push-up\b(?! on fists)|Downward dog|Mountain/.test(allText(d))), 'wrist: no hand-loaded push-ups or down dog', JSON.stringify(wrist.days.map(items)));
   const senior = W({age: '55+', days: ['Mon', 'Thu']});
-  check(senior.days.filter(d => d.category === 'Strength').every(d => d.blocks.some(b => b.label === 'Balance')), '55+: balance work in strength sessions');
+  check(senior.days.filter(d => d.kind !== 'rest').every(hasBalance), '55+: balance work in every session');
+  const kb = W({limits: ['knee', 'back'], equipment: 'none', activities: ['gym'], days: ['Mon', 'Wed', 'Fri']});
+  for (const d of kb.days.filter(d => d.category === 'Strength')) {
+    const n = items(d).join(' | ');
+    check(/squat|Sit-to-stand|Wall sit/i.test(n) && /push-up|press/i.test(n) && /row|pull/i.test(n), 'knee+back bodyweight day still squats, pushes and pulls: ' + d.day, n);
+  }
   const bw = W({equipment: 'none', days: ['Mon', 'Thu'], activities: ['gym']});
   check(bw.days.filter(d => d.category === 'Strength').every(d => /Bodyweight/.test(d.title)), 'no equipment: titled bodyweight');
   check(!JSON.stringify(bw).includes('Pick a weight'), 'no equipment: cue does not talk about weights');
@@ -197,14 +203,20 @@ if (suites.includes('grid')) {
 if (suites.includes('who')) {
   section('who');
   const def = W({});
-  // easy run 45 + intervals 45 x2 = 135
-  eq(def.summary.aerobicMinutes, 135, 'default: 45 easy + 45 hard x2');
+  // easy run 45 + intervals 45 (6 x 3 min hard counted twice) = 45 + 45 + 18
+  eq(def.summary.aerobicMinutes, 108, 'default: 45 easy + 45 intervals + 18 hard minutes');
+  eq(def.summary.aerobicParts.map(p => p.day + p.minutes + '+' + p.hard), ['Tue45+0', 'Sat45+18'], 'aerobic parts labelled by day');
   eq(def.summary.strengthDays, 2, 'default: 2 strength days');
   eq(def.summary.meetsAerobic, false, 'default week 1 is under 150');
   const adv = plain(C.advice(C.buildWeek({}, 0)));
   eq(adv.map(a => a.kind), ['aerobic'], 'default advice: aerobic only');
-  check(/a brisk 20-minute walk on a rest day/.test(adv[0].text), 'one walk closes a 15-minute gap', adv[0].text);
-  eq(W({}, 1).summary.aerobicMinutes, 150, 'week 2: 50 + 50x2 = 150');
+  check(/3 brisk 20-minute walks on rest days/.test(adv[0].text) && adv[0].fix && adv[0].fix.walks, 'three walks close a 42-minute gap, with a fix', adv[0].text);
+  const walked = W({walks: true});
+  eq(walked.days.filter(d => d.walk).map(d => d.day), ['Wed', 'Fri', 'Sun'], 'walks go on the three rest days');
+  eq([walked.summary.aerobicMinutes, walked.summary.meetsAerobic, walked.summary.restDays], [168, true, 3], 'with walks: 168 min, rest days stay rest days');
+  eq(W({walks: true, goal: 'muscle', days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], activities: ['gym']}).days.filter(d => d.walk).length, 1, 'walks never exceed the rest days');
+  eq(W({}, 1).summary.aerobicMinutes, 118, 'week 2: 50 + 50 + 18 hard');
+  eq(plain(C.fromQuery(C.toQuery({walks: true})).settings).walks, true, 'walks survive a link');
   const run = plain(C.advice(C.buildWeek({activities: ['running'], days: ['Mon', 'Wed', 'Sat']}, 0)));
   check(run.some(a => a.kind === 'strength' && a.fix && a.fix.addActivity === 'calisthenics'), 'running only: suggests calisthenics');
   const one = plain(C.advice(C.buildWeek({activities: ['gym'], days: ['Mon'], goal: 'muscle'}, 0)));
