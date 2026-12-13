@@ -4075,4 +4075,4 @@ prescribed that loads a body part marked "go easy on" or needs kit the person la
 beginners) and kept apart when the days allow it; the WHO 2020 check counts hard minutes double against 150 and wants 2
 strength days; weeks 2-3 add about 10% and week 4 backs off. It also checks that the old AI page's `sportsPlanPrefs` and
 `sportsPlanHistory` still load, that links round-trip without the notes, and that the `.ics` export is valid RFC 5545
-(CRLF, folded lines, escaped commas, all-day events across New Year).
+(CRLF, folded lines, escaped commas, all-day events across New Year). The `browser` suite (needs Playwright's Chromium, no server) loads the real page and checks that old saved settings reach the controls, an old AI plan renders as text, swap and Ctrl+Z work, a change is saved, nothing is requested from another host and the console stays clean.

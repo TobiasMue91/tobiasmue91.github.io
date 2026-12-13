@@ -16,7 +16,10 @@
 //   node test/sports_plan_generator.mjs              # everything
 //   node test/sports_plan_generator.mjs grid ics     # named suites only
 //
-// Suites: normalize, notes, plan, grid, who, progress, text, ics, link, history.
+// Suites: normalize, notes, plan, grid, who, progress, text, ics, link, history, browser.
+// `browser` loads the real page in Playwright's Chromium (served from disk through page.route, no server)
+// and checks start-up: old saved settings and history load, swap and undo work, nothing is requested
+// from another host, no console errors. It is skipped with a note when Playwright is not installed.
 
 import {readFileSync} from 'fs';
 import {fileURLToPath} from 'url';
@@ -25,7 +28,7 @@ import vm from 'vm';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PAGE = join(HERE, '..', 'tools', 'sports_plan_generator.html');
-const ALL = ['normalize', 'notes', 'plan', 'grid', 'who', 'progress', 'text', 'ics', 'link', 'history'];
+const ALL = ['normalize', 'notes', 'plan', 'grid', 'who', 'progress', 'text', 'ics', 'link', 'history', 'browser'];
 const picked = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const suites = picked.length ? picked : ALL;
 
@@ -223,6 +226,11 @@ if (suites.includes('who')) {
   check(one.some(a => a.kind === 'strength' && a.fix && a.fix.addDay), 'one gym day: suggests another day');
   check(!one.some(a => a.kind === 'aerobic'), 'muscle goal: no cardio nagging');
   eq(plain(C.advice(C.buildWeek({days: []}, 0))), [], 'no days: no advice');
+  // 55+ sessions carry balance work; that must not drop them from the cardio count (tester found 0 min)
+  const swim = W({days: ['Tue', 'Thu', 'Sat', 'Sun'], activities: ['swimming', 'yoga'], duration: '30-45', level: 'beginner', equipment: 'none', intensity: 'low', age: '55+', limits: ['knee', 'nojump']});
+  eq(swim.summary.aerobicMinutes, 90, '55+ swimmer: three 30-min swims count');
+  eq(swim.unused, [], 'yoga gets a day of its own instead of being left out');
+  check(swim.days.some(d => d.activity === 'yoga'), 'yoga is in the week');
   const big = W({goal: 'endurance', activities: ['running', 'gym'], days: ['Mon', 'Tue', 'Wed', 'Thu', 'Sat', 'Sun']});
   eq([big.summary.meetsAerobic, big.summary.meetsStrength], [true, true], 'endurance 6 days meets both');
 }
@@ -318,6 +326,51 @@ if (suites.includes('history')) {
   eq(plain(C.migrateHistory('nope')), [], 'not an array');
   const neu = plain(C.migrateHistory([{id: 3, date: '2026-12-13', name: 'Endurance · 3 days', settings: {goal: 'endurance', days: ['Mon'], activities: ['running']}}]));
   eq([neu[0].settings.goal, neu[0].settings.days], ['endurance', ['Mon']], 'new entry keeps settings');
+}
+
+if (suites.includes('browser')) {
+  section('browser');
+  let chromium = null;
+  try { ({chromium} = (await import('module')).createRequire(import.meta.url)('playwright')); } catch (e) { console.log('  skipped: playwright not installed'); }
+  if (chromium) {
+    const b = await chromium.launch(), errs = [], outside = [];
+    const ctx = await b.newContext({viewport: {width: 390, height: 844}});
+    await ctx.route('**/*', r => {
+      const u = new URL(r.request().url());
+      if (u.host !== 'test.local') { outside.push(u.href); return r.abort(); }
+      if (u.pathname.endsWith('sports_plan_generator.html')) return r.fulfill({contentType: 'text/html', body: html});
+      return r.fulfill({status: 404, body: ''});
+    });
+    const p = await ctx.newPage();
+    p.on('pageerror', e => errs.push(e.message));
+    p.on('console', m => { if (m.type() === 'error' && !/404/.test(m.text())) errs.push(m.text()); });
+    const URL_ = 'http://test.local/tools/sports_plan_generator.html';
+    await p.goto(URL_);
+    await p.evaluate(() => {
+      localStorage.setItem('sportsPlanPrefs', JSON.stringify({fitnessLevel: 'advanced', goal: 'weight loss', age: '55+', equipment: 'no equipment (bodyweight only)', duration: '20-30 minutes',
+        timePreference: 'morning (6-9am)', intensity: 'low', activities: ['running', 'martial arts'], days: ['Mon', 'Wed', 'Fri'], notes: 'Recovering from knee injury'}));
+      localStorage.setItem('sportsPlanHistory', JSON.stringify([{id: 1, date: '12/13/2026', goal: 'muscle building', days: 4, plan: {days: [{day: 'Monday', type: 'Training', title: '<img src=x onerror="window.pwned=1">Legs', details: '**Squat** 3x8'}]}}]));
+    });
+    await p.reload();
+    const got = await p.evaluate(() => ({goal: document.querySelector('#goal [aria-checked=true]').dataset.v, level: document.getElementById('level').value,
+      days: [...document.querySelectorAll('#days [aria-pressed=true]')].map(b => b.dataset.v), knee: document.querySelector('#limits [data-v=knee]').getAttribute('aria-pressed'),
+      saved: document.querySelectorAll('#savedList li').length, mon: document.querySelector('#day-Mon').textContent}));
+    eq([got.goal, got.level, got.days, got.knee, got.saved], ['weightloss', 'advanced', ['Mon', 'Wed', 'Fri'], 'true', 1], 'old saved settings load into the controls');
+    await p.click('#savedList .open');
+    const leg = await p.evaluate(() => ({t: document.querySelector('.legacy').textContent, pwned: !!window.pwned}));
+    check(leg.t.includes('<img src=x') && !leg.pwned, 'old AI plan shown as text, never as HTML');
+    await p.click('.banner button');
+    await p.click('#day-Mon .swap');
+    check(await p.textContent('#day-Mon') !== got.mon, 'swap changes the day');
+    await p.keyboard.press('Control+z');
+    eq(await p.textContent('#day-Mon'), got.mon, 'Ctrl+Z restores it');
+    await p.click('#days [data-v=Mon]');
+    await p.waitForTimeout(50);
+    eq(await p.evaluate(() => JSON.parse(localStorage.getItem('sportsPlanPrefs')).days), ['Wed', 'Fri'], 'a change is saved');
+    eq(outside, [], 'no request leaves the page');
+    eq(errs, [], 'no console errors');
+    await b.close();
+  }
 }
 
 console.log(`\n${passes} passed, ${failures} failed`);
