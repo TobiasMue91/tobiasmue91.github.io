@@ -4089,3 +4089,15 @@ strength days; weeks 2-3 add about 10% and week 4 backs off. It also checks that
 Run `npm run test:glyphgate` with Node alone. It checks row enumeration, equivalent
 laws, shortest counterexamples, all four connectives and the par solver on a
 reproducible puzzle from each of the thirteen gates.
+
+## Sprocket
+
+Run `npm run test:sprocket` with Node alone (a few seconds). It extracts the platformer's inline rules (`// BEGIN CORE`
+to `// END CORE` in `games/sprocket.html`) and the `LEVELS` table, and checks the jump the player relies on (held
+against tapped height, coyote time, jump buffer, the head-corner nudge, run and stop times), the dangers (lava gap,
+push-pins, a mouse from the side against a stomp, the higher bounce with jump held, a mouse that turns at the edge
+of its box), springs, paper planes that wait at their dock, carry Sprocket, let him step off and glide home, and
+checkpoints that keep collected gears. Then it replays one recorded winning run per level from
+`test/sprocket.runs.json` through the current rules, so a change to the physics or a map that makes a level
+impossible fails. After an intended change, re-record the runs with `node test/sprocket.mjs record` (a beam search
+in `test/sprocket_search.mjs`; it can take a quarter of an hour).
