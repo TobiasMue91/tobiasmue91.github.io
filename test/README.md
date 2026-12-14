@@ -4094,6 +4094,8 @@ reproducible puzzle from each of the thirteen gates.
 
 Run `npm run test:pdf_compressor` with Node alone. Checks the inline core's
 preset sampling dimensions, canvas limits, saved option validation, sizes,
-large-file threshold, download names and signed savings. For a browser check,
+large-file threshold, download names and signed savings. The worker test forces
+hash collisions to verify that only byte-identical images share a PDF object.
+For a browser check,
 try a portrait and landscape scan together, enlarge the preview, cancel and
 retry in grayscale, then compare the downloaded page dimensions to the source.

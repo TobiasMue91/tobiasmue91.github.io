@@ -82,6 +82,10 @@ summary,.check{cursor:pointer;line-height:38px;font-size:15px}
 .check{display:block}
 #name{max-height:4.4em;overflow:auto}
 #save{font-size:18px}
+#estimate{font-weight:bold;min-height:2.9em;color:#00634a}
+#estimate.caution{color:#874100}
+#estimate small{display:block;font-weight:normal;color:inherit}
+@media(max-width:650px){footer{padding:0 36px}.preview{height:120px}.preview img{max-height:92px}}
 #delta{white-space:nowrap}
 .grew{background:#fff0dc;color:#814200}
 #status{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
@@ -112,7 +116,7 @@ main{margin:18px auto 60px}.preview{min-height:110px;display:flex}.preview img{m
 <section>
 <h2 id="name"></h2><p id="meta"></p>
 <div id="options">
-<p id="estimate" style="color:#00634a;font-weight:bold;min-height:2.9em">Estimating size…</p>
+<p id="estimate">Estimating size…</p>
 <fieldset><legend>Compression</legend><div class="choices">
 <label><input type="radio" name="level" value="Light"><span>Smallest<small>Less detail</small></span></label>
 <label><input type="radio" name="level" value="Balanced" checked><span>Balanced<small>Everyday</small></span></label>
@@ -175,6 +179,20 @@ function dimensions(width,height,scale) {
 <script id="builder" type="text/plain">
 importScripts('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js');
 const documentPromise = PDFLib.PDFDocument.create();
+// Share an image object, never a page. A hash can only select a candidate:
+// even a collision must not cause another page's content to be substituted.
+const images = new Map();
+async function embedOnce(doc, jpeg) {
+    const data = new Uint8Array(await jpeg.arrayBuffer());
+    let hash = 0;
+    for (const byte of data) hash = Math.imul(hash ^ byte, 16777619);
+    const cached = images.get(hash);
+    if (cached && cached.data.length === data.length &&
+        data.every((value, i) => value === cached.data[i])) return cached.image;
+    const image = await doc.embedJpg(data);
+    images.set(hash, {data, image});
+    return image;
+}
 self.onmessage = async ({data}) => {
     try {
         const doc = await documentPromise;
@@ -184,7 +202,7 @@ self.onmessage = async ({data}) => {
             return;
         }
         const {jpeg,width,height} = data;
-        const image = await doc.embedJpg(await jpeg.arrayBuffer());
+        const image = await embedOnce(doc, jpeg);
         doc.addPage([width,height]).drawImage(image,{width,height});
         postMessage(null);
     } catch { postMessage('failed'); }
@@ -230,7 +248,7 @@ for (const el of [ui.quality,ui.scale]) {
 }
 ui.gray.onchange=()=>change({...settings,gray:ui.gray.checked});
 ui.undo.onclick=()=>change(historyStack.pop(),false);
-let previewPending=false, enlargeWhenReady=false;
+let previewPending=false, enlargeWhenReady=false, firstPage=null;
 ui.preview.onclick=()=>{
     if (previewPending) {
         enlargeWhenReady=true;
@@ -262,7 +280,7 @@ function stop() {
 function reset(reason='') {
     stop();
     loading?.destroy().catch(()=>{});
-    loading=pdf=file=null;
+    loading=pdf=file=firstPage=null;
     URL.revokeObjectURL(previewURL);
     URL.revokeObjectURL(resultURL);
     ui.thumb.removeAttribute('src');
@@ -441,6 +459,7 @@ function failure(e) {
     }
 }
 function refresh() {
+    firstPage=null;
     stop();
     const id=version;
     show(ui.failure,false);
@@ -448,16 +467,25 @@ function refresh() {
     ui.compress.disabled=false;
     previewPending=true;
     ui.preview.disabled=false;
+    ui.estimate.classList.remove('caution');
     ui.estimate.textContent='Estimating size…';
     ui.caption.textContent='Updating…';
     timer=setTimeout(async()=>{
         try {
             const page=await raster(1,id);
             if (id===version) {
+                firstPage=page;
                 preview(page.jpeg);
-                ui.estimate.textContent='About '+bytes(estimate(page.jpeg.size,pdf.numPages))+
-                    (pdf.numPages===1?' · Estimated PDF size':' if all pages resemble page 1');
-                announce(ui.estimate.textContent+'. Preview ready at '+settings.quality+'% quality and '+settings.scale+'× scale.');
+                const projected=estimate(page.jpeg.size,pdf.numPages);
+                const larger=projected>=file.size;
+                ui.estimate.classList.toggle('caution',larger);
+                ui.estimate.textContent='About '+bytes(projected)+(larger?' · May grow':' · Estimated size');
+                const detail=document.createElement('small');
+                detail.textContent=pdf.numPages===1
+                    ? (larger?'Keep the original if size matters.':'Based on the preview image.')
+                    : 'Based on page 1. Other pages can vary.';
+                ui.estimate.append(detail);
+                announce(ui.estimate.innerText+'. Preview ready at '+settings.quality+'% quality and '+settings.scale+'× scale.');
             }
         } catch(e) {
             if (id!==version) return;
@@ -481,12 +509,13 @@ ui.compress.onclick=async()=>{
     stop();
     const id=version, start=performance.now(), n=pdf.numPages;
     ui.preview.disabled=true;
+    show(ui.thumb,Boolean(firstPage));
     ui.caption.textContent='Rendering…';
     state('busy');
     ui.cancel.focus();
     try {
         progress('Rendering page 1 of '+n,0,n);
-        const first=await raster(1,id);
+        const first=firstPage || await raster(1,id);
         if (id!==version) return;
         preview(first.jpeg);
         const url=URL.createObjectURL(new Blob([ui.builder.textContent],{type:'text/javascript'}));
@@ -526,8 +555,8 @@ ui.compress.onclick=async()=>{
         if (id!==version) return;
         stop();
         state('edit');
-        ui.preview.disabled=!previewURL;
-        ui.caption.textContent=previewURL?'Page 1 · Enlarge':'Preview unavailable';
+        ui.preview.disabled=ui.thumb.hidden;
+        ui.caption.textContent=!ui.thumb.hidden?'Page 1 · Enlarge':'Preview unavailable';
         ui.compress.focus();
         failure(e);
     }

@@ -32,5 +32,25 @@ assert.equal(filename('scan'),'scan_compressed.pdf');
 for (const [n,result] of [[1200,'20% larger'],[1001,'<1% larger'],[1000,'Same size'],
     [999,'<1% smaller'],[1,'>99% smaller'],[250,'75% smaller']])
     assert.equal(difference(1000,n),result);
-console.log('PDF compressor core passed');
 assert.equal(estimate(8192,3),27136);
+
+// Exercise the actual worker protocol with a stub encoder. Even a forced hash
+// collision must preserve different images and independent page dimensions.
+const worker=html.match(/<script id="builder" type="text\/plain">([\s\S]*?)<\/script>/)[1];
+const pages=[];
+let embeds=0;
+const doc={
+    embedJpg:()=>++embeds,
+    addPage:([w,h])=>({drawImage:image=>pages.push([w,h,image])})
+};
+const self={};
+vm.runInNewContext(worker,{
+    self,importScripts(){},postMessage(value){assert.equal(value,null)},
+    PDFLib:{PDFDocument:{create:()=>doc}},Math:{imul:()=>0}
+});
+for (const [width,pixels] of [[612,[1,2]],[792,[1,2]],[612,[1,3]],[612,[1]]]) {
+    const jpeg=new Blob([Uint8Array.from(pixels)]);
+    await self.onmessage({data:{jpeg,width,height:800}});
+}
+assert.deepEqual(pages,[[612,800,1],[792,800,1],[612,800,2],[612,800,3]]);
+console.log('PDF compressor core and image reuse passed');
