@@ -4083,3 +4083,20 @@ beginners) and kept apart when the days allow it; the WHO 2020 check counts hard
 strength days; weeks 2-3 add about 10% and week 4 backs off. It also checks that the old AI page's `sportsPlanPrefs` and
 `sportsPlanHistory` still load, that links round-trip without the notes, and that the `.ics` export is valid RFC 5545
 (CRLF, folded lines, escaped commas, all-day events across New Year). The `browser` suite (needs Playwright's Chromium, no server) loads the real page and checks that old saved settings reach the controls, an old AI plan renders as text, swap and Ctrl+Z work, a change is saved, nothing is requested from another host and the console stays clean.
+
+## Selfsame (time loop puzzle)
+
+```sh
+npm run test:selfsame                    # or: node test/selfsame.mjs
+node test/selfsame.mjs rules rooms       # named suites only
+```
+
+`selfsame.mjs` needs no browser and no server. It runs the DOM-free `<script id="core">` block of
+`games/selfsame.html` (the rules and the 24 rooms) in Node. The page draws what the core decides, and
+every room card states a par, so both have to hold.
+
+| suite | what it checks |
+| --- | --- |
+| `rules` | a closed shutter refuses a step without using a turn; a self on a plate powers its channel; an echo parked on a plate holds the door for the next hour; powering an iris shut in front of an echo is a paradox, refused, and leaves you stuck until you undo; the older self takes a tile both step to; the hour ends after H turns and undo crosses back into it |
+| `rooms` | 24 rooms with unique names (saves are keyed by name) that parse, every channel drives a door, each room's stored solution wins in exactly par hours, and no hour is longer than H |
+| `par` | an exhaustive search over all hours at once (self i must do the same in every world it lives in) finds no way out in par - 1 hours; for par-2 rooms it also checks the same search does find par |
