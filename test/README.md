@@ -4089,3 +4089,13 @@ strength days; weeks 2-3 add about 10% and week 4 backs off. It also checks that
 Run `npm run test:glyphgate` with Node alone. It checks row enumeration, equivalent
 laws, shortest counterexamples, all four connectives and the par solver on a
 reproducible puzzle from each of the thirteen gates.
+
+### PDF Compressor
+
+Run `npm run test:pdf_compressor` with Node alone. Checks the inline core's
+preset sampling dimensions, canvas limits, saved option validation, sizes,
+large-file threshold, download names and signed savings. The worker test forces
+hash collisions to verify that only byte-identical images share a PDF object.
+For a browser check,
+try a portrait and landscape scan together, enlarge the preview, cancel and
+retry in grayscale, then compare the downloaded page dimensions to the source.
