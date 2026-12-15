@@ -4122,3 +4122,20 @@ checkpoints that keep collected gears. Then it replays one recorded winning run 
 `test/sprocket.runs.json` through the current rules, so a change to the physics or a map that makes a level
 impossible fails. After an intended change, re-record the runs with `node test/sprocket.mjs record` (a beam search
 in `test/sprocket_search.mjs`; it can take a quarter of an hour).
+
+## Selfsame (time loop puzzle)
+
+```sh
+npm run test:selfsame                    # or: node test/selfsame.mjs
+node test/selfsame.mjs rules rooms       # named suites only
+```
+
+`selfsame.mjs` needs no browser and no server. It runs the DOM-free `<script id="core">` block of
+`games/selfsame.html` (the rules and the 24 rooms) in Node. The page draws what the core decides, and
+every room card states a par, so both have to hold.
+
+| suite | what it checks |
+| --- | --- |
+| `rules` | a closed shutter refuses a step without using a turn; a self on a plate powers its channel; an echo parked on a plate holds the door for the next hour; powering an iris shut in front of an echo is a paradox, refused, and leaves you stuck until you undo; the older self takes a tile both step to; the hour ends after H turns and undo crosses back into it |
+| `rooms` | 24 rooms with unique names (saves are keyed by name) that parse, every channel drives a door, each room's stored solution wins in exactly par hours, and no hour is longer than H |
+| `par` | an exhaustive search over all hours at once (self i must do the same in every world it lives in) finds no way out in par - 1 hours; for par-2 rooms it also checks the same search does find par |
