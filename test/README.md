@@ -4122,3 +4122,11 @@ checkpoints that keep collected gears. Then it replays one recorded winning run 
 `test/sprocket.runs.json` through the current rules, so a change to the physics or a map that makes a level
 impossible fails. After an intended change, re-record the runs with `node test/sprocket.mjs record` (a beam search
 in `test/sprocket_search.mjs`; it can take a quarter of an hour).
+
+### PDF Password Unlocker
+
+Run `npm run test:pdf_password_unlocker` for file names, byte/time formatting,
+image dimensions and output verification. For a real AES-256 round trip with
+the embedded PyMuPDF example, install `npm i --no-save @jspawn/qpdf-wasm@0.0.2`
+and run `npm run test:pdf_password_unlocker -- --engine`. This also checks a
+wrong password, unprotected output and malformed input. No browser required.
