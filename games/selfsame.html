@@ -1114,6 +1114,7 @@ function draw() {
     else drawIris(g, cx(p), cy(p), S, L.ch[p], vis.dyn[p], needOf(L.ch[p]));
   }
   drawLinks(g);
+  if (scrub < 0 && !feed && !game.won) drawRoutes(g, routes ? 1 : 0.72, true);
   // crates, then selves, back to front by screen row
   var items = [];
   for (i = 0; i < vis.crates.length; i++) { var cp = selfPos(vis.crates[i]); items.push({ y: cp[1], f: drawCrate.bind(null, g, cp[0], cp[1], S) }); }
@@ -1138,6 +1139,7 @@ function draw() {
   // the next thing each echo will do
   if (scrub < 0 && !feed && !game.won) drawIntents(g, w);
   drawMarks(g);
+  drawSwipeHint(g, w);
   // orbs in flight between floor and hands
   drawOrbFlights(g);
   if (game.won && vis.winAt) drawWinGlow(g);
@@ -1202,12 +1204,14 @@ function drawIntents(g, w) {
     g.restore();
   }
 }
-function drawRoutes(g, strength) {
+function drawRoutes(g, strength, ghosts) {
   // every echo's rest of the hour: a dotted trail, a dot for each turn still to come
   var list = game.ahead(L.H), n = game.past.length;
   if (!n || list.length < 2) return;
   g.save();
   for (var i = 0; i < n; i++) {
+    var lp = list[list.length - 1].pos[i];
+    if (ghosts) { if (lp !== list[0].pos[i]) ghostPawn(g, cx(lp), cy(lp), Math.min(1, strength + 0.25)); continue; }
     g.globalAlpha = strength;
     g.strokeStyle = C.blue; g.fillStyle = C.blue; g.lineWidth = Math.max(2, S * 0.04); g.lineCap = 'round'; g.lineJoin = 'round';
     var off = (i - (n - 1) / 2) * S * 0.06;
@@ -1220,8 +1224,6 @@ function drawRoutes(g, strength) {
       if (q === q0) continue;
       g.beginPath(); g.arc(cx(q) + off, cy(q) + off, Math.max(2, S * 0.045), 0, 7); g.fill();
     }
-    var lp = list[list.length - 1].pos[i];
-    if (lp !== list[0].pos[i]) ghostPawn(g, cx(lp), cy(lp), Math.min(1, strength + 0.25));
   }
   g.restore();
 }
@@ -1244,6 +1246,7 @@ function drawLinks(g) {
     if (t >= 1) { links.splice(i, 1); continue; }
     show[links[i].ch] = Math.max(show[links[i].ch] || 0, t < 0.2 ? t / 0.2 : 1 - (t - 0.2) / 0.8);
   }
+  L.chans.forEach(function (c) { show[c] = Math.max(show[c] || 0, 0.2); });
   if (hoverP >= 0 && L.ch[hoverP]) show[L.ch[hoverP]] = Math.max(show[L.ch[hoverP]] || 0, 0.9);
   for (var c in show) {
     var a = show[c]; if (a <= 0) continue;
@@ -1257,6 +1260,21 @@ function drawLinks(g) {
     }
     g.restore();
   }
+}
+var coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+function drawSwipeHint(g, w) {
+  // on a touch screen, until the first swipe: four chevrons breathing around you
+  if (!coarse || save.swiped || game.won || feed || scrub >= 0) return;
+  var me = w.pos.length - 1, s = vis.selves[me]; if (!s) return;
+  var pp = selfPos(s), ph = rm() ? 0.5 : (Math.sin(now / 260) + 1) / 2, r = S * (0.62 + 0.08 * ph), z = S * 0.11;
+  g.save(); g.globalAlpha = 0.45 + 0.4 * ph; g.strokeStyle = C.pink; g.lineWidth = Math.max(2.5, S * 0.055); g.lineCap = 'round'; g.lineJoin = 'round';
+  [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(function (v) {
+    var p = fromScreen(Math.floor((pp[0] - ox) / S) + v[0], Math.floor((pp[1] - oy) / S) + v[1]);
+    if (p < 0 || !walk(L.kind[p])) return;
+    var X = pp[0] + v[0] * r, Y = pp[1] + v[1] * r, ux = -v[1], uy = v[0];
+    g.beginPath(); g.moveTo(X - v[0] * z + ux * z, Y - v[1] * z + uy * z); g.lineTo(X, Y); g.lineTo(X - v[0] * z - ux * z, Y - v[1] * z - uy * z); g.stroke();
+  });
+  g.restore();
 }
 function drawMarks(g) {
   // a refused step leaves a cross on the tile it ran into; a paradox also rings where the echo had to be
@@ -1329,7 +1347,7 @@ function drawRuler() {
   var g = rctx, W = ruler.width / dpr, Hh = ruler.height / dpr;
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, Hh);
   var Ht = L.H, t = game.acts.length, chans = L.chans;
-  var lab = chans.length ? 26 : 0, pad = 6, x0 = pad + lab, cw = (W - x0 - pad) / Ht;
+  var lab = 30, pad = 6, x0 = pad + lab, cw = (W - x0 - pad) / Ht;
   var top = 8, tickH = 16, rowH = chans.length > 2 ? 11 : 15, gap = 5;
   var past = game.frames, fut = game.ahead(Ht);
   if (cw >= 16) {
@@ -1345,6 +1363,7 @@ function drawRuler() {
     g.fillStyle = 'rgba(242,236,223,.9)';
     for (i = 1; i < Ht; i++) g.fillRect(x0 + i * cw - 0.5, top + (i % 5 ? tickH * 0.55 : 0), 1, i % 5 ? tickH * 0.45 : tickH);
   }
+  g.fillStyle = C.pink; g.font = '700 11px ' + FONT_MONO; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('you', pad - 1, top + tickH / 2 + 1);
   for (var c = 0; c < chans.length; c++) {
     var y = top + tickH + gap + c * (rowH + gap), col = chInk(chans[c]);
     drawPlate(g, pad + 10, y + rowH / 2, rowH + 6, chans[c], 1);
@@ -1393,7 +1412,7 @@ function say(text, ms, warn) {
 var capShown = null;
 function renderCaption() {
   var text = msg.text, warn = msg.warn;
-  if (msg.until && now > msg.until) { text = baseCaption(); warn = false; }
+  if ((msg.until && now > msg.until) || !text) { text = baseCaption(); warn = msg.until && now > msg.until ? false : warn; }
   var key = text + warn;
   if (key === capShown) return;
   capShown = key;
@@ -1440,12 +1459,12 @@ function act(a, fromUser) {
       sfx.bump();
       if (s && SS.DIRS[a]) { s.bump = { t0: now, v: screenVec(a) }; var tb = SS.nb(L, prev.pos[me], a); if (tb >= 0 && walk(L.kind[tb])) marks.push({ p: tb, t0: now }); }
       var bev = r.r.ev.filter(function (e) { return e.type === 'bump' && e.who === me; })[0];
-      if (bev && bev.why === 'self') say('An older you has the right of way.', 6000);
-      else if (bev && bev.why === 'crate') say('The crate will not go that way.', 6000);
+      if (bev && bev.why === 'self') say('An older you has the right of way.', 6000, true);
+      else if (bev && bev.why === 'crate') say('The crate will not go that way.', 6000, true);
       else if (SS.DIRS[a]) {
         var to = SS.nb(L, prev.pos[me], a), k = to >= 0 ? L.kind[to] : '';
-        if (k === 'shutter') say('Shut. Something has to power its channel.', 6000);
-        else if (k === 'iris') say('The iris is closed while its channel is powered.', 6000);
+        if (k === 'shutter') say('Shut. Something has to power its channel.', 6000, true);
+        else if (k === 'iris') say('The iris is closed while its channel is powered.', 6000, true);
       }
     } else if (r.why === 'nothing') {
       sfx.bump(); say('Nothing here to use.', 1200);
@@ -1624,6 +1643,7 @@ stage.addEventListener('pointermove', function (e) {
   if (Math.abs(dx) > th || Math.abs(dy) > th) {
     var d = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : (dy > 0 ? 'D' : 'U');
     act(roomDir(d), true); touch.used = true;
+    if (!save.swiped) { save.swiped = 1; persist(); }
     // keep swiping: each further stretch of the same drag is another step
     touch.x = e.clientX; touch.y = e.clientY;
   }
