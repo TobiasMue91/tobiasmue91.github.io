@@ -2378,6 +2378,7 @@ grammar (each comma a file, "+" joins pages into one, "every 3 pages", "in 3 par
 (the print-dialog ranges of PDF Merger plus odd/even), errors that name each wrong entry and suggest a fix that keeps what was
 right, cuts made by tapping a page and undone by tapping it again, file names, and splits of a source whose every page has its
 own size and rotation read back page by page with pdf-lib (`npm i --no-save pdf-lib@1.17.1`). Run it after touching the core.
+
 `test/archive_tool.mjs` runs the DOM-free `<script id="core">` block of `tools/archive_tool.html` (Archive Tool), whose promise
 is that an archive it makes holds exactly the files that were added, under the names they had, byte for byte, and that other
 programs open it. Every archive written is read back by the core's own reader and by an independent one: Python's `zipfile`
@@ -4077,14 +4078,13 @@ statistic about a thousand times the bound). Suites: `parse`, `grid`, `plan`, `l
 
 ## Redshift
 
-Run `npm run test:redshift` in Node. The suite extracts the inline racing core, checks seeded layouts and gate thresholds, then drives 100 tracks with four reaction delays to check reachability, penalties, steering bounds and the finish state.
+Run `npm run test:redshift` in Node. The suite extracts the inline racing core, checks seeded layouts and gate thresholds, then drives 100 tracks with four reaction delays to check reachability, penalties, steering bounds and the finish state. Another 100 runs take all five violet gates and check clearance, overdrive, lateral and vertical slopes, and single scoring at a fork.
 
 ## Precision Clock
 
 Run `npm run test:clock` with Node alone. The inline core is tested against fixed
 calendar and UTC values, including leap day, New York DST gaps and folds,
 Kathmandu's fractional offset, alarm recurrence and both time services' formats.
-Run `npm run test:redshift` in Node. The suite extracts the inline racing core, checks seeded layouts and gate thresholds, then drives 100 tracks with four reaction delays to check reachability, penalties, steering bounds and the finish state. Another 100 runs take all five violet gates and check clearance, overdrive, lateral and vertical slopes, and single scoring at a fork.
 
 ## Sports Plan Generator
 
@@ -4103,12 +4103,22 @@ Run `npm run test:glyphgate` with Node alone. It checks row enumeration, equival
 laws, shortest counterexamples, all four connectives and the par solver on a
 reproducible puzzle from each of the thirteen gates.
 
-### PDF Compressor
+## PDF Compressor
 
-Run `npm run test:pdf_compressor` with Node alone. Checks the inline core's
-preset sampling dimensions, canvas limits, saved option validation, sizes,
-large-file threshold, download names and signed savings. The worker test forces
-hash collisions to verify that only byte-identical images share a PDF object.
-For a browser check,
-try a portrait and landscape scan together, enlarge the preview, cancel and
-retry in grayscale, then compare the downloaded page dimensions to the source.
+Run `npm run test:pdf_compressor` with Node alone. Checks the inline core's preset sampling dimensions, canvas limits,
+saved option validation, sizes, large-file threshold, download names and signed savings. The worker test forces hash
+collisions to verify that only byte-identical images share a PDF object. For a browser check, try a portrait and
+landscape scan together, enlarge the preview, cancel and retry in grayscale, then compare the downloaded page dimensions
+to the source.
+
+## Sprocket
+
+Run `npm run test:sprocket` with Node alone (a few seconds). It extracts the platformer's inline rules (`// BEGIN CORE`
+to `// END CORE` in `games/sprocket.html`) and the `LEVELS` table, and checks the jump the player relies on (held
+against tapped height, coyote time, jump buffer, the head-corner nudge, run and stop times), the dangers (lava gap,
+push-pins, a mouse from the side against a stomp, the higher bounce with jump held, a mouse that turns at the edge
+of its box), springs, paper planes that wait at their dock, carry Sprocket, let him step off and glide home, and
+checkpoints that keep collected gears. Then it replays one recorded winning run per level from
+`test/sprocket.runs.json` through the current rules, so a change to the physics or a map that makes a level
+impossible fails. After an intended change, re-record the runs with `node test/sprocket.mjs record` (a beam search
+in `test/sprocket_search.mjs`; it can take a quarter of an hour).
