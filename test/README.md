@@ -2378,6 +2378,19 @@ grammar (each comma a file, "+" joins pages into one, "every 3 pages", "in 3 par
 (the print-dialog ranges of PDF Merger plus odd/even), errors that name each wrong entry and suggest a fix that keeps what was
 right, cuts made by tapping a page and undone by tapping it again, file names, and splits of a source whose every page has its
 own size and rotation read back page by page with pdf-lib (`npm i --no-save pdf-lib@1.17.1`). Run it after touching the core.
+`test/archive_tool.mjs` runs the DOM-free `<script id="core">` block of `tools/archive_tool.html` (Archive Tool), whose promise
+is that an archive it makes holds exactly the files that were added, under the names they had, byte for byte, and that other
+programs open it. Every archive written is read back by the core's own reader and by an independent one: Python's `zipfile`
+and `tarfile`, `pyzipper` for AES-256 (`pip install pyzipper`) and Info-ZIP's `unzip` for the traditional password; a missing
+reader skips its checks with a note. Suites: `vectors` (SHA-1 FIPS 180-4 and RFC 3174 examples, HMAC-SHA1 RFC 2202, DOS time of
+a leap day), `plan` (cleaned paths, case-blind duplicates numbered, system junk, empty folders, the suggested and the typed
+archive name), `zip` (Normal and Store read back, a .jpg stored rather than deflated again, UTF-8 flag, exact UTC time, empty
+archive, a comment, 1500 files, Maximum via `npm i --no-save pako@2.1.0`), `crypto` (AES-256 AE-1 and ZipCrypto read back,
+wrong passwords refused, one flipped bit caught), `tar` (pax long and UTF-8 names that broke the old page, folder entries,
+modes, gzip trailer), `damage` (a file the browser can no longer read is reported and the rest packed; stopping), `names`,
+and `reader`, which runs `test/zip_extractor.mjs` against this page's copy of the reading core (the Zip Extractor's, copied as
+it is) so the two cannot drift. Run it after touching the core: `npm run test:archive`.
+
 `test/zip_extractor.mjs` runs the DOM-free `<script id="core">` block of `tools/zip_extractor.html` (Zip Extractor), whose promise
 is that every name it lists is the name the archive's author typed, that every file it hands back is the packed file byte for
 byte (checked against the CRC-32 or the AES code, never called intact when it is not), and that no name can climb out of the
