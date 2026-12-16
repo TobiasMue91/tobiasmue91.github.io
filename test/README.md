@@ -4147,3 +4147,10 @@ every room card states a par, so both have to hold.
 | `rules` | a closed shutter refuses a step without using a turn; a self on a plate powers its channel; an echo parked on a plate holds the door for the next hour; powering an iris shut in front of an echo is a paradox, refused, and leaves you stuck until you undo; the older self takes a tile both step to; the hour ends after H turns and undo crosses back into it |
 | `rooms` | 24 rooms with unique names (saves are keyed by name) that parse, every channel drives a door, each room's stored solution wins in exactly par hours, and no hour is longer than H |
 | `par` | an exhaustive search over all hours at once (self i must do the same in every world it lives in) finds no way out in par - 1 hours; for par-2 rooms it also checks the same search does find par |
+
+## Video Compressor
+
+Run `npm run test:video_compressor` with Node alone. Checks file boundaries, time input,
+trim ranges, size comparisons, output names and FFmpeg options. For browser coverage, use
+a six-second clip with audio. Export both formats, cancel and retry, then trim 1,5 to 4
+with sound removed. Check for one video stream and about 2.5 seconds with ffprobe.
