@@ -4164,3 +4164,21 @@ Run `npm run test:video_compressor` with Node alone. Checks file boundaries, tim
 trim ranges, size comparisons, output names and FFmpeg options. For browser coverage, use
 a six-second clip with audio. Export both formats, cancel and retry, then trim 1,5 to 4
 with sound removed. Check for one video stream and about 2.5 seconds with ffprobe.
+
+## Nine Holes (mini golf)
+
+```sh
+npm run test:nineholes                   # or: node test/nine_holes.mjs
+node test/nine_holes.mjs physics seed    # named suites only
+```
+
+`nine_holes.mjs` needs no browser and no server (about 25 s). It runs the DOM-free `<script id="core">` of
+`games/nine_holes.html` in Node; the page draws what the core decides. The physics uses only arithmetic, square roots
+and its own sine, so a course code is the same nine holes in every browser, and the suite holds it to that.
+
+| suite | what it checks |
+| --- | --- |
+| `seed` | a course code gives the same hole twice and another code another hole; codes are cleaned to words and dashes; today's code is dated; random codes read as two words and a number; the page's own sine and cosine match `Math` to 1e-9; a hole survives a trip through JSON (the cache and the workers) |
+| `physics` | every power comes to rest and harder rolls further; a full putt carries 40 to 70 cells on flat carpet; a hard putt meets the end rail and stays on the carpet; a life ring throws the ball back faster than it came; a gentle putt at an open cup drops and a hard one lips out; a ball rolling into the pool is wet; a slope carries a resting ball off its low side, and a ball pinned against a rail by a slope is declared at rest |
+| `holes` | on several courses every hole has a par from 2 to 5 and a hole-in-one that really drops when replayed, along a path that stays on the course; aiming straight at the cup is not the ace, and an open line to the cup never is; sixty random putts all end on the course; the first three holes are no harder than the last three |
+| `outline` | the green has an outer outline, and the traced outlines enclose exactly the playable cells (banks count half), so what is drawn is what the ball meets |
