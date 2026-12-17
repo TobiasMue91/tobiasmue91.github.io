@@ -21,7 +21,8 @@
 //             scoop, the drop targets; a soft ramp shot rolls back, a firm one makes it
 //   rules   - the five missions install their parts; skill shot, ball save, tilt, extra ball, the bonus;
 //             Strike Twelve multiball and twelve strikes to midnight; a game is exactly N balls
-//   bots    - seeded bots play whole games: every game ends, parts get built, balls are rarely rescued
+//   bots    - seeded bots play whole games: every game ends, parts get built, the first mission (the left
+//             orbit) is finished in play, not only at one exact angle; balls are rarely rescued
 //             from a pocket, a ball lasts; unflipped balls drain down the middle, not the outlanes
 
 import {readFileSync} from 'fs';
@@ -272,7 +273,7 @@ function rules() {
 function bots() {
     section('bots');
     const F = T.flippers;
-    function play(seed, maxT = 900) {
+    function play(seed, maxT = 2400) {
         const s = E.create({seed, balls: 3}); E.start(s);
         const r = E.mulberry(seed * 31 + 1); let t = 0, hl = 0, hr = 0, cool = 0, want = 0;
         while (s.mode !== 'over' && t < maxT) {
@@ -290,11 +291,14 @@ function bots() {
         return {s, t};
     }
     const N = +(process.env.BOTS || 8);
-    let ended = 0, parts = 0, un = 0, out = 0, drains = 0, T0 = 0;
-    for (let i = 1; i <= N; i++) { const {s, t} = play(i); if (s.mode === 'over') ended++; parts += E.PARTS.filter(p => s.parts[p]).length; un += s.stats.unstick || 0; out += s.stats.outlane || 0; drains += (s.stats.drain || 0) - (s.stats.saved || 0); T0 += t; }
+    let ended = 0, parts = 0, un = 0, out = 0, drains = 0, T0 = 0, springGames = 0;
+    for (let i = 1; i <= N; i++) { const {s, t} = play(i); if (s.mode === 'over') ended++; parts += E.PARTS.filter(p => s.parts[p]).length; un += s.stats.unstick || 0; if (s.parts.mainspring) springGames++; out += s.stats.outlane || 0; drains += (s.stats.drain || 0) - (s.stats.saved || 0); T0 += t; }
     console.log(`  ${N} bot games: ${(T0 / N).toFixed(0)} s, ${(parts / N).toFixed(1)} parts, ${(un / N).toFixed(2)} rescues, ${out}/${drains} drains by outlane`);
     check(ended === N, 'every bot game ends', ended);
     check(parts / N >= 1.5, 'a flailing bot still builds parts', (parts / N).toFixed(1));
+    // a shot that is reachable at one exact angle is not a shot: the left orbit once was, and the first
+    // mission could not be finished in play
+    check(springGames >= N / 2, 'a flailing bot winds the mainspring in half its games or more', springGames + '/' + N);
     check(un / N <= 0.5, 'a ball is rarely rescued from a pocket', (un / N).toFixed(2));
     check(T0 / N / 3 >= 40, 'a flailing bot keeps a ball alive for 40 seconds or more', (T0 / N / 3).toFixed(0));
     // the outlanes are fed by play, not by the table: a ball nobody flips drains down the middle
