@@ -4149,6 +4149,55 @@ every room card states a par, so both have to hold.
 | `rooms` | 24 rooms with unique names (saves are keyed by name) that parse, every channel drives a door, each room's stored solution wins in exactly par hours, and no hour is longer than H |
 | `par` | an exhaustive search over all hours at once (self i must do the same in every world it lives in) finds no way out in par - 1 hours; for par-2 rooms it also checks the same search does find par |
 
+## Image Resizer
+
+```sh
+npm run test:resizer                     # or: node test/image_resizer.mjs
+node test/image_resizer.mjs plan zip     # named suites only
+```
+
+`image_resizer.mjs` needs no browser and no server. It runs the DOM-free `<script id="core">` block of
+`tools/image_resizer.html` in Node's `vm`: the size plan, the turns, the Lanczos-3 resampler, the byte-limit
+search, the ZIP writer and the reading of what people type. The page promises a file of exactly the size it
+names, from the right part of the photo, under the limit when one is set, so those are checked against
+numbers that do not come from the page. With Python and Pillow installed the resampler is also compared with
+`Image.resize(LANCZOS)` and the ZIP is read back by `zipfile`; without them those checks say "skipped".
+
+| suite | what it checks |
+| --- | --- |
+| `numbers` | `1 080 px`, `1,080`, `1.200` (thousands), `12,5`, `12OO`, full-width digits, `2mb`, `1,5 MB` read as meant; `-50`, `0`, `1e3` and sizes past 16,384 px are refused with a sentence |
+| `plan` | every mode and fit against hand-worked sizes, plus thousands of random photos: proportions kept to the pixel, crops inside the photo and at the chosen side, nothing enlarged where "don't enlarge" holds |
+| `transform` | quarter turns and flips against turns done the plain way on numbered pixels |
+| `resample`, `pillow` | a direct 2-D Lanczos-3 reference; flat colours stay flat; no dark fringe from a transparent border; sRGB averaging as in Pillow (black/white lands on 128; 188 with the linear-light option); the opaque fast path within 1 level of the general one; bands of rows done by separate workers join to exactly the bytes of one pass; within 1 level of Pillow on opaque images |
+| `compose` | bars and backgrounds; "over" onto a colour with its own opacity |
+| `names`, `zip` | `<name>-WxH.ext`, duplicates get ` (2)`; the stored ZIP with UTF-8 names and CRC-32's check value |
+| `bytes`, `fit` | `KB` is 1,000 bytes; the quality search finds the highest that fits on monotone and bumpy encoders and says when nothing fits |
+| `presets`, `settings` | preset sizes; saved settings survive junk in storage; an invalid limit makes the settings invalid; which modes "don't enlarge" applies to |
+
+Three of these caught real bugs while the page was rebuilt: alpha clamped before un-premultiplying (a
+coloured fringe next to transparency), "1.200" read as 1.2 px, and crops that sampled only inside the box.
+
+## Escapement (pinball)
+
+Run `npm run test:escapement` with Node alone (a few minutes, most of it the bots). It runs the DOM-free
+`<script id="core">` of `games/escapement.html` and checks the table (every lane a ball must pass is wider than a
+ball, the gap between the flippers drains, both ramps end on an inlane), the physics (thousands of seeded balls end
+nowhere but a held flipper, the plunger or the scoop, none inside a wall), the shots (from the flippers every orbit,
+ramp, the scoop and the drops can be reached, and a soft ramp shot rolls back), the rules (the five missions install
+their parts, skill shot, ball save, tilt, extra ball, bonus, Strike Twelve and midnight, exactly N balls a game) and
+seeded bots playing whole games. `node test/escapement.mjs rules` runs one suite.
+
+## Video Compressor
+
+Run `npm run test:video_compressor` with Node alone. Checks file boundaries, time input,
+trim ranges, size comparisons, output names and FFmpeg options. For browser coverage, use
+a six-second clip with audio. Export both formats, cancel and retry, then trim 1,5 to 4
+with sound removed. Check for one video stream and about 2.5 seconds with ffprobe.
+
+## Everywhere
+
+`npm run test:everywhere` uses Node alone to check the inline robot interpreter, wall hits, loops, skipped rules, all eight campaign banks and a cycle of verified Deep challenges.
+
 ## Virtual Art Gallery
 
 ```sh
