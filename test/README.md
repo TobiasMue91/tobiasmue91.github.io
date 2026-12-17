@@ -4228,3 +4228,9 @@ Each core check was seen failing on purpose: inches read as feet (`″` normalis
 "in" plus junk, the longest side matched to the width, a crop pan not clamped, works on one wall overlapping, the
 moulding left at full width on a strip, a viewpoint that pitched down, the old frames sorted back to front, a 10 %
 shape tolerance, and a bundle written without escaping `<`.
+
+## Scatter
+
+Run `npm run test:scatter` with Node alone. The tests read the inline rules from
+`games/scatter.html` and check connectivity, tunnel reversal, ghost targets,
+power timing, collisions, the extra life, queued turns and level transitions.
