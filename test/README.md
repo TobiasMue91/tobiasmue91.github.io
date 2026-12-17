@@ -4118,7 +4118,8 @@ to `// END CORE` in `games/sprocket.html`) and the `LEVELS` table, and checks th
 against tapped height, coyote time, jump buffer, the head-corner nudge, run and stop times), the dangers (lava gap,
 push-pins, a mouse from the side against a stomp, the higher bounce with jump held, a mouse that turns at the edge
 of its box), springs, paper planes that wait at their dock, carry Sprocket, let him step off and glide home, and
-checkpoints that keep collected gears. Then it replays one recorded winning run per level from
+checkpoints that keep collected gears, and that running across any spring without holding jump never ends in the
+lava. Then it replays one recorded winning run per level from
 `test/sprocket.runs.json` through the current rules, so a change to the physics or a map that makes a level
 impossible fails. After an intended change, re-record the runs with `node test/sprocket.mjs record` (a beam search
 in `test/sprocket_search.mjs`; it can take a quarter of an hour).

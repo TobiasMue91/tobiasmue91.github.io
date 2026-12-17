@@ -86,6 +86,15 @@ function peak(hold){const s=makeRun(flat);step(s,{j:1});let top=s.y,t=0;while(t<
 const play=(li,codes)=>{const L=parseLevel(LEVELS[li]),s=makeRun(L);for(const c of codes){step(s,{l:c&1,r:c>>1&1,j:c>>2&1});if(s.done)break}return s};
 for(const d of LEVELS){const L=parseLevel(d);ok(L.start&&L.goal,d.name+' has a start and a toy box');ok(L.H==14,d.name+' is 14 rows');
  ok(tile(L,Math.floor(L.start.x),L.start.y)==1,d.name+' starts on solid ground');ok(L.gears.length>=14,d.name+' has gears to find')}
+// a spring is entered by simply running across it: that plain run, without holding jump, must never end in
+// the lava. A spring placed too far from what it serves (Boing had one) can then only be crossed with an
+// input a search finds and no player would.
+for(let li=0;li<LEVELS.length;li++){const L=parseLevel(LEVELS[li]);L.springs.forEach((p,si)=>{
+ let sx=p.x-2.5;const clear=x=>[x-K.HW,x+K.HW].every(e=>tile(L,Math.floor(e),p.y)==1&&tile(L,Math.floor(e),p.y-1)!=3);
+ while(!clear(sx)&&sx<p.x-.8)sx+=.25;
+ const s=makeRun(L);s.x=sx;s.y=p.y;s.mice=[];s.birds=[];let up=0;
+ for(let i=0;i<400&&!s.dead;i++){step(s,{r:1});if(s.vy<-K.JUMP)up=1;else if(up&&s.ground)break}
+ ok(!s.dead,`${LEVELS[li].name}: running across spring ${si} (x ${p.x}) does not end in the lava (x ${s.x.toFixed(1)})`)})}
 const expand=rle=>rle.flatMap(([c,k])=>Array(k).fill(c));
 if(process.argv[2]=='record'){const {search}=await import('./sprocket_search.mjs');const out={};
  for(let i=0;i<LEVELS.length;i++){const codes=search(i,{parseLevel,makeRun,step,K,LEVELS});assert.ok(codes,'no run found for level '+(i+1));
