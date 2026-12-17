@@ -4148,6 +4148,16 @@ every room card states a par, so both have to hold.
 | `rooms` | 24 rooms with unique names (saves are keyed by name) that parse, every channel drives a door, each room's stored solution wins in exactly par hours, and no hour is longer than H |
 | `par` | an exhaustive search over all hours at once (self i must do the same in every world it lives in) finds no way out in par - 1 hours; for par-2 rooms it also checks the same search does find par |
 
+## Escapement (pinball)
+
+Run `npm run test:escapement` with Node alone (a few minutes, most of it the bots). It runs the DOM-free
+`<script id="core">` of `games/escapement.html` and checks the table (every lane a ball must pass is wider than a
+ball, the gap between the flippers drains, both ramps end on an inlane), the physics (thousands of seeded balls end
+nowhere but a held flipper, the plunger or the scoop, none inside a wall), the shots (from the flippers every orbit,
+ramp, the scoop and the drops can be reached, and a soft ramp shot rolls back), the rules (the five missions install
+their parts, skill shot, ball save, tilt, extra ball, bonus, Strike Twelve and midnight, exactly N balls a game) and
+seeded bots playing whole games. `node test/escapement.mjs rules` runs one suite.
+
 ## Video Compressor
 
 Run `npm run test:video_compressor` with Node alone. Checks file boundaries, time input,
