@@ -4175,3 +4175,10 @@ numbers that do not come from the page. With Python and Pillow installed the res
 
 Three of these caught real bugs while the page was rebuilt: alpha clamped before un-premultiplying (a
 coloured fringe next to transparency), "1.200" read as 1.2 px, and crops that sampled only inside the box.
+
+## Video Compressor
+
+Run `npm run test:video_compressor` with Node alone. Checks file boundaries, time input,
+trim ranges, size comparisons, output names and FFmpeg options. For browser coverage, use
+a six-second clip with audio. Export both formats, cancel and retry, then trim 1,5 to 4
+with sound removed. Check for one video stream and about 2.5 seconds with ffprobe.
