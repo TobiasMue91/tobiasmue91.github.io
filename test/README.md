@@ -4176,6 +4176,16 @@ numbers that do not come from the page. With Python and Pillow installed the res
 Three of these caught real bugs while the page was rebuilt: alpha clamped before un-premultiplying (a
 coloured fringe next to transparency), "1.200" read as 1.2 px, and crops that sampled only inside the box.
 
+## Escapement (pinball)
+
+Run `npm run test:escapement` with Node alone (a few minutes, most of it the bots). It runs the DOM-free
+`<script id="core">` of `games/escapement.html` and checks the table (every lane a ball must pass is wider than a
+ball, the gap between the flippers drains, both ramps end on an inlane), the physics (thousands of seeded balls end
+nowhere but a held flipper, the plunger or the scoop, none inside a wall), the shots (from the flippers every orbit,
+ramp, the scoop and the drops can be reached, and a soft ramp shot rolls back), the rules (the five missions install
+their parts, skill shot, ball save, tilt, extra ball, bonus, Strike Twelve and midnight, exactly N balls a game) and
+seeded bots playing whole games. `node test/escapement.mjs rules` runs one suite.
+
 ## Video Compressor
 
 Run `npm run test:video_compressor` with Node alone. Checks file boundaries, time input,
