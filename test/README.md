@@ -4234,3 +4234,7 @@ shape tolerance, and a bundle written without escaping `<`.
 Run `npm run test:scatter` with Node alone. The tests read the inline rules from
 `games/scatter.html` and check connectivity, tunnel reversal, ghost targets,
 power timing, collisions, the extra life, queued turns and level transitions.
+
+## Hummingbird
+
+`npm run test:hummingbird` checks the inline music core in Node. It covers pitch detection, seeded rhythms, vocal range, guide and solo sections, and scoring across frame rates. No server or dependencies required.
