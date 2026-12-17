@@ -1652,6 +1652,7 @@ npm run test:wordexplainer  # Word Explainer suite (plain Node, no server or bro
 npm run test:names          # Baby Name Generator suite (plain Node, no server or browser)
 npm run test:cmv            # Contents May Vary suite (plain Node; its browser suite needs Playwright's Chromium)
 npm run test:aspect         # Aspect Ratio Calculator suite (plain Node; its page suite needs Playwright's Chromium and a server on :8099)
+npm run test:gallery        # Virtual Art Gallery suite (plain Node; its page suite needs Playwright's Chromium, a server on :8099 and the network for three.js)
 npm run test:datecalc       # Date Calculator suite (plain Node; its page suite needs Playwright's Chromium and a server on :8099)
 npm run test:subnet         # Subnet Calculator suite (plain Node; its page suite needs Playwright's Chromium and a server on :8099)
 npm run test:roman          # Roman Numeral Converter suite (plain Node; its page suite needs Playwright's Chromium and a server on :8099)
@@ -4148,6 +4149,34 @@ every room card states a par, so both have to hold.
 | `rooms` | 24 rooms with unique names (saves are keyed by name) that parse, every channel drives a door, each room's stored solution wins in exactly par hours, and no hour is longer than H |
 | `par` | an exhaustive search over all hours at once (self i must do the same in every world it lives in) finds no way out in par - 1 hours; for par-2 rooms it also checks the same search does find par |
 
+## Image Resizer
+
+```sh
+npm run test:resizer                     # or: node test/image_resizer.mjs
+node test/image_resizer.mjs plan zip     # named suites only
+```
+
+`image_resizer.mjs` needs no browser and no server. It runs the DOM-free `<script id="core">` block of
+`tools/image_resizer.html` in Node's `vm`: the size plan, the turns, the Lanczos-3 resampler, the byte-limit
+search, the ZIP writer and the reading of what people type. The page promises a file of exactly the size it
+names, from the right part of the photo, under the limit when one is set, so those are checked against
+numbers that do not come from the page. With Python and Pillow installed the resampler is also compared with
+`Image.resize(LANCZOS)` and the ZIP is read back by `zipfile`; without them those checks say "skipped".
+
+| suite | what it checks |
+| --- | --- |
+| `numbers` | `1 080 px`, `1,080`, `1.200` (thousands), `12,5`, `12OO`, full-width digits, `2mb`, `1,5 MB` read as meant; `-50`, `0`, `1e3` and sizes past 16,384 px are refused with a sentence |
+| `plan` | every mode and fit against hand-worked sizes, plus thousands of random photos: proportions kept to the pixel, crops inside the photo and at the chosen side, nothing enlarged where "don't enlarge" holds |
+| `transform` | quarter turns and flips against turns done the plain way on numbered pixels |
+| `resample`, `pillow` | a direct 2-D Lanczos-3 reference; flat colours stay flat; no dark fringe from a transparent border; sRGB averaging as in Pillow (black/white lands on 128; 188 with the linear-light option); the opaque fast path within 1 level of the general one; bands of rows done by separate workers join to exactly the bytes of one pass; within 1 level of Pillow on opaque images |
+| `compose` | bars and backgrounds; "over" onto a colour with its own opacity |
+| `names`, `zip` | `<name>-WxH.ext`, duplicates get ` (2)`; the stored ZIP with UTF-8 names and CRC-32's check value |
+| `bytes`, `fit` | `KB` is 1,000 bytes; the quality search finds the highest that fits on monotone and bumpy encoders and says when nothing fits |
+| `presets`, `settings` | preset sizes; saved settings survive junk in storage; an invalid limit makes the settings invalid; which modes "don't enlarge" applies to |
+
+Three of these caught real bugs while the page was rebuilt: alpha clamped before un-premultiplying (a
+coloured fringe next to transparency), "1.200" read as 1.2 px, and crops that sampled only inside the box.
+
 ## Escapement (pinball)
 
 Run `npm run test:escapement` with Node alone (a few minutes, most of it the bots). It runs the DOM-free
@@ -4182,3 +4211,47 @@ and its own sine, so a course code is the same nine holes in every browser, and 
 | `physics` | every power comes to rest and harder rolls further; a full putt carries 40 to 70 cells on flat carpet; a hard putt meets the end rail and stays on the carpet; a life ring throws the ball back faster than it came; a gentle putt at an open cup drops and a hard one lips out; a ball rolling into the pool is wet; a slope carries a resting ball off its low side, and a ball pinned against a rail by a slope is declared at rest |
 | `holes` | on several courses every hole has a par from 2 to 5 and a hole-in-one that really drops when replayed, along a path that stays on the course; aiming straight at the cup is not the ace, and an open line to the cup never is; sixty random putts all end on the course; the first three holes are no harder than the last three |
 | `outline` | the green has an outer outline, and the traced outlines enclose exactly the playable cells (banks count half), so what is drawn is what the ball meets |
+## Everywhere
+
+`npm run test:everywhere` uses Node alone to check the inline robot interpreter, wall hits, loops, skipped rules, all eight campaign banks and a cycle of verified Deep challenges.
+
+## Virtual Art Gallery
+
+```sh
+npm run test:gallery                          # or: node test/virtual_art_gallery.mjs
+node test/virtual_art_gallery.mjs size layout # named suites only
+npx http-server -p 8099                       # the page suite needs it, and is skipped without it
+```
+
+`virtual_art_gallery.mjs` runs the DOM-free `<script id="core">` block of `tools/virtual_art_gallery.html` in Node's
+`vm`. The page promises that the pictures someone adds hang whole, at their own proportions and at the size they give,
+in a room built around them and in the order they chose, and that nothing they add leaves the browser. Lengths are
+checked against the definitions of the units (an inch is 25.4 mm) and the ISO 216 paper sizes.
+
+| suite | what it checks |
+| --- | --- |
+| `size` | a size as people type it: mm, cm, m, in, `"`, ″, ft, `'`; x, ×, *, by, a comma or a space between the sides; decimal commas and a thousands comma; labels (`h 80 x w 60`, `height: 80 cm, width: 60 cm`, `ca.`); full-width digits; A0 to A5, Letter, Legal, Tabloid; one number; and that junk, zero, negatives, words for numbers and sizes over 30 m are refused with a line saying what would be accepted |
+| `dims` | the picture's proportions are kept and the longest side given is its longest side, whichever order the sides were written in; a note when the shape given is more than 3 % off; defaults that keep any shape, from 50:1 to 1:50, under 2.2 m; nonsense ratios still give a usable size |
+| `format` | width × height in the unit the person used, whole centimetres from 10 up; a wall label's size in the order and unit it was given |
+| `crop` | the whole picture by default, every crop shape exact, zoom capped at 1 to 4, pan from edge to edge, and on 5,000 random crops the window inside the picture and of the shape it reports |
+| `layout` | 252 random shows of 0 to 150 works: one place per work, clockwise round three walls in order, at least 70 cm apart, clear of the corners and the doorway, hung at 1.5 m centre or 45 cm off the floor, the room tall enough, the moulding never thicker than a slim work; small shows on the end wall; a panorama widens the room |
+| `view` | where you stand for each work in 50 rooms on three screen shapes: inside the room, facing the work, level, at least 2.9 m back where the room allows and far enough to see it whole; walking stops at the walls |
+| `files` | which files are taken as pictures, plain reasons naming the file for the rest (PDF, audio, over 200 MB, HEIC a browser cannot read), titles from file names (camera and screenshot names give none) |
+| `migrate` | the old page's `artGallery_v2` localStorage: every hung picture in walking order with its title, frame colour, frame shape as crop, zoom and pan; empty frames, broken JSON and bad data ignored |
+| `bundle` | a gallery written into the page's `gallery-bundle` slot and read back unchanged, with `</script>` in a title; saving a saved page replaces its gallery; a page without the slot refused; the published page carries none; the three.js engine written into a saved page in place of its import map, unable to end its script early, kept once however often the page is saved again |
+| `page` | in Chromium at phone size: the example on arrival storing nothing; three pictures and two bad files added in one pick, hung in order at their own sizes, the bad ones named with reasons; edits shown on the card as typed; an invalid size marked by its field without resizing the work; take down and undo; all kept over a reload; the gallery saved as an `.html` file with its pictures, opened again through the page, and opened from disk on its own with every network request refused; the old localStorage gallery moved in once and left in place; no console errors and no request leaving the site but three.js |
+
+Each core check was seen failing on purpose: inches read as feet (`″` normalises to two primes), "inches" read as
+"in" plus junk, the longest side matched to the width, a crop pan not clamped, works on one wall overlapping, the
+moulding left at full width on a strip, a viewpoint that pitched down, the old frames sorted back to front, a 10 %
+shape tolerance, and a bundle written without escaping `<`.
+
+## Scatter
+
+Run `npm run test:scatter` with Node alone. The tests read the inline rules from
+`games/scatter.html` and check connectivity, tunnel reversal, ghost targets,
+power timing, collisions, the extra life, queued turns and level transitions.
+
+## Hummingbird
+
+`npm run test:hummingbird` checks the inline music core in Node. It covers pitch detection, seeded rhythms, vocal range, guide and solo sections, and scoring across frame rates. No server or dependencies required.
