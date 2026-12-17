@@ -633,7 +633,7 @@
     <div class="workspace" id="workspace">
         <div class="video-section">
             <div class="video-wrap">
-                <video id="video" preload="auto"></video>
+                <video id="video" preload="auto" playsinline webkit-playsinline></video>
             </div>
             <div class="video-controls">
                 <div class="timeline-row" id="timeline">
@@ -734,6 +734,61 @@
         // start time of each frame the video presents (requestVideoFrameCallback), learns the frame
         // duration from those, and seeks to the middle of the frame it wants - or, where frames are not
         // on a regular grid, searches for the seek time where the picture changes.
+        // Phones show a video by a route a canvas cannot always read: Safari on iOS draws a video that has
+        // never played as black, and some Android decoders hand drawImage an empty picture while the
+        // screen shows the right one. So a video is played for a moment, muted, once it has loaded, and a
+        // grab that comes out pure black is drawn again by the other routes before it is believed.
+        function primeVideo(video) {
+            const muted = video.muted;
+            video.muted = true;
+            return Promise.race([video.play(), new Promise((_, no) => setTimeout(no, 2000))])
+                .catch(() => {}).then(() => {
+                    video.pause();
+                    video.muted = muted
+                })
+        }
+        const probe = document.createElement('canvas');
+        probe.width = probe.height = 16;
+        function isBlank(canvas) {
+            const p = probe.getContext('2d', {willReadFrequently: true});
+            p.clearRect(0, 0, 16, 16);
+            p.drawImage(canvas, 0, 0, 16, 16);
+            const d = p.getImageData(0, 0, 16, 16).data;
+            for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 8 && (d[i] > 6 || d[i + 1] > 6 || d[i + 2] > 6)) return false;
+            return true
+        }
+        async function drawVideo(video, canvas, w, h) {
+            const ctx = canvas.getContext('2d');
+            const paint = src => {
+                ctx.clearRect(0, 0, w, h);
+                ctx.drawImage(src, 0, 0, w, h);
+                return !isBlank(canvas)
+            };
+            if (paint(video)) return true;
+            if (typeof VideoFrame === 'function') try {
+                const f = new VideoFrame(video);
+                const ok = paint(f);
+                f.close();
+                if (ok) return true
+            } catch (e) {}
+            try {
+                const b = await createImageBitmap(video);
+                const ok = paint(b);
+                b.close && b.close();
+                if (ok) return true
+            } catch (e) {}
+            // last: let the decoder present a frame by playing, then seek back to the same moment
+            const at = video.currentTime;
+            await primeVideo(video);
+            await new Promise(r => {
+                const done = () => { clearTimeout(t); r() };
+                const t = setTimeout(done, 3000);
+                video.addEventListener('seeked', done, {once: true});
+                video.currentTime = at
+            });
+            await new Promise(r => 'requestVideoFrameCallback' in video ? (video.requestVideoFrameCallback(() => r()), setTimeout(r, 500)) : requestAnimationFrame(() => r()));
+            return paint(video)
+        }
         function frameClock(video, onFrame) {
             const EPS = 0.0005, rvfc = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
             const c = {first: 0, dur: 1 / 30, count: 0, exact: false, measured: false, measuring: false, shown: 0};
@@ -841,6 +896,7 @@
                 Object.assign(c, {first: 0, dur: 1 / 30, exact: false, measured: false, measuring: true});
                 c.count = Math.max(1, Math.round(end() / c.dur));
                 try {
+                    await primeVideo(video);
                     if (!rvfc) return;
                     if (video.readyState < 2) await new Promise(r => {
                         video.addEventListener('loadeddata', r, {once: true});
@@ -913,6 +969,7 @@
         const toast = $('#toast');
         let frames = [], objectURL = null, isPlaying = false, isSeeking = false;
         const clock = frameClock(video, () => updateTime());
+        const grabCanvas = document.createElement('canvas');
 
         function showToast(msg, dur = 2000) {
             toast.textContent = msg;
@@ -1023,15 +1080,16 @@
 
         // queued behind any step still seeking, so the grab is the frame the step lands on
         function captureFrame() {
-            return clock.run(() => new Promise(resolve => {
+            return clock.run(() => new Promise(async resolve => {
                 const s = parseFloat(scaleSel.value);
                 const w = Math.round(video.videoWidth * s);
                 const h = Math.round(video.videoHeight * s);
-                const c = document.createElement('canvas');
+                // one canvas for every grab: Safari on iOS gives each page little canvas memory, and
+                // a canvas made past it stays blank
+                const c = grabCanvas;
                 c.width = w;
                 c.height = h;
-                const ctx = c.getContext('2d');
-                ctx.drawImage(video, 0, 0, w, h);
+                const drawn = await drawVideo(video, c, w, h);
                 const time = clock.now(), label = clock.label(time), at = video.currentTime;
                 const fmt = formatSel.value;
                 const q = parseInt(qualitySlider.value) / 100;
@@ -1043,15 +1101,14 @@
                     addMarker(time);
                     updateGalleryUI();
                     addThumbCard(frames[frames.length - 1]);
-                    resolve()
+                    resolve(drawn)
                 }, mime, q)
             }))
         }
 
         btnCapture.addEventListener('click', async () => {
             video.pause();
-            await captureFrame();
-            showToast('Frame captured!')
+            showToast(await captureFrame() ? 'Frame captured!' : 'The frame came out black - your browser may not let pages copy this video', 4000)
         });
 
         function addMarker(time) {
@@ -1122,11 +1179,11 @@
             progressBar.classList.add('active');
             btnAutoExtract.disabled = true;
             btnAutoExtract.textContent = 'Extracting...';
-            let last = null, taken = 0;
+            let last = null, taken = 0, black = 0;
             for (let i = 0; i < times.length; i++) {
                 const shown = await clock.seek(times[i]);
                 if (shown === null || shown !== last) {
-                    await captureFrame();
+                    if (!await captureFrame()) black++;
                     taken++
                 }
                 last = shown;
@@ -1136,7 +1193,7 @@
             progressFill.style.width = '0%';
             btnAutoExtract.disabled = false;
             btnAutoExtract.textContent = 'Extract All';
-            showToast(`Extracted ${taken} frames!`)
+            showToast(black === taken ? `Extracted ${taken} frames, all black - your browser may not let pages copy this video` : `Extracted ${taken} frames!`, black === taken ? 4000 : 2000)
         });
         btnDownloadAll.addEventListener('click', async () => {
             if (!frames.length) return;

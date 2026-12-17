@@ -259,7 +259,7 @@
         <p>Supports MP4, WebM, AVI, MOV and more</p><input type="file" id="videoInput" accept="video/*"
                                                            style="display:none"></div>
     <div class="video-container" id="videoContainer">
-        <video id="videoPlayer" preload="metadata"></video>
+        <video id="videoPlayer" preload="metadata" playsinline webkit-playsinline></video>
         <div class="controls">
             <div class="controls-row">
                 <button class="btn btn-small" id="playBtn">▶️</button>
@@ -294,6 +294,7 @@
             </div>
         </div>
     </div>
+    <p id="grabWarning" hidden style="color:#ffb4a8;text-align:center;margin:12px 0">The last frame came out black - your browser may not let pages copy this video.</p>
     <div class="preview-grid" id="previewGrid"></div>
 </div>
 <canvas id="extractCanvas" style="display:none"></canvas>
@@ -302,6 +303,61 @@
 // start time of each frame the video presents (requestVideoFrameCallback), learns the frame
 // duration from those, and seeks to the middle of the frame it wants - or, where frames are not
 // on a regular grid, searches for the seek time where the picture changes.
+// Phones show a video by a route a canvas cannot always read: Safari on iOS draws a video that has
+// never played as black, and some Android decoders hand drawImage an empty picture while the
+// screen shows the right one. So a video is played for a moment, muted, once it has loaded, and a
+// grab that comes out pure black is drawn again by the other routes before it is believed.
+function primeVideo(video) {
+    const muted = video.muted;
+    video.muted = true;
+    return Promise.race([video.play(), new Promise((_, no) => setTimeout(no, 2000))])
+        .catch(() => {}).then(() => {
+            video.pause();
+            video.muted = muted
+        })
+}
+const probe = document.createElement('canvas');
+probe.width = probe.height = 16;
+function isBlank(canvas) {
+    const p = probe.getContext('2d', {willReadFrequently: true});
+    p.clearRect(0, 0, 16, 16);
+    p.drawImage(canvas, 0, 0, 16, 16);
+    const d = p.getImageData(0, 0, 16, 16).data;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 8 && (d[i] > 6 || d[i + 1] > 6 || d[i + 2] > 6)) return false;
+    return true
+}
+async function drawVideo(video, canvas, w, h) {
+    const ctx = canvas.getContext('2d');
+    const paint = src => {
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(src, 0, 0, w, h);
+        return !isBlank(canvas)
+    };
+    if (paint(video)) return true;
+    if (typeof VideoFrame === 'function') try {
+        const f = new VideoFrame(video);
+        const ok = paint(f);
+        f.close();
+        if (ok) return true
+    } catch (e) {}
+    try {
+        const b = await createImageBitmap(video);
+        const ok = paint(b);
+        b.close && b.close();
+        if (ok) return true
+    } catch (e) {}
+    // last: let the decoder present a frame by playing, then seek back to the same moment
+    const at = video.currentTime;
+    await primeVideo(video);
+    await new Promise(r => {
+        const done = () => { clearTimeout(t); r() };
+        const t = setTimeout(done, 3000);
+        video.addEventListener('seeked', done, {once: true});
+        video.currentTime = at
+    });
+    await new Promise(r => 'requestVideoFrameCallback' in video ? (video.requestVideoFrameCallback(() => r()), setTimeout(r, 500)) : requestAnimationFrame(() => r()));
+    return paint(video)
+}
 function frameClock(video, onFrame) {
     const EPS = 0.0005, rvfc = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
     const c = {first: 0, dur: 1 / 30, count: 0, exact: false, measured: false, measuring: false, shown: 0};
@@ -409,6 +465,7 @@ function frameClock(video, onFrame) {
         Object.assign(c, {first: 0, dur: 1 / 30, exact: false, measured: false, measuring: true});
         c.count = Math.max(1, Math.round(end() / c.dur));
         try {
+            await primeVideo(video);
             if (!rvfc) return;
             if (video.readyState < 2) await new Promise(r => {
                 video.addEventListener('loadeddata', r, {once: true});
@@ -575,8 +632,9 @@ class VideoFrameExtractor {
 
     // queued behind any step still seeking, so the grab is the frame the step lands on
     extractCurrentFrame() {
-        return this.clock.run(() => {
-            this.ctx.drawImage(this.video, 0, 0, this.canvas.width, this.canvas.height);
+        return this.clock.run(async () => {
+            const drawn = await drawVideo(this.video, this.canvas, this.canvas.width, this.canvas.height);
+            document.getElementById('grabWarning').hidden = drawn;
             const time = this.clock.now();
             const format = document.getElementById('formatSelect').value;
             const quality = parseFloat(document.getElementById('qualitySlider').value);
