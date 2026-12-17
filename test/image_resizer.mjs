@@ -9,8 +9,9 @@
 // the plain way on numbered pixels; the Lanczos-3 resampler against a direct two-dimensional evaluation of the
 // published kernel, against Pillow's Image.resize(LANCZOS) when Python and Pillow are installed (the suite says
 // "skipped", not "passed", when they are not), and for the things that give a bad resampler away - a flat
-// colour must stay that colour, a fully transparent border must not bleed dark fringes, linear-light averaging
-// of a black/white checkerboard must land on 50% light (sRGB 188), not 50% code value (128); the numbers people
+// colour must stay that colour, a fully transparent border must not bleed dark fringes, a black/white checkerboard
+// must average to 128 as in Pillow (188 with the linear-light option), and bands of rows done by separate workers
+// must join to exactly the bytes of one pass; the numbers people
 // type (1 080 px, 1,080, 12,5, 2mb, 1,5 MB) are read the way they mean them; the byte-limit search finds the
 // highest quality that fits on monotone and bumpy encoders and says so when nothing fits; and the ZIP it writes
 // is read back by Python's zipfile (or checked by hand when Python is missing), with CRC-32's check value.
@@ -180,11 +181,28 @@ if (suites.includes('resample')) {
   eq(maxDiff(C.resample(d, w, h, null, w, h), d), 0, 'same size reproduces every byte');
   const flat = image(64, 48, () => [200, 120, 40, 255]);
   for (const [dw, dh] of [[20, 15], [64, 48], [200, 150], [7, 33], [1, 1]]) eq(maxDiff(C.resample(flat, 64, 48, null, dw, dh), image(dw, dh, () => [200, 120, 40, 255])), 0, `a flat colour stays flat at ${dw}x${dh}`);
-  // black/white checkerboard halved: 50% light is sRGB 188 in linear light, 128 if averaged on code values
+  // black/white checkerboard halved: averaged on sRGB code values (as Pillow, Photoshop and browsers do, which keeps
+  // dark text on white from going pale) it is 128; the linear-light option gives 50% light, sRGB 188
   const cb = image(64, 64, (x, y) => ((x + y) & 1) ? [255, 255, 255, 255] : [0, 0, 0, 255]);
-  const half = C.resample(cb, 64, 64, null, 8, 8);
-  near(half[(4 * 8 + 4) * 4], 188, 1, 'a fine checkerboard reduces to 50% light (188), not 128');
-  near(C.resample(cb, 64, 64, null, 8, 8, null, {linear: false})[(4 * 8 + 4) * 4], 128, 1, 'and to 128 with linear light off');
+  near(C.resample(cb, 64, 64, null, 8, 8)[(4 * 8 + 4) * 4], 128, 1, 'by default a fine checkerboard reduces to 128, as in Pillow');
+  near(C.resample(cb, 64, 64, null, 8, 8, null, {linear: true})[(4 * 8 + 4) * 4], 188, 1, 'and to 50% light (188) with linear light on');
+  // opaque photos take a faster path without the alpha channel; float rounding may differ by one level, no more
+  {
+    const sw = 120, sh = 90, op = image(sw, sh, (x, y) => [(x * 7 + y * 3) % 256, (x * y) % 256, 128 + 100 * Math.sin(x / 4) * Math.cos(y / 6), 255]);
+    const gen = op.slice(); gen[3] = 254; // one pixel at (0,0) forces the general path
+    const a = C.resample(op, sw, sh, null, 40, 33), b = C.resample(gen, sw, sh, null, 40, 33);
+    let worst = 0; for (let y = 6; y < 33; y++) for (let x = 6; x < 40; x++) for (let c = 0; c < 4; c++) { const i = (y * 40 + x) * 4 + c; worst = Math.max(worst, Math.abs(a[i] - b[i])); }
+    check(worst <= 1, 'the opaque fast path is within one level of the general path', `max diff ${worst}`);
+  }
+  // the page splits a big job into bands of rows for several workers: joined, they must equal the whole
+  for (const [sw, sh, dw, dh, rect, n] of [[90, 70, 30, 23, null, 3], [90, 70, 200, 151, null, 4], [120, 90, 40, 40, {x: 10.5, y: 7.25, w: 80, h: 80}, 4], [50, 400, 7, 61, null, 2], [30, 30, 30, 3, null, 4]]) {
+    const im = image(sw, sh, (x, y) => [(x * 37 + y * 11) % 256, (x * y * 3) % 256, 128 + 100 * Math.sin(x / 5 + y / 7), 60 + (x * 13 + y * 29) % 196]);
+    const whole = C.resample(im, sw, sh, rect, dw, dh), parts = C.bands(sh, rect, dh, n);
+    const joined = new Uint8ClampedArray(dw * dh * 4);
+    for (const b of parts) joined.set(C.resample(im.slice(b.y0 * sw * 4, b.y1 * sw * 4), sw, sh, rect, dw, dh, null, {o0: b.o0, o1: b.o1, yOff: b.y0}), b.o0 * dw * 4);
+    check(parts.length === Math.min(n, dh) && parts[0].o0 === 0 && parts[parts.length - 1].o1 === dh && parts.every((b, i) => !i || b.o0 === parts[i - 1].o1), `${n} bands cover ${dh} rows once`);
+    eq(maxDiff(joined, whole), 0, `${n} bands joined give the same bytes as one pass: ${sw}x${sh} -> ${dw}x${dh}${rect ? ' cropped' : ''}`);
+  }
   // transparent surround must not bleed dark into a coloured centre
   const pad = image(40, 40, (x, y) => (x >= 10 && x < 30 && y >= 10 && y < 30) ? [250, 60, 60, 255] : [0, 0, 0, 0]);
   const pr = C.resample(pad, 40, 40, null, 13, 13); let fringe = 0;
@@ -217,7 +235,7 @@ if mode=='RGB': im=im.convert('RGB')
 sys.stdout.buffer.write(im.resize((dw,dh),Image.LANCZOS,box=box).convert('RGBA').tobytes())`);
     for (const [w, h, dw, dh, alpha, box] of [[64, 48, 20, 15], [64, 48, 200, 150], [120, 80, 31, 19], [50, 50, 17, 31, true], [100, 40, 33, 33, false, [10.5, 3.25, 60.2, 30]], [7, 5, 3, 2, true]]) {
       const im = smooth(w, h, alpha), rect = box ? {x: box[0], y: box[1], w: box[2] - box[0], h: box[3] - box[1]} : null;
-      const got = C.resample(im, w, h, rect, dw, dh, null, {linear: false});
+      const got = C.resample(im, w, h, rect, dw, dh); // the page's default
       const r = spawnSync('python3', ['-I', script, w, h, dw, dh, alpha ? 'RGBA' : 'RGB', ...(box ? [JSON.stringify(box)] : [])], {input: Buffer.from(im.buffer)});
       // Pillow premultiplies in 8 bits, so faint pixels differ more; opaque ones must agree to one level
       const tol = alpha ? 4 : 1;

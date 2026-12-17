@@ -4167,7 +4167,7 @@ numbers that do not come from the page. With Python and Pillow installed the res
 | `numbers` | `1 080 px`, `1,080`, `1.200` (thousands), `12,5`, `12OO`, full-width digits, `2mb`, `1,5 MB` read as meant; `-50`, `0`, `1e3` and sizes past 16,384 px are refused with a sentence |
 | `plan` | every mode and fit against hand-worked sizes, plus thousands of random photos: proportions kept to the pixel, crops inside the photo and at the chosen side, nothing enlarged where "don't enlarge" holds |
 | `transform` | quarter turns and flips against turns done the plain way on numbered pixels |
-| `resample`, `pillow` | a direct 2-D Lanczos-3 reference; flat colours stay flat; no dark fringe from a transparent border; linear-light averaging (black/white lands on sRGB 188); within 1 level of Pillow on opaque images |
+| `resample`, `pillow` | a direct 2-D Lanczos-3 reference; flat colours stay flat; no dark fringe from a transparent border; sRGB averaging as in Pillow (black/white lands on 128; 188 with the linear-light option); the opaque fast path within 1 level of the general one; bands of rows done by separate workers join to exactly the bytes of one pass; within 1 level of Pillow on opaque images |
 | `compose` | bars and backgrounds; "over" onto a colour with its own opacity |
 | `names`, `zip` | `<name>-WxH.ext`, duplicates get ` (2)`; the stored ZIP with UTF-8 names and CRC-32's check value |
 | `bytes`, `fit` | `KB` is 1,000 bytes; the quality search finds the highest that fits on monotone and bumpy encoders and says when nothing fits |

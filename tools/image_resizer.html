@@ -21,7 +21,7 @@
 <meta name="theme-color" content="#161616" media="(prefers-color-scheme: dark)">
 <style>
 :root{
-  --bg:#f1f1f0; --panel:#fff; --line:#dededb; --line2:#c6c6c2; --ink:#1b1b1b; --ink2:#55554f; --ink3:#73736d;
+  --bg:#f1f1f0; --panel:#fff; --line:#dededb; --line2:#c6c6c2; --ink:#1b1b1b; --ink2:#55554f; --ink3:#686862;
   --surround:#e3e3e1; --accent:#1f5fd1; --accent-ink:#fff; --accent-soft:#e7eefc; --err:#b3261e; --err-soft:#fdecea;
   --ok:#1d6b3a; --r:8px; color-scheme:light dark;
 }
@@ -79,6 +79,7 @@ h1{font-size:21px;margin:0;font-weight:650;letter-spacing:-.01em}
 .cmprange{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0;z-index:2}
 .rx,.ry{position:absolute;color:var(--ruler,var(--accent));font-size:12px;font-weight:650;display:flex;align-items:center;gap:6px;white-space:nowrap;line-height:1;transition:opacity .15s}
 .rx{left:0;right:0;top:-20px;height:12px}
+.rx:has(span:empty),.ry:has(span:empty){display:none}
 .rx::before,.rx::after{content:"";flex:1;min-width:6px;height:7px;border:solid currentColor;border-width:0 1px;background:linear-gradient(currentColor,currentColor) center/100% 1px no-repeat}
 .ry{top:0;bottom:0;left:-24px;width:12px;flex-direction:column}
 .ry::before,.ry::after{content:"";flex:1;min-height:6px;width:7px;border:solid currentColor;border-width:1px 0;background:linear-gradient(currentColor,currentColor) center/1px 100% no-repeat}
@@ -220,7 +221,7 @@ details[open] summary::before{transform:rotate(45deg)}
 </style>
 </head>
 <body>
-<div class="wrap" id="app">
+<main class="wrap" id="app">
   <header>
     <h1>Image Resizer</h1>
     <span class="private" title="Nothing is uploaded: resizing happens inside this browser tab."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Private: photos stay on your device</span>
@@ -263,6 +264,7 @@ details[open] summary::before{transform:rotate(45deg)}
         <div class="nums" id="nums" aria-live="polite"></div>
         <div class="actions">
           <a class="btn primary" id="dl" role="button" aria-disabled="true"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg><span id="dlLbl">Download</span></a>
+          <button class="btn primary" id="exChoose" type="button" hidden>Choose your photos</button>
           <button class="btn" id="zip" type="button" hidden></button>
           <button class="btn" id="fixBtn" type="button" hidden></button>
         </div>
@@ -369,7 +371,7 @@ details[open] summary::before{transform:rotate(45deg)}
       </div>
     </section>
   </div>
-</div>
+</main>
 <footer class="foot">Resizing runs in this tab: nothing is uploaded, and only your settings are remembered. One of the free tools at <a href="https://www.gptgames.dev/">gptgames.dev</a>.</footer>
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn" hidden></button></div>
 <div class="stick" id="stick" hidden><div class="stxt" id="stickTxt"></div><a class="btn primary" id="stickDl" role="button">Download</a></div>
@@ -524,9 +526,10 @@ details[open] summary::before{transform:rotate(45deg)}
     return {data: out, w: W, h: H};
   }
 
-  // ---------- resampling: Lanczos-3, premultiplied alpha, linear light ----------
-  // Same weights as Pillow's ImagingResample (support scaled by the reduction factor), done on linear-light
-  // values so fine bright/dark detail does not darken when it is averaged (the sRGB transfer, IEC 61966-2-1).
+  // ---------- resampling: Lanczos-3, premultiplied alpha ----------
+  // Same weights as Pillow's ImagingResample (support scaled by the reduction factor), on sRGB code values like
+  // Pillow, Photoshop and browsers: averaged in linear light, dark text and thin lines on white come out pale.
+  // Linear light (the sRGB transfer, IEC 61966-2-1) stays available as an option for the tests.
   const TO_LIN = new Float32Array(256);
   for (let i = 0; i < 256; i++) { const c = i / 255; TO_LIN[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
   const LUT_N = 4096, TO_SRGB = new Uint8Array(LUT_N + 1);
@@ -567,22 +570,67 @@ details[open] summary::before{transform:rotate(45deg)}
     return {lo, cnt, w, taps};
   }
 
-  // data: RGBA bytes sw*sh; rect: part of the source to use (floats); returns RGBA bytes dw*dh.
+  // The source rows that output rows [o0, o1) read.
+  function rowSpan(V, o0, o1) {
+    let y0 = Infinity, y1 = 0;
+    for (let o = o0; o < o1; o++) { y0 = Math.min(y0, V.lo[o]); y1 = Math.max(y1, V.lo[o] + V.cnt[o]); }
+    return [y0, y1];
+  }
+  // Split the output into n bands of rows, each with the source rows it needs, so several workers can share a job.
+  function bands(sh, rect, dh, n) {
+    const V = weights(sh, rect ? rect.y : 0, rect ? rect.h : sh, dh), out = [];
+    n = Math.max(1, Math.min(n, dh));
+    for (let i = 0; i < n; i++) {
+      const o0 = Math.floor(dh * i / n), o1 = Math.floor(dh * (i + 1) / n);
+      if (o1 > o0) { const [y0, y1] = rowSpan(V, o0, o1); out.push({o0, o1, y0, y1}); }
+    }
+    return out;
+  }
+
+  // data: RGBA bytes of the source (sw wide; with opts.yOff, its first row is source row yOff); rect: part of the
+  // source to use (floats); returns RGBA bytes for output rows [opts.o0, opts.o1) of a dw*dh result (all rows by default).
   function resample(data, sw, sh, rect, dw, dh, onProgress, opts) {
-    const linear = !(opts && opts.linear === false);
+    const linear = !!(opts && opts.linear);
+    const o0 = opts && opts.o0 != null ? opts.o0 : 0, o1 = opts && opts.o1 != null ? opts.o1 : dh, yOff = opts && opts.yOff || 0;
     rect = rect || {x: 0, y: 0, w: sw, h: sh};
     const H = weights(sw, rect.x, rect.w, dw), V = weights(sh, rect.y, rect.h, dh);
-    let y0 = sh, y1 = 0;
-    for (let o = 0; o < dh; o++) { y0 = Math.min(y0, V.lo[o]); y1 = Math.max(y1, V.lo[o] + V.cnt[o]); }
+    const [y0, y1] = rowSpan(V, o0, o1);
     const rows = y1 - y0;
     // premultiplied, linear source rows (only the rows needed), converted lazily row by row
     const mid = new Float32Array(rows * dw * 4);
     const row = new Float32Array(sw * 4);
     let x0 = sw, x1 = 0;
     for (let o = 0; o < dw; o++) { x0 = Math.min(x0, H.lo[o]); x1 = Math.max(x1, H.lo[o] + H.cnt[o]); }
-    const total = rows + dh; let done = 0, nextTick = 0;
+    const total = rows + (o1 - o0); let done = 0, nextTick = 0;
+    // most photos have no transparency: then the alpha channel and premultiplying are skipped (within one level of the general path, a third less work)
+    let opaque = !linear;
+    for (let y = y0; opaque && y < y1; y++) for (let p = (y - yOff) * sw * 4 + x0 * 4 + 3, e = (y - yOff) * sw * 4 + x1 * 4; p < e; p += 4) if (data[p] !== 255) { opaque = false; break; }
+    if (opaque) {
+      const mid3 = new Float32Array(rows * dw * 3);
+      for (let r = 0; r < rows; r++) {
+        const base = (y0 + r - yOff) * sw * 4, mb = r * dw * 3;
+        for (let o = 0; o < dw; o++) {
+          const lo = H.lo[o], n = H.cnt[o], wb = o * H.taps;
+          let R = 0, G = 0, B = 0;
+          for (let k = 0, q = base + lo * 4; k < n; k++, q += 4) { const wt = H.w[wb + k]; R += data[q] * wt; G += data[q + 1] * wt; B += data[q + 2] * wt; }
+          const m = mb + o * 3; mid3[m] = R; mid3[m + 1] = G; mid3[m + 2] = B;
+        }
+        if (onProgress && ++done >= nextTick) { onProgress(done / total); nextTick = done + 64; }
+      }
+      const out = new Uint8ClampedArray(dw * (o1 - o0) * 4);
+      for (let o = o0; o < o1; o++) {
+        const lo = V.lo[o] - y0, n = V.cnt[o], wb = o * V.taps, ob = (o - o0) * dw * 4;
+        for (let x = 0; x < dw; x++) {
+          let R = 0, G = 0, B = 0;
+          for (let k = 0, q = (lo * dw + x) * 3; k < n; k++, q += dw * 3) { const wt = V.w[wb + k]; R += mid3[q] * wt; G += mid3[q + 1] * wt; B += mid3[q + 2] * wt; }
+          const p = ob + x * 4; out[p] = R; out[p + 1] = G; out[p + 2] = B; out[p + 3] = 255;
+        }
+        if (onProgress && ++done >= nextTick) { onProgress(done / total); nextTick = done + 64; }
+      }
+      return out;
+    }
     for (let r = 0; r < rows; r++) {
-      const y = y0 + r, base = y * sw * 4;
+      const y = y0 + r, base = (y - yOff) * sw * 4;
       for (let x = x0; x < x1; x++) {
         const p = base + x * 4, a = data[p + 3] / 255, q = x * 4;
         if (linear) { row[q] = TO_LIN[data[p]] * a; row[q + 1] = TO_LIN[data[p + 1]] * a; row[q + 2] = TO_LIN[data[p + 2]] * a; }
@@ -601,9 +649,9 @@ details[open] summary::before{transform:rotate(45deg)}
       }
       if (onProgress && ++done >= nextTick) { onProgress(done / total); nextTick = done + 64; }
     }
-    const out = new Uint8ClampedArray(dw * dh * 4);
-    for (let o = 0; o < dh; o++) {
-      const lo = V.lo[o] - y0, n = V.cnt[o], wb = o * V.taps, ob = o * dw * 4;
+    const out = new Uint8ClampedArray(dw * (o1 - o0) * 4);
+    for (let o = o0; o < o1; o++) {
+      const lo = V.lo[o] - y0, n = V.cnt[o], wb = o * V.taps, ob = (o - o0) * dw * 4;
       for (let x = 0; x < dw; x++) {
         let R = 0, G = 0, B = 0, A = 0;
         for (let k = 0; k < n; k++) {
@@ -834,7 +882,7 @@ details[open] summary::before{transform:rotate(45deg)}
   }
 
   const api = {DEFAULTS, loadSettings, request, parseNumber, parsePixels, parsePercent, parseBytes, formatBytes, fmtInt, plan, pairFor, turnedSize, transform,
-    resample, compose, flatten, hasAlpha, parseColor, FORMATS, resolveFormat, baseName, outputName, uniqueNames, fitToSize,
+    resample, bands, compose, flatten, hasAlpha, parseColor, FORMATS, resolveFormat, baseName, outputName, uniqueNames, fitToSize,
     crc32, zip, PRESETS, presetById, lanczos3, MAX_SIDE, MAX_AREA};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof self !== 'undefined') self.ResizerCore = api;
@@ -858,29 +906,56 @@ details[open] summary::before{transform:rotate(45deg)}
     return new Promise((res, rej) => canvas.toBlob(b => b ? res(b) : rej(new Error('encode')), mime, q));
   }
 
-  // ---------- the resampling worker (the same core, run off the main thread) ----------
-  const WORKER_SRC = $('core').textContent + '\nself.onmessage=function(e){var m=e.data;var out=self.ResizerCore.resample(new Uint8ClampedArray(m.data),m.sw,m.sh,m.rect,m.dw,m.dh,function(p){self.postMessage({id:m.id,p:p});});self.postMessage({id:m.id,data:out.buffer},[out.buffer]);};';
-  let worker = null, job = null, jobSeq = 0;
-  function newWorker() {
-    try { worker = new Worker(URL.createObjectURL(new Blob([WORKER_SRC], {type: 'text/javascript'}))); }
-    catch (e) { worker = null; return; }
-    worker.onmessage = e => {
-      const m = e.data;
-      if (!job || m.id !== job.id) return;
-      if (m.p != null) { job.onProgress && job.onProgress(m.p); return; }
-      const j = job; job = null; j.resolve(new Uint8ClampedArray(m.data));
-    };
-    worker.onerror = () => { if (job) { const j = job; job = null; j.resolve(undefined); } };
+  // ---------- resampling workers (the same core, off the main thread) ----------
+  // A big photo is split into bands of rows, one per worker; each gets only the source rows its band reads.
+  const WORKER_SRC = $('core').textContent + '\nself.onmessage=function(e){var m=e.data;var out=self.ResizerCore.resample(new Uint8ClampedArray(m.data),m.sw,m.sh,m.rect,m.dw,m.dh,function(p){self.postMessage({id:m.id,p:p});},{o0:m.o0,o1:m.o1,yOff:m.yOff});self.postMessage({id:m.id,data:out.buffer},[out.buffer]);};';
+  const POOL = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
+  // Several jobs can run at once (the photo on screen and a ZIP being filled); a job is cancelled only when the
+  // settings it was started for are out of date (its generation g is older than G), never by another job.
+  let workerUrl = null, idle = [], jobs = [];
+  function spawn() {
+    try { workerUrl = workerUrl || URL.createObjectURL(new Blob([WORKER_SRC], {type: 'text/javascript'})); return new Worker(workerUrl); }
+    catch (e) { return null; }
   }
-  function cancelJob() { if (job) { const j = job; job = null; if (worker) worker.terminate(); worker = null; j.resolve(null); } }
-  function resample(data, sw, sh, rect, dw, dh, onProgress) {
-    cancelJob();
-    if (!worker) newWorker();
-    if (!worker) return Promise.resolve(C.resample(data, sw, sh, rect, dw, dh)); // no workers: do it here
+  function cancelStale() {
+    jobs = jobs.filter(j => {
+      if (j.g >= G) return true;
+      for (const w of j.workers) w.terminate();
+      j.resolve(null);
+      return false;
+    });
+  }
+  function resample(data, sw, sh, rect, dw, dh, onProgress, g) {
+    // small jobs are not worth the copying
+    const n = sw * sh < 2e6 ? 1 : POOL, workers = [];
+    while (workers.length < n) { const w = idle.pop() || spawn(); if (!w) break; workers.push(w); }
+    if (!workers.length) return Promise.resolve(C.resample(data, sw, sh, rect, dw, dh)); // no workers: do it here
+    const parts = C.bands(sh, rect, dh, workers.length);
+    const job = {g: g == null ? G : g, workers};
     return new Promise(resolve => {
-      job = {id: ++jobSeq, resolve, onProgress};
-      const copy = data.slice();
-      worker.postMessage({id: job.id, data: copy.buffer, sw, sh, rect, dw, dh}, [copy.buffer]);
+      const prog = parts.map(() => 0), got = [];
+      let left = parts.length, over = false;
+      const finish = v => { if (over) return; over = true; jobs = jobs.filter(j => j !== job); resolve(v); };
+      job.resolve = v => { over = true; resolve(v); };
+      jobs.push(job);
+      parts.forEach((b, i) => {
+        const w = workers[i];
+        w.onerror = () => { for (const x of workers) x.terminate(); finish(undefined); };
+        w.onmessage = e => {
+          if (over) return;
+          const m = e.data;
+          if (m.p != null) { prog[i] = m.p; onProgress && onProgress(prog.reduce((s, v) => s + v, 0) / parts.length); return; }
+          got[i] = new Uint8ClampedArray(m.data);
+          if (--left) return;
+          idle.push(...workers);
+          while (idle.length > POOL) idle.pop().terminate();
+          const out = new Uint8ClampedArray(dw * dh * 4);
+          parts.forEach((b, k) => out.set(got[k], b.o0 * dw * 4));
+          finish(out);
+        };
+        const slice = data.slice(b.y0 * sw * 4, b.y1 * sw * 4);
+        w.postMessage({data: slice.buffer, sw, sh, rect, dw, dh, o0: b.o0, o1: b.o1, yOff: b.y0}, [slice.buffer]);
+      });
     }).then(r => r === undefined ? C.resample(data, sw, sh, rect, dw, dh) : r);
   }
 
@@ -921,6 +996,24 @@ details[open] summary::before{transform:rotate(45deg)}
     const key = it.rot + '|' + it.flipH + '|' + it.flipV;
     if (it.src && it.src.key === key) return it.src;
     if (!it.bmp) it.bmp = await decode(it.file);
+    // a JPEG cannot be transparent; anything else is checked pixel by pixel
+    const jpeg = /^image\/jpe?g$/i.test(it.type);
+    if (jpeg && it.alpha == null) it.alpha = false;
+    if (!it.rot && !it.flipH && !it.flipV) {
+      // drawn straight from the decoded image (on the graphics card); the pixels are read out only when the exact
+      // path needs them, from a canvas made for reading
+      const bmp = it.bmp, w = bmp.width, h = bmp.height;
+      let px = null;
+      const read = () => {
+        if (px) return px;
+        const c = mkCanvas(w, h), x = c.getContext('2d', {willReadFrequently: true});
+        x.drawImage(bmp, 0, 0);
+        return (px = x.getImageData(0, 0, w, h).data);
+      };
+      if (it.alpha == null) it.alpha = C.hasAlpha(read());
+      it.src = {key, w, h, canvas: bmp, get data() { return read(); }};
+      return it.src;
+    }
     const c = mkCanvas(it.bmp.width, it.bmp.height), x = c.getContext('2d', {willReadFrequently: true});
     x.drawImage(it.bmp, 0, 0);
     const raw = x.getImageData(0, 0, c.width, c.height).data;
@@ -931,7 +1024,14 @@ details[open] summary::before{transform:rotate(45deg)}
     it.src = {key, data: t.data, w: t.w, h: t.h, canvas: tc};
     return it.src;
   }
-  function release(it) { if (it === items[sel]) return; it.src = null; if (it.bmp) { it.bmp.close && it.bmp.close(); it.bmp = null; } }
+  // A photo that is not on screen gives up its pixels; its decoded image is kept while all kept ones together stay
+  // under 50 megapixels, so a batch of phone photos is not decoded twice.
+  function release(it) {
+    if (it === items[sel]) return;
+    it.src = null;
+    const kept = items.reduce((s, i) => s + (i !== it && i.bmp ? i.bmp.width * i.bmp.height : 0), 0);
+    if (it.bmp && kept + it.bmp.width * it.bmp.height > 50e6) { it.bmp.close && it.bmp.close(); it.bmp = null; }
+  }
 
   async function addBlobs(list, from) {
     const blobs = [...list].filter(Boolean);
@@ -940,6 +1040,7 @@ details[open] summary::before{transform:rotate(45deg)}
     const wasExample = items.length === 1 && items[0].example;
     const added = blobs.map(f => ({id: nextId++, file: f, name: f.name || (from === 'paste' ? 'pasted-image.png' : 'image'), type: f.type || '', size: f.size,
       status: 'loading', rot: 0, flipH: false, flipV: false, result: null}));
+    for (const it of added) it.opened = new Promise(r => { it.markOpened = r; });
     if (wasExample) { items = []; }
     const first = items.length;
     items.push(...added);
@@ -953,6 +1054,7 @@ details[open] summary::before{transform:rotate(45deg)}
         it.thumb = thumbOf(it.bmp);
         it.status = 'ready';
       } catch (e) { it.status = 'failed'; it.bmp = null; }
+      it.markOpened();
       if (it !== items[sel]) release(it);
       renderTiles();
       if (it === items[sel]) renderAll();
@@ -1003,14 +1105,16 @@ details[open] summary::before{transform:rotate(45deg)}
 
   // ---------- making the file ----------
   function limitOn() { const L = C.parseBytes(S.limit); return !!(L.ok && L.value); }
-  function fmtFor(it) { return C.resolveFormat(S.format, it ? it.type : '', {limited: limitOn(), alpha: !!(it && it.alpha)}); }
+  function fmtFor(it) { return C.resolveFormat(S.format, it ? it.type : 'image/jpeg' /* the example, before it exists */, {limited: limitOn(), alpha: !!(it && it.alpha)}); }
   function settingsKey(it, req, fmt) { return JSON.stringify([req, fmt, S.quality, S.limit, S.bg, S.bgColor, S.bgAlpha, it.rot, it.flipH, it.flipV]); }
 
   async function make(it, g, onProgress) {
+    // g: the generation this work belongs to, or a function telling whether the work is out of date (the ZIP's)
+    const stale = typeof g === 'function' ? g : () => g !== G;
     const R = C.request(S);
     if (!R.ok) return;
     const src = await ensureSource(it);
-    if (g !== G) return;
+    if (stale()) return;
     if (it === items[sel] && view !== 'original' && !fresh(it)) quickPreview();
     const plan = C.plan(src.w, src.h, R.req);
     if (!plan.ok) return;
@@ -1018,8 +1122,20 @@ details[open] summary::before{transform:rotate(45deg)}
     const key = settingsKey(it, R.req, fmt);
     if (it.result && it.result.key === key) return;
     const whole = plan.src.x === 0 && plan.src.y === 0 && plan.src.w === src.w && plan.src.h === src.h && plan.dst.w === src.w && plan.dst.h === src.h;
-    const px = whole ? new Uint8ClampedArray(src.data) : await resample(src.data, src.w, src.h, plan.src, plan.dst.w, plan.dst.h, onProgress);
-    if (!px || g !== G) return;
+    const gen = typeof g === 'function' ? Infinity : g;
+    // A big reduction of an opaque photo: the graphics card first brings it to twice the final size, Lanczos-3
+    // does the last halving and removes what the quick step aliased. Transparent images take the exact path.
+    const k = Math.max(plan.dst.w / plan.src.w, plan.dst.h / plan.src.h);
+    let px;
+    if (whole) px = new Uint8ClampedArray(src.data);
+    else if (k < 0.4 && !it.alpha) {
+      const f = 2 * k, iw = Math.max(1, Math.round(src.w * f)), ih = Math.max(1, Math.round(src.h * f));
+      const ic = mkCanvas(iw, ih), ix = ic.getContext('2d', {willReadFrequently: true});
+      ix.imageSmoothingEnabled = true; ix.imageSmoothingQuality = 'high'; ix.drawImage(src.canvas, 0, 0, iw, ih);
+      const sx = iw / src.w, sy = ih / src.h;
+      px = await resample(ix.getImageData(0, 0, iw, ih).data, iw, ih, {x: plan.src.x * sx, y: plan.src.y * sy, w: plan.src.w * sx, h: plan.src.h * sy}, plan.dst.w, plan.dst.h, onProgress, gen);
+    } else px = await resample(src.data, src.w, src.h, plan.src, plan.dst.w, plan.dst.h, onProgress, gen);
+    if (!px || stale()) return;
     const pick = S.bg === 'color' ? C.parseColor(S.bgColor) : null;
     const bg = pick ? [pick[0], pick[1], pick[2], F.alpha ? Math.round(S.bgAlpha * 2.55) : 255] : (F.alpha ? null : [255, 255, 255, 255]);
     const out = C.compose(px, plan.dst, plan.outW, plan.outH, bg);
@@ -1030,13 +1146,13 @@ details[open] summary::before{transform:rotate(45deg)}
     let blob, q = null, reached = true, refSize = null;
     if (F.lossy && target) {
       const hi = S.quality / 100;
-      const r = await C.fitToSize(qq => encode(canvas, F.mime, qq).then(b => ({size: b.size, blob: b})), target, {hi, lo: Math.min(0.02, hi), shouldStop: () => g !== G});
+      const r = await C.fitToSize(qq => encode(canvas, F.mime, qq).then(b => ({size: b.size, blob: b})), target, {hi, lo: Math.min(0.02, hi), shouldStop: stale});
       blob = r.result.blob; q = r.q; reached = r.reached;
       // for "make it smaller in pixels": how big it would be at a quality that still looks good
       if (!reached || q < 0.6) { const qRef = Math.min(0.75, hi); refSize = (await encode(canvas, F.mime, qRef)).size; }
     } else if (F.lossy) { q = S.quality / 100; blob = await encode(canvas, F.mime, q); }
     else { blob = await encode(canvas, F.mime); reached = !target || blob.size <= target; }
-    if (g !== G) return;
+    if (stale()) return;
     const realFmt = Object.keys(C.FORMATS).find(k => C.FORMATS[k].mime === blob.type) || 'png';
     if (it.result && it.result.url) URL.revokeObjectURL(it.result.url);
     it.result = {key, blob, url: URL.createObjectURL(blob), w: plan.outW, h: plan.outH, size: blob.size, refSize, fmt: realFmt, asked: fmt, q, reached, target, plan,
@@ -1045,7 +1161,7 @@ details[open] summary::before{transform:rotate(45deg)}
 
   let timer = 0, running = false;
   function schedule(delay) {
-    G++; cancelJob();
+    G++; cancelStale();
     clearTimeout(timer);
     renderAll();
     timer = setTimeout(run, delay == null ? 0 : delay);
@@ -1102,6 +1218,8 @@ details[open] summary::before{transform:rotate(45deg)}
     frame.classList.toggle('pix', fw / w >= 2);
     const left = pixelExact ? 48 : pad.l + (stage.clientWidth - pad.l - pad.r - fw) / 2;
     const top = pixelExact ? 64 : pad.t + (stage.clientHeight - pad.t - pad.b - fh) / 2;
+    // the first placement is not animated: only changes of size glide
+    if (!frame.style.width) { frame.style.transition = 'none'; requestAnimationFrame(() => requestAnimationFrame(() => { frame.style.transition = ''; })); }
     Object.assign(frame.style, {width: fw + 'px', height: fh + 'px', left: left + 'px', top: top + 'px'});
     return {fw, fh};
   }
@@ -1177,8 +1295,12 @@ details[open] summary::before{transform:rotate(45deg)}
     const it = current(), nums = $('nums'), dl = $('dl'), fix = $('fixBtn');
     fix.hidden = true; fix.onclick = null;
     const disable = () => { dl.removeAttribute('href'); dl.removeAttribute('download'); dl.setAttribute('aria-disabled', 'true'); dl.classList.add('primary'); $('dlLbl').textContent = 'Download'; };
-    if (!it) { nums.innerHTML = ''; disable(); return; }
-    if (it.status === 'loading') { nums.innerHTML = '<div class="how">Opening the photo…</div>'; disable(); return; }
+    // before the example exists: hold the space the example's lines take, without a button that then vanishes
+    // on a phone the example's button row holds "Choose your photos", which a real photo's Download then replaces in place
+    $('exChoose').hidden = !(!it || it.example) || innerWidth > 880;
+    if (!it) { nums.innerHTML = '<div class="to">&nbsp;</div><div class="how">&nbsp;</div>'; disable(); dl.hidden = true; return; }
+    dl.hidden = !!it.example;
+    if (it.status === 'loading') { nums.innerHTML = '<div class="to">&nbsp;</div><div class="how">Opening the photo…</div>'; disable(); return; }
     if (it.status === 'failed') { const [, long] = failText(it); nums.innerHTML = `<div class="invalid">Can't open ${esc(it.name)}</div><div class="how">${esc(long)}</div>`; disable(); return; }
     const {R, plan} = curPlan(it);
     if (!R.ok || !plan.ok) {
@@ -1312,7 +1434,7 @@ details[open] summary::before{transform:rotate(45deg)}
     } else if (it.status === 'failed') facts = failText(it)[0];
     else facts = C.formatBytes(it.size || 0);
     $('srcFacts').textContent = facts;
-    $('choose').classList.toggle('primary', ex);
+    $('choose').classList.toggle('primary', ex && innerWidth > 880); // on a phone the example's own big button is the primary one
     $('chooseLbl').textContent = ex ? 'Choose photos' : innerWidth <= 880 ? 'Add' : 'Add photos';
     $('srcbar').classList.toggle('loaded', !ex);
     $('clearBtn').hidden = ex;
@@ -1395,7 +1517,8 @@ details[open] summary::before{transform:rotate(45deg)}
     for (const b of document.querySelectorAll('[data-fmt]')) b.setAttribute('aria-pressed', String(b.dataset.fmt === S.format));
     const ok = usable().filter(i => !i.example || items.length === 1);
     const kinds = new Set(ok.map(i => C.resolveFormat('same', i.type)));
-    $('sameSub').textContent = kinds.size > 1 ? 'per photo' : C.FORMATS[[...kinds][0] || 'jpeg'].label;
+    if (!kinds.size) kinds.add('jpeg'); // the example is a JPEG
+    $('sameSub').textContent = kinds.size > 1 ? 'per photo' : C.FORMATS[[...kinds][0]].label;
     const it = current(), fmt = fmtFor(it), F = C.FORMATS[fmt];
     const L = C.parseBytes(S.limit), limited = L.ok && L.value;
     const qOff = !F.lossy && kinds.size <= 1 && S.format !== 'jpeg' && S.format !== 'webp';
@@ -1542,6 +1665,7 @@ details[open] summary::before{transform:rotate(45deg)}
     $('prev').onclick = () => select((sel - 1 + items.length) % items.length);
     $('next').onclick = () => select((sel + 1) % items.length);
     $('choose').onclick = () => $('file').click();
+    $('exChoose').onclick = () => $('file').click();
     $('addMore').onclick = () => $('file').click();
     $('file').onchange = e => { addBlobs(e.target.files); e.target.value = ''; };
     $('clearBtn').onclick = clearAll;
@@ -1563,7 +1687,7 @@ details[open] summary::before{transform:rotate(45deg)}
       if (/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement.type !== 'range') { /* still an image: take it */ }
       e.preventDefault(); addBlobs(files, 'paste');
     });
-    let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { renderStage(); renderTiles(); syncStick(); }, 100); });
+    let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { renderStage(); renderTiles(); renderSummary(); }, 100); });
     addEventListener('keydown', e => {
       if (e.target.closest && e.target.closest('input,select,textarea')) return;
       if (e.key === 'ArrowRight' && items.length > 1 && e.target.closest('#stage,#filescard')) select((sel + 1) % items.length);
@@ -1595,14 +1719,21 @@ details[open] summary::before{transform:rotate(45deg)}
 
   async function downloadZip() {
     const z = $('zip'); if (z.disabled) return;
-    const list = usable().filter(i => !i.example);
     z.disabled = true; z.dataset.busy = '1';
+    // the ZIP is for the settings as they were when the button was pressed; photos still opening are waited for
+    const snap = JSON.stringify(S), stale = () => JSON.stringify(S) !== snap;
+    const again = () => toast('Settings changed — press the button again for the new files.');
     try {
+      const opening = items.filter(i => !i.example && i.status === 'loading');
+      if (opening.length) { z.textContent = `Opening ${opening.length} photo${opening.length > 1 ? 's' : ''}…`; await Promise.all(opening.map(i => i.opened)); }
+      if (stale()) { again(); return; }
+      const list = usable().filter(i => !i.example);
       for (let k = 0; k < list.length; k++) {
         const it = list[k];
         if (!fresh(it)) {
           z.textContent = `Preparing ${k + 1} of ${list.length}…`;
-          const g = G; await make(it, g); if (g !== G) { toast('Settings changed — press the button again for the new files.'); return; }
+          await make(it, stale);
+          if (stale()) { again(); return; }
           if (it !== items[sel]) release(it);
         }
       }
@@ -1613,16 +1744,19 @@ details[open] summary::before{transform:rotate(45deg)}
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'resized_images.zip'; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000);
       const L = C.parseBytes(S.limit), over = L.ok && L.value ? done.filter(i => i.result.size > L.value).length : 0;
-      const skipped = items.filter(i => !i.example).length - done.length;
-      toast(`Saved ${done.length} photos in resized_images.zip` + (over ? ` — ${over} over the size limit` : '') + (skipped ? ` — ${skipped} left out (can't be opened)` : ''));
+      const unopened = items.filter(i => !i.example && i.status === 'failed').length, unmade = list.length - done.length;
+      toast(`Saved ${done.length} photos in resized_images.zip` + (over ? ` — ${over} over the size limit` : '') + (unopened ? ` — ${unopened} left out (can't be opened)` : '') + (unmade ? ` — ${unmade} could not be made` : ''));
     } finally { delete z.dataset.busy; renderTiles(); }
   }
+
 
   // ---------- start ----------
   bind(); syncControls();
   renderAll();
-  makeExample().then(ex => { example = ex; if (!items.length) { items = [ex]; sel = 0; } return decode(ex.file).then(b => { ex.bmp = b; ex.thumb = null; }); })
-    .then(() => schedule(0));
+  // the example photo is drawn after the first paint, so the page shows at once
+  const later = f => requestAnimationFrame(() => setTimeout(f, 0));
+  later(() => makeExample().then(ex => { example = ex; if (!items.length) { items = [ex]; sel = 0; } return decode(ex.file).then(b => { ex.bmp = b; ex.thumb = null; }); })
+    .then(() => schedule(0)));
 })();
 </script>
 </body>
