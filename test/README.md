@@ -4157,3 +4157,10 @@ nowhere but a held flipper, the plunger or the scoop, none inside a wall), the s
 ramp, the scoop and the drops can be reached, and a soft ramp shot rolls back), the rules (the five missions install
 their parts, skill shot, ball save, tilt, extra ball, bonus, Strike Twelve and midnight, exactly N balls a game) and
 seeded bots playing whole games. `node test/escapement.mjs rules` runs one suite.
+
+## Video Compressor
+
+Run `npm run test:video_compressor` with Node alone. Checks file boundaries, time input,
+trim ranges, size comparisons, output names and FFmpeg options. For browser coverage, use
+a six-second clip with audio. Export both formats, cancel and retry, then trim 1,5 to 4
+with sound removed. Check for one video stream and about 2.5 seconds with ffprobe.
