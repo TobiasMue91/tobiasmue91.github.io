@@ -1652,6 +1652,7 @@ npm run test:wordexplainer  # Word Explainer suite (plain Node, no server or bro
 npm run test:names          # Baby Name Generator suite (plain Node, no server or browser)
 npm run test:cmv            # Contents May Vary suite (plain Node; its browser suite needs Playwright's Chromium)
 npm run test:aspect         # Aspect Ratio Calculator suite (plain Node; its page suite needs Playwright's Chromium and a server on :8099)
+npm run test:gallery        # Virtual Art Gallery suite (plain Node; its page suite needs Playwright's Chromium, a server on :8099 and the network for three.js)
 npm run test:datecalc       # Date Calculator suite (plain Node; its page suite needs Playwright's Chromium and a server on :8099)
 npm run test:subnet         # Subnet Calculator suite (plain Node; its page suite needs Playwright's Chromium and a server on :8099)
 npm run test:roman          # Roman Numeral Converter suite (plain Node; its page suite needs Playwright's Chromium and a server on :8099)
@@ -4196,3 +4197,34 @@ with sound removed. Check for one video stream and about 2.5 seconds with ffprob
 ## Everywhere
 
 `npm run test:everywhere` uses Node alone to check the inline robot interpreter, wall hits, loops, skipped rules, all eight campaign banks and a cycle of verified Deep challenges.
+
+## Virtual Art Gallery
+
+```sh
+npm run test:gallery                          # or: node test/virtual_art_gallery.mjs
+node test/virtual_art_gallery.mjs size layout # named suites only
+npx http-server -p 8099                       # the page suite needs it, and is skipped without it
+```
+
+`virtual_art_gallery.mjs` runs the DOM-free `<script id="core">` block of `tools/virtual_art_gallery.html` in Node's
+`vm`. The page promises that the pictures someone adds hang whole, at their own proportions and at the size they give,
+in a room built around them and in the order they chose, and that nothing they add leaves the browser. Lengths are
+checked against the definitions of the units (an inch is 25.4 mm) and the ISO 216 paper sizes.
+
+| suite | what it checks |
+| --- | --- |
+| `size` | a size as people type it: mm, cm, m, in, `"`, ″, ft, `'`; x, ×, *, by, a comma or a space between the sides; decimal commas and a thousands comma; labels (`h 80 x w 60`, `height: 80 cm, width: 60 cm`, `ca.`); full-width digits; A0 to A5, Letter, Legal, Tabloid; one number; and that junk, zero, negatives, words for numbers and sizes over 30 m are refused with a line saying what would be accepted |
+| `dims` | the picture's proportions are kept and the longest side given is its longest side, whichever order the sides were written in; a note when the shape given is more than 3 % off; defaults that keep any shape, from 50:1 to 1:50, under 2.2 m; nonsense ratios still give a usable size |
+| `format` | width × height in the unit the person used, whole centimetres from 10 up; a wall label's size in the order and unit it was given |
+| `crop` | the whole picture by default, every crop shape exact, zoom capped at 1 to 4, pan from edge to edge, and on 5,000 random crops the window inside the picture and of the shape it reports |
+| `layout` | 252 random shows of 0 to 150 works: one place per work, clockwise round three walls in order, at least 70 cm apart, clear of the corners and the doorway, hung at 1.5 m centre or 45 cm off the floor, the room tall enough, the moulding never thicker than a slim work; small shows on the end wall; a panorama widens the room |
+| `view` | where you stand for each work in 50 rooms on three screen shapes: inside the room, facing the work, level, at least 2.9 m back where the room allows and far enough to see it whole; walking stops at the walls |
+| `files` | which files are taken as pictures, plain reasons naming the file for the rest (PDF, audio, over 200 MB, HEIC a browser cannot read), titles from file names (camera and screenshot names give none) |
+| `migrate` | the old page's `artGallery_v2` localStorage: every hung picture in walking order with its title, frame colour, frame shape as crop, zoom and pan; empty frames, broken JSON and bad data ignored |
+| `bundle` | a gallery written into the page's `gallery-bundle` slot and read back unchanged, with `</script>` in a title; saving a saved page replaces its gallery; a page without the slot refused; the published page carries none; the three.js engine written into a saved page in place of its import map, unable to end its script early, kept once however often the page is saved again |
+| `page` | in Chromium at phone size: the example on arrival storing nothing; three pictures and two bad files added in one pick, hung in order at their own sizes, the bad ones named with reasons; edits shown on the card as typed; an invalid size marked by its field without resizing the work; take down and undo; all kept over a reload; the gallery saved as an `.html` file with its pictures, opened again through the page, and opened from disk on its own with every network request refused; the old localStorage gallery moved in once and left in place; no console errors and no request leaving the site but three.js |
+
+Each core check was seen failing on purpose: inches read as feet (`″` normalises to two primes), "inches" read as
+"in" plus junk, the longest side matched to the width, a crop pan not clamped, works on one wall overlapping, the
+moulding left at full width on a strip, a viewpoint that pitched down, the old frames sorted back to front, a 10 %
+shape tolerance, and a bundle written without escaping `<`.
