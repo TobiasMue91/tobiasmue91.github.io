@@ -4196,3 +4196,9 @@ with sound removed. Check for one video stream and about 2.5 seconds with ffprob
 ## Everywhere
 
 `npm run test:everywhere` uses Node alone to check the inline robot interpreter, wall hits, loops, skipped rules, all eight campaign banks and a cycle of verified Deep challenges.
+
+## Scatter
+
+Run `npm run test:scatter` with Node alone. The tests read the inline rules from
+`games/scatter.html` and check connectivity, tunnel reversal, ghost targets,
+power timing, collisions, the extra life, queued turns and level transitions.
