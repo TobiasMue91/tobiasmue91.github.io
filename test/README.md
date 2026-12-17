@@ -4192,3 +4192,7 @@ Run `npm run test:video_compressor` with Node alone. Checks file boundaries, tim
 trim ranges, size comparisons, output names and FFmpeg options. For browser coverage, use
 a six-second clip with audio. Export both formats, cancel and retry, then trim 1,5 to 4
 with sound removed. Check for one video stream and about 2.5 seconds with ffprobe.
+
+## Everywhere
+
+`npm run test:everywhere` uses Node alone to check the inline robot interpreter, wall hits, loops, skipped rules, all eight campaign banks and a cycle of verified Deep challenges.
