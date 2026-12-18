@@ -29,9 +29,12 @@
 //            was typed and says why; settings survive a reload; the zip download is valid; no console
 //            errors and no request leaves the page's own origin
 //   black    (Chromium, network) a phone that plays the video but hands every copy of it back black,
-//            simulated by blanking drawImage of the video element and refusing VideoFrame(video): the
-//            frame is read from the MP4 itself (mp4box.js from jsDelivr, the one request allowed out, and
-//            WebCodecs) and is still frame 37. Skipped when jsDelivr cannot be reached.
+//            simulated by blanking drawImage of the video element and refusing VideoFrame(video) and
+//            WebGL's copy: the frame is read from the MP4 itself (mp4box.js from jsDelivr, the one host
+//            allowed out, and WebCodecs) and is still frame 37. Then Firefox on Android: drawing the video
+//            throws and there is no VideoDecoder - with WebGL refusing the video too the frame comes from
+//            ffmpeg.wasm (also jsDelivr), with WebGL taking it nothing is fetched. Skipped when jsDelivr
+//            cannot be reached.
 //
 //   node test/video_frame_extractor.mjs                  # everything
 //   node test/video_frame_extractor.mjs where grid       # named suites only
@@ -393,6 +396,12 @@ async function blackSuite() {
     section('black: a phone that will not hand over the picture');
     let chromium;
     try { ({chromium} = await import('playwright')); } catch (e) { return skip('black', 'no Playwright'); }
+    // phone: every copy through the video element comes back black, WebGL's too - read by WebCodecs
+    // firefox: copying the video throws, WebGL refuses it and there is no VideoDecoder - read by ffmpeg.wasm
+    // webgl: as firefox, but WebGL takes the video (Firefox 143 on Android) - nothing is fetched
+    for (const mode of ['phone', 'firefox', 'webgl']) if (await blackCase(chromium, mode) === 'skip') return;
+}
+async function blackCase(chromium, mode) {
     const ORIGIN = 'http://localhost:47913';  // WebCodecs only exists in a secure context, which localhost is
 
     const browser = await chromium.launch(process.env.CHROMIUM_PATH ? {executablePath: process.env.CHROMIUM_PATH} : {});
@@ -411,17 +420,25 @@ async function blackSuite() {
     page.on('console', m => { if (process.env.VERBOSE) console.log('    console:', m.text()); });
     page.on('requestfailed', r => { if (process.env.VERBOSE) console.log('    failed:', r.url(), r.failure()?.errorText); });
     page.on('pageerror', e => { if (process.env.VERBOSE) console.log('    pageerror:', e.message); });
-    await page.addInitScript(() => {
+    await page.addInitScript(mode => {
         const di = CanvasRenderingContext2D.prototype.drawImage;
         CanvasRenderingContext2D.prototype.drawImage = function (src, ...a) {
-            if (src instanceof HTMLVideoElement || src instanceof ImageBitmap) { this.save(); this.fillStyle = '#000'; this.fillRect(0, 0, this.canvas.width, this.canvas.height); this.restore(); return; }
+            if (mode !== 'phone' && src instanceof HTMLVideoElement) throw new DOMException('blocked', 'NS_ERROR_NOT_AVAILABLE');
+            if (mode === 'phone' && (src instanceof HTMLVideoElement || src instanceof ImageBitmap)) { this.save(); this.fillStyle = '#000'; this.fillRect(0, 0, this.canvas.width, this.canvas.height); this.restore(); return; }
             return di.call(this, src, ...a);
         };
         const VF = window.VideoFrame;
         if (VF) { window.VideoFrame = function (src, init) { if (src instanceof HTMLVideoElement) throw new Error('blocked'); return new VF(src, init); }; window.VideoFrame.prototype = VF.prototype; }
-    });
+        const cib = window.createImageBitmap;
+        if (mode !== 'phone') window.createImageBitmap = (src, ...a) => src instanceof HTMLVideoElement ? Promise.reject(new Error('blocked')) : cib(src, ...a);
+        if (mode !== 'phone') delete window.VideoDecoder;
+        const tex = WebGLRenderingContext.prototype.texImage2D;
+        if (mode !== 'webgl') WebGLRenderingContext.prototype.texImage2D = function (...a) { if (a[a.length - 1] instanceof HTMLVideoElement) throw new DOMException('blocked'); return tex.apply(this, a); };
+    }, mode);
     const reach = await page.request.get('https://cdn.jsdelivr.net/npm/mp4box@2.6.0/+esm').then(r => r.ok(), () => false);
-    if (!reach) { await browser.close(); return skip('black', 'jsDelivr not reachable'); }
+    if (!reach) { await browser.close(); skip('black', 'jsDelivr not reachable'); return 'skip'; }
+    const fetched = [];
+    page.on('request', r => { if (new URL(r.url()).host === 'cdn.jsdelivr.net') fetched.push(r.url()); });
     await page.goto(`${ORIGIN}/tools/video_frame_extractor.html`);
     await page.setInputFiles('#file', join(ROOT, 'tools', 'video_frame_extractor', 'example.mp4'));
     await page.waitForFunction(() => /of 120/.test(document.getElementById('frameNo').textContent) && !document.querySelector('#srcName .tag'), null, {timeout: 20000});
@@ -429,7 +446,7 @@ async function blackSuite() {
     await page.press('#where', 'Enter');
     await page.waitForFunction(() => /Frame 37 of/.test(document.getElementById('frameNo').textContent));
     await page.click('#save');
-    await page.waitForSelector('.grab img', {timeout: 30000});
+    await page.waitForSelector('.grab img', {timeout: 120000});
     // the slate reads "frame  37": compare the grab against the example's own frame 37, drawn by an unblocked canvas
     const res = await page.evaluate(async () => {
         const img = document.querySelector('.grab img');
@@ -444,10 +461,13 @@ async function blackSuite() {
         for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 300) bright++;
         return {w: img.naturalWidth, h: img.naturalHeight, bright: bright / (640 * 360), warn: document.getElementById('warn').textContent};
     });
-    check(res.w === 640 && res.h === 360 && res.bright > 0.5, 'the frame comes from the file, at full size, not black', JSON.stringify(res));
-    eq(res.warn, '', 'and no black-frame warning is shown');
-    eq(await page.getAttribute('.grab .grab-label', 'aria-label'), 'Frame 37 · 00:01.200', 'labelled frame 37');
-    eq(outside, [], 'nothing but jsDelivr is asked for');
+    const how = {phone: 'from the file by WebCodecs', firefox: 'from the file by ffmpeg.wasm', webgl: 'through WebGL'}[mode];
+    check(res.w === 640 && res.h === 360 && res.bright > 0.5, `${mode}: the frame comes ${how}, at full size, not black`, JSON.stringify(res));
+    eq(res.warn, '', `${mode}: and no black-frame warning is shown`);
+    eq(await page.getAttribute('.grab .grab-label', 'aria-label'), 'Frame 37 · 00:01.200', `${mode}: labelled frame 37`);
+    eq(outside, [], `${mode}: nothing but jsDelivr is asked for`);
+    const used = {phone: /mp4box/, firefox: /ffmpeg/, webgl: null}[mode];
+    check(used ? fetched.some(u => used.test(u)) : !fetched.length, `${mode}: ${used ? 'it fetched ' + used.source : 'it fetched nothing'}`, fetched.join(' '));
     await browser.close();
 }
 

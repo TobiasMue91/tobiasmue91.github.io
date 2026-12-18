@@ -1212,22 +1212,70 @@ function filmstrip(token) {
 
 // ---------- taking a frame ----------
 var canvas = document.createElement('canvas');
+// a failed copy is transparent or pure black; a dark frame of the video still has some light in it
+var blankProbe = document.createElement('canvas');
+blankProbe.width = blankProbe.height = 64;
 function blankish(cv) {
-    var p = document.createElement('canvas');
-    p.width = p.height = 16;
-    var g = p.getContext('2d');
-    g.drawImage(cv, 0, 0, 16, 16);
-    var d = g.getImageData(0, 0, 16, 16).data;
-    for (var i = 0; i < d.length; i += 4) if (d[i + 3] > 8 && (d[i] > 6 || d[i + 1] > 6 || d[i + 2] > 6)) return false;
+    var g = blankProbe.getContext('2d', {willReadFrequently: true});
+    g.clearRect(0, 0, 64, 64);
+    g.drawImage(cv, 0, 0, 64, 64);
+    var d = g.getImageData(0, 0, 64, 64).data;
+    for (var i = 0; i < d.length; i += 4) if (d[i + 3] > 8 && (d[i] > 2 || d[i + 1] > 2 || d[i + 2] > 2)) return false;
     return true;
 }
-// draw the frame on screen; some mobile decoders hand drawImage a black picture, so try other routes
+// Firefox on Android will not draw a hardware-decoded video on a 2D canvas, but uploads it to WebGL.
+const viaWebGL = (() => {
+    let canvas = null, gl = null;
+    const setup = () => {
+        canvas = document.createElement('canvas');
+        gl = canvas.getContext('webgl', {preserveDrawingBuffer: true, premultipliedAlpha: false, antialias: false});
+        if (!gl) return;
+        const shader = (type, src) => {
+            const s = gl.createShader(type);
+            gl.shaderSource(s, src);
+            gl.compileShader(s);
+            return s
+        };
+        const prog = gl.createProgram();
+        gl.attachShader(prog, shader(gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 uv;void main(){uv=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}'));
+        gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec2 uv;uniform sampler2D t;void main(){gl_FragColor=texture2D(t,uv);}'));
+        gl.linkProgram(prog);
+        gl.useProgram(prog);
+        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+        const loc = gl.getAttribLocation(prog, 'p');
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+        gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+        for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]])
+            gl.texParameteri(gl.TEXTURE_2D, k, v)
+    };
+    return (video, w, h) => {
+        if (!canvas) setup();
+        if (!gl) return null;
+        canvas.width = w;
+        canvas.height = h;
+        gl.viewport(0, 0, w, h);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        return gl.getError() === gl.NO_ERROR ? canvas : null
+    }
+})();
+// videos this browser has copied straight from the player: a black grab of one of them is a black frame
+var copiedSrc = {};
+// Draw the frame on screen. Phones show a video by a route a canvas cannot always read: Safari on iOS
+// draws a video that has never played as black, some Android decoders hand drawImage an empty picture,
+// and Firefox on Android throws. So a grab that fails or comes out pure black is tried again by every
+// other route before it is believed - the last ones read the frame from the file itself.
 function draw(o) {
     canvas.width = o.w; canvas.height = o.h;
     var g = canvas.getContext('2d');
     g.imageSmoothingQuality = 'high';
-    var paintFrom = function (src) { g.clearRect(0, 0, o.w, o.h); g.drawImage(src, 0, 0, o.w, o.h); return !blankish(canvas); };
-    if (paintFrom(video)) return Promise.resolve(true);
+    var t = video.currentTime;
+    var paintFrom = function (src) {
+        try { g.clearRect(0, 0, o.w, o.h); g.drawImage(src, 0, 0, o.w, o.h); return !blankish(canvas); } catch (e) { return false; }
+    };
+    if (paintFrom(video)) { copiedSrc[video.currentSrc] = true; return Promise.resolve(true); }
     var routes = [];
     if (typeof VideoFrame === 'function') routes.push(function () {
         var f = new VideoFrame(video);
@@ -1236,112 +1284,212 @@ function draw(o) {
     if (window.createImageBitmap) routes.push(function () {
         return createImageBitmap(video).then(function (b) { var ok = paintFrom(b); b.close && b.close(); return ok; });
     });
+    routes.push(function () { var c = viaWebGL(video, o.w, o.h); return !!c && paintFrom(c); });
+    // a browser that has copied this video before is believed: the frame is black (a fade)
+    routes.push(function () {
+        if (!copiedSrc[video.currentSrc]) return false;
+        paintFrom(video);
+        throw 'black';
+    });
     // some phones never let a page copy the picture by any route through the video element: read the
     // frame from the file itself (MP4/MOV), decoded in software by WebCodecs
-    if (S.file && typeof VideoDecoder === 'function') routes.push(function () {
-        return fileFrames.draw(g, S.file, video.currentTime, o.w, o.h).then(function (ok) { return ok && !blankish(canvas); });
+    if (S.file) routes.push(function () {
+        return fileFrames.draw(g, S.file, t, o.w, o.h, false).then(function (ok) { return ok && !blankish(canvas); });
     });
     routes.push(function () {
-        var t = video.currentTime;
-        return prime().then(function () { return show(t + 1e-7); }).then(function () { return paintFrom(video); });
+        return prime().then(function () { return show(t + 1e-7); }).then(function () {
+            return paintFrom(video) || (function () { var c = viaWebGL(video, o.w, o.h); return !!c && paintFrom(c); })();
+        });
+    });
+    // and where the browser has no WebCodecs (Firefox on Android), by ffmpeg
+    if (S.file) routes.push(function () {
+        return fileFrames.draw(g, S.file, t, o.w, o.h, true, function () {
+            $('warn').textContent = 'Your browser won\'t copy this video, so the frame is decoded from the file - the first one takes a while…';
+        }).then(function (ok) { return ok && !blankish(canvas); });
     });
     var i = 0;
     function attempt() {
         if (i >= routes.length) { paintFrom(video); return false; }
-        return Promise.resolve().then(routes[i++]).catch(function () { return false; }).then(function (ok) { return ok || attempt(); });
+        return Promise.resolve().then(routes[i++]).catch(function (e) { if (e === 'black') throw e; return false; }).then(function (ok) { return ok || attempt(); });
     }
-    return Promise.resolve(attempt());
+    return Promise.resolve().then(attempt).catch(function (e) { if (e === 'black') return true; throw e; });
 }
-// mp4box.js (fetched from jsDelivr only when this route is needed; it carries nothing of the video) finds
-// the samples; WebCodecs decodes the run from the keyframe before, and the frame is turned as the player turns it
-var fileFrames = (function () {
-    var cache = {file: null, opened: null};
-    function open(f) {
-        return import('https://cdn.jsdelivr.net/npm/mp4box@2.6.0/+esm').then(function (M) {
-            var mp4 = M.createFile(), info = null, failed = null;
-            mp4.onReady = function (i) { info = i; };
-            mp4.onError = function (e) { failed = e; };
-            var pos = 0;
-            function more() {
-                if (info || failed || pos >= f.size) return Promise.resolve();
-                return f.slice(pos, pos + (1 << 20)).arrayBuffer().then(function (ab) {
-                    var buf = M.MP4BoxBuffer.fromArrayBuffer(ab, pos);
-                    var next = mp4.appendBuffer(buf, pos + buf.byteLength >= f.size);
-                    pos = next > pos ? next : pos + buf.byteLength;
-                    return more();
-                });
+// When no route through the video element gives a picture, the frame is read from the file itself:
+// mp4box.js (fetched only then) finds the samples of the stretch from the keyframe before it, and a
+// software decoder turns them into pictures - WebCodecs where the browser has it, else ffmpeg built
+// for WebAssembly (about 30 MB, fetched only then), so no hardware decoder sits between file and canvas.
+const fileFrames = (() => {
+    const FFMPEG = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/';
+    let file = null, opened = null, ffmpeg = null;
+    const open = async f => {
+        const {createFile, DataStream, Endianness, MP4BoxBuffer} = await import('https://cdn.jsdelivr.net/npm/mp4box@2.6.0/+esm');
+        const mp4 = createFile();
+        let info = null, failed = null;
+        mp4.onReady = i => info = i;
+        mp4.onError = e => failed = e;
+        // read box by box; mp4box asks for the next position it needs, skipping the media data
+        for (let pos = 0; !info && !failed && pos < f.size;) {
+            const buf = MP4BoxBuffer.fromArrayBuffer(await f.slice(pos, pos + (1 << 20)).arrayBuffer(), pos);
+            const next = mp4.appendBuffer(buf, pos + buf.byteLength >= f.size);
+            pos = next > pos ? next : pos + buf.byteLength
+        }
+        mp4.flush();
+        if (!info || !info.videoTracks.length) throw new Error('no video track');
+        const track = info.videoTracks[0], trak = mp4.getTrackById(track.id);
+        let description, kind = '';
+        for (const entry of trak.mdia.minf.stbl.stsd.entries) {
+            const box = entry.avcC || entry.hvcC || entry.vpcC || entry.av1C;
+            if (!box) continue;
+            kind = entry.avcC ? 'h264' : entry.hvcC ? 'hevc' : '';
+            const s = new DataStream(undefined, 0, Endianness.BIG_ENDIAN);
+            box.write(s);
+            description = new Uint8Array(s.buffer, 8);
+            break
+        }
+        // the edit list moves the first frame shown to time 0
+        const elst = trak.edts && trak.edts.elst && trak.edts.elst.entries.find(e => e.media_time >= 0);
+        const samples = mp4.getTrackSamplesInfo(track.id);
+        const m = track.matrix || [65536, 0, 0, 0, 65536, 0];
+        return {
+            codec: track.codec, width: track.video.width, height: track.video.height, description, kind, samples,
+            order: samples.map((s, i) => i).sort((a, b) => samples[a].cts - samples[b].cts),
+            shift: elst ? elst.media_time : 0, scale: track.timescale,
+            angle: Math.round(Math.atan2(m[1], m[0]) / (Math.PI / 2)) * 90
+        }
+    };
+    // the samples from the keyframe before the frame shown at time t up to the next keyframe, and
+    // that frame; frames shown before their keyframe (open GOPs) need the stretch before it
+    const stretch = async (d, t) => {
+        const want = t * d.scale + d.shift, S = d.samples;
+        let k = d.order[0];
+        for (const i of d.order) if (S[i].cts <= want + d.scale * 1e-4) k = i; else break;
+        let s = k;
+        while (s > 0 && (!S[s].is_sync || S[s].cts > S[k].cts)) s--;
+        let e = Math.max(k, s) + 1;
+        while (e < S.length && !S[e].is_sync) e++;
+        const run = S.slice(s, e), from = Math.min(...run.map(r => r.offset));
+        const data = new Uint8Array(await file.slice(from, Math.max(...run.map(r => r.offset + r.size))).arrayBuffer());
+        return {run, target: S[k], bytes: r => data.subarray(r.offset - from, r.offset - from + r.size)}
+    };
+    const viaWebCodecs = async (d, t) => {
+        const config = {codec: d.codec, codedWidth: d.width, codedHeight: d.height, description: d.description, hardwareAcceleration: 'prefer-software'};
+        if (!(await VideoDecoder.isConfigSupported(config)).supported) {
+            delete config.hardwareAcceleration;
+            if (!(await VideoDecoder.isConfigSupported(config)).supported) throw new Error('codec not supported');
+        }
+        const {run, target, bytes} = await stretch(d, t);
+        let got = null, error = null;
+        const dec = new VideoDecoder({
+            output: f => {
+                if (f.timestamp === target.cts && !got) got = f; else f.close()
+            },
+            error: err => error = err
+        });
+        dec.configure(config);
+        for (const r of run) dec.decode(new EncodedVideoChunk({type: r.is_sync ? 'key' : 'delta', timestamp: r.cts, duration: r.duration, data: bytes(r)}));
+        try {
+            await dec.flush()
+        } finally {
+            if (dec.state !== 'closed') dec.close()
+        }
+        if (error || !got) {
+            if (got) got.close();
+            throw error || new Error('frame not decoded')
+        }
+        return got
+    };
+    // the stretch as a raw stream (start codes, parameter sets before the keyframe); its decoder
+    // gives frames in display order, so the frame wanted is the one at its rank among them
+    const annexB = (d, run, bytes) => {
+        const D = d.description, sets = [], start = [0, 0, 0, 1];
+        let len;
+        if (d.kind === 'h264') {
+            len = (D[4] & 3) + 1;
+            let p = 6;
+            for (let n = D[5] & 31; n--; p += 2 + (D[p] << 8 | D[p + 1])) sets.push(D.subarray(p + 2, p + 2 + (D[p] << 8 | D[p + 1])));
+            for (let n = D[p++]; n--; p += 2 + (D[p] << 8 | D[p + 1])) sets.push(D.subarray(p + 2, p + 2 + (D[p] << 8 | D[p + 1])));
+        } else {
+            len = (D[21] & 3) + 1;
+            let p = 23;
+            for (let a = D[22]; a--;) {
+                let n = D[p + 1] << 8 | D[p + 2];
+                p += 3;
+                for (; n--; p += 2 + (D[p] << 8 | D[p + 1])) sets.push(D.subarray(p + 2, p + 2 + (D[p] << 8 | D[p + 1])))
             }
-            return more().then(function () {
-                mp4.flush();
-                if (!info || !info.videoTracks.length) throw new Error('no video track');
-                var track = info.videoTracks[0], trak = mp4.getTrackById(track.id), description;
-                trak.mdia.minf.stbl.stsd.entries.forEach(function (entry) {
-                    var box = entry.avcC || entry.hvcC || entry.vpcC || entry.av1C;
-                    if (!box) return;
-                    var st = new M.DataStream(undefined, 0, M.Endianness.BIG_ENDIAN);
-                    box.write(st);
-                    description = new Uint8Array(st.buffer, 8);
-                });
-                var config = {codec: track.codec, codedWidth: track.video.width, codedHeight: track.video.height, description: description, hardwareAcceleration: 'prefer-software'};
-                return VideoDecoder.isConfigSupported(config).then(function (r) {
-                    if (r.supported) return;
-                    delete config.hardwareAcceleration;
-                    return VideoDecoder.isConfigSupported(config).then(function (r2) { if (!r2.supported) throw new Error('codec not supported'); });
-                }).then(function () {
-                    // the edit list moves the first frame shown to time 0
-                    var elst = trak.edts && trak.edts.elst && trak.edts.elst.entries.filter(function (e) { return e.media_time >= 0; })[0];
-                    var samples = mp4.getTrackSamplesInfo(track.id);
-                    var order = samples.map(function (s, i) { return i; }).sort(function (a, b) { return samples[a].cts - samples[b].cts; });
-                    var m = track.matrix || [65536, 0, 0, 0, 65536, 0];
-                    return {config: config, samples: samples, order: order, shift: elst ? elst.media_time : 0, scale: track.timescale,
-                        angle: Math.round(Math.atan2(m[1], m[0]) / (Math.PI / 2)) * 90};
-                });
-            });
-        });
-    }
-    function frameAt(f, d, t) {
-        var want = t * d.scale + d.shift, k = d.order[0];
-        for (var i = 0; i < d.order.length; i++) { if (d.samples[d.order[i]].cts <= want + d.scale * 1e-4) k = d.order[i]; else break; }
-        var s = k;
-        while (s > 0 && !d.samples[s].is_sync) s--;
-        var e = Math.max(k, s) + 1;
-        while (e < d.samples.length && !d.samples[e].is_sync) e++;
-        var run = d.samples.slice(s, e);
-        var from = Math.min.apply(null, run.map(function (r) { return r.offset; })), to = Math.max.apply(null, run.map(function (r) { return r.offset + r.size; }));
-        return f.slice(from, to).arrayBuffer().then(function (ab) {
-            var data = new Uint8Array(ab), got = null, error = null;
-            var dec = new VideoDecoder({
-                output: function (fr) { if (fr.timestamp === d.samples[k].cts && !got) got = fr; else fr.close(); },
-                error: function (err) { error = err; }
-            });
-            dec.configure(d.config);
-            run.forEach(function (r) {
-                dec.decode(new EncodedVideoChunk({type: r.is_sync ? 'key' : 'delta', timestamp: r.cts, duration: r.duration,
-                    data: data.subarray(r.offset - from, r.offset - from + r.size)}));
-            });
-            return dec.flush().then(function () { if (dec.state !== 'closed') dec.close(); }, function (er) { if (dec.state !== 'closed') dec.close(); error = error || er; }).then(function () {
-                if (error || !got) { if (got) got.close(); throw error || new Error('frame not decoded'); }
-                return got;
-            });
-        });
-    }
+        }
+        const parts = [];
+        for (const s of sets) parts.push(start, s);
+        for (const r of run) {
+            const b = bytes(r);
+            for (let p = 0; p + len <= b.length;) {
+                let n = 0;
+                for (let i = 0; i < len; i++) n = n * 256 + b[p + i];
+                parts.push(start, b.subarray(p + len, p + len + n));
+                p += len + n
+            }
+        }
+        const out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0));
+        parts.reduce((o, p) => (out.set(p, o), o + p.length), 0);
+        return out
+    };
+    const loadFFmpeg = () => ffmpeg = ffmpeg || new Promise((ok, no) => {
+        const s = document.createElement('script');
+        s.src = FFMPEG + 'ffmpeg-core.js';
+        s.onload = () => createFFmpegCore({
+            mainScriptUrlOrBlob: s.src + '#' + btoa(JSON.stringify({wasmURL: FFMPEG + 'ffmpeg-core.wasm'}))
+        }).then(ok, no);
+        s.onerror = no;
+        document.head.appendChild(s)
+    }).catch(e => {
+        ffmpeg = null;
+        throw e
+    });
+    const viaFFmpeg = async (d, t, onSlow) => {
+        if (d.kind !== 'h264' && d.kind !== 'hevc') throw new Error('codec not supported');
+        if (onSlow) onSlow();
+        const core = await loadFFmpeg(), {run, target, bytes} = await stretch(d, t);
+        const sync = run[0].cts, rank = run.filter(r => r.cts >= sync && r.cts < target.cts).length;
+        core.FS.writeFile('in.bin', annexB(d, run, bytes));
+        // let the page show it is busy before the decoder holds the thread
+        await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+        core.exec('-f', d.kind, '-i', 'in.bin', '-vf', `select=eq(n\\,${rank})`, '-frames:v', '1', '-y', 'out.png');
+        core.reset();
+        let png;
+        try {
+            png = core.FS.readFile('out.png');
+            core.FS.unlink('out.png')
+        } finally {
+            core.FS.unlink('in.bin')
+        }
+        return createImageBitmap(new Blob([png], {type: 'image/png'}))
+    };
     return {
-        draw: function (ctx, f, t, w, h) {
-            if (cache.file !== f) { cache.file = f; cache.opened = null; }
-            var d;
-            return (cache.opened = cache.opened || open(f)).then(function (dd) { d = dd; return frameAt(f, d, t); }).then(function (fr) {
-                var side = d.angle % 180 !== 0;
+        // draw the frame shown at time t of file f, turned as the player turns it - by WebCodecs, or with
+        // soft by ffmpeg; false if that can't read it
+        async draw(ctx, f0, t, w, h, soft, onSlow) {
+            if (file !== f0) {
+                file = f0;
+                opened = null
+            }
+            if (!soft && typeof VideoDecoder !== 'function') return false;
+            try {
+                const d = await (opened = opened || open(file));
+                const f = soft ? await viaFFmpeg(d, t, onSlow) : await viaWebCodecs(d, t);
+                const side = d.angle % 180 !== 0;
                 ctx.save();
                 ctx.clearRect(0, 0, w, h);
                 ctx.translate(w / 2, h / 2);
                 ctx.rotate(d.angle * Math.PI / 180);
-                ctx.drawImage(fr, -(side ? h : w) / 2, -(side ? w : h) / 2, side ? h : w, side ? w : h);
+                ctx.drawImage(f, -(side ? h : w) / 2, -(side ? w : h) / 2, side ? h : w, side ? w : h);
                 ctx.restore();
-                fr.close();
-                return true;
-            }).catch(function (e) { console.warn('reading the frame from the file failed:', e); return false; });
+                f.close();
+                return true
+            } catch (e) {
+                console.warn('reading the frame from the file failed:', e);
+                return false
+            }
         }
-    };
+    }
 })();
 
 function encode(fmt) {
