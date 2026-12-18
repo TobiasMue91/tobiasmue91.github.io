@@ -549,6 +549,37 @@ after a step through a recording took whatever frame the search was passing. The
 passes idle and with three CPU-bound processes running beside it, and 160 loads of ten clips
 measure right either way.
 
+## Video Frame Extractor
+
+```sh
+npm run test:frameextractor                    # or: node test/video_frame_extractor.mjs
+node test/video_frame_extractor.mjs where grid # one or more named suites
+node test/video_frame_extractor.mjs --page=old.html
+```
+
+`tools/video_frame_extractor.html` keeps its arithmetic in a DOM-free `<script id="core">` block
+(`FrameCore`): what a person types in the time box, the frame grid fitted from the start times a
+browser reports, the plans for many frames, the scene-change detector, file names and the zip
+writer. The suite runs that block in Node's vm (`clock`, `where`, `grid`, `batch`, `cuts`, `names`,
+`zip`) and drives the real page in Chromium (`page`, `black`); stepping and grabbing on real clips
+stay in `test/frame_step.mjs` above.
+
+| suite | what it checks |
+| --- | --- |
+| `clock` | times as shown and in file names, rounded to the millisecond before they are split (59.9996 s is 01:00.000), hours, negative and non-finite values |
+| `where` | the time box: seconds with either decimal separator and units, m:ss, h:mm:ss, 1h2m3s, frame numbers (f120, frame 120, #120, 120f), SMPTE timecode at 25, 30 and 29.97 fps with drop-frame against published frame counts (00:10:00;00 is frame 17982), full-width and Arabic-Indic digits; refusals for empty, junk, negative, frame 0, past the end, 1:75, and frame numbers on a video without a regular rate |
+| `grid` | the grid fitted from millisecond-rounded start times at 12.5 to 120 fps and from a late first frame gives every frame's index, start and seek target; 29.97 snaps to exactly 1001/30000; uneven and jittery recordings are never called exact |
+| `batch` | every N seconds (the end included, as the old page did), every N frames, N evenly spread, the 2,000-frame cap with a suggested gap, and the refusals |
+| `cuts` | the scene-change detector on difference series, one measured on a slide-deck recording whose slide changes are small but stand clear of still slides; steady motion, a fade and compression flicker are not cuts |
+| `names` | file names from awkward video names (paths, reserved characters, accents, 300 characters), padding by frame count, `.jpg` for JPEG |
+| `zip` | CRC-32 against its published check values; a zip of several frames, one with a non-ASCII name and one of a megabyte, read back byte for byte by Python's `zipfile` (skipped without python3) |
+| `page` | at phone size: the worked example opens on frame 37 and Save frame downloads `example_frame-0037_00m01.200s.png`, the picture on screen at full size; a bad time keeps what was typed and says why next to the box; settings survive a reload; four evenly spread frames land on frames 1, 41, 80 and 120 and the zip holds them intact; a PDF is refused in plain words; no console errors, no request leaves the page's origin |
+| `black` | a phone that plays the video but hands every copy of its picture back black (drawImage of the video blanked, `VideoFrame(video)` refused): the frame is read from the MP4 itself with mp4box.js and WebCodecs and is still frame 37. Needs jsDelivr, the one host the page may fetch from and only for this; skipped when it cannot be reached. It runs on a `localhost` origin because WebCodecs exists only in a secure context |
+
+The example clip under `tools/video_frame_extractor/` is four seconds in three shots, each frame
+with its own number and time burned in, so a person can check a grab by eye; it was drawn with
+Pillow and encoded once (H.264 MP4 and VP9 WebM), and is not rebuilt by a script.
+
 ## 2048
 
 ```sh
@@ -1746,6 +1777,10 @@ buttons: at 24 to 120 fps, from a late start, and in recordings with uneven fram
 duration, each step must move exactly one frame, and each grab - even one clicked before the step
 has finished - must hold, and be labelled with, the frame that was on screen. Run it after
 touching either page's frame stepping.
+`test/video_frame_extractor.mjs` runs the DOM-free core of `tools/video_frame_extractor.html`
+(the time box, the frame grid, plans for many frames, scene changes, names, the zip) and drives the
+page in Chromium, including a phone that will not hand over the picture. Run it after touching the
+page; run `frame_step.mjs` too after touching its stepping.
 `test/2048.mjs` runs the DOM-free `<script id="core">` block of `games/2048.html`: every merge
 against a plainly written reference, the plan the page animates each move from against the board
 it came with, seeded games and saves that carry on identically, and bots that play whole games.
