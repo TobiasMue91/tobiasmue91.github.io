@@ -61,12 +61,14 @@ const PAGES = {
     frame: {
         file: arg('frame-page') || join(ROOT, 'tools', 'video_frame_extractor.html'),
         path: 'tools/video_frame_extractor.html',
-        input: '#videoInput', next: '#nextFrameBtn', prev: '#prevFrameBtn', grab: '#extractBtn',
-        cards: '.frame-item', cardImg: '.frame-item img', cardLabel: '.frame-info',
-        status: '#frameInfo', slider: '#frameSlider',
-        batch: {input: '#intervalInput', button: '#batchExtractBtn', every: 0.5, inclusive: true},
-        label: s => (s.match(/frame (\d+) of (\d+)/) || []).slice(1),
-        card: s => (s.match(/Frame (\d+) at (\d+):(\d+\.\d+)/) || []).slice(1)
+        // the page opens on a worked example; the clip is loaded once the example tag is gone
+        ready: () => !document.querySelector('#srcName .tag') && document.querySelector('#monitor').dataset.state !== 'loading',
+        input: '#file', next: '#next', prev: '#prev', grab: '#save',
+        cards: '.grab', cardImg: '.grab img', cardLabel: '.grab .grab-label',
+        status: '#frameNo', slider: '#scrub',
+        batch: {open: '#batch summary', input: '#batchValue', button: '#batchGo', every: 0.5, inclusive: true},
+        label: s => (s.match(/frame (\d+) of (\d+)/i) || []).slice(1),
+        card: s => (s.match(/Frame (\d+) · (\d+):(\d+\.\d+)/) || []).slice(1)
     },
     thumbnail: {
         file: arg('thumbnail-page') || join(ROOT, 'tools', 'video_thumbnail_extractor.html'),
@@ -237,9 +239,10 @@ async function load(s, clip) {
     const {page, P} = s;
     await page.goto(`${ORIGIN}/${P.path}`);
     await page.setInputFiles(P.input, clip.file);
+    if (P.ready) await page.waitForFunction(P.ready, null, {timeout: 15000});
     await page.waitForFunction(() => document.querySelector('video').readyState >= 2);
     // the page counts the frames first; an older page has nothing to wait for
-    await page.waitForFunction(([sel]) => /frame \d|variable frame rate/.test(document.querySelector(sel)?.textContent || ''), [P.status], {timeout: 8000}).catch(() => {});
+    await page.waitForFunction(([sel]) => /frame \d|variable frame rate/i.test(document.querySelector(sel)?.textContent || ''), [P.status], {timeout: 8000}).catch(() => {});
     await settle(s, 150);
 }
 
@@ -276,7 +279,7 @@ async function cards(s) {
     const {page, P} = s;
     return page.evaluate(async ([img, label]) => {
         const out = [];
-        const labels = [...document.querySelectorAll(label)].map(e => e.textContent);
+        const labels = [...document.querySelectorAll(label)].map(e => e.getAttribute('aria-label') || e.textContent);
         for (const [i, el] of [...document.querySelectorAll(img)].entries()) {
             if (!el.complete) await new Promise(r => el.onload = r);
             out.push({n: __read(el), label: labels[i]});
@@ -404,6 +407,7 @@ async function batchSuite(ctx) {
         const times = [];
         for (let k = 0; inclusive ? k * every <= duration : k * every < duration; k++) times.push(k * every);
         const want = (await framesAt(ctx.browser, clip.file, times)).filter((n, i, a) => i === 0 || n !== a[i - 1]);
+        if (s.P.batch.open) await s.page.click(s.P.batch.open);
         await s.page.fill(s.P.batch.input, String(every));
         await s.page.click(s.P.batch.button);
         await s.page.waitForFunction(([sel, n]) => document.querySelectorAll(sel).length >= n, [s.P.cardImg, want.length], {timeout: 60000}).catch(() => {});
