@@ -32,8 +32,9 @@
 //            simulated by blanking drawImage of the video element and refusing VideoFrame(video) and
 //            WebGL's copy: the frame is read from the MP4 itself (mp4box.js from jsDelivr, the one host
 //            allowed out, and WebCodecs) and is still frame 37. Then Firefox on Android: drawing the video
-//            throws and there is no VideoDecoder - with WebGL refusing the video too the frame comes from
-//            ffmpeg.wasm (also jsDelivr), with WebGL taking it nothing is fetched. Skipped when jsDelivr
+//            throws and there is no VideoDecoder - with WebGL handing back flat #330033 in place of the
+//            video, as it did on a phone, the frame comes from ffmpeg.wasm (also jsDelivr), with WebGL
+//            taking it nothing is fetched. Skipped when jsDelivr
 //            cannot be reached.
 //
 //   node test/video_frame_extractor.mjs                  # everything
@@ -397,7 +398,7 @@ async function blackSuite() {
     let chromium;
     try { ({chromium} = await import('playwright')); } catch (e) { return skip('black', 'no Playwright'); }
     // phone: every copy through the video element comes back black, WebGL's too - read by WebCodecs
-    // firefox: copying the video throws, WebGL refuses it and there is no VideoDecoder - read by ffmpeg.wasm
+    // firefox: copying the video throws, WebGL hands back flat #330033 and there is no VideoDecoder - read by ffmpeg.wasm
     // webgl: as firefox, but WebGL takes the video (Firefox 143 on Android) - nothing is fetched
     for (const mode of ['phone', 'firefox', 'webgl']) if (await blackCase(chromium, mode) === 'skip') return;
 }
@@ -433,7 +434,12 @@ async function blackCase(chromium, mode) {
         if (mode !== 'phone') window.createImageBitmap = (src, ...a) => src instanceof HTMLVideoElement ? Promise.reject(new Error('blocked')) : cib(src, ...a);
         if (mode !== 'phone') delete window.VideoDecoder;
         const tex = WebGLRenderingContext.prototype.texImage2D;
-        if (mode !== 'webgl') WebGLRenderingContext.prototype.texImage2D = function (...a) { if (a[a.length - 1] instanceof HTMLVideoElement) throw new DOMException('blocked'); return tex.apply(this, a); };
+        // phone: WebGL refuses the video; firefox: it takes the video and gives back flat #330033, as a phone did
+        if (mode !== 'webgl') WebGLRenderingContext.prototype.texImage2D = function (...a) {
+            if (!(a[a.length - 1] instanceof HTMLVideoElement)) return tex.apply(this, a);
+            if (mode === 'phone') throw new DOMException('blocked');
+            return tex.call(this, a[0], 0, this.RGBA, 1, 1, 0, this.RGBA, this.UNSIGNED_BYTE, new Uint8Array([51, 0, 51, 255]));
+        };
     }, mode);
     const reach = await page.request.get('https://cdn.jsdelivr.net/npm/mp4box@2.6.0/+esm').then(r => r.ok(), () => false);
     if (!reach) { await browser.close(); skip('black', 'jsDelivr not reachable'); return 'skip'; }
