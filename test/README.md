@@ -549,6 +549,37 @@ after a step through a recording took whatever frame the search was passing. The
 passes idle and with three CPU-bound processes running beside it, and 160 loads of ten clips
 measure right either way.
 
+## Video Frame Extractor
+
+```sh
+npm run test:frameextractor                    # or: node test/video_frame_extractor.mjs
+node test/video_frame_extractor.mjs where grid # one or more named suites
+node test/video_frame_extractor.mjs --page=old.html
+```
+
+`tools/video_frame_extractor.html` keeps its arithmetic in a DOM-free `<script id="core">` block
+(`FrameCore`): what a person types in the time box, the frame grid fitted from the start times a
+browser reports, the plans for many frames, the scene-change detector, file names and the zip
+writer. The suite runs that block in Node's vm (`clock`, `where`, `grid`, `batch`, `cuts`, `names`,
+`zip`) and drives the real page in Chromium (`page`, `black`); stepping and grabbing on real clips
+stay in `test/frame_step.mjs` above.
+
+| suite | what it checks |
+| --- | --- |
+| `clock` | times as shown and in file names, rounded to the millisecond before they are split (59.9996 s is 01:00.000), hours, negative and non-finite values |
+| `where` | the time box: seconds with either decimal separator and units, m:ss, h:mm:ss, 1h2m3s, frame numbers (f120, frame 120, #120, 120f), SMPTE timecode at 25, 30 and 29.97 fps with drop-frame against published frame counts (00:10:00;00 is frame 17982), full-width and Arabic-Indic digits; refusals for empty, junk, negative, frame 0, past the end, 1:75, and frame numbers on a video without a regular rate |
+| `grid` | the grid fitted from millisecond-rounded start times at 12.5 to 120 fps and from a late first frame gives every frame's index, start and seek target; 29.97 snaps to exactly 1001/30000; uneven and jittery recordings are never called exact |
+| `batch` | every N seconds (the end included, as the old page did), every N frames, N evenly spread, the 2,000-frame cap with a suggested gap, and the refusals |
+| `cuts` | the scene-change detector on difference series, one measured on a slide-deck recording whose slide changes are small but stand clear of still slides; steady motion, a fade and compression flicker are not cuts |
+| `names` | file names from awkward video names (paths, reserved characters, accents, 300 characters), padding by frame count, `.jpg` for JPEG |
+| `zip` | CRC-32 against its published check values; a zip of several frames, one with a non-ASCII name and one of a megabyte, read back byte for byte by Python's `zipfile` (skipped without python3) |
+| `page` | at phone size: the worked example opens on frame 37 and Save frame downloads `example_frame-0037_00m01.200s.png`, the picture on screen at full size; a bad time keeps what was typed and says why next to the box; settings survive a reload; four evenly spread frames land on frames 1, 41, 80 and 120 and the zip holds them intact; a PDF is refused in plain words; no console errors, no request leaves the page's origin |
+| `black` | a phone that plays the video but hands every copy of its picture back black (drawImage of the video blanked, `VideoFrame(video)` and WebGL's copy refused): the frame is read from the MP4 itself with mp4box.js and WebCodecs and is still frame 37. Then Firefox on Android, where drawing the video throws and there is no `VideoDecoder`: with WebGL refusing the video as well the frame comes from ffmpeg.wasm, with WebGL taking it (Firefox 143+) nothing is fetched. Needs jsDelivr, the one host the page may fetch from and only for this; skipped when it cannot be reached. It runs on a `localhost` origin because WebCodecs exists only in a secure context |
+
+The example clip under `tools/video_frame_extractor/` is four seconds in three shots, each frame
+with its own number and time burned in, so a person can check a grab by eye; it was drawn with
+Pillow and encoded once (H.264 MP4 and VP9 WebM), and is not rebuilt by a script.
+
 ## 2048
 
 ```sh
@@ -1746,6 +1777,10 @@ buttons: at 24 to 120 fps, from a late start, and in recordings with uneven fram
 duration, each step must move exactly one frame, and each grab - even one clicked before the step
 has finished - must hold, and be labelled with, the frame that was on screen. Run it after
 touching either page's frame stepping.
+`test/video_frame_extractor.mjs` runs the DOM-free core of `tools/video_frame_extractor.html`
+(the time box, the frame grid, plans for many frames, scene changes, names, the zip) and drives the
+page in Chromium, including a phone that will not hand over the picture. Run it after touching the
+page; run `frame_step.mjs` too after touching its stepping.
 `test/2048.mjs` runs the DOM-free `<script id="core">` block of `games/2048.html`: every merge
 against a plainly written reference, the plan the page animates each move from against the board
 it came with, seeded games and saves that carry on identically, and bots that play whole games.
@@ -4194,6 +4229,23 @@ trim ranges, size comparisons, output names and FFmpeg options. For browser cove
 a six-second clip with audio. Export both formats, cancel and retry, then trim 1,5 to 4
 with sound removed. Check for one video stream and about 2.5 seconds with ffprobe.
 
+## Nine Holes (mini golf)
+
+```sh
+npm run test:nineholes                   # or: node test/nine_holes.mjs
+node test/nine_holes.mjs physics seed    # named suites only
+```
+
+`nine_holes.mjs` needs no browser and no server (about 25 s). It runs the DOM-free `<script id="core">` of
+`games/nine_holes.html` in Node; the page draws what the core decides. The physics uses only arithmetic, square roots
+and its own sine, so a course code is the same nine holes in every browser, and the suite holds it to that.
+
+| suite | what it checks |
+| --- | --- |
+| `seed` | a course code gives the same hole twice and another code another hole; codes are cleaned to words and dashes; today's code is dated; random codes read as two words and a number; the page's own sine and cosine match `Math` to 1e-9; a hole survives a trip through JSON (the cache and the workers) |
+| `physics` | every power comes to rest and harder rolls further; a full putt carries 40 to 70 cells on flat carpet; a hard putt meets the end rail and stays on the carpet; a life ring throws the ball back faster than it came; a gentle putt at an open cup drops and a hard one lips out; a ball rolling into the pool is wet; a slope carries a resting ball off its low side, and a ball pinned against a rail by a slope is declared at rest |
+| `holes` | on several courses every hole has a par from 2 to 5 and a hole-in-one that really drops when replayed, along a path that stays on the course; aiming straight at the cup is not the ace, and an open line to the cup never is; sixty random putts all end on the course; the first three holes are no harder than the last three |
+| `outline` | the green has an outer outline, and the traced outlines enclose exactly the playable cells (banks count half), so what is drawn is what the ball meets |
 ## Everywhere
 
 `npm run test:everywhere` uses Node alone to check the inline robot interpreter, wall hits, loops, skipped rules, all eight campaign banks and a cycle of verified Deep challenges.
