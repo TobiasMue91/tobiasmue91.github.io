@@ -4290,3 +4290,9 @@ power timing, collisions, the extra life, queued turns and level transitions.
 ## Hummingbird
 
 `npm run test:hummingbird` checks the inline music core in Node. It covers pitch detection, seeded rhythms, vocal range, guide and solo sections, and scoring across frame rates. No server or dependencies required.
+
+### StructuredIpsum
+
+Run `npm run test:lorem_ipsum` with Node alone. Checks every layout size in
+each writing style, word count against the HTML text, dates, validation and
+literal keyword handling. No snapshots or browser setup required.
