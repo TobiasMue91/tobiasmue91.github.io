@@ -2263,6 +2263,15 @@ rebuild the rewrite exactly, and saves - including the old page's `inputText`, `
 keys - trust nothing. The `page` suite plays the page in Chromium on a desktop and a phone against canned replies. Run it
 after touching the core, the prompt or the page.
 
+`test/verbose_o_matic.mjs` (`npm run test:verbose`) runs the DOM-free `<script id="core">` block of `tools/verbose_o_matic.html`
+(Verbose-O-Matic, text overcomplicator), where a language model writes the rewrite and everything around it is promised: empty,
+wordless and over-long input is refused in plain words (the limit counts characters as people see them), only the text and the
+settings are sent, as JSON data the model is told not to obey, a reply is shown only when it is a rewrite (refusals in English
+and German, an unchanged text and a cut-off reply are refused), the before/after word counts and the "N× the words" figure are
+right, every example has its ready rewrite, and saves trust nothing. The `page` suite starts its own server and plays the page in
+Chromium on a desktop and a phone against canned replies: the worked example on arrival with no request, the new-text, failed,
+cancelled and too-long states, versions, reload, undo and getting the person's own text back after an example replaced it. Run it after touching the core, the prompt or the page.
+
 `test/code_case_converter.mjs` runs the DOM-free `<script id="core">` block of `tools/code_case_converter.html` (Case
 Converter), whose promise is that it finds the words a person sees: XMLHttpRequest is xml, http, request, IDs and URLs stay
 one word, user's is user, accents and decomposed letters survive, and each identifier style joins them its own way and is
