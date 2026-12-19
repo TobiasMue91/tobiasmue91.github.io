@@ -2502,6 +2502,16 @@ corners), keep a locked ratio and keep the opposite corner still, the largest fr
 whole-number ratios giving files of exactly that ratio, brightness and contrast by the Filter Effects formulas, the numbers
 people type (1 080 px, 12,5, 1,080, 16:9, 4x5), file names and saved settings that trust nothing. Run it after touching the core.
 
+`test/image_splitter.mjs` (`npm run test:splitter`) runs the DOM-free `<script id="core">` block of `tools/image_splitter.html`
+(Image Splitter), whose promise is that the tiles hold exactly the picture, cut on whole pixels: cut boundaries against a plain
+remainder count for 20 000 sizes (sizes within 1 px, nothing lost, nothing doubled), pixel-size tiles with and without the short
+edge tiles, 4:5, 3:4 and square crops that give exactly that ratio and are as large as an exact crop can be, a brute-force check
+that every kept pixel lands in exactly one tile, reading and Instagram posting order, file names, CRC-32 against its check values,
+the ZIP against Python's `zipfile` (skipped without python3), the numbers people type (3 cols, 1 080 px, 2.5, -3) and saved
+settings that trust nothing. Its `browser` suite needs Playwright's Chromium but no server: it serves the page from disk, opens a
+picture whose every pixel encodes its own x and y, downloads real ZIPs and decodes every tile to check each pixel came from where
+the plan says, then checks reloads, undo, bad files, and that no request leaves the site. Run it after touching the page.
+
 `test/image_color_extractor.mjs` runs the DOM-free `<script id="core">` block of `tools/image_color_extractor.html`,
 whose promise is that each swatch is a colour really in the image, its % is the share of the visible image it covers, and its
 codes say exactly that colour: OKLab against Ottosson's and CSS Color 4's published values with every 8-bit colour round-tripping,
