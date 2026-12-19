@@ -1571,6 +1571,7 @@ npm run test:flyway         # Flyway (Duck Hunt) suite (plain Node, no server or
 npm run test:minesweeper    # Minesweeper suite (plain Node, no server or browser)
 npm run test:connect4       # Connect Four AI suite (plain Node, no server or browser)
 npm run test:readingtime    # Reading Time Estimator suite (plain Node, no server or browser)
+npm run test:urlencoder     # URL Encoder / Decoder suite (plain Node, no server or browser)
 npm run test:downhill       # Downhill Dreamer suite (plain Node, no server or browser)
 npm run test:bubble         # Bubble Break suite (plain Node, no server or browser)
 npm run test:towers         # Three Gates suite (plain Node, no server or browser)
@@ -2692,6 +2693,23 @@ the forgiving decoder (whitespace, URL-safe alphabet, missing or extra padding, 
 %-escapes, a copied `"key": "…",` JSON line), errors with their positions, the text encodings
 (UTF-8, ISO-8859-1, UTF-16LE), file-type sniffing, the hex dump and the paste-direction guess.
 Suites: rfc, roundtrip, lenient, errors, text, sniff, detect.
+
+## URL Encoder / Decoder
+
+```sh
+npm run test:urlencoder                  # or: node test/url_encoder.mjs
+node test/url_encoder.mjs encode problems   # named suites only
+```
+
+`url_encoder.mjs` runs the DOM-free `<script id="core">` of `tools/url_encoder.html` in Node; no browser, no
+server. It promises that each encode mode writes exactly what its standard writes - encodeURIComponent,
+encodeURI (except that valid %XX already in the text is kept), the WHATWG form serializer (Node's
+URLSearchParams) and the RFC 3986 unreserved set - over 2000 random strings and every ASCII character; that
+decoding agrees with decodeURIComponent and URLSearchParams wherever they succeed and with TextDecoder on
+random bytes; that escapes which are not UTF-8 stay as written (or read as Windows-1252 on request) with the
+position of every problem; the encode/decode guess; the link breakdown (userinfo, IPv6, flags, nested links);
+and 300k characters in under three seconds with progress reported.
+Suites: vectors, encode, decode, problems, detect, breakdown, edges.
 
 ## Reading Time Estimator
 
