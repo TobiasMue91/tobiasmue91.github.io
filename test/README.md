@@ -4347,3 +4347,23 @@ power timing, collisions, the extra life, queued turns and level transitions.
 Run `npm run test:lorem_ipsum` with Node alone. Checks every layout size in
 each writing style, word count against the HTML text, dates, validation and
 literal keyword handling. No snapshots or browser setup required.
+
+## AI Translator (GPTranslator)
+
+`npm run test:translator` (`node test/gptranslator.mjs [suite…]`) runs the DOM-free `<script id="core">` of
+`tools/gptranslator.html` in Node. The translation itself comes from a language model, so the suite checks
+everything around it:
+
+- The text goes to the model as JSON data it is told not to obey.
+- A reply is shown only when it is a whole translation. Cut-off, filtered, prose and empty replies are refused.
+- Every number of two digits or more is looked for in the translation, whatever the separators or digit script.
+- Morse code follows ITU-R M.1677-1 and Braille follows Unified English Braille grade 1. Both are made locally and
+  checked against the published tables.
+- Long text splits into parts that rebuild it exactly.
+- Saved state, including the old page's `latest_input`, `latest_translation` and the shared `favorites` key, is
+  sanitized. The page leaves other tools' entries in `favorites` untouched.
+
+The `page` suite drives the real page in Playwright's Chromium with the model replaced by canned replies. It needs
+`npx http-server -p 8099` and is skipped without one. The live translation proxy only answers the
+`www.gptgames.dev` origin, so a browser test that wants real translations has to serve the page under that origin
+(for example with `context.route`).
