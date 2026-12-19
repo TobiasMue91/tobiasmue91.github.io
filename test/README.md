@@ -1678,6 +1678,7 @@ npm run test:colorextractor # Image Color Extractor suite (plain Node, no server
 npm run test:pdfmerger      # PDF Merger suite (plain Node; its inspect and merge suites need pdf-lib installed)
 npm run test:pdftoimage     # PDF to Image Converter suite (core in Node; browser suites need Chromium, pdfjs-dist and pdf-lib)
 npm run test:pdfsplitter    # PDF Splitter suite (plain Node; its inspect and split suites need pdf-lib installed)
+npm run test:pdf_page_rotator # Rotate PDF Pages suite (plain Node; write suites need pdf-lib and pdfjs-dist, poppler and pypdf optional)
 npm run test:pdfsign        # Sign PDF suite (core in Node; geometry/write need pdf-lib, pdfjs-dist and poppler; browser needs Chromium)
 npm run test:cropper        # Image Cropper suite (plain Node, no server or browser)
 npm run test:wordexplainer  # Word Explainer suite (plain Node, no server or browser)
@@ -2482,6 +2483,19 @@ headless Chromium with the CDNs answered from node_modules (`npm i --no-save pdf
 drawing, dragging and resizing, text, dates, ticks, undo/redo, a two-page download checked with poppler, a reload that keeps the
 work, a remembered signature, password-locked and change-locked files (made with `pypdf`, skipped without it), the phone layout,
 and that no request but the libraries' and Google Fonts' leaves the page. Run it after touching the page.
+
+`test/pdf_page_rotator.mjs` runs the DOM-free `<script id="core">` block of `tools/pdf_page_rotator.html` (Rotate PDF Pages),
+whose promise is that the file it hands back opens with every page turned the way its thumbnail showed and is otherwise the same
+file: the turns are appended as an incremental update (ISO 32000-1, 7.5.6), so the original bytes, metadata, signatures and
+encryption stay as they were. Suites: `sniff`, `angles` (turns added to the file's own /Rotate, odd values read as 0 the way
+pdf.js reads them), `ranges` (print-dialog page lists with every bad part named), `names`, `upright` (which way a page's text runs,
+from pdf.js text items), `sample` (the built-in example), `update` (classic xref tables and xref streams with pages inside object
+streams, an update on an update, /Rotate inherited from the page tree, no newline or junk after %%EOF, no net turn hands back the
+same bytes), `write` (every start angle by every turn, escaped and hex strings in the page dictionary copied byte for byte),
+`locked` (AES-256, AES-128 owner-only and RC4 files made with `pypdf` turned without being unlocked and still locked, and the
+site's `locked-secret.pdf`), `damaged` (a broken startxref rewritten whole with its metadata kept) and `large` (1000 pages).
+Every written file is read back by poppler's `pdfinfo`, pdf.js and pdf-lib (`npm i --no-save pdf-lib@1.17.1
+pdfjs-dist@6.5.438`); a missing `pdfinfo` or `pypdf` skips its checks with a note. Run it after touching the core.
 
 `test/image_comparison_slider.mjs` runs the DOM-free `<script id="core">` block of `tools/image_comparison_slider.html` (Image
 Comparison Slider), whose promise is that the two images line up the way the page says and that "x % of pixels differ",
