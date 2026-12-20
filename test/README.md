@@ -4374,3 +4374,7 @@ The `page` suite drives the real page in Playwright's Chromium with the model re
 `npx http-server -p 8099` and is skipped without one. The live translation proxy only answers the
 `www.gptgames.dev` origin, so a browser test that wants real translations has to serve the page under that origin
 (for example with `context.route`).
+
+## Strata
+
+Run `npm run test:strata` with Node alone to check seeded terrain, discoveries, undo, particle conservation and reaction chains including burial and melting.
