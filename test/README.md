@@ -4360,6 +4360,13 @@ everything around it:
 - Morse code follows ITU-R M.1677-1 and Braille follows Unified English Braille grade 1. Both are made locally and
   checked against the published tables.
 - Long text splits into parts that rebuild it exactly.
+- The language picker finds a language by English name, own name, code or common other name ("Farsi"). A name not
+  in the list is offered as a target of its own.
+- Links, e-mail addresses, @handles, #tags, placeholders (`{x}`, `%s`, `${x}`), code spans, markup tags, glossary terms
+  and line counts are checked like numbers. Only the glossary terms the text uses are sent.
+- The choices a translation had to make (du or Sie, Arzt or Ärztin) are shown only when the original has the words
+  they are about. A choice the writer pinned goes with the request and is part of its cache key.
+- The history keeps translations, not every half-typed step on the way.
 - Saved state, including the old page's `latest_input`, `latest_translation` and the shared `favorites` key, is
   sanitized. The page leaves other tools' entries in `favorites` untouched.
 

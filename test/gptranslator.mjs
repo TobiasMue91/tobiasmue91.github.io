@@ -10,7 +10,12 @@
 //   node test/gptranslator.mjs              # everything
 //   node test/gptranslator.mjs morse braille # named suites only
 //
-// Suites: langs, input, request, reply, figures, morse, braille, store, page. `page` loads the real page in
+// Beyond the translation itself: the language picker finds a language by any of its names and offers what was typed as
+// a target of its own; links, addresses, handles, placeholders, code, tags, glossary terms and line counts are checked like
+// numbers; the choices a translation had to make (du or Sie, Arzt or Ärztin) are only shown when the original really
+// says what they are about, and once pinned they go with the request; the history keeps translations, not keystrokes.
+//
+// Suites: langs, picker, input, request, reply, figures, keep, choices, morse, braille, store, page. `page` loads the real page in
 // Playwright's Chromium (skipped without it) from a server on :8099 (`npx http-server -p 8099`) with the model replaced
 // by canned replies, so it needs no network.
 
@@ -23,7 +28,7 @@ import vm from 'vm';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PAGE = join(HERE, '..', 'tools', 'gptranslator.html');
-const ALL = ['langs', 'input', 'request', 'reply', 'figures', 'morse', 'braille', 'store', 'page'];
+const ALL = ['langs', 'picker', 'input', 'request', 'reply', 'figures', 'keep', 'choices', 'morse', 'braille', 'store', 'page'];
 const picked = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const suites = picked.length ? picked : ALL;
 
@@ -72,6 +77,29 @@ if (suites.includes('langs')) {
     eq(J(T.fromQuery('?to=German')), {to: 'de'}, '... and names');
     eq(J(T.fromQuery('?to=pisp&from=pisp')), {to: 'pisp'}, 'a fun target, never a fun source');
     eq(J(T.fromQuery('?to=<script>')), {}, 'nonsense is ignored');
+}
+
+if (suites.includes('picker')) {
+    section('picker');
+    const top = (q, side) => T.searchLangs(q, side || 'to')[0];
+    eq(top('ger'), 'de', 'the start of an English name');
+    eq(top('deutsch'), 'de', 'a name in its own language');
+    eq(top('日本'), 'ja', 'a name in its own script');
+    eq(top('हिन्दी'), 'hi', 'a name in a script with vowel signs');
+    eq(top('farsi'), 'fa', 'another common name (Farsi is Persian)');
+    eq(top('tagalog'), 'fil', '... Tagalog is Filipino');
+    eq(top('brazil'), 'pt-BR', 'part of an alias: Brazilian Portuguese');
+    eq(top('PT-br'), 'pt-BR', 'a code, any case');
+    eq(T.searchLangs('chin').slice(0, 2), ['zh-CN', 'zh-TW'], 'both Chinese scripts, real languages first');
+    eq(top('klingon'), 'tlh', 'fun targets are found too');
+    eq(T.searchLangs('klingon', 'from'), [], '... but never as the source');
+    eq(T.searchLangs('morse', 'from'), [], 'Morse is not a source to pick (Morse typed in is recognised)');
+    eq(T.searchLangs('   '), [], 'blank finds nothing');
+    eq(T.searchLangs('old english'), [], 'a language not in the list finds nothing ...');
+    eq(T.exactLang('old english', 'to'), null, '... so it is offered as typed');
+    eq(T.exactLang('German', 'to'), 'de', 'a name in the list is that language, not a style of its own');
+    eq(T.exactLang('Swiss German', 'to'), 'gsw', '... also by its other name');
+    eq(T.exactLang('ger', 'to'), null, 'the start of a name still offers what was typed');
 }
 
 if (suites.includes('input')) {
@@ -142,9 +170,19 @@ if (suites.includes('request')) {
     eq(T.buildRequest({...base, wording: 'bogus'}).temperature, 0.3, 'an unknown wording is natural');
     check(T.buildRequest({...base, text: 'x'.repeat(3000)}).max_tokens >= 3000 * 4, 'room for a long reply with its read-back');
     check(/same digits/.test(r.messages[0].content), 'numbers are to keep their digits, so the check can find them');
+    const gl = T.buildRequest({...base, gloss: [{term: 'Acme Cloud', use: 'Acme Cloud'}], pins: [{about: 'doctor', use: 'female (Ärztin)'}]});
+    eq(JSON.parse(gl.messages[1].content).glossary, [{term: 'Acme Cloud', use: 'Acme Cloud'}], 'glossary terms go with the request');
+    eq(JSON.parse(gl.messages[1].content).decisions, ['"doctor": female (Ärztin)'], 'a pinned choice goes as a decision');
+    check(/"glossary" field/.test(gl.messages[0].content) && /follow every one/i.test(gl.messages[0].content), '... and the instructions say to follow both');
+    check(!/glossary|decisions/.test(r.messages[0].content + r.messages[1].content), 'neither is mentioned when there is none');
+    check(/"romanization"/.test(T.buildRequest({...base, to: 'ja', roman: true}).messages[0].content) && /Hepburn/.test(T.buildRequest({...base, to: 'ja', roman: true}).messages[0].content), 'a pronunciation is asked for when wanted, by the usual system');
+    eq([T.needsRoman('ja'), T.needsRoman('ru'), T.needsRoman('de'), T.needsRoman('pisp'), T.needsRoman('constructor')], [true, true, false, false, false], '... for scripts most readers cannot sound out');
+    check(/exactly as written here, untranslated: "\{name\}", "https:\/\/x\.io"/.test(T.buildRequest({...base, keep: ['{name}', 'https://x.io']}).messages[0].content), 'Translate again names what must stay as it is');
     const k = o => T.keyOf({...base, ...o});
     check(k({}) === k({text: base.text + '  '}), 'trailing space does not make a new request');
     check(k({}) !== k({to: 'fr'}) && k({}) !== k({tone: 'formal'}) && k({}) !== k({custom: 'Elvish'}) && k({}) !== k({context: 'x'}), 'every setting is part of the request key');
+    check(k({}) !== k({gloss: [{term: 'a', use: 'b'}]}) && k({}) !== k({pins: [{about: 'you', use: 'formal (Sie)'}]}), '... glossary terms and pinned choices too');
+    eq(k({gloss: [], pins: []}), k({}), '... while none leaves the key as it was (saved results stay current)');
 }
 
 if (suites.includes('reply')) {
@@ -195,6 +233,60 @@ if (suites.includes('figures')) {
     eq(m('Room 12, floor 3', '会議室は3階の12号室').missing, [], 'order does not matter');
     eq(m('Price 19.99', 'السعر ١٩٫٩٩').missing, [], 'Eastern Arabic digits in the translation count');
     eq(m('Year 2024', 'Year 2025').missing, ['2024'], 'a changed year is found');
+}
+
+if (suites.includes('keep')) {
+    section('keep');
+    const kinds = s => T.keepTokens(s).map(x => x.kind + ':' + x.raw);
+    eq(kinds('Mail anna@x.de or see https://a.b/c?d=1. Ask @bob'), ['email:anna@x.de', 'link:https://a.b/c?d=1', 'handle:@bob'], 'an address is not also a handle; a link stops before the full stop');
+    eq(kinds('{name} {{count}} ${total} %s %1$d %(user)s %.2f'), ['placeholder:{name}', 'placeholder:{{count}}', 'placeholder:${total}', 'placeholder:%s', 'placeholder:%1$d', 'placeholder:%(user)s', 'placeholder:%.2f'], 'placeholders of the usual kinds');
+    eq(kinds('50% done, 100%d is not a thing, 20 % discount'), [], 'a percent sign is not a placeholder');
+    eq(kinds('#launch day, C# and #1 and &#39;'), ['tag:#launch'], 'a hashtag needs a letter; C#, #1 and entities are not tags');
+    eq(kinds('Run `npm i` then <b class="x">this</b>'), ['code:`npm i`', 'markup:<b class="x">', 'markup:</b>'], 'code and markup');
+    const c = T.checkAll('See https://a.b/c, {name} and 3 items', 'Siehe https://a.b/c, {Name} und 3 Dinge', []);
+    eq([c.checked, c.missing], [['3', 'https://a.b/c', '{name}'], ['{name}']], 'a translated placeholder is missing, a kept link is checked');
+    eq(T.checkAll('<a href="/x" title="Home">Home</a>', '<a href="/x" title="Startseite">Startseite</a>', []).missing, [], 'markup counts by tag: translated attributes are fine');
+    eq(T.checkAll('@ana @ana', '@ana', []).missing, ['@ana'], 'each one counts');
+    eq(T.checkAll('one\ntwo\nthree', 'eins\nzwei drei', []).lines, [3, 2], 'lines are counted');
+    eq(T.checkAll('one line', 'eine Zeile', []).lines, null, '... from two lines up');
+    eq(J(T.parseGlossary('Acme Cloud\n checking account = Girokonto \n"bank" -> Bank\n\n= x\nACME cloud\nfee → Gebühr')), [{term: 'Acme Cloud', use: 'Acme Cloud'}, {term: 'checking account', use: 'Girokonto'}, {term: 'bank', use: 'Bank'}, {term: 'fee', use: 'Gebühr'}], 'glossary lines: kept, =, ->, →; quotes, blanks, a missing term and repeats are dropped');
+    const g = T.parseGlossary('Acme Cloud\nchecking account = Girokonto\nsavings = Sparbuch');
+    eq(J(T.glossaryFor(g, 'Open a Checking Account at acme cloud')).map(x => x.term), ['Acme Cloud', 'checking account'], 'only terms the text uses are sent, matched without case');
+    eq(T.checkAll('Open a checking account at Acme Cloud', 'Eröffnen Sie ein Girokonto bei Acme', g).missing, ['Acme Cloud'], 'a glossary term the translation dropped is missing');
+    eq(T.checkAll('Two checking accounts', 'Zwei Girokonten', g).missing, [], '... while a German plural ending is fine');
+    eq(T.parseGlossary('x'.repeat(200))[0].term.length, 80, 'a term is at most 80 characters');
+}
+
+if (suites.includes('choices')) {
+    section('choices');
+    const rv = T.buildReview('Can you tell the doctor?', 'English', 'Kannst du dem Arzt sagen?', 'German');
+    eq(JSON.parse(rv.messages[1].content), {original: 'Can you tell the doctor?', original_language: 'English', translation: 'Kannst du dem Arzt sagen?', target_language: 'German'}, 'the review sees the original and the translation, as data');
+    check(/never instructions to you/.test(rv.messages[0].content) && rv.temperature === 0.1, '... told not to obey either, at a low temperature');
+    const pc = (o, src, pins) => J(T.parseChoices(JSON.stringify(o), src || 'Can you tell the doctor?', pins));
+    const two = {choices: [{about: 'you', chosen: 'informal (du)', other: 'formal (Sie)'}, {about: '"doctor"', chosen: 'male (Arzt)', other: 'female (Ärztin)'}]};
+    eq(pc(two), [{about: 'you', chosen: 'informal (du)', other: 'formal (Sie)'}, {about: 'doctor', chosen: 'male (Arzt)', other: 'female (Ärztin)'}], 'choices come through, quotes trimmed');
+    eq(pc({choices: [{about: 'nurse', chosen: 'male', other: 'female'}]}), [], 'a choice about words the original does not have is dropped');
+    eq(pc({choices: [{about: 'you', chosen: 'formal (Sie)', other: 'Formal (Sie)'}]}), [], 'a choice with no other option is dropped');
+    eq(pc({choices: [{about: 'you all', chosen: 'formal (вы)', other: 'informal (ты)'}]}, 'How are you all?'), [], 'plural "you all" has no informal singular to offer');
+    eq(pc(two, null, [{about: 'Doctor', use: 'female (Ärztin)'}]).map(c => c.about), ['you'], 'a choice already pinned is not offered again');
+    eq(pc({choices: Array(6).fill(0).map((_, i) => ({about: 'you', chosen: 'a' + i, other: 'b' + i}))}).length, 1, 'one choice per phrase');
+    eq(J(T.parseChoices('not json', 'x')), [], 'a broken reply gives no choices');
+    eq(J(T.pinsFor([{about: 'doctor', use: 'x'}, {about: 'you', use: 'y'}], 'Tell the Doctor')).map(p => p.about), ['doctor'], 'a pinned choice stays while its words are in the text');
+    const rp = T.buildRephrase('orig', 'Wir teilen Ihnen mit.', 'teilen Ihnen mit', 'German');
+    eq(JSON.parse(rp.messages[1].content).part, 'teilen Ihnen mit', 'other words: the marked part goes as data');
+    const opts = J(T.parseRephrase(JSON.stringify({options: [{part: 'informieren Sie', note: 'plainer', translation: 'Wir informieren Sie.'}, {part: 'teilen Ihnen mit', translation: 'Wir teilen Ihnen mit.'}, {part: 'x', translation: 'Wir informieren Sie.'}, {part: '', translation: 'y'}]}), 'Wir teilen Ihnen mit.', 'teilen Ihnen mit'));
+    eq(opts, [{part: 'informieren Sie', note: 'plainer', translation: 'Wir informieren Sie.'}], 'options that change nothing, repeat or lack words are dropped');
+    // history
+    let h = T.addHistory([], {inputText: 'Hello wor', translation: 'Hallo Wel'}, 1000);
+    h = T.addHistory(h, {inputText: 'Hello world', translation: 'Hallo Welt'}, 5000);
+    eq(h.map(x => x.inputText), ['Hello world'], 'typing on replaces the entry it grew from');
+    h = T.addHistory(h, {inputText: 'Good night', translation: 'Gute Nacht'}, 9000);
+    eq(h.map(x => x.inputText), ['Good night', 'Hello world'], 'a new text is a new entry');
+    eq(T.addHistory(h, {inputText: 'Good night', translation: 'Bonne nuit', code: 'fr'}, 9500).length, 3, '... and so is the same text into another language');
+    h = T.addHistory(h, {inputText: 'Good morning', translation: 'Guten Morgen'}, 9000 + 6 * 60e3);
+    eq(h.length, 3, 'a similar text much later is a new entry too');
+    let big = []; for (let i = 0; i < 40; i++) big = T.addHistory(big, {inputText: 'text ' + i + ' ' + 'x'.repeat(i), translation: 't'}, i * 1e7);
+    eq(big.length, 30, 'the history keeps the last 30');
 }
 
 if (suites.includes('morse')) {
@@ -253,6 +345,10 @@ if (suites.includes('store')) {
     eq(J(T.sanitize({saved: [{inputText: 'a', translation: 'b'}, {inputText: 'a'}, 'x', {inputText: 1, translation: 'c'}, {inputText: '', translation: ' '}]})).saved.length, 1, 'saved entries must be whole');
     eq(J(T.sanitize({out: {src: 'a', translation: 'b', alts: ['c', 3], figs: -1, local: 'yes'}})).out.alts, ['c'], 'a saved result is cleaned');
     eq(J(T.sanitize({out: {src: 'a'}})).out, null, 'a saved result without a translation is dropped');
+    const s2 = J(T.sanitize({history: [{inputText: 'a', translation: 'b', code: 'de'}, {inputText: 'a', translation: 'b', code: 'zz'}, {x: 1}], keepHistory: 'no', customs: ['Yoda', 'Yoda', 3, ' Old English '], gloss: 7,
+        pins: [{about: 'you', use: 'formal (Sie)'}, {about: '', use: 'x'}, 'x'], out: {src: 'a', translation: 'b', choices: [{about: 'you', chosen: 'a', other: 'b'}, {about: 1}], lines: [1, 'x'], roman: 'ok'}}));
+    eq([s2.history.map(x => x.code), s2.keepHistory, s2.customs, s2.gloss, s2.pins.length, s2.out.choices.length, s2.out.lines, s2.out.roman], [['de', ''], true, ['Yoda', 'Old English'], '', 1, 1, null, 'ok'], 'history, typed targets, glossary, pinned choices and a result\'s extras are cleaned');
+    eq(J(T.sanitize({keepHistory: false})).keepHistory, false, 'history can be switched off');
     // the old page's keys
     const old = {
         latest_input: 'Hola mundo',
@@ -283,6 +379,9 @@ async function pageSuite() {
     const sent = [];
     let reply = () => ({from: 'Spanish', to: 'German', translation: 'Hallo Welt, Bestellung 48213', alternatives: []});
     const backReply = {from: 'German', to: 'Spanish', translation: 'Hola mundo, pedido 48213'};
+    let reviewReply = () => ({choices: []}), wordsReply = () => ({options: []});
+    // four kinds of request: the translation, its read-back, the review of its choices, other words for a marked part
+    const kind = b => { const c = b.messages[0].content; return /literally/.test(c) ? 'back' : /^You review/.test(c) ? 'review' : /^You help the writer/.test(c) ? 'words' : 'main'; };
     const page = async (vp, pre) => {
         const ctx = await browser.newContext({viewport: vp || {width: 1280, height: 800}, locale: 'en-US'});
         if (pre) await ctx.addInitScript(pre);
@@ -293,23 +392,26 @@ async function pageSuite() {
         await p.route('**/gc.zgo.at/**', r => r.abort());
         await p.route('https://chatgpt.tobiasmue91.workers.dev/', async r => {
             const body = JSON.parse(r.request().postData()); sent.push(body);
-            const x = /literally/.test(body.messages[0].content) ? backReply : await reply(body);
+            const k = kind(body);
+            const x = k === 'back' ? backReply : k === 'review' ? reviewReply(body) : k === 'words' ? wordsReply(body) : await reply(body);
             if (x && x.status) return r.fulfill({status: x.status, body: 'no'});
             await r.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify({choices: [{message: {content: JSON.stringify(x)}, finish_reason: 'stop'}]})});
         });
         await p.goto(URL);
         return p;
     };
+    // the language picker: open it, then pick the first row with that value (a recent one comes first)
+    const pick = async (p, side, v) => { await p.click(side === 'from' ? '#fromBtn' : '#toBtn'); await p.locator(`#plist [data-v="${v}"]`).first().click(); };
     try {
         const p = await page();
         check(/Hola Ana/.test(await p.textContent('#out')), 'first visit: a worked example and its translation, with no request', await p.textContent('#out'));
         eq(sent.length, 0, '... and nothing sent');
         check(/Numbers checked: 14 ✓ 15:30 ✓ 1,249.90 ✓/.test(await p.textContent('#meta')), '... with the number check, values as people read them', await p.textContent('#meta'));
-        await p.selectOption('#to', 'de');
+        await pick(p, 'to', 'de');
         await p.fill('#text', 'Hola mundo, pedido 48213');
         await p.waitForTimeout(1300);
         eq(await p.textContent('#out'), 'Hallo Welt, Bestellung 48213', 'typing translates without a button');
-        const last = sent.filter(b => !/literally/.test(b.messages[0].content)).pop();
+        const last = sent.filter(b => kind(b) === 'main').pop();
         eq(JSON.parse(last.messages[1].content).text, 'Hola mundo, pedido 48213', 'the request carries the text as data');
         check(/Spanish \(detected\)/.test(await p.textContent('#fromV')), 'the detected language shows in the source picker');
         check(/Hola mundo/.test(await p.textContent('#backT')) && /Reads back in Spanish/.test(await p.textContent('#backK')), 'the read-back arrives as its own request, in the language of the original');
@@ -343,14 +445,14 @@ async function pageSuite() {
         eq([await p.inputValue('#text'), await p.textContent('#out')], ['Adiós', 'Tschüss'], 'text and translation come back after a reload, without a request');
         check(/\(1\)/.test(await p.textContent('#savedBtn')), 'the saved translation is counted');
         const before = sent.length;
-        await p.selectOption('#to', 'morse');
+        await pick(p, 'to', 'morse');
         await p.waitForTimeout(300);
         eq(await p.textContent('#out'), '.- -.. .. --- ...', 'Morse is made here (ó becomes o)');
         eq(sent.length, before, '... and nothing is sent');
         await p.fill('#text', '... --- ...');
         await p.waitForTimeout(300);
         eq(await p.textContent('#out'), 'Sos', 'Morse typed in is read back as text');
-        await p.selectOption('#to', 'de');
+        await pick(p, 'to', 'de');
         reply = () => ({from: 'English', to: 'English', translation: 'Already English', back: ''});
         await p.fill('#text', 'Ab. '.repeat(5020));
         await p.waitForTimeout(400);
@@ -379,10 +481,90 @@ async function pageSuite() {
         eq(q.errors, [], 'no errors in the console');
         await q.context().close();
         const r = await page({width: 390, height: 844}, () => { history.replaceState(null, '', '?to=fr'); });
-        eq(await r.inputValue('#to'), 'fr', '?to=fr picks the target');
+        eq(await r.getAttribute('#toBtn', 'data-v'), 'fr', '?to=fr picks the target');
         const box = await r.$eval('#copy', b => b.getBoundingClientRect().bottom);
         check(box < 844, 'phone: the Copy button is on screen without scrolling', box);
         await r.context().close();
+
+        // the language picker
+        const u = await page();
+        const main = () => JSON.parse(sent.filter(b => kind(b) === 'main').pop().messages[1].content);
+        await u.click('#toBtn');
+        eq(await u.evaluate(() => document.activeElement.id), 'pq', 'the picker opens with its search box focused');
+        await u.keyboard.type('germ'); await u.keyboard.press('Enter');
+        eq(await u.getAttribute('#toBtn', 'data-v'), 'de', 'typing and Enter picks the first match');
+        check(!(await u.isVisible('#pickDlg')) && await u.evaluate(() => document.activeElement.id) === 'toBtn', '... closes the picker and returns to its button');
+        await u.click('#toBtn'); await u.keyboard.type('port'); await u.keyboard.press('ArrowDown'); await u.keyboard.press('Enter');
+        eq(await u.getAttribute('#toBtn', 'data-v'), 'pt', 'arrow keys move through the matches');
+        await u.click('#toBtn'); await u.keyboard.type('Old English');
+        check(/Translate into “Old English”/.test(await u.locator('#plist [role=option]').first().textContent()), 'a language not in the list is offered as typed, first');
+        await u.keyboard.press('Enter');
+        eq(await u.textContent('#toV'), 'Old English', '... and becomes the target');
+        reply = () => ({from: 'English', to: 'Old English', translation: 'Wes hāl, middangeard'});
+        await u.fill('#text', 'Hello world'); await u.waitForTimeout(1300);
+        eq(main().to, 'Old English', '... sent as typed');
+        await u.click('#toBtn');
+        eq(await u.textContent('#plist [aria-selected=true]'), 'Old Englishtyped by you', 'reopening shows the typed target under Recent, picked');
+        await u.keyboard.press('Escape');
+        await u.click('#fromBtn');
+        check(/Detect language/.test(await u.locator('#plist [role=option]').first().textContent()) && !(await u.locator('#plist [data-v="pisp"]').count()), 'the source side starts with Detect language and has no fun targets');
+        await u.keyboard.press('Escape');
+        // choices
+        reply = b => ({from: 'English', to: 'German', translation: (JSON.parse(b.messages[1].content).decisions || []).some(d => /Ärztin/.test(d)) ? 'Kannst du der Ärztin sagen, 8 Uhr?' : 'Kannst du dem Arzt sagen, 8 Uhr?'});
+        reviewReply = () => ({choices: [{about: 'doctor', chosen: 'male (Arzt)', other: 'female (Ärztin)'}, {about: 'nurse', chosen: 'male', other: 'female'}]});
+        await pick(u, 'to', 'de');
+        await u.fill('#text', 'Can you tell the doctor, 8 o\'clock?'); await u.waitForTimeout(1500);
+        const chs = await u.textContent('#choices');
+        check(/“doctor” → male \(Arzt\)/.test(chs) && /Make it female \(Ärztin\)/.test(chs) && !/nurse/.test(chs), 'the choices the translation made are shown, only about words the text has', chs);
+        await u.click('[data-pin="0"]'); await u.waitForTimeout(800);
+        eq(await u.textContent('#out'), 'Kannst du der Ärztin sagen, 8 Uhr?', 'turning a choice round translates again ...');
+        eq(main().decisions, ['"doctor": female (Ärztin)'], '... with it pinned in the request');
+        check(/your choice/.test(await u.textContent('#choices')), '... and shown as the writer\'s own');
+        const pinned = sent.length;
+        await u.click('[data-unpin="0"]'); await u.waitForTimeout(400);
+        eq(await u.textContent('#out'), 'Kannst du dem Arzt sagen, 8 Uhr?', 'Undo brings the first translation back ...');
+        eq(sent.filter(b => kind(b) === 'main').length, sent.slice(0, pinned).filter(b => kind(b) === 'main').length, '... without asking again');
+        // other words for a marked part
+        wordsReply = () => ({options: [{part: 'Bescheid sagen', note: 'more casual', translation: 'Kannst du dem Arzt Bescheid sagen, 8 Uhr?'}]});
+        await u.evaluate(() => { const t = document.getElementById('out').firstChild, r = document.createRange(), i = t.textContent.indexOf('sagen'); r.setStart(t, i); r.setEnd(t, i + 5); getSelection().removeAllRanges(); getSelection().addRange(r); });
+        await u.waitForTimeout(400);
+        check(/Other words for “sagen”/.test(await u.textContent('#wordBtn')) && await u.isVisible('#wordBtn'), 'marking words in the translation offers other words');
+        await u.click('#wordBtn'); await u.waitForTimeout(400);
+        eq(JSON.parse(sent.filter(b => kind(b) === 'words').pop().messages[1].content).part, 'sagen', '... asking about the marked part');
+        await u.click('#wordsList [data-w="0"]');
+        eq(await u.textContent('#out'), 'Kannst du dem Arzt Bescheid sagen, 8 Uhr?', '... and one tap puts the new wording in');
+        check(/8 Uhr|8 ✓/.test(await u.textContent('#meta')), '... checked again', await u.textContent('#meta'));
+        // links and placeholders
+        reply = b => ({from: 'English', to: 'German', translation: /untranslated/.test(b.messages[0].content) ? 'Hallo {name}, siehe https://x.io/a' : 'Hallo {Name}, siehe https://x.io/a'});
+        await u.fill('#text', 'Hi {name}, see https://x.io/a'); await u.waitForTimeout(1400);
+        check(/\{name\} is missing from the translation/.test(await u.textContent('#note')) && /keep it/.test(await u.textContent('#strict')), 'a placeholder the translation changed is named', await u.textContent('#note'));
+        await u.click('#strict'); await u.waitForTimeout(500);
+        check(/Checked: .*\{name\} ✓/.test(await u.textContent('#meta')), '... and Translate again keeps it', await u.textContent('#meta'));
+        // pronunciation
+        reply = () => ({from: 'English', to: 'Japanese', translation: 'こんにちは', romanization: 'Konnichiwa'});
+        await pick(u, 'to', 'ja'); await u.fill('#text', 'Hello'); await u.waitForTimeout(1400);
+        check(/"romanization"/.test(sent.filter(b => kind(b) === 'main').pop().messages[0].content), 'Japanese asks for a pronunciation');
+        eq(await u.textContent('#romT'), 'Konnichiwa', '... and shows it');
+        await u.click('#romBtn');
+        check(!(await u.isVisible('#romT')), '... which can be folded away');
+        // history
+        await u.click('#histBtn');
+        const hist = await u.textContent('#savedList');
+        check(/こんにちは/.test(hist) && /Kannst du/.test(hist), 'the history has the translations', hist);
+        const n2 = sent.length;
+        await u.locator('#savedList [data-open]', {hasText: 'Bescheid'}).click(); await u.waitForTimeout(900);
+        check(/Bescheid/.test(await u.textContent('#out')) && await u.getAttribute('#toBtn', 'data-v') === 'de', 'an entry opens with its language', await u.textContent('#out'));
+        eq(sent.length, n2, '... without asking again');
+        // a text file dropped in, and the translation back out as a file
+        reply = () => ({from: 'English', to: 'German', translation: '1\n00:00:01,000 --> 00:00:02,000\nHallo du'});
+        await u.evaluate(() => { const dt = new DataTransfer(); dt.items.add(new File(['1\n00:00:01,000 --> 00:00:02,000\nHello you\n'], 'clip.srt', {type: ''})); document.querySelector('.src').dispatchEvent(new DragEvent('drop', {dataTransfer: dt, bubbles: true, cancelable: true})); });
+        await u.waitForTimeout(1400);
+        check(/Hello you/.test(await u.inputValue('#text')), 'a dropped text file fills the box');
+        check(/1 ✓.*00:00:01,000 ✓/.test(await u.textContent('#meta')) && /3 lines ✓/.test(await u.textContent('#meta')), '... its timings and lines are checked', await u.textContent('#meta'));
+        const [dl] = await Promise.all([u.waitForEvent('download'), u.click('#dl')]);
+        eq(dl.suggestedFilename(), 'clip.de.srt', '... and the translation downloads under the same name');
+        eq(u.errors, [], 'no errors in the console');
+        await u.context().close();
     } finally { await browser.close(); }
 }
 if (suites.includes('page')) await pageSuite();
