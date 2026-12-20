@@ -4348,6 +4348,33 @@ Run `npm run test:lorem_ipsum` with Node alone. Checks every layout size in
 each writing style, word count against the HTML text, dates, validation and
 literal keyword handling. No snapshots or browser setup required.
 
+## AI Translator (GPTranslator)
+
+`npm run test:translator` (`node test/gptranslator.mjs [suite…]`) runs the DOM-free `<script id="core">` of
+`tools/gptranslator.html` in Node. The translation itself comes from a language model, so the suite checks
+everything around it:
+
+- The text goes to the model as JSON data it is told not to obey.
+- A reply is shown only when it is a whole translation. Cut-off, filtered, prose and empty replies are refused.
+- Every number of two digits or more is looked for in the translation, whatever the separators or digit script.
+- Morse code follows ITU-R M.1677-1 and Braille follows Unified English Braille grade 1. Both are made locally and
+  checked against the published tables.
+- Long text splits into parts that rebuild it exactly.
+- The language picker finds a language by English name, own name, code or common other name ("Farsi"). A name not
+  in the list is offered as a target of its own.
+- Links, e-mail addresses, @handles, #tags, placeholders (`{x}`, `%s`, `${x}`), code spans, markup tags, glossary terms
+  and line counts are checked like numbers. Only the glossary terms the text uses are sent.
+- The choices a translation had to make (du or Sie, Arzt or Ärztin) are shown only when the original has the words
+  they are about. A choice the writer pinned goes with the request and is part of its cache key.
+- The history keeps translations, not every half-typed step on the way.
+- Saved state, including the old page's `latest_input`, `latest_translation` and the shared `favorites` key, is
+  sanitized. The page leaves other tools' entries in `favorites` untouched.
+
+The `page` suite drives the real page in Playwright's Chromium with the model replaced by canned replies. It needs
+`npx http-server -p 8099` and is skipped without one. The live translation proxy only answers the
+`www.gptgames.dev` origin, so a browser test that wants real translations has to serve the page under that origin
+(for example with `context.route`).
+
 ## Strata
 
 Run `npm run test:strata` with Node alone to check seeded terrain, discoveries, undo, particle conservation and reaction chains including burial and melting.
@@ -4357,3 +4384,27 @@ Run `npm run test:strata` with Node alone to check seeded terrain, discoveries, 
 Run `npm run test:word_counter` with Node 20+ (no browser or server). The suite
 extracts the inline core and checks ten reference texts, UTF-16 counts, X weights,
 SMS boundaries, timing, custom limits, comparison and editing operations.
+## Graphing Calculator
+
+```sh
+npm run test:graphing                          # or: node test/graphing_calculator.mjs
+node test/graphing_calculator.mjs points area  # named suites only
+```
+
+`graphing_calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/graphing_calculator.html` in Node; no
+browser or server. Expected values are worked by hand from the equations (x² − 4x + 3 = (x − 1)(x − 3), crossings of
+x² − 4 and 2x + 1 at 1 ± √6, ∫₀^π sin x = 2, ∫ e^(−x²) = √π), compared at the 4 decimals the page shows.
+
+| suite | what it checks |
+| --- | --- |
+| `parse` | implicit multiplication (2x, x(x+1), (x+1)(x−1), xx), `-x^2 = −(x²)`, `2^3^2 = 512`, `sin 2x = sin(2x)`, `sin x cos x`, `sin^2 x`, `sin^-1`, log base 10 and ln natural, `log_2`, `log(x, b)`, nested `|…|`, factorial and Γ, mod with negatives |
+| `classify` | which lines are y = f(x), x = g(y) (so `x = 3` is vertical), inequalities, implicit curves, polar, parametric, points, sliders, constants, functions defined on one line and used on another; missing letters offered as sliders; cycles and duplicates refused |
+| `values` | gaps outside the domain, real odd roots of negative numbers (`(−8)^(1/3) = −2`), undefined even roots |
+| `deg` | degree mode for trig and inverse trig, `tan 90°` undefined, `°` and `deg` in either mode |
+| `points` | zeros, maxima, minima and y-intercepts: touching roots, double roots, corners, domain edges reached, no zeros at poles or asymptotes, no zero list for a flat run |
+| `cross` | intersections including a tangent line, none for parallel lines or a pole |
+| `area` | adaptive Simpson split at jumps, refused across a pole or outside the domain, reversed limits |
+| `slope` | central differences with Richardson extrapolation; a corner has none |
+| `format` | 4-decimal display, −0, scientific form, ascii copies, grid steps and tick labels |
+| `link` | the `#e=…&v=…&deg=1` hash written by the Link button reads back unchanged; broken hashes do not throw |
+| `edges` | pasted ² ³ − × ÷ √ π θ ≤, LaTeX from other graphers, decimal comma, a trailing `=`; plain error messages; huge and deeply nested input refused fast; tan sampled as separate pieces, floor without risers, sqrt reaching x = 0; contour of a circle on the circle and of xy = 1 not joined across its asymptotes |
