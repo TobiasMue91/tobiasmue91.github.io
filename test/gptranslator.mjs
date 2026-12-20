@@ -420,6 +420,10 @@ async function pageSuite() {
         await p.fill('#text', 'Hola mundo, pedido 48213  ');
         await p.waitForTimeout(1100);
         eq(sent.length, n, 'a trailing space sends nothing new');
+        reply = async b => { const t = JSON.parse(b.messages[1].content).text; await new Promise(r => setTimeout(r, 1000)); return {from: 'Spanish', to: 'German', translation: t === 'Uno' ? 'Eins' : 'Zwei'}; };
+        await p.fill('#text', 'Uno'); await p.waitForTimeout(950);
+        await p.fill('#text', 'Dos'); await p.waitForTimeout(2600);
+        eq(await p.textContent('#out'), 'Zwei', 'text typed while a translation is on its way gets its own, not the earlier one');
         reply = () => ({from: 'Spanish', to: 'German', translation: 'Hallo Welt, Bestellung', back: ''});
         await p.fill('#text', 'Hola mundo, pedido 48214');
         await p.waitForTimeout(1300);
@@ -513,10 +517,10 @@ async function pageSuite() {
         reply = b => ({from: 'English', to: 'German', translation: (JSON.parse(b.messages[1].content).decisions || []).some(d => /Ärztin/.test(d)) ? 'Kannst du der Ärztin sagen, 8 Uhr?' : 'Kannst du dem Arzt sagen, 8 Uhr?'});
         reviewReply = () => ({choices: [{about: 'doctor', chosen: 'male (Arzt)', other: 'female (Ärztin)'}, {about: 'nurse', chosen: 'male', other: 'female'}]});
         await pick(u, 'to', 'de');
-        await u.fill('#text', 'Can you tell the doctor, 8 o\'clock?'); await u.waitForTimeout(1500);
+        await u.fill('#text', 'Can you tell the doctor, 8 o\'clock?'); await u.waitForSelector('#choices:not([hidden])', {timeout: 8000});
         const chs = await u.textContent('#choices');
         check(/“doctor” → male \(Arzt\)/.test(chs) && /Make it female \(Ärztin\)/.test(chs) && !/nurse/.test(chs), 'the choices the translation made are shown, only about words the text has', chs);
-        await u.click('[data-pin="0"]'); await u.waitForTimeout(800);
+        await u.click('[data-pin="0"]'); await u.waitForFunction(() => /Ärztin/.test(document.getElementById('out').textContent), null, {timeout: 8000});
         eq(await u.textContent('#out'), 'Kannst du der Ärztin sagen, 8 Uhr?', 'turning a choice round translates again ...');
         eq(main().decisions, ['"doctor": female (Ärztin)'], '... with it pinned in the request');
         check(/your choice/.test(await u.textContent('#choices')), '... and shown as the writer\'s own');
