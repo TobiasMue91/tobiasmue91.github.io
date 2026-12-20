@@ -4378,3 +4378,28 @@ The `page` suite drives the real page in Playwright's Chromium with the model re
 ## Strata
 
 Run `npm run test:strata` with Node alone to check seeded terrain, discoveries, undo, particle conservation and reaction chains including burial and melting.
+
+## Graphing Calculator
+
+```sh
+npm run test:graphing                          # or: node test/graphing_calculator.mjs
+node test/graphing_calculator.mjs points area  # named suites only
+```
+
+`graphing_calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/graphing_calculator.html` in Node; no
+browser or server. Expected values are worked by hand from the equations (x² − 4x + 3 = (x − 1)(x − 3), crossings of
+x² − 4 and 2x + 1 at 1 ± √6, ∫₀^π sin x = 2, ∫ e^(−x²) = √π), compared at the 4 decimals the page shows.
+
+| suite | what it checks |
+| --- | --- |
+| `parse` | implicit multiplication (2x, x(x+1), (x+1)(x−1), xx), `-x^2 = −(x²)`, `2^3^2 = 512`, `sin 2x = sin(2x)`, `sin x cos x`, `sin^2 x`, `sin^-1`, log base 10 and ln natural, `log_2`, `log(x, b)`, nested `|…|`, factorial and Γ, mod with negatives |
+| `classify` | which lines are y = f(x), x = g(y) (so `x = 3` is vertical), inequalities, implicit curves, polar, parametric, points, sliders, constants, functions defined on one line and used on another; missing letters offered as sliders; cycles and duplicates refused |
+| `values` | gaps outside the domain, real odd roots of negative numbers (`(−8)^(1/3) = −2`), undefined even roots |
+| `deg` | degree mode for trig and inverse trig, `tan 90°` undefined, `°` and `deg` in either mode |
+| `points` | zeros, maxima, minima and y-intercepts: touching roots, double roots, corners, domain edges reached, no zeros at poles or asymptotes, no zero list for a flat run |
+| `cross` | intersections including a tangent line, none for parallel lines or a pole |
+| `area` | adaptive Simpson split at jumps, refused across a pole or outside the domain, reversed limits |
+| `slope` | central differences with Richardson extrapolation; a corner has none |
+| `format` | 4-decimal display, −0, scientific form, ascii copies, grid steps and tick labels |
+| `link` | the `#e=…&v=…&deg=1` hash written by the Link button reads back unchanged; broken hashes do not throw |
+| `edges` | pasted ² ³ − × ÷ √ π θ ≤, LaTeX from other graphers, decimal comma, a trailing `=`; plain error messages; huge and deeply nested input refused fast; tan sampled as separate pieces, floor without risers, sqrt reaching x = 0; contour of a circle on the circle and of xy = 1 not joined across its asymptotes |
