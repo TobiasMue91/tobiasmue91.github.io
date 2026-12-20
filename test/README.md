@@ -4408,3 +4408,31 @@ x² − 4 and 2x + 1 at 1 ± √6, ∫₀^π sin x = 2, ∫ e^(−x²) = √π),
 | `format` | 4-decimal display, −0, scientific form, ascii copies, grid steps and tick labels |
 | `link` | the `#e=…&v=…&deg=1` hash written by the Link button reads back unchanged; broken hashes do not throw |
 | `edges` | pasted ² ³ − × ÷ √ π θ ≤, LaTeX from other graphers, decimal comma, a trailing `=`; plain error messages; huge and deeply nested input refused fast; tan sampled as separate pieces, floor without risers, sqrt reaching x = 0; contour of a circle on the circle and of xy = 1 not joined across its asymptotes |
+
+## Mojibake Fixer
+
+```sh
+npm run test:mojibake                        # or: node test/mojibake_fixer.mjs
+node test/mojibake_fixer.mjs bridge double   # named suites only
+```
+
+`mojibake_fixer.mjs` runs the DOM-free `<script id="core">` block of `tools/mojibake_fixer.html` in Node. Only the
+`page` suite needs Chromium and `npx http-server -p 8099`, and it is skipped without them. The vectors in
+`mojibake_fixer.vectors.json` are made with CPython's own codecs by `util/mojibake_fixer/make_vectors.py`, never by
+hand; the `ftfy` part is copied from ftfy's `tests/test_cases.json` (Apache-2.0), so re-making the file needs that file's
+path as a second argument. Vectors the tool misses on purpose, and ftfy cases where it reads differently, are frozen
+in the suite: a change that fixes one fails until it is taken off the list, so the list stays true.
+
+| suite | what it checks |
+| --- | --- |
+| `tables` | the eleven code pages byte for byte against the WHATWG decoders in `TextDecoder`; cp437 against IBM's chart |
+| `legit` | 85 texts that must come back unchanged, among them NESTLÉ®, 5×£35, √π, box drawing, ¿Qué?, capitals with accents |
+| `bridge` | 583 texts saved as UTF-8 and opened in one of 11 code pages |
+| `double` | 159 texts garbled twice |
+| `remap` | 41 texts written in one 8-bit code page and read in another (Ïðèâåò), and 6 with C1 controls |
+| `ftfy` | 161 of ftfy's test cases, 145 in agreement and the rest frozen with this tool's answer |
+| `segs` | the pieces the page draws join to the input and the output exactly, on every vector |
+| `lossy` | guessed ” from a lost byte, a gap with its candidate letters, letters lost before the text arrived counted |
+| `bytes` | files: BOMs, UTF-16, strict UTF-8, cp1252/cp1251/KOI8-R files, PDF, ZIP and binary refused |
+| `edge` | empty, whitespace, CRLF, astral, lone surrogates, NUL, a megabyte in under 5 s, progress, a forced reading |
+| `page` | the real page on a phone: example on arrival, live typing, a gap filled and copied, another reading, reload, Clear + undo, files, PDF refused, worker with cancel, no console errors, no off-site request |
