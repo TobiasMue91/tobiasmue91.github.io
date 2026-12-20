@@ -4347,3 +4347,7 @@ power timing, collisions, the extra life, queued turns and level transitions.
 Run `npm run test:lorem_ipsum` with Node alone. Checks every layout size in
 each writing style, word count against the HTML text, dates, validation and
 literal keyword handling. No snapshots or browser setup required.
+
+## Strata
+
+Run `npm run test:strata` with Node alone to check seeded terrain, discoveries, undo, particle conservation and reaction chains including burial and melting.
