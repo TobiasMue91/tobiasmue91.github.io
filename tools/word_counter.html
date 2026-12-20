@@ -55,7 +55,8 @@ article{padding-block:21px}
 aside,.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 aside{padding:12px 30px}
 #balance{font-size:18px;margin-left:auto}
-#detail,#preview,progress{width:100%;overflow-wrap:anywhere}
+#preview,progress{width:100%;overflow-wrap:anywhere}
+#detail{overflow-wrap:anywhere}
 progress{height:8px;accent-color:#196655}
 .warn{color:#965200}
 .error{color:#b72b16}
@@ -111,13 +112,19 @@ option{background:Canvas;color:CanvasText}
 #units button:first-child{border-radius:8px 0 0 8px}
 #units [aria-pressed=true]{background:#145f57;color:white;border-color:#145f57}
 .dark #units [aria-pressed=true]{background:#bcead3;color:#12382d}
-#detail{font-size:14px;line-height:1.45}
+#detail{font-size:14px;line-height:1.45;flex:1 1 144px;display:flex;align-items:center;min-height:42px}
 aside:has(#units:not([hidden])){min-height:112px;align-content:start}
 @media(max-width:650px){
   aside:has(#units:not([hidden])){min-height:170px}
   #units button{padding:0 9px}
 }
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#preview{max-height:4.5em;overflow:auto;line-height:1.5;white-space:pre-wrap;scrollbar-gutter:stable}
+#overflow{margin-left:auto;background:#fff;color:#8f2d1b;border-color:#ce9483}
+#balance.error + progress{accent-color:#b72b16}
+.dark #balance.error + progress{accent-color:#ffa991}
+textarea::selection{background:#a7e6d3;color:#0b3735}
+@media(max-width:650px){#overflow{font-size:13px;padding:0 8px}}
 </style>
 </head>
 <body>
@@ -146,7 +153,9 @@ aside:has(#units:not([hidden])){min-height:112px;align-content:start}
 </div>
 <strong id="balance" role="status"></strong>
 <progress id="meter" aria-label="Limit used" hidden></progress>
-<small id="detail"></small><div id="preview"></div>
+<small id="detail"></small>
+<button id="overflow" hidden>Select excess</button>
+<div id="preview" tabindex="0" aria-label="Text preview"></div>
 </aside>
 <nav><strong id="label">Example</strong><button id="clear">Clear</button><button id="copy" aria-live="polite">Copy text</button><button id="paste" class="solid">Paste</button></nav>
 <div id="notice" role="status"></div><div id="hint">Type or paste to replace this example.</div>
@@ -171,7 +180,7 @@ aside:has(#units:not([hidden])){min-height:112px;align-content:start}
 </div>
 <div id="difference" aria-live="polite"></div>
 <details><summary>How are words and characters counted?</summary>
-<p>Each run of non-whitespace counts as one word, including punctuation. Unique words ignore case. Characters include spaces and line breaks and use UTF-16 units, so 🙂 counts as two. The last count excludes all whitespace. Lines count hard breaks, not wrapping.</p>
+<p>Each run of non-whitespace counts as one word, including punctuation. Unique words ignore case. Characters include spaces and line breaks and use UTF-16 units, so 🙂 counts as two. The last count excludes all whitespace. Select excess highlights the text past a word or character limit. A character that straddles the limit, such as a joined emoji, is selected in full. Lines count hard breaks, not wrapping.</p>
 <p>Reading assumes 200 words per minute and speaking 130, rounded up to the next second. Limits are writing guides. X estimates use normalized text, 23 per detected link and double weight for emoji and CJK. SMS estimates use GSM-7 or Unicode, with less room per part for long messages.</p>
 <p>Compare drafts shows word changes for the first 5,000 words and count changes for the whole draft. Find ignores case and treats punctuation literally. In replacements, $&amp; inserts the match and $$ inserts a dollar sign.</p>
 </details>
@@ -269,7 +278,21 @@ function diff(before,after) {
   if(truncated) add('strong','[diff truncated at 5000 words]');
   return edits;
 }
-function analyze({text,selection,target,baseline,query},report=()=>{}) {
+// Counts stay in UTF-16. Keep the whole grapheme on the excess side
+// when a limit would cut through an emoji or a combining sequence.
+function safeBoundary(text,offset) {
+  if(offset>=text.length) return text.length;
+  if(Intl.Segmenter) return new Intl.Segmenter('en').segment(text).containing(offset).index;
+  return /[\uDC00-\uDFFF]/.test(text[offset]) ? Math.max(0,offset-1) : offset;
+}
+function excessStart(text,limit,unit) {
+  if(!limit) return -1;
+  if(unit!=='words') return text.length>limit?safeBoundary(text,limit):-1;
+  let n=0;
+  for(const match of text.matchAll(/\S+/g)) if(++n>limit) return match.index;
+  return -1;
+}
+function analyze({text,selection,target,baseline,query,limit,unit},report=()=>{}) {
   const stats=count(text);
   report('Checking limit…');
   const weight=target==='sms'?sms:target==='twitter'?post:null;
@@ -278,7 +301,8 @@ function analyze({text,selection,target,baseline,query},report=()=>{}) {
   report('Checking edits…');
   const edits=baseline==null?null:diff(baseline,text);
   const matches=query?(text.match(searchFor(query))||[]).length:0;
-  return {stats,selected,targetStats,edits,matches};
+  const excess=targetStats || !(stats[unit]>limit) ? -1 : excessStart(text,limit,unit);
+  return {stats,selected,targetStats,edits,matches,excess};
 }
 </script>
 <script>
@@ -330,9 +354,14 @@ function options() {
   $('variant').hidden=!types[name];
   $('variant').replaceChildren(...Object.entries(types[name]||{}).map(([k,v])=>new Option(k+' · '+v,v)));
 }
-function paintGoal({stats,selected,targetStats}) {
+function goal(targetStats) {
   const name=$('target').value, custom=name==='custom', unit=custom?unitChoice:'chars';
   const limit=custom?parseLimit($('amount').value):targetStats?.limit||presets[name]||Number($('variant').value);
+  return {name,custom,unit,limit};
+}
+function paintGoal({stats,selected,targetStats,excess}) {
+  const {name,custom,unit,limit}=goal(targetStats);
+  $('overflow').hidden=excess<0;
   const total=targetStats?.total??stats[unit], left=limit-total;
   const balance=$('balance'), meter=$('meter');
   const label=unit==='words'?'words':targetStats?'units':'characters';
@@ -350,7 +379,7 @@ function paintGoal({stats,selected,targetStats}) {
     meter.max=limit;
     meter.value=Math.min(total,limit);
     balance.className=left<0?'error':total>.9*limit?'warn':'';
-    balance.textContent=Math.abs(left)+' '+(Math.abs(left)===1?label.slice(0,-1):label)+(left<0?' over':' left')+(name==='sms'?' in one SMS':'');
+    balance.textContent=Math.abs(left)+' '+(Math.abs(left)===1?label.slice(0,-1):label)+(left<0?' over':' left');
     $('detail').textContent=total+' / '+limit+' '+label+' · '+Math.round(100*total/limit)+'%'+(targetStats?' · '+targetStats.note:'');
     if(name==='sms'){
       $('detail').textContent=targetStats.note+' · '+total+' units · '+limit+' for one SMS'+(left<0?', '+targetStats.size+' per part':'');
@@ -361,10 +390,17 @@ function paintGoal({stats,selected,targetStats}) {
     if(name==='email_subject'||name==='meta_tags'){
       const preview=box.value||'(empty)';
       const mark=document.createElement('mark');
-      mark.textContent=preview.slice(limit,limit+500)+(preview.length>limit+500?'…':'');
-      $('preview').append('Preview · '+preview.slice(0,limit),mark);
+      const cut=excess<0?preview.length:excess;
+      const end=safeBoundary(preview,limit+500);
+      mark.textContent=preview.slice(cut,end)+(preview.length>end?'…':'');
+      $('preview').append('Preview · '+preview.slice(0,cut),mark);
     }
   }
+  paintSelection(selected);
+}
+function paintSelection(selected) {
+  const {limit,unit}=goal(latest.targetStats);
+  const label=unit==='words'?'words':latest.targetStats?'units':'characters';
   $('selection').textContent=selected?'Selected: '+selected.words+(selected.words===1?' word, ':' words, ')+selected.chars+' chars'+
     (limit?' · '+(selected.weighted?.total??selected[unit])+' / '+(selected.weighted?.limit??limit)+' '+label:''):'';
 }
@@ -381,12 +417,13 @@ function paint(data) {
     node.textContent=value;
     node.style.fontSize=value.length>4?'clamp(14px,'+(15/value.length*2.15)+'vw,34px)':'';
   }
-  $('extra').textContent=stats.lines+(stats.lines===1?' line':' lines')+' · '+stats.unique+' unique words';
+  $('extra').textContent=stats.lines+(stats.lines===1?' line':' lines')+' · '+stats.unique+(stats.unique===1?' unique word':' unique words');
   $('times').textContent=stats.read+' read · '+stats.speak+' speak';
   $('float').textContent=stats.words+' words · '+stats.chars+' chars · '+stats.read+' read';
   $('matches').textContent=$('find').value?matches+' matches':'';
   $('replace').disabled=!matches;
   paintGoal(data);
+  if(lastSelection!==selectionKey()) updateSelection();
   const out=$('difference');
   out.replaceChildren();
   if(edits){
@@ -416,15 +453,25 @@ function status(message,active) {
   action.onclick=active?()=>{stop(); status('Stopped.',false)}:()=>update();
   $('work').replaceChildren(message+' ',action);
 }
+let selectionWorker;
+function selectionKey() {
+  return sample || box.selectionStart===box.selectionEnd ? '' : box.selectionStart+':'+box.selectionEnd;
+}
+function cancelSelection() {
+  selectionWorker?.terminate();
+  selectionWorker=null;
+}
 function update(op) {
+  cancelSelection();
   stop();
   $('local').textContent=sample?'Example · counted locally':'Counted live on this device';
   $('label').textContent=sample?'Example':'Your text';
   $('hint').textContent=sample?'Type or paste to replace this example.':(/\p{Extended_Pictographic}/u.test(box.value)?'A stand-alone emoji counts as a word. 🙂 uses two UTF-16 units.':'Words split at whitespace · Characters use UTF-16');
   const text=box.value;
-  lastSelection=box.selectionStart+':'+box.selectionEnd;
+  lastSelection=selectionKey();
   const selection=sample?'':text.slice(box.selectionStart,box.selectionEnd);
-  const data={text,selection,baseline,target:$('target').value,query:$('find').value,op,replacement:$('replacement').value};
+  const {limit,unit}=goal();
+  const data={text,selection,baseline,limit,unit,target:$('target').value,query:$('find').value,op,replacement:$('replacement').value};
   clearTimeout(saveTimer);
   saveTimer=setTimeout(save,350);
   if(!op && text.length+(baseline?.length||0)<20000 && data.query.length<5000) {
@@ -435,7 +482,7 @@ function update(op) {
   $('counts').disabled=$('compare').disabled=$('replace').disabled=true;
   for(const id of ['words','chars','compact','extra','times','float']) $(id).textContent='—';
   for(const id of ['balance','detail','preview','selection','difference','matches']) $(id).textContent='';
-  $('meter').hidden=true;
+  $('meter').hidden=$('overflow').hidden=true;
   status(op?'Editing…':'Counting…',true);
   timer=setTimeout(()=>{
     const job=worker=new Worker(workerURL);
@@ -462,8 +509,41 @@ box.onbeforeinput=e=>{
 };
 box.oninput=()=>{sample=false;update()};
 box.onfocus=()=>{if(sample) box.select()};
+// Selecting a passage should never invalidate the whole draft or its comparison.
+function updateSelection() {
+  cancelSelection();
+  lastSelection=selectionKey();
+  if(!lastSelection) return paintSelection(null);
+  const text=box.value.slice(box.selectionStart,box.selectionEnd);
+  const data={text,target:$('target').value};
+  const show=({stats,targetStats})=>paintSelection({...stats,weighted:targetStats});
+  if(text.length<20000) return show(analyze(data));
+  $('selection').textContent='Counting selection…';
+  const job=selectionWorker=new Worker(workerURL);
+  job.onmessage=({data})=>{
+    if(data.progress || job!==selectionWorker) return;
+    cancelSelection();
+    show(data);
+  };
+  job.onerror=()=>{
+    if(job!==selectionWorker) return;
+    cancelSelection();
+    $('selection').textContent='Could not count this selection. Try a shorter passage.';
+  };
+  job.postMessage(data);
+}
+$('overflow').onclick=()=>{
+  if(!ready || latest.excess<0) return;
+  if(sample){ sample=false; update(); }
+  box.focus();
+  box.setSelectionRange(latest.excess,box.value.length,'backward');
+  box.scrollIntoView({block:'nearest'});
+  updateSelection();
+};
 document.addEventListener('selectionchange',()=>{
-  if(!sample && document.activeElement===box && lastSelection!==box.selectionStart+':'+box.selectionEnd) update();
+  if(document.activeElement!==box || lastSelection===selectionKey()) return;
+  if(!ready) return;
+  updateSelection();
 });
 $('clear').onclick=()=>change('');
 $('undo').onclick=()=>{box.focus(); if(!document.execCommand('undo')) notify('No more edits to undo.')};

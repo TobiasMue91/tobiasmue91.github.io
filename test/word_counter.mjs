@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const html=readFileSync(new URL('../tools/word_counter.html',import.meta.url),'utf8');
 const core=html.split('<script id="core">')[1].split('</script>')[0];
-const {parseLimit,count,post,sms,transforms,analyze,diff,searchFor,duration}=Function(core+';return {parseLimit,count,post,sms,transforms,analyze,diff,searchFor,duration}')();
+const {excessStart,parseLimit,count,post,sms,transforms,analyze,diff,searchFor,duration}=Function(core+';return {excessStart,parseLimit,count,post,sms,transforms,analyze,diff,searchFor,duration}')();
 const cases=[
   ['',0,0,0,1,0,'0s','0s',0,0,160,0],
   ['  \t\n\n ',0,6,0,3,0,'0s','0s',6,6,70,1],
@@ -47,4 +47,13 @@ for(const invalid of ["","   ","-2","0","2,3","oops","1e4","9".repeat(300)]) ass
 assert.equal(parseLimit(" 25,0 "),25);
 assert.equal(parseLimit("30.0"),30);
 assert.deepEqual(diff("end","one two end"),[["ins","one two"],["span","end"]]);
-console.log('10 contract vectors and boundary checks passed');
+assert.equal(excessStart('  hello\tworld!\n  3',2,'words'),17);
+assert.equal(excessStart('one two ',2,'words'),-1);
+assert.equal(excessStart('🙂',2,'chars'),-1);
+assert.equal(excessStart('a🙂b',2,'chars'),1);
+assert.equal(excessStart('abc👩‍💻!',6,'chars'),3);
+assert.equal(excessStart('e\u0301!',1,'chars'),0);
+assert.equal(excessStart('A🙂',1,'chars'),1);
+assert.equal(analyze({text:'a b c',unit:'words',limit:2}).excess,4);
+assert.equal(analyze({text:'a b c',unit:'chars',limit:2,target:'sms'}).excess,-1);
+console.log('10 contract vectors, boundaries and excess selections passed');
