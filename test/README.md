@@ -4379,6 +4379,11 @@ The `page` suite drives the real page in Playwright's Chromium with the model re
 
 Run `npm run test:strata` with Node alone to check seeded terrain, discoveries, undo, particle conservation and reaction chains including burial and melting.
 
+### Word & Character Counter
+
+Run `npm run test:word_counter` with Node 20+ (no browser or server). The suite
+extracts the inline core and checks ten reference texts, UTF-16 counts, X weights,
+SMS boundaries, timing, custom limits, comparison and editing operations.
 ## Graphing Calculator
 
 ```sh
