@@ -339,6 +339,151 @@
           width: 24vw;
         }
       }
+      main {
+        overflow: hidden;
+      }
+      main canvas {
+        pointer-events: none;
+      }
+      #field {
+        pointer-events: auto;
+      }
+      #track {
+        position: absolute;
+        bottom: 0;
+        width: 100%;
+        height: 4px;
+        background: #100e18;
+        pointer-events: none;
+      }
+      #position {
+        position: absolute;
+        height: 100%;
+        background: #ffbf6b;
+      }
+      #tray {
+        display: flex;
+        align-items: center;
+        padding: 5px 12px 0;
+        gap: 12px;
+        width: min(100%, 944px);
+        margin: 0 auto;
+      }
+      #finds {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        gap: 5px;
+        align-items: center;
+        overflow-x: auto;
+        scrollbar-width: thin;
+        scrollbar-color: #776278 transparent;
+        height: 48px;
+      }
+      #finds:empty:before {
+        content: 'Discoveries appear here';
+        color: #bcb2ca;
+        font-weight: 400;
+        font-size: 13px;
+      }
+      #tray button {
+        flex: none;
+        padding: 0 10px;
+        font-size: 13px;
+        gap: 6px;
+        min-height: 38px;
+      }
+      #tray i {
+        margin: 0;
+        box-shadow:
+          inset 0 2px #ffffff42,
+          inset 0 -3px #0003;
+      }
+      #finds .new {
+        color: #ffda99;
+        border-color: #c78849;
+      }
+      #controls {
+        display: flex;
+        gap: 4px;
+      }
+      #controls button {
+        width: 40px;
+        padding: 0;
+        font-size: 20px;
+      }
+      #controls button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      #controls #home {
+        font: 600 12px monospace;
+        width: 54px;
+      }
+      #hand svg {
+        width: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.75;
+      }
+      footer {
+        padding: 5px 8px 8px;
+      }
+      @media (max-width: 980px) {
+        footer {
+          gap: 4px;
+          padding: 2px 5px 5px;
+        }
+        #tray {
+          padding: 2px 5px 0;
+          gap: 5px;
+        }
+        #finds {
+          scrollbar-width: none;
+        }
+        #finds:empty:before {
+          content: 'New finds appear here';
+          font-size: 11px;
+        }
+        #tray #finds button {
+          font-size: 12px;
+          padding: 0 7px;
+          gap: 4px;
+        }
+        #controls {
+          gap: 2px;
+        }
+        #controls button {
+          width: 35px;
+        }
+        #controls #home {
+          width: 45px;
+        }
+        nav button {
+          height: 54px;
+          gap: 2px;
+        }
+        nav svg {
+          height: 25px;
+        }
+      }
+      @media (max-height: 500px) {
+        #tray {
+          padding-top: 0;
+        }
+        #finds {
+          height: 42px;
+        }
+        nav button {
+          height: 44px;
+        }
+      }
+      button > svg {
+        pointer-events: none;
+      }
+      button {
+        touch-action: manipulation;
+      }
     </style>
   </head>
   <body>
@@ -358,9 +503,27 @@
       <button>New<span> world</span></button><button>•••</button>
     </header>
     <main>
-      <canvas aria-label="Draw materials here or use Dig to excavate"></canvas>
+      <canvas id="scenery" aria-hidden="true"></canvas>
+      <canvas id="ridges" aria-hidden="true"></canvas>
+      <canvas id="field" aria-label="Draw materials here or use Dig to excavate"></canvas>
+      <div id="track"><div id="position"></div></div>
       <aside role="status">Drag to pour · Plant a seed, then water it</aside>
     </main>
+    <div id="tray">
+      <div id="finds" role="group" aria-label="Discovered materials, newest first"></div>
+      <div id="controls">
+        <button id="hand" aria-label="Pan" aria-pressed="false" title="Pan · Shift-drag or use two fingers">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M7 12V5a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v7q0 7-6 7h-1q-4 0-6-4l-3-5q-1-3 2-2l2 2Z"
+            />
+          </svg>
+        </button>
+        <button id="out" aria-label="Zoom out">−</button
+        ><button id="home" aria-label="Reset view" title="Reset view">100%</button
+        ><button id="in" aria-label="Zoom in">+</button>
+      </div>
+    </div>
     <footer>
       <nav></nav>
       <section>
@@ -796,10 +959,11 @@
           '"/></svg>' +
           n +
           '</button>'
-      const cv = document.querySelector('canvas'),
+      const cv = document.querySelector('#field'),
         g = cv.getContext('2d'),
-        H = 190
-      let W, world, back, frame, earthPixels, sky
+        H = 190,
+        W = 720
+      let world, back, frame, earthPixels
       function landscape() {
         const { surface } = world
         const g = back.getContext('2d')
@@ -818,13 +982,19 @@
         for (let i = 0; i < W * 0.42; i++) rect('#fff4cf88', r() * W, r() * 46)
         for (let j = -13; j <= 13; j++) {
           let w = Math.round(Math.sqrt(177 - j * j))
-          rect('#fff3ab', W * 0.7 - w, 56 + j, w * 2)
+          rect('#fff3ab', W / 2 + 24 - w, 56 + j, w * 2)
         }
         for (let i = 0; i < W / 10; i++) {
           let x = r() * W,
             y = 30 + r() * 33
           for (let j = 0; j < 4; j++) rect('#ffd58d44', x + r() * 15, y + r() * 4, 3 + Math.floor(r() * 16))
         }
+        for (const layer of [scenery, ridges]) {
+          layer.width = W
+          layer.height = H
+        }
+        scenery.getContext('2d').drawImage(back, 0, 0)
+        g.clearRect(0, 0, W, H)
         for (let k = 0; k < 3; k++) {
           let heights = Array.from({ length: Math.ceil(W / 32) + 2 }, () => r() * 16)
           for (let x = 0; x < W; x++) {
@@ -837,7 +1007,7 @@
             let x = r() * W,
               y = 46 + k * 11 + r() * 14,
               w = 4 + Math.floor(r() * 14)
-            if (Math.abs(x - W * 0.7) < 19) continue
+            if (Math.abs(x - (W / 2 + 24)) < 19) continue
             for (let j = 0; j < 36; j++) {
               let a = Math.floor(j * 0.1 + Math.max(0, j - 14) * 0.45)
               rect(['#c66466', '#8e4560', '#522e50'][k], x - a, y + j, w + a * 2)
@@ -846,7 +1016,7 @@
           }
         }
         rect(gradient(96, H, '#241526', '#080714'), 0, 96, W, H)
-        sky = g.getImageData(0, 0, W, H)
+        ridges.getContext('2d').drawImage(back, 0, 0)
         const rock = [
           '#ffc16b',
           '#be7044',
@@ -1014,17 +1184,24 @@
             14: 'Lava + Water → Obsidian',
           }[m] || '+ ' + names[m]
         $('main').append(badge)
-        const x = ((i % W) / W) * cv.clientWidth
+        const x = viewport.clientWidth / 2 + ((i % W) - cx) * scale
+        const y = viewport.clientHeight / 2 + (Math.floor(i / W) - cy) * scale
+        if (x < 0 || y < 0 || x > viewport.clientWidth || y > viewport.clientHeight) {
+          badge.remove()
+          return
+        }
         const half = badge.offsetWidth / 2
         const anchor = x + (x < cv.clientWidth / 2 ? 1 : -1) * (half + 18)
-        badge.style.left = Math.max(half + 5, Math.min(cv.clientWidth - half - 5, anchor)) + 'px'
-        badge.style.top = Math.max(18, (Math.floor(i / W) * 100) / H - 6) + '%'
+        badge.style.left = Math.max(half + 5, Math.min(viewport.clientWidth - half - 5, anchor)) + 'px'
+        badge.style.top = Math.max(18, (y * 100) / viewport.clientHeight - 6) + '%'
         marks.push({ badge, start: time })
       }
       function find(m, i) {
         if (found.has(m)) return
         found.add(m)
         unseen.add(m)
+        addFind(m)
+        rail.firstChild.classList.add('new')
         counter()
         save()
         finds.push(names[m])
@@ -1041,7 +1218,8 @@
           url.searchParams.set('seed', seed)
           history.replaceState(null, '', url)
         }
-        W = Math.max(90, Math.min(600, Math.round((H * cv.clientWidth) / cv.clientHeight)))
+        camera(W / 2, H / 2, 1)
+        fillRail()
         cv.width = W
         cv.height = H
         back = document.createElement('canvas')
@@ -1069,15 +1247,17 @@
       }
       let palette
       function recolor() {
+        for (const b of rail.children) b.firstChild.style.background = '#' + color(Number(b.dataset.material))
         palette = names.map((_, m) => parseInt(color(m), 16))
       }
       function draw() {
         const { cell, buried } = world,
           pixels = frame.data
-        pixels.set(sky.data)
+        pixels.fill(0)
         for (let i = 0; i < cell.length; i++) {
           const m = cell[i],
             j = i * 4
+          if (m) pixels[j + 3] = 255
           if (buried[i]) {
             pixels[j] = earthPixels[j]
             pixels[j + 1] = earthPixels[j + 1]
@@ -1106,8 +1286,40 @@
           g.stroke()
         }
       }
+      const rail = $('#finds')
+      function addFind(m) {
+        const b = document.createElement('button')
+        b.dataset.material = m
+        const chip = document.createElement('i')
+        chip.style.background = '#' + color(m)
+        b.append(chip, names[m])
+        b.setAttribute('aria-pressed', 'false')
+        b.onclick = () => choose(m)
+        rail.prepend(b)
+        rail.scrollLeft = 0
+      }
+      function fillRail() {
+        rail.replaceChildren()
+        for (const m of found) if (m > 5) addFind(m)
+      }
+      rail.onwheel = (e) => {
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+          rail.scrollLeft += e.deltaY
+          e.preventDefault()
+        }
+      }
       function choose(m, notify = true) {
+        handMode(false)
         chosen = m
+        for (const b of rail.children) {
+          const selected = Number(b.dataset.material) === m
+          b.classList.toggle('active', selected)
+          b.setAttribute('aria-pressed', selected)
+          if (selected) {
+            b.classList.remove('new')
+            b.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+          }
+        }
         nav.forEach((b, i) => {
           b.classList.toggle('active', m === starters[i])
           b.setAttribute('aria-pressed', m === starters[i])
@@ -1138,26 +1350,148 @@
         pen = p
         return total
       }
-      cv.onpointerdown = (e) => {
-        if (pen || e.button !== 0) return
-        if (sound && window.AudioContext) audio ??= new AudioContext()
-        cv.setPointerCapture(e.pointerId)
+      // Work in cells. A resize changes the viewport, never the seeded world.
+      const viewport = $('main')
+      const zoomOut = $('#out'),
+        zoomIn = $('#in'),
+        home = $('#home'),
+        hand = $('#hand')
+      const scenery = $('#scenery'),
+        ridges = $('#ridges')
+      let scale = 1,
+        cx = W / 2,
+        cy = H / 2,
+        zoom = 1,
+        panning = false
+      const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x))
+      function fit() {
+        return Math.max(viewport.clientWidth / W, viewport.clientHeight / H)
+      }
+      function camera(x = cx, y = cy, z = zoom) {
+        const w = viewport.clientWidth,
+          h = viewport.clientHeight
+        if (!w || !h) return
+        zoom = clamp(z, 1, 5)
+        scale = zoom * fit()
+        const dx = w / (2 * scale),
+          dy = h / (2 * scale)
+        cx = clamp(x, dx, W - dx)
+        cy = clamp(y, dy, H - dy)
+        const top = h / 2 - cy * scale
+        for (const [layer, offset] of [
+          [scenery, 0],
+          [ridges, 0.18],
+          [cv, 1],
+        ]) {
+          layer.style.width = W * scale + 'px'
+          layer.style.height = H * scale + 'px'
+          layer.style.left = (w - W * scale) / 2 + (W / 2 - cx) * scale * offset + 'px'
+          layer.style.top = top + 'px'
+        }
+        zoomOut.disabled = zoom <= 1
+        zoomIn.disabled = zoom >= 5
+        home.textContent = Math.round(zoom * 100) + '%'
+        $('#position').style.width = (100 * w) / (W * scale) + '%'
+        $('#position').style.left = (100 * (cx - dx)) / W + '%'
+        for (const { badge } of marks) badge.remove()
+        marks = []
+      }
+      function local(e) {
+        const r = viewport.getBoundingClientRect()
+        return { x: e.clientX - r.left - r.width / 2, y: e.clientY - r.top - r.height / 2 }
+      }
+      function focusAt(anchor, p, z) {
+        const s = fit() * clamp(z, 1, 5)
+        camera(anchor.x - p.x / s, anchor.y - p.y / s, z)
+      }
+      function under(p) {
+        return { x: cx + p.x / scale, y: cy + p.y / scale }
+      }
+      function zoomBy(factor, p = { x: 0, y: 0 }) {
+        if (!pointers.size) focusAt(under(p), p, zoom * factor)
+      }
+      zoomOut.onclick = () => zoomBy(1 / 1.35)
+      zoomIn.onclick = () => zoomBy(1.35)
+      home.onclick = () => camera(W / 2, H / 2, 1)
+      function handMode(on) {
+        panning = on
+        hand.classList.toggle('active', on)
+        hand.setAttribute('aria-pressed', on)
+        cv.style.cursor = on ? 'grab' : 'crosshair'
+      }
+      hand.onclick = () => {
+        handMode(!panning)
+        message(panning ? 'Drag to move · Pick a material to draw' : 'Drawing · ' + names[chosen])
+      }
+      cv.onwheel = (e) => {
+        e.preventDefault()
+        if (!e.deltaY || pointers.size) return
+        zoomBy(Math.exp(clamp(-e.deltaY * 0.002, -0.5, 0.5)), local(e))
+      }
+      new ResizeObserver(() => camera()).observe(viewport)
+      const pointers = new Map()
+      let gesture, pending
+      // A pinch preserves the cell under the original midpoint as the fingers move.
+      function pair() {
+        const [a, b = a] = pointers.values()
+        return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) }
+      }
+      function beginPan() {
+        pen = pending = null
+        const p = pair()
+        gesture = { anchor: under(p), d: p.d, z: zoom }
+        cv.style.cursor = 'grabbing'
+        tip.style.opacity = 0
+      }
+      function beginPaint(e) {
+        pending = null
         undo = world.snapshot()
         pen = point(e)
         tip.style.opacity = 0
         if (!stroke(pen) && chosen) message('Space occupied · Use Dig to make room', 1500)
         draw()
       }
+      cv.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false })
+      cv.onpointerdown = (e) => {
+        if (e.button !== 0 && e.button !== 1) return
+        if (sound && window.AudioContext) audio ??= new AudioContext()
+        cv.setPointerCapture(e.pointerId)
+        pointers.set(e.pointerId, local(e))
+        if (pointers.size > 1 || panning || e.button === 1 || e.shiftKey) return beginPan()
+        // Reserve a short second-finger window. A tap still paints on release.
+        if (e.pointerType === 'touch') pending = { e, start: performance.now() }
+        else beginPaint(e)
+      }
       cv.onpointermove = (e) => {
+        if (!pointers.has(e.pointerId)) return
+        pointers.set(e.pointerId, local(e))
+        if (gesture) {
+          const p = pair()
+          focusAt(gesture.anchor, p, (gesture.z * p.d) / gesture.d)
+          return
+        }
+        if (pending && Math.hypot(e.clientX - pending.e.clientX, e.clientY - pending.e.clientY) > 6)
+          beginPaint(pending.e)
         if (pen?.id === e.pointerId) stroke(point(e))
       }
-      cv.onlostpointercapture = () => {
+      function finish(e) {
+        if (!pointers.delete(e.pointerId)) return
+        if (pointers.size) return beginPan()
+        if (pending && e.type === 'pointerup') beginPaint(pending.e)
         if (pen && chosen === 5 && !found.has(7) && tip.style.opacity === '0')
           message('Now pour Water over the seeds', 5000)
-        pen = null
+        pending = gesture = pen = null
+        handMode(panning)
       }
+      cv.onpointerup = cv.onpointercancel = cv.onlostpointercapture = finish
+      window.addEventListener('blur', () => {
+        pointers.clear()
+        pen = pending = gesture = null
+        handMode(panning)
+      })
       function panel(title) {
-        pen = null
+        pointers.clear()
+        pending = gesture = pen = null
         dialog.replaceChildren()
         const head = document.createElement('h2')
         head.textContent = title
@@ -1237,7 +1571,10 @@
         })
       }
       dialog.addEventListener('close', () => {
-        if (dialog.querySelector('article')) unseen.clear()
+        if (dialog.querySelector('article')) {
+          unseen.clear()
+          for (const b of rail.children) b.classList.remove('new')
+        }
       })
       function confirmAction(title, label, fn) {
         panel(title)
@@ -1324,6 +1661,7 @@
         time = 0,
         debt = 0
       function loop(now) {
+        if (pending && now - pending.start >= 120) beginPaint(pending.e)
         if (!paused && !dialog.open) {
           debt += Math.min(66, now - time) * Number(speed.value) * 0.06
           while (debt >= 1) {
@@ -1341,9 +1679,7 @@
           lastFind = now
           if (recent.includes('Plant')) recent = ['Plant', ...recent.filter((n) => n !== 'Plant')]
           const summary =
-            recent.length > 1
-              ? recent.length + ' new finds · Open Notebook'
-              : 'Found · ' + recent[0]
+            recent.length > 1 ? recent.length + ' new materials in the tray' : 'Found · ' + recent[0]
           message(found.size === 35 ? 'All 34 materials discovered!' : summary, 3500)
           tone(480 + found.size * 12)
           finds = []
