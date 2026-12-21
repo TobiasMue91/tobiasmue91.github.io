@@ -10,10 +10,10 @@ const H = Function(
   html.split('<script id="rules">')[1].split("</script>")[0] + ";return Hoops",
 )();
 const s = H.rack(6)(0, 0);
-function throwBall(spot, aim, power) {
-  const b = H.launch(spot, aim, power);
+function throwBall(spot, aim, power, side = 0) {
+  const b = H.launch(spot, aim, power, side);
   const events = [];
-  while (!b.ground && b.time < 4) {
+  while (!b.ground && b.time < 6) {
     const event = H.tick(b);
     if (event) events.push(event);
   }
@@ -35,31 +35,48 @@ assert.equal(throwBall(s, -s.x, 0).made, false);
 assert.equal(H.reward("Bank", 1, 0), 4);
 assert.equal(H.reward("Swish", 3, 2), 5);
 assert.equal(H.reward("Rim in", 2, 1), 2);
-assert.equal(H.charge(s, s.period * 1.5), 0.5);
+function swipe(s, x, y, bend = 0) {
+  const shot = H.swipe(s, x, y, bend);
+  return throwBall(s, shot.aim, shot.power, shot.side);
+}
+const view = H.view(s);
+assert.equal(swipe(s, view.rim.x, view.rim.y).kind, "Swish");
+assert.equal(swipe(s, view.glass.x, view.glass.y).kind, "Bank");
+assert.equal(swipe(s, view.rim.x, view.rim.y + 0.1).made, false);
+assert.equal(H.swipe(s, 0, 0, 0.01).side, 0);
+assert.ok(H.swipe(s, 0, 0, -0.055).side < 0);
+assert.ok(H.swipe(s, 0, 0, 0.055).side > 0);
 const counts = [];
 for (let stage = 0; stage < 3; stage++) {
   const next = H.rack(43),
     same = H.rack(43),
     r = H.random(71);
-  const hits = [0, 0, 0, 0];
-  for (let i = 1; i <= 360; i++) {
+  const hits = [0, 0, 0, 0, 0];
+  for (let i = 0; i < 360; i++) {
     const spot = next(i, stage);
     assert.deepEqual(spot, same(i, stage));
-    const aim = -spot.x - 0.5 * spot.wind * H.T ** 2;
+    const { ball, rim, glass, cos } = H.view(spot);
+    const shift = -0.5 * spot.wind * H.T ** 2 * rim.scale * cos;
     const dx = r() + r() + r() - 1.5,
-      dt = r() + r() + r() - 1.5;
+      dy = r() + r() + r() - 1.5;
     const attempts = [
-      [0, 0.55],
-      [aim + 0.18 * dx, spot.center + (0.12 * dt) / spot.period],
-      [aim + 0.09 * dx, spot.center + (0.06 * dt) / spot.period],
-      [aim, spot.center],
+      [ball.x, ball.y - 0.36],
+      [rim.x + shift + 0.06 * dx, rim.y + 0.06 * dy],
+      [rim.x + shift + 0.024 * dx, rim.y + 0.024 * dy],
+      [rim.x + shift, rim.y],
+      [glass.x + shift, glass.y],
     ];
-    attempts.forEach(([dir, power], k) => {
-      if (throwBall(spot, dir, power).made) hits[k]++;
+    attempts.forEach(([x, y], k) => {
+      const b = swipe(spot, x, y);
+      if (b.made) hits[k]++;
+      if (k === 3) assert.equal(b.kind, "Swish");
+      if (k === 4) assert.equal(b.kind, "Bank");
     });
   }
   assert.ok(hits[0] < 20 && hits[1] > 40 && hits[2] > hits[1] + 50);
-  assert.equal(hits[3], 360);
   counts.push(hits);
 }
-console.log("Makes per 360 shots [fixed, loose, precise, exact]", counts);
+console.log(
+  "Makes per 360 shots [straight, loose, precise, rim, glass]",
+  counts,
+);

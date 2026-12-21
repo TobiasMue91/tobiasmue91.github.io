@@ -4,7 +4,7 @@ Tests for individual pages. Distinct from `util/`, which is the site-maintenance
 (screenshots, sitemap, sidebar, new entries) — nothing in here changes the site.
 
 - `npm run test:recipe_converter` checks the Recipe Converter core without dependencies: numbers as people paste them (fractions, ranges, decimal commas), scaling into measures a cook owns, counted nouns, cup-to-gram weights from King Arthur Baking's chart, °F/°C, pan sizes, servings lines, and a 15 000-line list.
-- `npm run test:sunset_hoops` checks 3D rim and board contacts, seeded shooting positions, wind, scoring and timing accuracy without a browser.
+- `npm run test:sunset_hoops` checks 3D rim and board contacts, seeded shooting positions, swipe direction, wind, spin and scoring without a browser.
 - `npm run test:video_to_gif` checks trim parsing, frame order, GIF timing, estimates and LZW round-trips without dependencies.
 
 Most pages in `games/` and `tools/` do not have tests and do not need them: they are small

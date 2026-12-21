@@ -9,7 +9,7 @@
   </title>
   <meta
     name="description"
-    content="Play a free 3D basketball game online with timed shots, bank shots and crosswinds in a 60-second daily challenge or a shuffled round."
+    content="Play a free 3D basketball game online with swipe controls, bank shots and crosswinds in a 60-second daily challenge or a shuffled round."
   />
   <link
     rel="canonical"
@@ -25,7 +25,7 @@
   />
   <meta
     property="og:description"
-    content="Play a free 3D basketball game online with timed shots, bank shots and crosswinds in a 60-second daily challenge or a shuffled round."
+    content="Play a free 3D basketball game online with swipe controls, bank shots and crosswinds in a 60-second daily challenge or a shuffled round."
   />
   <meta
     property="og:image"
@@ -217,60 +217,22 @@
     #result:empty {
       display: none;
     }
-    #meter {
+    #stroke {
       position: absolute;
-      top: 54%;
-      width: min(86%, 41cqh);
-      left: 50%;
-      transform: translateX(-50%);
-      padding: 1.25cqh 2cqh 1.45cqh;
-      background: #251830f5;
-      border: 1px solid #ffc39088;
-      box-shadow: 0 3px #24112888;
-      border-radius: 1.5cqh;
-      pointer-events: none;
-    }
-    #meter label {
-      display: flex;
-      justify-content: space-between;
-      font: 800 clamp(11px, 1.7cqh, 16px) Arial;
-      letter-spacing: 0.06em;
-      margin-bottom: 1cqh;
-    }
-    #range {
-      color: #ffd27a;
-    }
-    #track {
-      height: 1.25cqh;
-      background: #705069;
-      border-radius: 1cqh;
-      position: relative;
-    }
-    #zone,
-    #needle,
-    #fill {
-      position: absolute;
-      top: 0;
+      inset: 0;
+      width: 100%;
       height: 100%;
-      border-radius: 1cqh;
+      pointer-events: none;
+      filter: drop-shadow(0 1px 2px #221431);
     }
-    #zone {
-      background: #ffbf43;
-      width: 12%;
-      border-radius: 2px;
-      box-shadow: 0 0 9px #f9983455;
+    #stroke[hidden] {
+      display: none;
     }
-    #needle {
-      width: 5px;
-      height: 2.6cqh;
-      top: -0.675cqh;
-      background: white;
-      box-shadow: 0 0 0 2px #321835;
-      transform: translateX(-50%);
+    main {
+      cursor: grab;
     }
-    #fill {
-      left: 0;
-      background: #e97662;
+    main:active {
+      cursor: grabbing;
     }
     #lesson {
       position: absolute;
@@ -339,9 +301,6 @@
         top: 19%;
         font-size: 11px;
       }
-      #meter {
-        width: 52cqh;
-      }
       #lesson {
         font-size: 12px;
         bottom: 1%;
@@ -384,9 +343,6 @@
         font-size: 11px;
         padding: 2px 6px;
       }
-      #meter {
-        top: 52%;
-      }
       #lesson {
         font-size: 11px;
       }
@@ -427,12 +383,16 @@
     </header>
     <button id="stage" aria-label="Court rules, goals and modes"></button>
     <div id="result" aria-live="polite"></div>
-    <div id="meter">
-      <label><span id="range"></span><span id="bonus"></span></label>
-      <div id="track">
-        <i id="fill"></i><i id="zone"></i><i id="needle"></i>
-      </div>
-    </div>
+    <svg id="stroke" hidden aria-hidden="true" fill="none" stroke="#fff4cc">
+      <path
+        id="trail"
+        stroke-width="3"
+        stroke-linecap="round"
+        stroke-dasharray="1 9"
+        opacity=".8"
+      />
+      <circle id="tip" r="8" stroke-width="2.5" />
+    </svg>
     <div id="lesson"></div>
     <div id="overlay" hidden>
       <section>
@@ -475,16 +435,60 @@
             wind,
             round,
             center: 0.48 + (depth - 3.6) * 0.17,
-            period: 1.04 - 0.1 * round,
           };
         };
       }
-      function charge(spot, seconds) {
-        const v = (seconds / spot.period) % 2;
-        return 1 - Math.abs(1 - v);
+      // Project the starting ball and rim through the resting WebGL camera.
+      // Screen distances use viewport height so mouse and touch have the same gain.
+      function view(s) {
+        const ratio = s.x / s.depth,
+          d = 1.19 / Math.hypot(1, ratio);
+        const eye = [s.x + ratio * d - 0.109 * s.x, 2.45, s.depth + d];
+        const target = [0.28 * s.x, 2.45, 0];
+        const yaw = Math.atan2(eye[0] - target[0], eye[2]);
+        const cos = Math.cos(yaw),
+          sin = Math.sin(yaw);
+        function project(x, y, z) {
+          const dx = x - eye[0],
+            dz = z - eye[2];
+          const scale = 0.84 / (-dx * sin - dz * cos);
+          return {
+            x: (dx * cos - dz * sin) * scale,
+            y: (eye[1] - y) * scale,
+            scale,
+          };
+        }
+        return {
+          eye,
+          target,
+          ball: project(s.x, 2.05, s.depth),
+          rim: project(0, 3.05, 0),
+          glass: project(0, 3.32, -0.4),
+          cos,
+        };
+      }
+      // A stroke towards the rim supplies the natural launch speed for this
+      // distance. Extending to the painted square adds height and depth.
+      function swipe(s, x, y, bend = 0) {
+        const { rim, glass, cos } = view(s);
+        const lift = (rim.y - y) / (rim.y - glass.y);
+        const extra = clamp(lift, 0, 1);
+        const lateral = (x - rim.x) / (rim.scale * cos);
+        const boost =
+          lift < 0
+            ? Math.max(-0.54, 0.103 * lift)
+            : 0.18 * extra * extra * (3 - 2 * extra) +
+              0.14 * Math.max(0, lift - 1);
+        const side =
+          Math.sign(bend) * clamp((Math.abs(bend) - 0.018) * 4, 0, 0.32);
+        return {
+          aim: -s.x + clamp(lateral, -2, 2),
+          power: s.center + Math.min(boost, 0.39),
+          side,
+        };
       }
       // Metres. The hoop is centred at (0,3.05,0), positive z faces the player.
-      function launch(spot, aim, power) {
+      function launch(spot, aim, power, side = 0) {
         const { x, depth, wind, center } = spot;
         const boost = power - center;
         return {
@@ -495,6 +499,7 @@
           vy: 1 / T + (G * T) / 2 + boost * 2.35,
           vz: -depth / T - boost * 1.55,
           wind,
+          side,
           spin: 11,
           board: 0,
           iron: 0,
@@ -505,7 +510,7 @@
       function tick(b) {
         const previous = b.y;
         b.time += step;
-        b.vx += b.wind * step;
+        b.vx += (b.wind + b.side) * step;
         b.vy -= G * step;
         b.x += b.vx * step;
         b.y += b.vy * step;
@@ -524,6 +529,7 @@
           b.vy = b.vy * 0.94 - b.spin * 0.038;
           b.vx *= 0.93;
           b.spin *= 0.52;
+          b.side *= 0.52;
           b.board++;
           sound = "board";
         }
@@ -592,7 +598,19 @@
           (round === 2 ? 1 : 0)
         );
       }
-      return { launch, charge, tick, step, random, rack, reward, clamp, T, R };
+      return {
+        launch,
+        view,
+        swipe,
+        tick,
+        step,
+        random,
+        rack,
+        reward,
+        clamp,
+        T,
+        R,
+      };
     })();
   </script>
   <script>
@@ -620,13 +638,25 @@
    float z=dot(d,forward);
    gl_Position=vec4(dot(d,right)*lens.x,dot(d,up)*lens.y,z*1.0004-.08002,z);
  }`;
-      const fs = `
+      const derivatives = gl.getExtension("OES_standard_derivatives");
+      const fs =
+        (derivatives
+          ? "#extension GL_OES_standard_derivatives : enable\n#define AA\n"
+          : "") +
+        `
  precision highp float;
  varying vec3 p,n,c,local;
  varying float material;
  uniform vec3 eye,ball;
  float noise(vec2 q){vec3 a=fract(vec3(q.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
- float band(float a,float w){return 1.-smoothstep(w,w+.014,abs(a));}
+ float band(float a,float w){
+ #ifdef AA
+   float blur=max(.001,.6*fwidth(a));
+ #else
+   float blur=.008;
+ #endif
+   return 1.-smoothstep(w-blur,w+blur,abs(a));
+ }
  void main(){
    float mat=floor(material+0.5);vec3 N=normalize(n),V=normalize(eye-p);
    vec3 sun=normalize(vec3(-.648,.218,-1.));
@@ -653,7 +683,7 @@
      paint=max(paint,band(length(q)-6.75,.026));
      col=mix(col,vec3(.98,.80,.62),paint);
      col+=vec3(.49,.21,.10)*pow(max(0.,dot(normalize(vec3(-V.x,V.y,-V.z)),sun)),12.);
-     col+=.048*(noise(floor(q*96.))-.5);
+     col+=.022*(noise(floor(q*96.))-.5);
      col*=1.-.52*exp(-dot(q-ball.xz,q-ball.xz)/(.037+ball.y*.12))/(1.+ball.y);
      if(abs(q.x-.34*(q.y+1.4))<.095&&q.y> -1.5)col*=.57;
    }else if(mat==3.){
@@ -661,14 +691,19 @@
      a.xy=mat2(.91,.4146,-.4146,.91)*a.xy; float seam=min(abs(a.y),min(abs(a.x),abs(abs(a.z)-.59-.21*a.x*a.x)));
      float dots=length(fract(vec2(atan(a.x,a.z)*30.,asin(clamp(a.y,-1.,1.))*29.)/3.14159)-.5);
      vec3 leather=vec3(1.,.35,.055)*(.91+.15*smoothstep(.12,.36,dots));
-     col=mix(vec3(.11,.055,.07),leather,smoothstep(.013,.029,seam));
+     col=mix(vec3(.11,.055,.07),leather,smoothstep(.012,.026,seam));
      col*=.55+.58*max(0.,dot(N,normalize(vec3(-.45,.78,.62))));
      col+=vec3(1.,.53,.14)*edge*(.23+light);
    }else if(mat==4.){
      vec2 grid=vec2(p.x+p.z,p.y*.78)*9.;
      vec2 wire=abs(fract(vec2(grid.x+grid.y,grid.x-grid.y))-.5);
-     if(min(wire.x,wire.y)>.038)discard;
-     col=vec3(.15,.105,.18);alpha=.48;
+     col=vec3(.15,.105,.18);
+ #ifdef AA
+     float blur=max(.006,.55*fwidth(grid.x+grid.y));
+     alpha=.5*min(1.,.075/blur)*(1.-smoothstep(.038-blur,.038+blur,min(wire.x,wire.y)));
+ #else
+     alpha=.42*(1.-smoothstep(.01,.08,min(wire.x,wire.y)));
+ #endif
    }else if(mat==5.){
      col=mix(vec3(.15,.12,.23),vec3(.96,.54,.36),.23+edge*.4);
      alpha=.82;
@@ -685,7 +720,7 @@
        col+=vec3(.27,.19,.09)*exp(-dot(delta,delta)*.94);
      }
    }
-   gl_FragColor=vec4(col+.022*(noise(gl_FragCoord.xy)-.5),alpha);
+   gl_FragColor=vec4(col+.006*(noise(gl_FragCoord.xy)-.5),alpha);
  }`;
       const program = gl.createProgram();
       for (const [type, src] of [
@@ -986,8 +1021,7 @@
       );
       const glass = upload();
       let net,
-        oldPull = -1,
-        guide;
+        oldPull = -1;
       function strings(pull, sway) {
         const node = (i, j) => {
           const f = j / 6;
@@ -1011,14 +1045,20 @@
       }
       gl.enable(gl.DEPTH_TEST);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      return function render(eye, target, b, spin, pull, sway, aim) {
+      const [maxW, maxH] = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
+      const limit = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
+      return function render(eye, target, b, spin, pull, sway) {
+        // Native pixels through 4K. Bound multisample memory on larger displays.
+        const w = Math.max(1, canvas.clientWidth),
+          h = Math.max(1, canvas.clientHeight);
         const dpr = Math.min(
           devicePixelRatio,
-          1.75,
-          1450 / Math.max(innerWidth, innerHeight),
+          Math.sqrt((3840 * 2160) / (w * h)),
+          Math.min(maxW, limit) / w,
+          Math.min(maxH, limit) / h,
         );
-        const width = Math.round(canvas.clientWidth * dpr),
-          height = Math.round(canvas.clientHeight * dpr);
+        const width = Math.round(w * dpr),
+          height = Math.round(h * dpr);
         if (canvas.width !== width || canvas.height !== height) {
           canvas.width = width;
           canvas.height = height;
@@ -1045,24 +1085,6 @@
         }
         draw(net);
         draw(leather);
-        if (aim != null) {
-          // This sight only indicates lateral aim. Wind and charge still matter.
-          const x = b[0] + aim;
-          for (const dir of [-1, 1]) {
-            const a = [x, 3.126, 0.01],
-              end = [x + dir * 0.072, 3.205, 0.01];
-            tube(a, end, 0.025, ink, 6);
-            tube(
-              [x, 3.126, 0.038],
-              [end[0], end[1], 0.038],
-              0.014,
-              [0.49, 1, 0.94],
-              6,
-            );
-          }
-          guide = upload(guide?.buf);
-          draw(guide);
-        }
         gl.enable(gl.BLEND);
         gl.depthMask(false);
         draw(glass);
@@ -1165,8 +1187,6 @@
       carry,
       netAt,
       feedback,
-      angle,
-      power,
       ball,
       from,
       prior,
@@ -1210,7 +1230,7 @@
       elapsed = carry = 0;
       netAt = -10;
       feedback = "";
-      power = angle = 0;
+
       ball = hand(spot);
       prior = spot;
       dirty = true;
@@ -1241,46 +1261,25 @@
       $("stage").hidden = !!feedback || phase !== "ready";
       $("result").textContent = feedback;
       $("result").classList.toggle("hit", !!body?.made);
-      $("meter").hidden = phase !== "ready";
-      $("range").textContent = Math.hypot(spot.depth, spot.x).toFixed(1) + " m";
-      $("bonus").textContent =
-        streak >= 2
-          ? "ON FIRE  +1"
-          : streak
-            ? "1 IN A ROW"
-            : level === 2
-              ? "FINAL  +1"
-              : "POWER";
-      $("zone").style.left = (spot.center - 0.06) * 100 + "%";
+      $("stroke").toggleAttribute("hidden", !drag);
       $("lesson").innerHTML =
         phase === "ready"
           ? drag
-            ? "Line up the arrow · <span>Release in gold</span>"
-            : shots
-              ? streak >= 2
-                ? "Keep the streak for <span>+1</span>"
-                : level
-                  ? "Aim into the wind · Hold to shoot"
-                  : "Hold · Aim sideways · Release in gold"
-              : "Hold to charge · Slide to aim<br><span>Release in gold</span>"
+            ? "Release to shoot · Pull back to cancel"
+            : !shots
+              ? "<span>Swipe from the ball to the hoop</span><br>Aim higher to bank it"
+              : level
+                ? "Swipe against the wind"
+                : streak >= 2
+                  ? "Streak bonus +1"
+                  : "Swipe to shoot"
           : phase === "flight" && body?.made && streak >= 2
             ? streak + " in a row"
             : "";
-      meter();
-    }
-    function meter() {
-      $("needle").style.left = power * 100 + "%";
-      $("fill").style.width = power * 100 + "%";
-    }
-    function pose(s) {
-      const ratio = s.x / s.depth;
-      const distance = 1.19 / Math.hypot(1, ratio);
-      return [s.x + ratio * distance - 0.047 * s.x, 2.45, s.depth + distance];
     }
     function scene() {
-      let eye = pose(spot),
-        target = [0, 2.45, 0],
-        pull = 0,
+      let { eye, target } = Hoops.view(spot);
+      let pull = 0,
         sway = 0;
       if (phase === "flight") {
         const t = body.time;
@@ -1291,6 +1290,7 @@
           : ease(clamp((t - 0.52) / 0.74, 0, 1));
         const dolly = reduced.matches ? 1 : 1 - 0.32 * follow + 0.23 * arch;
         eye = [eye[0] * dolly, 2.45 + 0.1 * follow, eye[2] * dolly];
+        target[0] *= 1 - ease(clamp(t / 0.72, 0, 1));
         const range = Math.hypot(eye[0], eye[2]);
         const elevation = Math.atan2(
           body.y - eye[1],
@@ -1317,7 +1317,7 @@
         eye = blend(prior, eye, ease(t));
         target = blend(from.target, target, ease(t));
       }
-      render(eye, target, ball, spin, pull, sway, drag ? angle : null);
+      render(eye, target, ball, spin, pull, sway);
       return { eye, target };
     }
     function startInput(e) {
@@ -1331,19 +1331,58 @@
         return;
       enable();
       court.setPointerCapture(e.pointerId);
-      drag = { id: e.pointerId, x: e.clientX, time: performance.now() };
+      const { ball: b } = Hoops.view(spot),
+        h = court.clientHeight;
+      const bx = court.clientWidth / 2 + h * b.x,
+        by = h * (0.5 + b.y);
+      // Start on the leather for absolute aiming, or swipe beside the ball
+      // with the same displacement when a thumb would cover the basket.
+      const direct =
+        Math.hypot(e.clientX - bx, e.clientY - by) <
+        h * b.scale * Hoops.R * 1.35;
+      drag = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        bx,
+        by,
+        h,
+        direct,
+        points: [],
+      };
       aimAt(e);
       hud();
     }
     function aimAt(e) {
       if (drag?.id !== e.pointerId) return;
-      const dx = (e.clientX - drag.x) / court.clientHeight;
-      angle = -spot.x * 0.67 + clamp(dx * 9.2, -1.85, 1.85);
-      dirty = true;
+      const { x, y, h, bx, by, direct, points } = drag;
+      const lift = (y - e.clientY) / h;
+      const px = direct ? e.clientX : bx + e.clientX - x;
+      const py = direct ? e.clientY : by + e.clientY - y;
+      drag.lift = lift;
+      drag.px = px;
+      drag.py = py;
+      // Retain a spatial sample, independent of the pointer event rate.
+      while (points.length && points.at(-1)[1] <= py) points.pop();
+      if (!points.length || points.at(-1)[1] - py >= h * 0.008)
+        points.push([px, py]);
+      $("tip").setAttribute("cx", px);
+      $("tip").setAttribute("cy", py);
+      $("trail").setAttribute(
+        "d",
+        "M" +
+          bx +
+          "," +
+          by +
+          " L" +
+          points
+            .concat([[px, py]])
+            .map((p) => p.join(","))
+            .join(" "),
+      );
     }
     function cancel() {
       drag = null;
-      power = 0;
       dirty = true;
       hud();
     }
@@ -1354,18 +1393,29 @@
     };
     court.onpointerup = (e) => {
       if (drag?.id !== e.pointerId) return;
-      const now = performance.now(),
-        seconds = (now - drag.time) / 1000;
-      if (seconds < 0.085) return cancel();
+      const now = performance.now();
+      aimAt(e);
+      if (drag.lift < 0.08) return cancel();
       if (shots && (now - last) / 1000 >= remaining) {
         remaining = 0;
         $("clock").textContent = 0;
         return finish();
       }
-      aimAt(e);
-      power = Hoops.charge(spot, seconds);
+      const { px, py, h, x, y, points, direct, bx, by } = drag;
+      const ox = direct ? x : bx,
+        oy = direct ? y : by;
+      const middle = points.find((p) => p[1] <= (oy + py) / 2);
+      const bend = middle
+        ? (ox + ((px - ox) * (oy - middle[1])) / (oy - py) - middle[0]) / h
+        : 0;
+      const plan = Hoops.swipe(
+        spot,
+        (px - court.clientWidth / 2) / h,
+        py / h - 0.5,
+        bend,
+      );
       drag = null;
-      body = Hoops.launch(spot, angle, power);
+      body = Hoops.launch(spot, plan.aim, plan.power, plan.side);
       shotRound = spot.round;
       phase = "flight";
       netAt = -10;
@@ -1415,7 +1465,7 @@
         streak = 0;
         hud();
       }
-      if (b.ground || b.time >= 4) {
+      if (b.ground || b.time >= 6) {
         if (!b.made) streak = 0;
         tone(100, 0.22);
         const view = scene();
@@ -1492,7 +1542,7 @@
       paused = true;
       dialog(
         mode === "Daily" ? "Daily · " + day : "Court rules",
-        "Hold to charge. Slide left or right to aim. Release in gold for a direct shot or just past it to try the glass.\n\nRim 2 · Swish 3 · Bank 4\n+1 from your third make in a row. Wind starts after 20 seconds. Aim against the drift. Every basket earns +1 in the final 20.\n\nEarn stars across rounds",
+        "Swipe from the ball to the rim and release. Reach the painted square to try a bank. Curve your swipe for side spin. Pull back before releasing to cancel.\n\nRim 2 · Swish 3 · Bank 4\n+1 from your third make in a row. Wind starts after 20 seconds. Aim against the drift. Every basket earns +1 in the final 20.\n\nEarn stars across rounds",
         "Play",
       );
       $("switch").hidden = false;
@@ -1542,7 +1592,7 @@
         const level = remaining <= 20 ? 2 : 1;
         const gust = Hoops.random(seed + shots * 11 + level);
         spot.round = level;
-        spot.period = 1.04 - 0.1 * level;
+
         spot.wind = (gust() > 0.5 ? 1 : -1) * (0.16 + gust() * 0.22) * level;
         hud();
       }
@@ -1563,13 +1613,10 @@
         if (t === 1) {
           feedback = "";
           phase = "ready";
-          power = 0;
+
           hud();
           if (!remaining) finish();
         }
-      } else if (drag) {
-        power = Hoops.charge(spot, Math.max(0, (now - drag.time) / 1000));
-        meter();
       }
       if (dirty) {
         scene();
