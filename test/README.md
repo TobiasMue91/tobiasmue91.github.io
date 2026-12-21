@@ -1643,6 +1643,7 @@ npm run test:alphabet       # Alphabet Typing Speed suite (plain Node; its page 
 npm run test:tictactoe      # Margins (Tic-Tac-Toe) suite (plain Node, no server or browser)
 npm run test:fugue          # Fugue (Flappy Bird) suite (plain Node; its page suite uses Playwright's Chromium)
 npm run test:suika          # Suika suite (plain Node, no server or browser)
+npm run test:procession     # Procession (deck-builder) suite (plain Node, no server or browser)
 npm run test:regatta        # Regatta (Typing Game) suite (plain Node, no server or browser)
 npm run test:fathom         # Fathom (typing dive) suite (plain Node, no server or browser)
 npm run test:fishing        # Saltline (Fishing Game) suite (plain Node, no server or browser)
@@ -2162,6 +2163,12 @@ same fruit for everyone, no fruit leaves the jar or sinks into another, a jar le
 floor stops, crowded drops never launch fruit, every merge makes exactly the next fruit (two watermelons leave) and every point is a
 merge, the jar overflows only once a landed fruit has sat over the line for the full countdown, saves trust nothing, each of the old
 page's skin bests lands in the jar it became (the five labels share one core), and a careful bot outscores a random one. Run it after touching the physics or a size.
+
+`test/procession.mjs` runs the rules block of `games/procession.html` (between `// == core` and `// == end core ==`), a deck-builder
+whose deck is never shuffled. The page's promises are that the line comes back exactly as shown, that the signs and the
+hatched part of the health bar are what the enemy really does, that the number printed on a card is the number it deals,
+and that a seed or a saved fight always plays the same. `balance` is a coarse guard: a simple player who blocks real blows and
+otherwise attacks clears act one in most runs, and standing still loses. After changing a card or an enemy, run it again.
 
 `test/regatta.mjs` runs the DOM-free `<script id="core">` block of `games/typing_game.html` (Regatta), a typing race whose numbers
 must be true: a wrong key never moves the boat, wpm, accuracy and place follow exactly from the keys and the clock, every rival rows
