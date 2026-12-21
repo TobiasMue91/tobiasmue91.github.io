@@ -134,7 +134,7 @@ if (section('page')) {
   const parts = [
     async () => { // presses, laps, copy, undo, reload
       const p = await open();
-      eq(await p.locator('#count').innerText(), 'Example', 'an example on arrival');
+      eq(await p.locator('#count').innerText(), 'Example (yours will be here)', 'an example on arrival');
       check(await p.evaluate(() => document.documentElement.scrollWidth <= 390 && document.getElementById('main').getBoundingClientRect().bottom < 500), 'fits a phone, Start above the fold');
       const t0 = Date.now(); await p.tap('#main'); await p.waitForTimeout(400); await p.tap('#lap'); await p.waitForTimeout(300); await p.tap('#lap'); await p.waitForTimeout(250); await p.tap('#main'); const real = Date.now() - t0;
       const shown = await clock(p); check(shown > 940 && shown <= real, 'the time lies within the real one', `${shown} of ${real}`);
@@ -145,7 +145,7 @@ if (section('page')) {
       const lines = got[0].trim().split('\n'); eq([lines.length, /^Lap 1 Zoë: /.test(lines[0]), ms(lines[3].match(/Total: ([\d:.]+)/)[1])], [4, true, shown], 'the copy is what is on screen'); check((got[1].match(/<tr>/g) || []).length === 4, 'and a table for spreadsheets');
       const [dl] = await Promise.all([p.waitForEvent('download'), p.tap('#csv')]); check(/^stopwatch-\d{4}-\d\d-\d\d-\d{4}\.csv$/.test(dl.suggestedFilename()), 'CSV file name');
       await p.reload(); eq([await clock(p), await p.locator('#rows input:visible').last().inputValue()], [shown, 'Zoë'], 'a stopped time survives a reload');
-      await p.tap('#reset'); eq(await clock(p), 0, 'reset'); await p.reload(); await p.tap('#undo'); eq(await clock(p), shown, 'reset undone, even after a reload');
+      await p.tap('#reset'); eq([await clock(p), await p.locator('#count').innerText(), await p.locator('#msg').innerText()], [0, 'No laps', 'Undo reset brings your times back.'], 'reset, and how to take it back'); await p.reload(); await p.tap('#undo'); eq(await clock(p), shown, 'reset undone, even after a reload');
       await p.tap('#main'); await p.waitForTimeout(100); await p.tap('#main'); const s1 = await clock(p); await p.waitForTimeout(300); await p.tap('#undo'); await p.waitForTimeout(50);
       check(await clock(p) >= s1 + 340, 'undo stop counts the gap'); await p.getByText('Put it back').tap(); eq(await clock(p), s1, 'and can be put back');
       check(await p.evaluate(() => { const l = document.querySelector('.laps'); return l.scrollWidth <= l.clientWidth; }), 'the table is no wider than the phone');
@@ -171,12 +171,12 @@ if (section('page')) {
       const p = await open({hasTouch: false}); await p.keyboard.press('t'); await p.keyboard.type('1:3x'); eq(await p.locator('#tgMsg').innerText(), 'Not a time. Type 1:30, or 90 for seconds.', 'a target that is not a time');
       await p.reload(); eq(await p.locator('#target').inputValue(), '1:3x', 'is kept'); await p.locator('#target').fill('0.3'); await p.keyboard.press('Enter'); await p.keyboard.press('Space'); await p.waitForTimeout(100); check(/to target/.test(await p.locator('#msg').innerText()), 'counts to the target');
       await p.waitForTimeout(350); check(/over target/.test(await p.locator('#msg').innerText()), 'and past it'); await p.keyboard.press('l'); check(/^\+0\.\d\d$/.test(await p.locator('#rows .d').first().innerText()), 'lap against target');
-      await p.keyboard.press('Space'); await p.locator('#rows input').first().fill('last'); await p.reload(); eq(await p.locator('#rows input').first().inputValue(), 'last', 'the lap Stop ended can be named');
+      await p.waitForTimeout(400); await p.keyboard.press('Space'); await p.locator('#rows input').first().fill('last'); await p.reload(); eq(await p.locator('#rows input').first().inputValue(), 'last', 'the lap Stop ended can be named');
       await p.locator('#tgOff').click(); eq(await p.locator('#rows .d').last().innerText(), '', 'target removed: rows follow'); await done(p);
     },
     async () => { // finishers, chosen before or after
       const p = await open(); await p.getByText('Finishers', {exact: true}).tap(); await p.tap('#main'); await p.waitForTimeout(300); await p.getByRole('button', {name: 'Finish', exact: true}).tap(); await p.waitForTimeout(120); await p.tap('#lap'); await p.waitForTimeout(100); await p.tap('#main');
-      eq(await p.locator('#count').innerText(), '2 finishers', 'the press on Stop is no finisher'); await p.locator('#rows input').last().fill('Ana'); await p.tap('#copy'); await p.waitForTimeout(80);
+      eq(await p.locator('#count').innerText(), '2 finishers', 'the press on Stop is no finisher'); await p.getByText('Count it').first().tap(); eq(await p.locator('#count').innerText(), '3 finishers', 'unless it is counted'); await p.getByRole('button', {name: 'Not a finish'}).tap(); await p.locator('#rows input').last().fill('Ana'); await p.tap('#copy'); await p.waitForTimeout(80);
       const [z, y] = await p.locator('#rows tr:not(.off) td:nth-child(2) span:first-child').allInnerTexts();
       eq(await p.evaluate(() => navigator.clipboard.readText()), `1. Ana: ${y}\n2. ${z}\n`, 'copied as finishing times');
       await p.reload(); eq(await p.locator('#mFin').getAttribute('aria-pressed'), 'true', 'the choice is kept'); await p.getByText('Laps', {exact: true}).tap(); check(/laps/.test(await p.locator('#count').innerText()) && await p.locator('#rows input').last().inputValue() === 'Ana', 'the same presses read as laps'); await done(p);
