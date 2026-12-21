@@ -4492,3 +4492,18 @@ that a time runs from press to press, survives sleep, a reload, a day with the t
 that figures are cut to 0.01 s (20 000 of them against ISO time of day), that the printed laps add up to the printed
 total on 500 random runs, that the same presses read as laps or as finishing times, that every press can be undone, and that the copied text, the copied table and the CSV (also
 where decimals take a comma) carry what is on screen.
+
+## Bonspiel (Curling)
+
+```sh
+npm run test:curling                     # or: node test/curling.mjs - no browser, no server, about 50 s
+node test/curling.mjs rules              # rules|daily|pacing: one part alone
+```
+
+`curling.mjs` evaluates the `<script id="core">` block of `games/curling.html`: a throw is a pure function of its numbers
+and uses no `Math` function that browsers may round differently, an aimed stone stops where it was called with either
+curl and anywhere across the sheet, sweeping carries it on and straightens it, stones neither overlap at rest nor gain
+energy in a knock, nobody can knock a stone out before the fourth throw, and the scoring, the last stone and extra ends
+follow the rules. Twelve daily boards must be led by yellow, reach their stated best and not be solved by most shots.
+Bots then play the ladder: the first rink has to be welcoming, the last hard but beatable, and throwing every stone at
+the button must not climb it. `window.bonspiel` steps the page itself by hand for filmstrips.
