@@ -42,6 +42,7 @@ const section = n => console.log(`\n=== ${n} ===`);
 const ctx = {module: {exports: {}}, Intl, console, decodeURIComponent};
 vm.runInNewContext(readFileSync(PAGE, 'utf8').match(/<script id="core">([\s\S]*?)<\/script>/)[1], ctx);
 const C = ctx.module.exports;
+const V = JSON.parse(readFileSync(join(HERE, 'window_sunlight.vectors.json'), 'utf8'));
 const RAD = Math.PI / 180, MIN = 60000, DAY = 864e5, utc = (y, m, d) => Date.UTC(y, m - 1, d);
 const BERLIN = {lat: 52.52, lon: 13.40, tz: 'Europe/Berlin'};
 const win = o => Object.assign(C.defaults(), o);
@@ -50,7 +51,6 @@ let seed = 12345; const rnd = () => (seed = (seed * 48271) % 2147483647) / 21474
 
 if (suites.includes('sun')) {
   section('sun (NREL SPA, USNO)');
-  const V = JSON.parse(readFileSync(join(HERE, 'window_sunlight.vectors.json'), 'utf8'));
   let wa = 0, wz = 0;
   for (const [t, lat, lon, az, alt] of V.position) { const s = C.sunAt(t * 1000, lat, lon); wa = Math.max(wa, Math.abs(s.true - alt)); wz = Math.max(wz, Math.abs(C.side(s.az, az)) * Math.cos(alt * RAD)); }
   check(wa < 0.012, 'altitude within 0.012 degrees of SPA', wa); check(wz < 0.012, 'azimuth within 0.012 degrees of SPA on the sky', wz);
@@ -159,6 +159,11 @@ if (suites.includes('place')) {
   const nc = C.nearestCity(db, 47.56, 7.6); eq([nc.tz, nc.km < 3], ['Europe/Zurich', true], 'the clock of the nearest town'); eq(C.nearestCity(db, -17.8, 179.99).tz, 'Pacific/Fiji', 'across the date line');
 }
 
+if (suites.includes('place')) {
+  let worst = 0; for (const [la, lo, t, d] of V.declination) worst = Math.max(worst, Math.abs(C.mod(C.declination(la, lo, Date.UTC(2025, 0, 1) + (t - 2025) * 365.25 * DAY) - d + 180, 360) - 180)); check(worst < 0.01, 'compass correction is that of the World Magnetic Model 2025', worst); check(V.declination.length >= 300, 'at 300 places');
+  check([[90, 0], [-90, 0], [0, 180], [0, -180]].every(([a, b]) => Number.isFinite(C.declination(a, b, Date.UTC(2040, 0, 1)))), 'and a number at the poles and past the end of the model');
+}
+
 if (suites.includes('text')) {
   section('text');
   for (const [q, w] of [['225', 225], ['225°', 225], [' 0 ', 0], ['360', 0], ['-45', 315], ['112,5', 112.5], ['SSW', 202.5], ['south-west', 225], ['South West', 225], ['n', 0], ['north facing', 0], ['400', null], ['abc', null], ['', null]]) eq(C.parseFacing(q), w, `facing "${q}"`);
@@ -192,7 +197,7 @@ async function pageSuite(chromium) {
     const p = await open({}, H); const s0 = await T(p, '#big'); check(/^\d\d:\d\d – \d\d:\d\d$/.test(s0), 'a link opens its window', s0);
     await p.tap('#pre button:nth-child(4)'); const s1 = await T(p, '#big'); check(s1 !== s0, 'a tall block takes sun away', s1); await p.click('text=Undo'); eq(await T(p, '#big'), s0, 'Undo brings it back');
     await p.focus('#view'); for (let i = 0; i < 9; i++) await p.keyboard.press('ArrowUp'); check(/45°/.test(await p.getAttribute('#view', 'aria-valuetext')), 'the skyline works from the keyboard', await p.getAttribute('#view', 'aria-valuetext')); const s2 = await T(p, '#big');
-    await p.tap('#link'); const u = await p.evaluate(() => navigator.clipboard.readText()), q = await open({}, u.slice(u.indexOf('#'))); eq(await T(q, '#big'), s2, 'a copied link gives the same answer, skyline included');
+    await p.tap('#link'); await p.waitForFunction(() => /Copied/.test(document.getElementById('link').textContent)); const u = await p.evaluate(() => navigator.clipboard.readText()), q = await open({}, u.slice(u.indexOf('#'))); eq(await T(q, '#big'), s2, 'a copied link gives the same answer, skyline included');
     await p.tap('#copy'); const c = await p.evaluate(() => navigator.clipboard.readText()); check(c.includes('30 September') && /\d\d:\d\d – \d\d:\d\d/.test(c) && c.includes('2026: Most sun'), 'the copied result stands alone', c);
     await p.focus('#chart'); await p.keyboard.press('ArrowRight'); check(/1 October/.test(await T(p, '#when')), 'the year works from the keyboard', await T(p, '#when'));
     await p.click('#dt summary'); const f = p.locator('#dims input').nth(0); await f.fill('140'); check(/write 140 cm/.test(await T(p, '#dimMsg')), 'centimetres are recognised', await T(p, '#dimMsg')); await f.fill('90 cm'); eq(await f.getAttribute('aria-invalid'), 'false', 'and read'); await f.fill('1,2'); eq(await f.getAttribute('aria-invalid'), 'false', 'a decimal comma is read');

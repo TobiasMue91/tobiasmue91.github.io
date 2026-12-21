@@ -4452,7 +4452,7 @@ node test/window_sunlight.mjs sun window   # named suites only
 
 `window_sunlight.mjs` runs the DOM-free `<script id="core">` block of `tools/window_sunlight_calculator.html` in Node.
 Only the `page` suite needs Chromium and `npx http-server -p 8099`, and it is skipped without them. The numbers in
-`window_sunlight.vectors.json` come from NREL's Solar Position Algorithm (through `pvlib`) and the US Naval
+`window_sunlight.vectors.json` come from NREL's Solar Position Algorithm (through `pvlib`), the World Magnetic Model (through `pygeomag`) and the US Naval
 Observatory's API, never from the page; `util/window_sunlight/make_vectors.py` makes them again. The place list
 `data/window_sunlight/cities.txt` is built from GeoNames by `util/window_sunlight/make_cities.py`, never edited by hand;
 the same script writes the small start table inlined in the page (one city per time zone).
@@ -4463,7 +4463,7 @@ the same script writes the small start table inlined in the page (one city per t
 | `window` | what gets past wall and overhang, and where it lands on floor and walls, against 160 windows' worth of rays counted one by one; cases done by hand; the skyline; the reason given for no sun |
 | `clock` | days of 23, 24, 24.5 and 25 hours, seven awkward zones through a leap year, polar night, midnight sun |
 | `year` | the year view against the day view at five places; the sentences on best, least and dark seasons, over New Year too |
-| `place` | towns as people type them, typos, coordinates and map links in 20 notations, what is refused, a huge paste |
+| `place` | towns as people type them, typos, coordinates and map links in 20 notations, what is refused, a huge paste; the compass correction against the World Magnetic Model 2025 at 300 places |
 | `text` | directions, durations, am/pm, times that add up to the total shown |
 | `page` | the real page on a phone: the example fits the first screen, errors without a layout jump, reload, skyline with undo and by keyboard, link, copy, US units, no WebGL, no place list, no request that carries the place |
 
@@ -4493,3 +4493,18 @@ that a time runs from press to press, survives sleep, a reload, a day with the t
 that figures are cut to 0.01 s (20 000 of them against ISO time of day), that the printed laps add up to the printed
 total on 500 random runs, that the same presses read as laps or as finishing times, that every press can be undone, and that the copied text, the copied table and the CSV (also
 where decimals take a comma) carry what is on screen.
+
+## Bonspiel (Curling)
+
+```sh
+npm run test:curling                     # or: node test/curling.mjs - no browser, no server, about 50 s
+node test/curling.mjs rules              # rules|daily|pacing: one part alone
+```
+
+`curling.mjs` evaluates the `<script id="core">` block of `games/curling.html`: a throw is a pure function of its numbers
+and uses no `Math` function that browsers may round differently, an aimed stone stops where it was called with either
+curl and anywhere across the sheet, sweeping carries it on and straightens it, stones neither overlap at rest nor gain
+energy in a knock, nobody can knock a stone out before the fourth throw, and the scoring, the last stone and extra ends
+follow the rules. Twelve daily boards must be led by yellow, reach their stated best and not be solved by most shots.
+Bots then play the ladder: the first rink has to be welcoming, the last hard but beatable, and throwing every stone at
+the button must not climb it. `window.bonspiel` steps the page itself by hand for filmstrips.
