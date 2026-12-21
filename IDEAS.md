@@ -230,6 +230,11 @@ chain and reading the per-machine idle times: a roller idle 107 of 120 seconds w
 fed was starved 60 seconds is a contradiction, and contradictions in instrumentation are where the
 bugs are.
 
+Filled since: **curling**, by `games/curling.html` — the one sport here that is still played after the throw, with
+a second player on the same phone. A test, not play, found its one physics fault: the weight of a throw ignored that
+a slanted path is longer, so a perfect call near the edge of the sheet always stopped 17 cm short. Ask of any aimed shot
+whether it lands where it was aimed **across the whole field**, not only down the middle.
+
 Filled since: **a bowling game**, by `games/fresh_oil.html` — a sports sim where the opponent is
 the lane surface rather than the other bowlers. Six things in it generalise.
 
