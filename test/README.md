@@ -4440,3 +4440,17 @@ in the suite: a change that fixes one fails until it is taken off the list, so t
 | `bytes` | files: BOMs, UTF-16, strict UTF-8, cp1252/cp1251/KOI8-R files, PDF, ZIP and binary refused |
 | `edge` | empty, whitespace, CRLF, astral, lone surrogates, NUL, a megabyte in under 5 s, progress, a forced reading |
 | `page` | the real page on a phone: example on arrival, live typing, a gap filled and copied, another reading, reload, Clear + undo, files, PDF refused, worker with cancel, no console errors, no off-site request |
+
+## Alibi
+
+```sh
+npm run test:alibi                       # or: node test/alibi.mjs - no browser, no server
+```
+
+`alibi.mjs` evaluates the `<script id="core">` block of `games/alibi.html`: a case is fixed by its seed, fifteen
+questions in three scenes with no place offered twice, both suspects get the same four answers in (mostly) different
+orders, an answer's price equals its itemised breakdown and climbs each time a wanted trait goes on file, a
+contradiction costs 2 and files the worse answer, follow-up questions ask about the place on file, and the statement
+has a line per question with every crack marked. It also runs bots through 600 cases: a pair that agrees 85% of the
+time must mostly be released and a pair that guesses mostly held or charged, so a content or price change that
+flattens the verdicts fails here.
