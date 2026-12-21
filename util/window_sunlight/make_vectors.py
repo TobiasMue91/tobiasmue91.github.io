@@ -7,7 +7,9 @@ from the page's own code:
             Andreas, 2003; good to 0.0003 degrees), 1950 to 2100, both hemispheres, poles and tropics
   usno      sunrise and sunset from the US Naval Observatory's API (aa.usno.navy.mil/api/rstt/oneday)
 
-    pip install pvlib && python util/window_sunlight/make_vectors.py
+  declination  how far a compass needle stands off true north, World Magnetic Model 2025, by pygeomag (a port of NOAA's code)
+
+    pip install pvlib pygeomag && python util/window_sunlight/make_vectors.py
 """
 import json
 import random
@@ -17,6 +19,7 @@ from pathlib import Path
 
 import numpy as np
 from pvlib import spa
+from pygeomag import GeoMag
 
 OUT = Path(__file__).resolve().parent.parent.parent / 'test' / 'window_sunlight.vectors.json'
 PLACES = [('Berlin', 52.52, 13.40, 1), ('New York', 40.71, -74.01, -5), ('Sydney', -33.87, 151.21, 10), ('Quito', -0.22, -78.52, -5),
@@ -45,8 +48,18 @@ def usno(job):
     return {'place': name, 'lat': lat, 'lon': lon, 'tz': tz, 'day': day, 'rise': get('Rise'), 'set': get('Set')}
 
 
+def declinations():
+    rnd, model, rows = random.Random(6), GeoMag(coefficients_file='wmm/WMM_2025.COF'), []
+    while len(rows) < 300:
+        lat, lon, t = round(rnd.uniform(-80, 80), 2), round(rnd.uniform(-180, 180), 2), round(rnd.uniform(2025, 2030), 2)
+        r = model.calculate(glat=lat, glon=lon, alt=0, time=t)
+        if r.h > 2000:                                  # near the magnetic poles a compass is no use anyway
+            rows.append([lat, lon, t, round(r.d, 3)])
+    return rows
+
+
 if __name__ == '__main__':
     with ThreadPoolExecutor(4) as pool:
         sun = list(pool.map(usno, [(p, d) for p in PLACES for d in DAYS]))
-    OUT.write_text(json.dumps({'position': positions(), 'usno': sun}, separators=(',', ':')) + '\n')
+    OUT.write_text(json.dumps({'position': positions(), 'usno': sun, 'declination': declinations()}, separators=(',', ':')) + '\n')
     print(len(sun), 'USNO days ->', OUT)

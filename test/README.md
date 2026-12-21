@@ -4451,7 +4451,7 @@ node test/window_sunlight.mjs sun window   # named suites only
 
 `window_sunlight.mjs` runs the DOM-free `<script id="core">` block of `tools/window_sunlight_calculator.html` in Node.
 Only the `page` suite needs Chromium and `npx http-server -p 8099`, and it is skipped without them. The numbers in
-`window_sunlight.vectors.json` come from NREL's Solar Position Algorithm (through `pvlib`) and the US Naval
+`window_sunlight.vectors.json` come from NREL's Solar Position Algorithm (through `pvlib`), the World Magnetic Model (through `pygeomag`) and the US Naval
 Observatory's API, never from the page; `util/window_sunlight/make_vectors.py` makes them again. The place list
 `data/window_sunlight/cities.txt` is built from GeoNames by `util/window_sunlight/make_cities.py`, never edited by hand;
 the same script writes the small start table inlined in the page (one city per time zone).
@@ -4462,7 +4462,7 @@ the same script writes the small start table inlined in the page (one city per t
 | `window` | what gets past wall and overhang, and where it lands on floor and walls, against 160 windows' worth of rays counted one by one; cases done by hand; the skyline; the reason given for no sun |
 | `clock` | days of 23, 24, 24.5 and 25 hours, seven awkward zones through a leap year, polar night, midnight sun |
 | `year` | the year view against the day view at five places; the sentences on best, least and dark seasons, over New Year too |
-| `place` | towns as people type them, typos, coordinates and map links in 20 notations, what is refused, a huge paste |
+| `place` | towns as people type them, typos, coordinates and map links in 20 notations, what is refused, a huge paste; the compass correction against the World Magnetic Model 2025 at 300 places |
 | `text` | directions, durations, am/pm, times that add up to the total shown |
 | `page` | the real page on a phone: the example fits the first screen, errors without a layout jump, reload, skyline with undo and by keyboard, link, copy, US units, no WebGL, no place list, no request that carries the place |
 
