@@ -4455,3 +4455,16 @@ contradiction costs 2 and files the worse answer, follow-up questions ask about 
 has a line per question with every crack marked. It also runs bots through 600 cases: a pair that agrees 85% of the
 time must mostly be released and a pair that guesses mostly held or charged, so a content or price change that
 flattens the verdicts fails here.
+
+## Stopwatch
+
+```sh
+npm run test:stopwatch                   # or: node test/stopwatch.mjs - needs Chromium, no server
+node test/stopwatch.mjs core             # the logic alone, without a browser
+```
+
+`stopwatch.mjs` evaluates the `<script id="core">` block of `tools/stopwatch.html` and then drives the page. It promises
+that a time runs from press to press, survives sleep, a reload, a day with the tab closed and a changed computer clock,
+that figures are cut to 0.01 s (20 000 of them against ISO time of day), that the printed laps add up to the printed
+total on 500 random runs, that the same presses read as laps or as finishing times, that every press can be undone, and that the copied text, the copied table and the CSV (also
+where decimals take a comma) carry what is on screen.
