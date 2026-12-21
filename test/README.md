@@ -3,6 +3,7 @@
 Tests for individual pages. Distinct from `util/`, which is the site-maintenance toolkit
 (screenshots, sitemap, sidebar, new entries) — nothing in here changes the site.
 
+- `npm run test:sunset_hoops` checks seeded positions, aim, scoring boundaries and rebound paths without a browser.
 - `npm run test:video_to_gif` checks trim parsing, frame order, GIF timing, estimates and LZW round-trips without dependencies.
 
 Most pages in `games/` and `tools/` do not have tests and do not need them: they are small
