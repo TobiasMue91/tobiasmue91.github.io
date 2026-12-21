@@ -21,7 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = 'https://www.gptgames.dev/'
-HUBS = {'', 'games/', 'tools/', 'ai-games/'}
+HUBS = {'', 'games/', 'tools/', 'ai-games/', 'daily/'}
 FIELDS = ('id', 'title', 'description', 'url', 'screenshot', 'type', 'date', 'updated', 'categories', 'tags')
 # Pages that also live on a domain of their own and name it in their tags on purpose.
 OWN_DOMAIN = {'bloomplan'}
