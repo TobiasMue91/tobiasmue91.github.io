@@ -43,18 +43,33 @@ describe('Homepage', () => {
             cy.get('#cards a.cab').should('have.length', Number(total));
         });
         cy.get('#cards a.cab:visible').should('have.length.greaterThan', 0);
-        // Every remaining card matches by title, description or tag; the card shows title and a
-        // cut description, so check against the data the page filtered.
+        // The cards are what search.js finds in the data, in its order.
         cy.request('data/games.json').then(({ body: games }) => {
             cy.request('data/tools.json').then(({ body: tools }) => {
-                const match = (x) => [x.title, x.description || '', ...(x.tags || [])]
-                    .some((s) => s.toLowerCase().includes(QUERY));
-                const expected = [...games, ...tools].filter(match).length;
-                cy.get('#cards a.cab').should('have.length', expected);
+                cy.window().then((win) => {
+                    const expected = win.CatalogueSearch.find([...games, ...tools], QUERY).list.map((x) => `${x.id}.html`);
+                    cy.get('#cards a.cab').then(($cabs) => {
+                        expect($cabs.map((i, a) => a.getAttribute('href').split('/').pop()).get()).to.deep.equal(expected);
+                    });
+                });
             });
         });
         cy.get('#srch').clear();
         cy.get('#cards a.cab').should('have.length.greaterThan', 100);
+    });
+
+    it('a kind filters the cards', () => {
+        visitHome();
+        cy.get('#kindList [data-kind="puzzle"]').click();
+        cy.request('data/games.json').then(({ body: games }) => {
+            cy.request('data/tools.json').then(({ body: tools }) => {
+                const expected = [...games, ...tools].filter((x) => x.categories.includes('puzzle')).length;
+                cy.get('#cards a.cab').should('have.length', expected);
+            });
+        });
+        cy.location('search').should('contain', 'kind=puzzle');
+        cy.get('#filterBannerClear').click();
+        cy.location('search').should('equal', '');
     });
 
     it('every card links to an existing page', () => {

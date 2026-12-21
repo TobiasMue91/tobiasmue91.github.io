@@ -3,6 +3,7 @@
 Tests for individual pages. Distinct from `util/`, which is the site-maintenance toolkit
 (screenshots, sitemap, sidebar, new entries) — nothing in here changes the site.
 
+- `npm run test:search` checks the catalogue search (`search.js`, used by the home page and `404.html`) against the real `data/*.json`: which page comes first for common queries, word order, typos, filler words, and that every entry is found by its own title.
 - `npm run test:recipe_converter` checks the Recipe Converter core without dependencies: numbers as people paste them (fractions, ranges, decimal commas), scaling into measures a cook owns, counted nouns, cup-to-gram weights from King Arthur Baking's chart, °F/°C, pan sizes, servings lines, and a 15 000-line list.
 - `npm run test:sunset_hoops` checks 3D rim and board contacts, seeded shooting positions, flick release position, slingshot power, jump timing, wind, spin, scoring and embedded court audio without a browser.
 - `npm run test:video_to_gif` checks trim parsing, frame order, GIF timing, estimates and LZW round-trips without dependencies.
@@ -15,8 +16,8 @@ another, and the breakage would not be visible from the page itself.
 The homepage has a separate Cypress suite in `cypress/`, kept there because Cypress dictates
 its own layout. `cypress/e2e/index.cy.js` drives `index.html` + `arcade.js` at a 1280px viewport
 (the desktop search hides at 1000px and below) and promises: no `console.error` or uncaught
-exception; typing in `#srch` cuts the library cards (`#cards a.cab`) down to exactly the entries in
-`data/*.json` whose title, description or tags match; one card per entry, each linking to a page
+exception; typing in `#srch` cuts the library cards (`#cards a.cab`) down to exactly the entries
+`search.js` finds in `data/*.json`, best match first; the kind filter shows only entries of that kind; one card per entry, each linking to a page
 that answers 200; and the footer of the served HTML links to `games/` and `tools/`, whose static
 lists link every entry - the path crawlers take. Run it with `npx http-server -p 8099` and
 `npx cypress run --config baseUrl=http://localhost:8099` (needs `npm i --no-save cypress`).
@@ -4448,6 +4449,30 @@ in the suite: a change that fixes one fails until it is taken off the list, so t
 | `edge` | empty, whitespace, CRLF, astral, lone surrogates, NUL, a megabyte in under 5 s, progress, a forced reading |
 | `page` | the real page on a phone: example on arrival, live typing, a gap filled and copied, another reading, reload, Clear + undo, files, PDF refused, worker with cancel, no console errors, no off-site request |
 
+## Window Sunlight Calculator
+
+```sh
+npm run test:window-sunlight               # or: node test/window_sunlight.mjs
+node test/window_sunlight.mjs sun window   # named suites only
+```
+
+`window_sunlight.mjs` runs the DOM-free `<script id="core">` block of `tools/window_sunlight_calculator.html` in Node.
+Only the `page` suite needs Chromium and `npx http-server -p 8099`, and it is skipped without them. The numbers in
+`window_sunlight.vectors.json` come from NREL's Solar Position Algorithm (through `pvlib`), the World Magnetic Model (through `pygeomag`) and the US Naval
+Observatory's API, never from the page; `util/window_sunlight/make_vectors.py` makes them again. The place list
+`data/window_sunlight/cities.txt` is built from GeoNames by `util/window_sunlight/make_cities.py`, never edited by hand;
+the same script writes the small start table inlined in the page (one city per time zone).
+
+| suite | what it checks |
+| --- | --- |
+| `sun` | 1,500 positions 1950-2100 within 0.012 degrees of SPA; the worked example of the SPA report; 48 USNO sunrises and sunsets, 65 S to 70 N, within a minute |
+| `window` | what gets past wall and overhang, and where it lands on floor and walls, against 160 windows' worth of rays counted one by one; cases done by hand; the skyline; the reason given for no sun |
+| `clock` | days of 23, 24, 24.5 and 25 hours, seven awkward zones through a leap year, polar night, midnight sun |
+| `year` | the year view against the day view at five places; the sentences on best, least and dark seasons, over New Year too |
+| `place` | towns as people type them, typos, coordinates and map links in 20 notations, what is refused, a huge paste; the compass correction against the World Magnetic Model 2025 at 300 places |
+| `text` | directions, durations, am/pm, times that add up to the total shown |
+| `page` | the real page on a phone: the example fits the first screen, errors without a layout jump, reload, skyline with undo and by keyboard, link, copy, US units, no WebGL, no place list, no request that carries the place |
+
 ## Alibi
 
 ```sh
@@ -4461,3 +4486,31 @@ contradiction costs 2 and files the worse answer, follow-up questions ask about 
 has a line per question with every crack marked. It also runs bots through 600 cases: a pair that agrees 85% of the
 time must mostly be released and a pair that guesses mostly held or charged, so a content or price change that
 flattens the verdicts fails here.
+
+## Stopwatch
+
+```sh
+npm run test:stopwatch                   # or: node test/stopwatch.mjs - needs Chromium, no server
+node test/stopwatch.mjs core             # the logic alone, without a browser
+```
+
+`stopwatch.mjs` evaluates the `<script id="core">` block of `tools/stopwatch.html` and then drives the page. It promises
+that a time runs from press to press, survives sleep, a reload, a day with the tab closed and a changed computer clock,
+that figures are cut to 0.01 s (20 000 of them against ISO time of day), that the printed laps add up to the printed
+total on 500 random runs, that the same presses read as laps or as finishing times, that every press can be undone, and that the copied text, the copied table and the CSV (also
+where decimals take a comma) carry what is on screen.
+
+## Bonspiel (Curling)
+
+```sh
+npm run test:curling                     # or: node test/curling.mjs - no browser, no server, about 50 s
+node test/curling.mjs rules              # rules|daily|pacing: one part alone
+```
+
+`curling.mjs` evaluates the `<script id="core">` block of `games/curling.html`: a throw is a pure function of its numbers
+and uses no `Math` function that browsers may round differently, an aimed stone stops where it was called with either
+curl and anywhere across the sheet, sweeping carries it on and straightens it, stones neither overlap at rest nor gain
+energy in a knock, nobody can knock a stone out before the fourth throw, and the scoring, the last stone and extra ends
+follow the rules. Twelve daily boards must be led by yellow, reach their stated best and not be solved by most shots.
+Bots then play the ladder: the first rink has to be welcoming, the last hard but beatable, and throwing every stone at
+the button must not climb it. `window.bonspiel` steps the page itself by hand for filmstrips.
