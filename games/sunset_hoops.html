@@ -69,7 +69,11 @@
       font: bold italic 4cqh/0.81 Arial;
       letter-spacing: -0.06em;
       transform: rotate(-7deg);
-      text-shadow: 2px 3px #371935;
+      text-shadow:
+        2px 3px #371935,
+        0 0 7px #371935;
+      -webkit-text-stroke: 0.12em #361837;
+      paint-order: stroke fill;
       margin: 0;
     }
     h1 span {
@@ -245,17 +249,41 @@
         top: 21%;
       }
     }
-    @media (min-height: 480px), (orientation: portrait) {
+    #hint:not(:empty) {
+      bottom: 77.8%;
+      width: fit-content;
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      background: #291936;
+      padding: 4px 10px;
+      border-radius: 18px;
+      font-size: clamp(14px, 2.4dvh, 21px);
+    }
+    #clock.urgent {
+      color: #ff8266;
+      text-shadow: 0 0 12px #fa482988;
+    }
+    #hint.aligned {
+      background: #a1ffda;
+      color: #162636;
+      text-shadow: none;
+    }
+    @media (max-height: 600px) {
       #hint:not(:empty) {
-        bottom: 77.8%;
-        width: fit-content;
-        left: 50%;
-        transform: translateX(-50%);
-        white-space: nowrap;
-        background: #291936;
-        padding: 4px 10px;
-        border-radius: 18px;
-        font-size: min(3.8vw, 2.1dvh);
+        bottom: 77%;
+        font-size: 14px;
+      }
+    }
+    @media (max-height: 479px) and (orientation: landscape) {
+      #hint:not(:empty) {
+        bottom: 1%;
+        font-size: 14px;
+        padding: 2px 10px;
+      }
+      #result:not(:empty) {
+        top: 19%;
+        font-size: 14px;
       }
     }
   </style>
@@ -360,13 +388,23 @@
       viewBox="-800 0 1600 800"
       xmlns="http://www.w3.org/2000/svg"
     >
-      <g
-        id="net"
-        stroke="#fff1cd"
-        stroke-width="1.8"
-        fill="none"
-        stroke-linejoin="round"
-      ></g>
+      <defs><path id="mesh" /></defs>
+      <g id="net">
+        <use
+          href="#mesh"
+          fill="none"
+          stroke="#35142b"
+          stroke-width="4"
+          opacity=".6"
+        />
+        <use
+          href="#mesh"
+          stroke="#fff1cd"
+          stroke-width="1.8"
+          fill="none"
+          stroke-linejoin="round"
+        />
+      </g>
       <g id="iron">
         <ellipse
           cy="315"
@@ -393,7 +431,7 @@
         fill="#180d27"
         opacity=".77"
       />
-      <g id="guide" fill="#fff4bd" stroke="#632d41" stroke-width="1.5"></g>
+      <g id="guide" fill="#fff4bd" stroke="#291636" stroke-width="2.4"></g>
       <g id="ball" transform="translate(0 641) rotate(-24)">
         <circle r="59" fill="url(#rubber)" stroke="#341627" stroke-width="3" />
         <circle r="58" fill="url(#grip)" />
@@ -411,12 +449,30 @@
         />
       </g>
       <g id="front" visibility="hidden">
-        <use href="#net" opacity=".69" />
+        <use
+          href="#mesh"
+          fill="none"
+          stroke="#fff1cd"
+          stroke-width="1.8"
+          opacity=".78"
+        />
         <path
           d="M-48 313A48 10 0 0 0 48 313"
           stroke="#ff6126"
           stroke-width="7"
           fill="none"
+        />
+      </g>
+      <g
+        id="flash"
+        stroke="#ffe597"
+        stroke-width="4"
+        fill="none"
+        stroke-linecap="round"
+        opacity="0"
+      >
+        <path
+          d="M-65 311l-18 -4M-60 292l-12 -12M-63 332l-13 8M65 311l18 -4M60 292l12 -12M63 332l13 8"
         />
       </g>
       <g id="cue" fill="#fff3c9">
@@ -441,7 +497,7 @@
         <div>TIME<b id="clock">60</b></div>
         <div>BEST<b id="best">0</b></div>
       </div>
-      <button id="sound" aria-label="Sound">
+      <button id="sound" aria-label="Sound" aria-pressed="true">
         <svg
           width="24"
           height="24"
@@ -455,7 +511,7 @@
         </svg>
       </button>
     </header>
-    <div id="hint">Drag up to aim · Release to shoot</div>
+    <div id="hint">Drag up to aim</div>
     <div id="result" aria-live="polite"></div>
     <div id="overlay" hidden>
       <section>
@@ -478,10 +534,11 @@
       }
       function aim(start, dx, up) {
         const x = start + dx * 1.35,
-          y = 313 + Math.max(-90, Math.min(260, (174 - up) * 1.32));
+          y = 313 + Math.max(-90, Math.min(165, (174 - up) * 1.32));
         const distance = Math.hypot(x, (y - 313) * 0.76);
         const points = distance <= 15 ? 3 : distance <= 29 ? 2 : 0;
-        const rim = distance > 15 && distance <= 68;
+        // A ball missing high or low must not rebound against empty air.
+        const rim = distance > 15 && distance <= 68 && Math.abs(y - 313) <= 39;
         const label =
           points === 3
             ? "Swish! +3"
@@ -515,12 +572,40 @@
             26,
           ];
         }
-        const side = x < 0 ? -1 : 1;
+        const side = x === 0 ? Math.sign(-start) : Math.sign(x);
         return rim
-          ? [x + side * 220 * u, y - 245 * u + 1140 * u * u, 26 + 14 * u]
+          ? [x + side * 142 * u, y - 245 * u + 1140 * u * u, 26 + 14 * u]
           : [x + (x - start) * u, y + slope * u + arc * u * u, 26];
       }
-      return { aim, position, rack };
+      // Ground level in the same perspective projection used by the shadow.
+      function floor(r) {
+        return 524 + (176 * (r - 26)) / 33;
+      }
+      function impact(shot) {
+        // Find contact on the descending branch, independently of display fps.
+        let lo = 1,
+          hi = 2;
+        for (let i = 0; i < 24; i++) {
+          const mid = (lo + hi) / 2;
+          const [, y, r] = position(shot, mid);
+          if (y + r < floor(r)) lo = mid;
+          else hi = mid;
+        }
+        return hi;
+      }
+      function rebound(landing, end, t, reduced = false) {
+        const { x, r, angle } = landing;
+        const ease = t * t * (3 - 2 * t);
+        const size = r + (59 - r) * ease;
+        const lift = reduced ? 0 : 268 * t * (1 - t);
+        return [
+          x * (1 - ease) + end * ease,
+          floor(size) - size - lift,
+          size,
+          angle + (Math.round(angle / 360) * 360 - angle) * ease,
+        ];
+      }
+      return { aim, position, rack, floor, impact, rebound };
     })();
   </script>
   <script>
@@ -580,15 +665,23 @@
         `<g transform="translate(${x} 500) scale(${(s * h) / 300} ${h / 300})" fill="#291b37">${p}</g>`,
       );
     }
-    for (let i = -4; i <= 4; i++)
-      for (let d of [-1, 1]) {
-        let path = `M${i * 11} 317`;
-        for (let j = 1; j <= 6; j++) {
-          let t = Math.abs(((i + 4 + j * d + 16) % 16) - 8) - 4;
-          path += `L${t * (7 + 4 * (1 - j / 6) ** 3)} ${317 + j * 11}`;
+    // Keep every tie on the rim while the lower knots stretch around the ball.
+    function drawMesh(pull = 0, lean = 0) {
+      let path = "";
+      for (let i = -4; i <= 4; i++)
+        for (let d of [-1, 1]) {
+          path += `M${i * 11} 317`;
+          for (let j = 1; j <= 6; j++) {
+            const col = Math.abs(((i + 4 + j * d + 16) % 16) - 8) - 4;
+            const depth = j / 6;
+            const span =
+              7 + 4 * (1 - depth) ** 3 + pull * Math.sin(Math.PI * depth) * 1.6;
+            path += `L${col * span + lean * depth} ${317 + j * 11 + pull * depth * 51}`;
+          }
         }
-        add(net, `<path d="${path}"/>`);
-      }
+      document.getElementById("mesh").setAttribute("d", path);
+    }
+    drawMesh();
     const $ = (id) => document.getElementById(id);
     const court = document.querySelector("main"),
       reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -645,6 +738,7 @@
       bestScore = Number(localStorage.getItem("sunset.best")) || 0;
     } catch {}
     let landing,
+      contact,
       next,
       score,
       remaining,
@@ -667,7 +761,7 @@
         `translate(${x} ${y}) scale(${r / 59}) rotate(${angle - 24})`,
       );
       // Project the shadow onto the floor at the ball's current depth.
-      const ground = 524 + (178 * (r - 26)) / 33;
+      const ground = Hoops.floor(r);
       const gap = Math.max(0, ground - y - r);
       $("shadow").setAttribute(
         "transform",
@@ -691,6 +785,7 @@
       last = performance.now();
       $("points").textContent = 0;
       $("clock").textContent = 60;
+      $("clock").classList.remove("urgent");
       $("best").textContent = bestScore;
       $("overlay").hidden = true;
       $("cue").style.display = "";
@@ -700,7 +795,7 @@
     }
     function clearAim() {
       drag = null;
-      $("hint").removeAttribute("style");
+      $("hint").classList.remove("aligned");
       $("guide").replaceChildren();
       $("hint").textContent = shots ? "" : intro;
       $("cue").style.display = shots ? "none" : "";
@@ -717,19 +812,40 @@
       const plan = target(e);
       let dots = "";
       if (plan) {
-        for (let i = 2; i <= 15; i++) {
+        const plotted = [];
+        // A straight-on shot projects both halves of the arc onto the same line.
+        for (let i = 15; i >= 2; i--) {
           const [x, y] = Hoops.position(plan, i / 16);
+          const descending = plan.y - 641 + 840 * (i / 8 - 1) > 0;
+          if (plotted.some(([px, py]) => Math.hypot(px - x, py - y) < 11))
+            continue;
+          plotted.push([x, y]);
           if (Math.hypot(x - plan.x, y - plan.y) > 22)
-            dots += `<circle cx="${x}" cy="${y}" r="${i > 10 ? 3 : 4.5}"/>`;
+            dots += `<circle cx="${x}" cy="${y}" r="${descending ? 3.5 : 4.5}" fill="${descending ? "#ffae32" : "#fff8d8"}"/>`;
         }
+        const color = plan.points ? "#a1ffda" : "#fff299";
+        if (plan.points)
+          dots +=
+            '<ellipse cy="313" rx="50" ry="12" stroke="#a1ffda" stroke-width="4" fill="none"/>';
         dots += `<g transform="translate(${plan.x} ${plan.y})" fill="none">
-          <circle r="12" stroke="#35172b" stroke-width="7"/>
-          <circle r="12" stroke="#fff299" stroke-width="4"/>
-          <circle r="2" fill="#fff299"/>
+          <circle r="14" stroke="#27132e" stroke-width="8"/>
+          <circle r="14" stroke="${color}" stroke-width="4"/>
+          <circle r="3" fill="${color}" stroke="#27132e"/>
         </g>`;
       }
       $("guide").innerHTML = dots;
-      $("hint").textContent = plan ? "Release to shoot" : "Drag up to aim";
+      $("hint").classList.toggle("aligned", !!plan?.points);
+      const cues = {
+        "Too far right": "← Aim left",
+        "Too far left": "Aim right →",
+        Short: "↑ Drag higher",
+        Long: "↓ Ease back",
+      };
+      $("hint").textContent = !plan
+        ? intro
+        : plan.points
+          ? "Release to shoot"
+          : cues[plan.label];
       place(startX(), 641, 57);
     }
     court.onpointerdown = (e) => {
@@ -762,6 +878,7 @@
         $("clock").textContent = 0;
         return finish();
       }
+      contact = Hoops.impact(shot);
       shots++;
       phase = "flight";
       elapsed = 0;
@@ -779,6 +896,7 @@
       if (!shot.rim || shot.points) $("result").textContent = shot.label;
       if (shot.rim) tone(685, 0.24);
       if (shot.points) {
+        if (shot.points === 3) tone(880, 0.14);
         tone(0, 0.27, true);
         $("front").setAttribute("visibility", "visible");
       } else if (!shot.rim) tone(108, 0.21);
@@ -828,14 +946,20 @@
       const dt = Math.max(0, (now - last) / 1000);
       last = now;
       if (paused || !shots || phase === "over") return;
+      const previous = Math.ceil(remaining);
       remaining = Math.max(0, remaining - dt);
-      $("clock").textContent = Math.ceil(remaining);
+      const seconds = Math.ceil(remaining);
+      if (seconds !== previous) {
+        $("clock").textContent = seconds;
+        $("clock").classList.toggle("urgent", seconds <= 5);
+        if (seconds <= 5) tone(seconds ? 520 : 220, seconds ? 0.09 : 0.4);
+      }
       if (!remaining && phase === "ready") return finish();
       if (phase === "ready") return;
       const before = elapsed;
       elapsed += Math.min(0.06, dt);
       if (phase === "flight") {
-        const t = elapsed / 0.78;
+        const t = Math.min(contact, elapsed / 0.78);
         if (before < 0.78 && elapsed >= 0.78) resolve();
         const [x, y, r] = Hoops.position(shot, t);
         place(x, y, r, reduced.matches ? 0 : -300 * t);
@@ -855,36 +979,38 @@
               `translateY(-50%) rotate(${-4 * pop}deg) scale(${1 + 0.24 * pop})`;
           }
           if (shot.points) {
-            const stretch = reduced.matches
-              ? 0
-              : 0.48 * Math.sin(Math.min(1, u * 2.35) * Math.PI) ** 2;
-            $("net").setAttribute(
-              "transform",
-              `translate(0 317) skewX(${-12 * stretch}) scale(${1 + 0.25 * stretch} ${1 + stretch}) translate(0 -317)`,
-            );
+            if (!reduced.matches) {
+              const progress = u / (contact - 1);
+              const pull =
+                progress < 0.67
+                  ? Math.sin((progress / 0.67) * Math.PI) ** 2
+                  : -0.19 * Math.sin(((progress - 0.67) / 0.33) * Math.PI) ** 2;
+              drawMesh(pull, (shot.x * 0.4 - 6) * pull);
+              if (shot.points === 3) {
+                const burst = Math.min(1, progress * 1.6);
+                $("flash").setAttribute("opacity", Math.sin(burst * Math.PI));
+                $("flash").setAttribute(
+                  "transform",
+                  `translate(0 313) scale(${1 + 0.6 * (1 - (1 - burst) ** 3)}) translate(0 -313)`,
+                );
+              }
+            }
           }
-          if (y >= 494) {
+          if (t >= contact) {
             $("front").setAttribute("visibility", "hidden");
-            $("net").removeAttribute("transform");
+            if (shot.points) drawMesh();
+            $("flash").setAttribute("opacity", 0);
             $("iron").removeAttribute("transform");
-            landing = { x, y: 494, r, angle: reduced.matches ? 0 : -300 * t };
+            landing = { x, r, angle: reduced.matches ? 0 : -300 * t };
             phase = "return";
-            elapsed = 0;
+            elapsed -= contact * 0.78;
             offset = next();
             tone(110, 0.16);
           }
         }
       } else {
-        const t = Math.min(1, elapsed / 0.41),
-          ease = t * t * (3 - 2 * t);
-        const { x, y, r, angle } = landing;
-        const bounce = reduced.matches ? 0 : 345 * t * (1 - t);
-        place(
-          x + (startX() - x) * ease,
-          y + (641 - y) * t - bounce,
-          r + (59 - r) * ease,
-          angle + (Math.round(angle / 360) * 360 - angle) * ease,
-        );
+        const t = Math.min(1, elapsed / 0.32);
+        place(...Hoops.rebound(landing, startX(), t, reduced.matches));
         $("result").style.opacity = 1 - t * t;
         if (t === 1) {
           $("result").style.transform = "";
