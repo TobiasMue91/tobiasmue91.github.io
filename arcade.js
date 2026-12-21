@@ -137,7 +137,7 @@
     // drawer simultaneously — we just mark both sets of matching items as "on"
     // via data attributes. Delegated click handler on document.body dispatches
     // correctly regardless of which one the user tapped.
-    const state = {type: 'all', filter: null, tag: null, sort: 'newest', search: '', limit: 48};
+    const state = {type: 'all', filter: null, kind: null, tag: null, sort: 'newest', search: '', limit: 48};
 
     // ── URL state (shareable links) ──────────────────────────────────
     // The filter state is mirrored into the query string so a copied URL
@@ -147,7 +147,15 @@
     const TYPES = ['all', 'tool', 'game'];
     const FILTERS = ['featured', 'ai', 'new'];
     const SORTS = ['newest', 'updated', 'az', 'feat'];
-    const DEFAULTS = {type: 'all', filter: null, tag: null, sort: 'newest', search: ''};
+    // Kinds are the entries' categories, named and ordered as on games/ and tools/ (util/hub_pages.py).
+    // Tags (singleplayer, relaxing…) cut across them.
+    const KINDS = {
+        arcade: 'Arcade', puzzle: 'Puzzle', strategy: 'Strategy', board: 'Board', card: 'Card', word: 'Word',
+        trivia: 'Trivia', simulation: 'Simulation', multiplayer: 'Multiplayer', converter: 'Converters',
+        generator: 'Generators', calculator: 'Calculators', image: 'Image', audio: 'Audio', video: 'Video',
+        text: 'Text', developer: 'Developer', educational: 'Learning', utility: 'Utilities', other: 'Other'
+    };
+    const DEFAULTS = {type: 'all', filter: null, kind: null, tag: null, sort: 'newest', search: ''};
 
     // Guard against feedback loops: while we're restoring from the URL we must
     // not write back to it (that would clobber the entry we just navigated to).
@@ -162,6 +170,7 @@
         if (state.search) p.set('q', state.search);
         if (state.type !== 'all') p.set('type', state.type);
         if (state.filter) p.set('filter', state.filter);
+        if (state.kind) p.set('kind', state.kind);
         if (state.tag) p.set('tag', state.tag);
         if (state.sort !== 'newest') p.set('sort', state.sort);
         const s = p.toString();
@@ -175,10 +184,11 @@
         state.type = pick(p.get('type'), TYPES, DEFAULTS.type);
         state.filter = pick(p.get('filter'), FILTERS, DEFAULTS.filter);
         state.sort = pick(p.get('sort'), SORTS, DEFAULTS.sort);
+        state.kind = pick(p.get('kind'), Object.keys(KINDS), DEFAULTS.kind);
         state.tag = p.get('tag') || DEFAULTS.tag;   // free-form: tags come from data
         state.limit = 48;
         // Only its own keys count; ?travel=… belongs to the time travel bar (timeline.js).
-        return ['q', 'type', 'filter', 'tag', 'sort'].some(k => p.has(k));
+        return ['q', 'type', 'filter', 'kind', 'tag', 'sort'].some(k => p.has(k));
     }
 
     function syncURL() {
@@ -207,6 +217,26 @@
       <li role="button" tabindex="0" data-filter="new">+ New <span class="n">${newCount}</span></li>`;
     }
 
+    const ofType = type => type === 'all' ? all : all.filter(x => x.type === type);
+
+    // Only the kinds the chosen type has, with that type's counts.
+    function kindListHtml() {
+        const pool = ofType(state.type);
+        return Object.entries(KINDS)
+            .map(([k, label]) => [k, label, pool.filter(x => (x.categories || []).includes(k)).length])
+            .filter(([k, , n]) => n || k === state.kind)
+            .map(([k, label, n]) => `<li role="button" tabindex="0" data-kind="${k}">${label} <span class="n">${n}</span></li>`).join('');
+    }
+
+    let kindsShownFor = null;
+
+    function buildKindLists() {
+        if (kindsShownFor === state.type) return;
+        kindsShownFor = state.type;
+        html('kindList', kindListHtml());
+        html('mfKind', kindListHtml());
+    }
+
     function tagListHtml() {
         const tagCounts = {};
         all.forEach(x => (x.tags || []).forEach(t => tagCounts[t] = (tagCounts[t] || 0) + 1));
@@ -233,18 +263,22 @@
     }
 
     function reflectSelection() {
+        buildKindLists();
         // Update BOTH desktop and mobile copies so state is visually consistent.
-        document.querySelectorAll('[data-type]').forEach(li => {
-            li.classList.toggle('on', li.dataset.type === state.type);
-        });
+        const mark = (el, on) => {
+            el.classList.toggle('on', on);
+            el.setAttribute('aria-pressed', String(on));
+        };
+        document.querySelectorAll('[data-type]').forEach(li => mark(li, li.dataset.type === state.type));
+        document.querySelectorAll('[data-kind]').forEach(li => mark(li, li.dataset.kind === state.kind));
         document.querySelectorAll('[data-filter]').forEach(li => {
-            li.classList.toggle('on', !!state.filter && li.dataset.filter === state.filter);
+            mark(li, li.dataset.filter === state.filter);
         });
         document.querySelectorAll('[data-tag]').forEach(li => {
-            li.classList.toggle('on', !!state.tag && li.dataset.tag === state.tag);
+            mark(li, li.dataset.tag === state.tag);
         });
         document.querySelectorAll('.pill-btn[data-sort]').forEach(b => {
-            b.classList.toggle('on', b.dataset.sort === state.sort);
+            mark(b, b.dataset.sort === state.sort);
         });
     }
 
@@ -258,6 +292,7 @@
         let n = 0;
         if (state.type !== 'all') n++;
         if (state.filter) n++;
+        if (state.kind) n++;
         if (state.tag) n++;
         if (state.search) n++;
         return n;
@@ -379,14 +414,18 @@
         const li = e.target.closest('li[role="button"]');
         if (!li) return;
         // Only act if inside a known filter list
-        const inDesktop = li.closest('#typeList, #specList, #tagList');
-        const inMobile = li.closest('#mfType, #mfSpec, #mfTags');
+        const inDesktop = li.closest('#typeList, #specList, #kindList, #tagList');
+        const inMobile = li.closest('#mfType, #mfSpec, #mfKind, #mfTags');
         if (!inDesktop && !inMobile) return;
 
         if (li.dataset.type) {
             state.type = li.dataset.type;
+            // A kind the other type does not have would leave an empty grid.
+            if (state.kind && !ofType(state.type).some(x => (x.categories || []).includes(state.kind))) state.kind = null;
         } else if (li.dataset.filter) {
             state.filter = (state.filter === li.dataset.filter) ? null : li.dataset.filter;
+        } else if (li.dataset.kind) {
+            state.kind = (state.kind === li.dataset.kind) ? null : li.dataset.kind;
         } else if (li.dataset.tag) {
             state.tag = (state.tag === li.dataset.tag) ? null : li.dataset.tag;
         } else {
@@ -403,7 +442,7 @@
         if (e.key !== 'Enter' && e.key !== ' ') return;
         const li = e.target.closest('li[role="button"]');
         if (!li) return;
-        const inFilter = li.closest('#typeList, #specList, #tagList, #mfType, #mfSpec, #mfTags');
+        const inFilter = li.closest('#typeList, #specList, #kindList, #tagList, #mfType, #mfSpec, #mfKind, #mfTags');
         if (!inFilter) return;
         e.preventDefault();
         li.click();
@@ -418,10 +457,10 @@
 
     // ── Search (desktop header + mobile drawer) ──
     function syncSearchInputs(v, source) {
-        const a = document.getElementById('srch');
-        const b = document.getElementById('srchMobile');
-        if (source !== a && a && a.value !== v) a.value = v;
-        if (source !== b && b && b.value !== v) b.value = v;
+        ['srch', 'srchMobile', 'srchBrowse'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el && el !== source && el.value !== v) el.value = v;
+        });
     }
 
     function onSearchInput(e) {
@@ -431,11 +470,14 @@
         updateBurgerDot();
         urlWriteMode = 'replace';   // one history entry per search session, not per keystroke
         apply();
-        document.querySelector('#browse-head')?.scrollIntoView({behavior: 'smooth'});
+        // Bring the results up, unless the visitor is typing right above them.
+        if (e.target.id === 'srch') scrollToBrowse();
     }
 
     const srchEl = document.getElementById('srch');
     if (srchEl) srchEl.addEventListener('input', onSearchInput);
+    const srchElB = document.getElementById('srchBrowse');
+    if (srchElB) srchElB.addEventListener('input', onSearchInput);
     const srchElM = document.getElementById('srchMobile');
     if (srchElM) {
         srchElM.addEventListener('input', onSearchInput);
@@ -449,34 +491,27 @@
         });
     }
 
-    // Clear controls
-    document.getElementById('clearFilter').addEventListener('click', () => {
-        state.filter = null;
-        state.tag = null;
-        reflectSelection();
-        updateBurgerDot();
-        apply();
-    });
-    document.getElementById('filterBannerClear').addEventListener('click', () => {
-        state.type = 'all';
-        state.filter = null;
-        state.tag = null;
-        state.search = '';
+    // Clear controls: every one of them clears everything, the search included
+    function clearAll() {
+        Object.assign(state, {type: 'all', filter: null, kind: null, tag: null, search: '', limit: 48});
         syncSearchInputs('', null);
         reflectSelection();
         updateBurgerDot();
         apply();
-    });
-    document.getElementById('drawerClear').addEventListener('click', () => {
-        state.type = 'all';
-        state.filter = null;
-        state.tag = null;
-        state.search = '';
+    }
+
+    ['filterBannerClear', 'drawerClear'].forEach(id =>
+        document.getElementById(id).addEventListener('click', clearAll));
+
+    // "Puzzle games" & co. under the headline. Without this script they lead to games/#puzzle.
+    document.querySelectorAll('.quick [data-go-kind]').forEach(a => a.addEventListener('click', e => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        Object.assign(state, {type: a.dataset.goType, kind: a.dataset.goKind, filter: null, tag: null, search: '', limit: 48});
         syncSearchInputs('', null);
-        reflectSelection();
-        updateBurgerDot();
-        apply();
-    });
+        applyAndClose();
+        scrollToBrowse();
+    }));
 
     document.getElementById('loadmore').addEventListener('click', () => {
         state.limit += 5555;
@@ -489,17 +524,18 @@
         syncURL();
         urlWriteMode = 'push';
 
-        let list = [...all];
-        if (state.type !== 'all') list = list.filter(x => x.type === state.type);
+        let list = ofType(state.type).slice();
         if (state.filter === 'featured') list = list.filter(x => x.featured);
         else if (state.filter === 'ai') list = list.filter(x => x.aiPowered);
         else if (state.filter === 'new') list = list.filter(isNew);
+        if (state.kind) list = list.filter(x => (x.categories || []).includes(state.kind));
         if (state.tag) list = list.filter(x => (x.tags || []).includes(state.tag));
-        if (state.search) {
-            const q = state.search.toLowerCase();
-            list = list.filter(x => x.title.toLowerCase().includes(q) || (x.description || '').toLowerCase().includes(q) || (x.tags || []).some(t => t.toLowerCase().includes(q)));
-        }
-        if (state.sort === 'newest') list.sort((a, b) => new Date(b.date) - new Date(a.date));
+        let fuzzy = false;
+        const searching = !!state.search.trim();
+        if (searching) ({list, fuzzy} = CatalogueSearch.find(list, state.search));   // best match first
+        const newestPill = document.querySelector('.pill-btn[data-sort="newest"]');
+        if (newestPill) newestPill.textContent = searching ? 'Best match' : 'Newest';
+        if (state.sort === 'newest' && !searching) list.sort((a, b) => new Date(b.date) - new Date(a.date));
         if (state.sort === 'updated') list.sort((a, b) => lastTouched(b) - lastTouched(a));
         if (state.sort === 'az') list.sort((a, b) => a.title.localeCompare(b.title));
         if (state.sort === 'feat') list.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || new Date(b.date) - new Date(a.date));
@@ -511,29 +547,15 @@
         lm.style.display = list.length > visibleCount ? '' : 'none';
         lm.textContent = `Load more ▾  (${list.length - visibleCount} remaining)`;
 
-        // Desktop-side filter label
-        const lbl = document.getElementById('activeFilterLabel');
-        const clr = document.getElementById('clearFilter');
-        const parts = [];
-        if (state.filter) parts.push(state.filter);
-        if (state.tag) parts.push(state.tag);
-        if (parts.length) {
-            lbl.textContent = 'FILTER · ' + parts.join(' + ');
-            lbl.style.display = '';
-            clr.style.display = '';
-        } else {
-            lbl.style.display = 'none';
-            clr.style.display = 'none';
-        }
-
-        // Mobile-friendly filter banner above the grid
+        // Filter banner above the grid
         const banner = document.getElementById('filterBanner');
         const bannerText = document.getElementById('filterBannerText');
         const summary = [];
         if (state.type !== 'all') summary.push(state.type.toUpperCase() + 'S');
         if (state.filter) summary.push(state.filter.toUpperCase());
+        if (state.kind) summary.push(KINDS[state.kind].toUpperCase());
         if (state.tag) summary.push(state.tag.toUpperCase());
-        if (state.search) summary.push(`SEARCH: "${state.search}"`);
+        if (searching) summary.push(fuzzy ? `No exact match for "${state.search}", closest` : `SEARCH: "${state.search}"`);
         if (summary.length) {
             bannerText.textContent = summary.join(' · ');
             banner.classList.add('vis');
@@ -556,7 +578,7 @@
             if (x.aiPowered) tags.push('<span class="cab-tag ai">AI</span>');
             if (x.featured) tags.push('<span class="cab-tag star">★</span>');
             if (isNew(x)) tags.push('<span class="cab-tag new">NEW</span>');
-            const cat = (x.tags || [])[0] || '';
+            const cat = KINDS[(x.categories || [])[0]] || (x.tags || [])[0] || '';
             const hiddenCls = i >= visibleCount ? ' hidden' : '';
             return `<a class="cab${hiddenCls}" href="${href(x)}" target="_blank" rel="noopener" aria-label="${esc(x.title)}">
         <div class="cab-img">
@@ -632,7 +654,7 @@
     // ── Toolshed ─────────
     const toolsSorted = [...tools].sort((a, b) => a.title.localeCompare(b.title));
     html('ledger', toolsSorted.map((x, i) => {
-        const cat = (x.tags || [])[0] || '—';
+        const cat = KINDS[(x.categories || [])[0]] || (x.tags || [])[0] || '—';
         return `<a class="ledger-row" href="${href(x)}" target="_blank" rel="noopener" aria-label="${esc(x.title)}">
       <span class="idx">${String(i + 1).padStart(3, '0')}</span>
       <span class="t">${clean(x.title)}</span>
@@ -692,84 +714,5 @@
     // A shared link points at a filtered result set — land the reader on it.
     if (hadURLState && !location.hash) {
         requestAnimationFrame(() => scrollToBrowse());
-    }
-
-    // ── Tweaks ─────────
-    const TWEAKS =/*EDITMODE-BEGIN*/{
-        "accent": "#ffc857",
-        "scanlines": "on",
-        "density": "dense",
-        "hstyle": "pixel"
-    }/*EDITMODE-END*/;
-    const accents = [{n: 'Amber', c: '#ffc857'}, {n: 'Coin-op Red', c: '#ff4d2e'}, {
-        n: 'Neon Cyan',
-        c: '#4ee1d2'
-    }, {n: 'Lime', c: '#b4f04a'}, {n: 'Magenta', c: '#ff3ca1'}];
-
-    function applyTweaks(t) {
-        document.documentElement.style.setProperty('--amber', t.accent);
-        const c = document.getElementById('cards');
-        c.style.gridTemplateColumns = t.density === 'cozy' ? 'repeat(auto-fill,minmax(280px,1fr))' : t.density === 'compact' ? 'repeat(auto-fill,minmax(170px,1fr))' : 'repeat(auto-fill,minmax(210px,1fr))';
-        if (t.scanlines === 'off') document.body.classList.add('noscan'); else document.body.classList.remove('noscan');
-        const ht = document.querySelector('.hero-title');
-        if (t.hstyle === 'chrome') {
-            ht.style.textShadow = '2px 2px 0 var(--hot), 4px 4px 0 var(--bg-2), 0 0 20px rgba(255,200,87,0.3)';
-        } else if (t.hstyle === 'outline') {
-            ht.style.textShadow = 'none';
-            ht.style.webkitTextStroke = '2px var(--amber)';
-            ht.style.color = 'transparent';
-        } else {
-            ht.style.textShadow = '4px 4px 0 var(--bg-2)';
-            ht.style.webkitTextStroke = '';
-            ht.style.color = '';
-        }
-    }
-
-    applyTweaks(TWEAKS);
-    const swA = document.getElementById('acSwatches');
-    swA.innerHTML = accents.map(a => `<div class="sw${a.c === TWEAKS.accent ? ' on' : ''}" style="background:${a.c}" data-c="${a.c}" title="${a.n}"></div>`).join('');
-    swA.addEventListener('click', e => {
-        const sw = e.target.closest('.sw');
-        if (!sw) return;
-        TWEAKS.accent = sw.dataset.c;
-        [...swA.children].forEach(x => x.classList.remove('on'));
-        sw.classList.add('on');
-        applyTweaks(TWEAKS);
-        sendEdits({accent: TWEAKS.accent})
-    });
-    document.getElementById('scanSel').value = TWEAKS.scanlines;
-    document.getElementById('scanSel').addEventListener('change', e => {
-        TWEAKS.scanlines = e.target.value;
-        applyTweaks(TWEAKS);
-        sendEdits({scanlines: TWEAKS.scanlines})
-    });
-    document.getElementById('density').value = TWEAKS.density;
-    document.getElementById('density').addEventListener('change', e => {
-        TWEAKS.density = e.target.value;
-        applyTweaks(TWEAKS);
-        sendEdits({density: TWEAKS.density})
-    });
-    document.getElementById('hstyle').value = TWEAKS.hstyle;
-    document.getElementById('hstyle').addEventListener('change', e => {
-        TWEAKS.hstyle = e.target.value;
-        applyTweaks(TWEAKS);
-        sendEdits({hstyle: TWEAKS.hstyle})
-    });
-
-    function sendEdits(edits) {
-        try {
-            window.parent.postMessage({type: '__edit_mode_set_keys', edits}, '*')
-        } catch (e) {
-        }
-    }
-
-    window.addEventListener('message', e => {
-        const d = e.data || {};
-        if (d.type === '__activate_edit_mode') document.getElementById('tweaks').classList.add('vis');
-        if (d.type === '__deactivate_edit_mode') document.getElementById('tweaks').classList.remove('vis')
-    });
-    try {
-        window.parent.postMessage({type: '__edit_mode_available'}, '*')
-    } catch (e) {
     }
 })();

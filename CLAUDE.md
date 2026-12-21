@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-gptgames.dev — a static catalogue of ~90 browser games and ~200 browser tools, almost all written by
+gptgames.dev — a static catalogue of ~125 browser games and ~215 browser tools, almost all written by
 language models. Plain HTML/CSS/JS, no framework. GitHub Pages runs Jekyll over the repo on push to
 `main`, but nothing is compiled: what is in the repo is what ships.
 
@@ -29,7 +29,9 @@ A few older pages do ship images, under `games/img/`.
 
 `index.html` + `arcade.js` are the catalogue front end. They fetch `data/games.json` and
 `data/tools.json` at runtime and render the cards, filters, search and daily pick — so a new page
-appears on the site only once it is in that JSON.
+appears on the site only once it is in that JSON. The ranking lives in `search.js`, shared with `404.html`
+(which GitHub Pages serves for every unknown address, so all its paths start at the root); a name people
+search for that a page's title and description lack goes into its `ALIASES`.
 
 ## Mistakes that have come back in more than one game
 
@@ -146,7 +148,8 @@ python util/timeline.py     # rebuild timeline_data.json and timeline_pages.json
 node util/trailer/render.mjs # the site's trailer, filmed from its own history - four steps, see util/trailer/README.md
 python util/claim.py        # claim a game (--tools: a tool) before reworking it, so two sessions never take the same one; --seo exports/ ranks by search impressions
 python util/seo_report.py exports/  # Search Console / Bing CSV exports -> title rewrites, near-page-one pages, unanswered queries (exports/ is gitignored: search data never goes in the repo)
-python util/hub_pages.py    # rewrite games/, tools/ and ai-games/ index.html, the static lists of every entry (--check: exit 1 if stale)
+python util/check_site.py   # do catalogue, sitemap, sidebar, canonicals, og images and lists agree? --fix sets the sitemap dates from `updated`
+python util/hub_pages.py    # rewrite games/, tools/ and ai-games/ index.html, the static lists of every entry, and the counts in index.html (--check: exit 1 if stale)
 node util/cmv_props.mjs starter out/ # Contents May Vary: every prop of a box shot large, to find drawing faults
 ```
 

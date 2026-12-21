@@ -1,6 +1,6 @@
 # GPTGames
 
-Over 110 browser games and 200 browser tools, almost all of them written by language models.
+Over 120 browser games and 210 browser tools, almost all of them written by language models.
 Plain HTML, CSS and JS — every page is a single self-contained file, no framework, no build step.
 
 **View current version:** https://www.gptgames.dev/
@@ -31,9 +31,10 @@ The early entries were copy-pasted out of a chat window. These days most work ru
 - A session develops on its own branch and opens a pull request; merging to `main` publishes,
   since GitHub Pages serves the repository as-is.
 
-Registering a finished page is still five edits (`games/` or `tools/`, the JSON catalogue,
-`sidebar.html`, `sitemap.xml`, a screenshot) — `util/new_entry.py` does them interactively,
-and `util/update.py` refreshes dates and stale screenshots.
+Registering a finished page is still six edits (`games/` or `tools/`, the JSON catalogue,
+`sidebar.html`, `sitemap.xml`, a screenshot, the generated lists) — `util/new_entry.py` does most of
+them interactively, `util/hub_pages.py` rewrites the lists, `util/update.py` refreshes dates and stale
+screenshots, and `util/check_site.py` says whether everything still fits together.
 
 ## Documentation
 
