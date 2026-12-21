@@ -9,7 +9,10 @@ A third page, ai-games/index.html, answers the searches for "gpt game(s)" / "ai 
 games marked aiPowered in data/games.json (split into those that play with a language model and those that
 use other machine learning, see AI_ROLE) and the playful AI tools named in AI_TOOLS.
 
-They are generated, never edited by hand. Run after adding, renaming or removing an entry:
+It also stamps the entry counts into the homepage (between <!--n:games--> and <!--/n--> in index.html), so a
+visitor and a crawler see true numbers before the script has run.
+
+The three lists are generated, never edited by hand. Run after adding, renaming or removing an entry:
 
     python util/hub_pages.py          # rewrite all three pages from data/games.json and data/tools.json
     python util/hub_pages.py --check  # exit 1 if any page is out of date (nothing written)
@@ -246,6 +249,13 @@ def build_ai(data, counts):
 """
 
 
+def stamp_counts(page, data):
+    entries = [e for v in data.values() for e in v]
+    n = {'games': len(data['games']), 'tools': len(data['tools']), 'all': len(entries),
+         'ai': sum(bool(e.get('aiPowered')) for e in entries)}
+    return re.sub(r'<!--n:(\w+)-->.*?<!--/n-->', lambda m: f'<!--n:{m[1]}-->{n[m[1]]}<!--/n-->', page)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--check', action='store_true', help='report stale pages, write nothing')
@@ -254,6 +264,8 @@ def main():
     counts = {k: len(v) for k, v in data.items()}
     pages = {f'{k}/index.html': build(k, v, counts) for k, v in data.items()}
     pages[f'{AI_PAGE["path"]}/index.html'] = build_ai(data, counts)
+    home = (ROOT / 'index.html').read_text(encoding='utf-8').replace('\r\n', '\n')
+    pages['index.html'] = stamp_counts(home, data)
     stale = []
     for rel, page in pages.items():
         path = ROOT / rel

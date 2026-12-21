@@ -3,6 +3,7 @@
 Tests for individual pages. Distinct from `util/`, which is the site-maintenance toolkit
 (screenshots, sitemap, sidebar, new entries) — nothing in here changes the site.
 
+- `npm run test:search` checks the catalogue search (`search.js`, used by the home page and `404.html`) against the real `data/*.json`: which page comes first for common queries, word order, typos, filler words, and that every entry is found by its own title.
 - `npm run test:recipe_converter` checks the Recipe Converter core without dependencies: numbers as people paste them (fractions, ranges, decimal commas), scaling into measures a cook owns, counted nouns, cup-to-gram weights from King Arthur Baking's chart, °F/°C, pan sizes, servings lines, and a 15 000-line list.
 - `npm run test:sunset_hoops` checks 3D rim and board contacts, seeded shooting positions, flick release position, slingshot power, jump timing, wind, spin, scoring and embedded court audio without a browser.
 - `npm run test:video_to_gif` checks trim parsing, frame order, GIF timing, estimates and LZW round-trips without dependencies.
@@ -15,8 +16,8 @@ another, and the breakage would not be visible from the page itself.
 The homepage has a separate Cypress suite in `cypress/`, kept there because Cypress dictates
 its own layout. `cypress/e2e/index.cy.js` drives `index.html` + `arcade.js` at a 1280px viewport
 (the desktop search hides at 1000px and below) and promises: no `console.error` or uncaught
-exception; typing in `#srch` cuts the library cards (`#cards a.cab`) down to exactly the entries in
-`data/*.json` whose title, description or tags match; one card per entry, each linking to a page
+exception; typing in `#srch` cuts the library cards (`#cards a.cab`) down to exactly the entries
+`search.js` finds in `data/*.json`, best match first; the kind filter shows only entries of that kind; one card per entry, each linking to a page
 that answers 200; and the footer of the served HTML links to `games/` and `tools/`, whose static
 lists link every entry - the path crawlers take. Run it with `npx http-server -p 8099` and
 `npx cypress run --config baseUrl=http://localhost:8099` (needs `npm i --no-save cypress`).

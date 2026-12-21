@@ -407,6 +407,7 @@ async function pageSuite(chromium) {
     const alphaAt = () => page.evaluate(() => { const s = window.__ibr.state; return s.out[(100 * s.w + 150) * 4 + 3]; });
     const before = await alphaAt();
     check(before === 255, 'the middle of the subject is solid before touching up', before);
+    await page.click('#fixBox summary');   // the touch-up tools sit in a closed section
     await page.click('#toolErase');
     const box = await page.locator('#stage').boundingBox();
     const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
