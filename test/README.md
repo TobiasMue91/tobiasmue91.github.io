@@ -3,6 +3,8 @@
 Tests for individual pages. Distinct from `util/`, which is the site-maintenance toolkit
 (screenshots, sitemap, sidebar, new entries) — nothing in here changes the site.
 
+- `npm run test:video_to_gif` checks trim parsing, frame order, GIF timing, estimates and LZW round-trips without dependencies.
+
 Most pages in `games/` and `tools/` do not have tests and do not need them: they are small
 enough to check by opening them. A page earns a suite here when it grows past the point
 where a person can hold it in their head — when a change to one corner can quietly break
