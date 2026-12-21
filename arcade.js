@@ -536,7 +536,7 @@
         const newestPill = document.querySelector('.pill-btn[data-sort="newest"]');
         if (newestPill) newestPill.textContent = searching ? 'Best match' : 'Newest';
         if (state.sort === 'newest' && !searching) list.sort((a, b) => new Date(b.date) - new Date(a.date));
-        if (state.sort === 'updated') list.sort((a, b) => lastTouched(b) - lastTouched(a));
+        if (state.sort === 'updated') list.sort((a, b) => lastTouched(b) - lastTouched(a) || new Date(b.date) - new Date(a.date));
         if (state.sort === 'az') list.sort((a, b) => a.title.localeCompare(b.title));
         if (state.sort === 'feat') list.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || new Date(b.date) - new Date(a.date));
 

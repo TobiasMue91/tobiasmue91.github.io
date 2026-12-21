@@ -148,7 +148,7 @@ python util/timeline.py     # rebuild timeline_data.json and timeline_pages.json
 node util/trailer/render.mjs # the site's trailer, filmed from its own history - four steps, see util/trailer/README.md
 python util/claim.py        # claim a game (--tools: a tool) before reworking it, so two sessions never take the same one; --seo exports/ ranks by search impressions
 python util/seo_report.py exports/  # Search Console / Bing CSV exports -> title rewrites, near-page-one pages, unanswered queries (exports/ is gitignored: search data never goes in the repo)
-python util/check_site.py   # do catalogue, sitemap, sidebar, canonicals, og images and lists agree? --fix sets the sitemap dates from `updated`
+python util/check_site.py   # do catalogue, sitemap, sidebar, canonicals, og images and lists agree? --fix adds missing og: tags and sets the sitemap dates from `updated`
 python util/hub_pages.py    # rewrite games/, tools/ and ai-games/ index.html, the static lists of every entry, and the counts in index.html (--check: exit 1 if stale)
 node util/cmv_props.mjs starter out/ # Contents May Vary: every prop of a box shot large, to find drawing faults
 ```
