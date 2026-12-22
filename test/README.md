@@ -4561,3 +4561,17 @@ Morse pasted with other dots, dashes and separators is read, that whatever canno
 dropped silently, that PARIS is 50 units and the slower gaps follow the ARRL's Farnsworth formula, that the WAV has a tone
 exactly where a sign is, and that a million characters or a hostile paste stay quick. `page` drives the real page at phone
 size. The page's seven-glyph font for dots and dashes is built by `util/morse_font.py`.
+
+## Watershed
+
+```sh
+npm run test:watershed                   # or: node test/watershed.mjs - needs Chromium with WebGL 2, no server
+node test/watershed.mjs balance rest     # named parts only
+```
+
+`watershed.mjs` runs the shaders `games/watershed.html` ships, cut from between `BEGIN CORE` and `END CORE`; software
+rendering will do. It promises that water and ground stay what they were but for rain, springs, the rim, evaporation and the
+hand (a ledger texture the page itself does not carry counts all of that), that no blow makes the water infinite, negative
+or faster than its limit, that an untouched sea lies still, that an earth wall holds until it is overtopped and then lets go
+within seconds, that a seed is one land, and that the notebook's finds are read from the state of the water. `page` drives
+the real page: address, press, turn, springs, reload, and the message without WebGL 2. About a minute in all.
