@@ -4673,9 +4673,9 @@ node test/brain_training.mjs rules       # the rules and the reading only, no br
 `brain_training.mjs` runs `Core`, the DOM-free first script of `games/brain_training.html`, and the page's own weights. Over 500 seeds
 it promises that every printed sum has the answer it is marked by, that exactly one sign fits each gap, that nobody walks out of an empty
 school, that the two hands of a clock can be told apart, and that two days in a row bring all six sheets; that a slower or worse sheet
-never makes younger; and that the reader knows 3,000 drawn digits it was not trained on, pairs and the four signs, without taking more
+never makes younger; that the workbook's pages hold to all this over 30 grades; and that the reader knows 3,000 drawn digits it was not trained on, pairs and the four signs, without taking more
 than 1.5% of wrong digits for right ones. The digits come from `util/brain_training/variants.mjs`. The browser part writes one whole
-day with the mouse, slips on purpose, and checks the marks, the stamp and the save. The reader's weights are made by
+day with the mouse, slips on purpose, and checks the marks, the stamp and the save, then finishes a grade of the workbook and goes on to the next. The reader's weights are made by
 `util/brain_training/` (its headers give the steps; MNIST itself is not in the repo).
 
 ## Online Metronome
