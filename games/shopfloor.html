@@ -151,6 +151,24 @@ function occupied(F,x,y){
   return F.blocked.has(key(x,y))||!!F.grid.get(key(x,y))||!!machineAt(F,x,y);
 }
 
+/* --- keeping. A floor takes far longer to build than a phone keeps a page it no longer shows,
+   so the shift is written down as it goes and picked up from there, with the clock stopped. */
+const KEPT=['ship','t','orderIx','cash','spent','speed','splits'];
+function packFloor(F){
+  const o={seed:F.seed,grid:[...F.grid.values()],machines:F.machines};
+  for(const k of KEPT) o[k]=F[k];
+  return JSON.stringify(o);
+}
+function unpackFloor(s){
+  try{
+    const o=JSON.parse(s), F=blankFloor(o.seed);
+    for(const k of KEPT){ if(typeof o[k]!==typeof F[k]||o[k]===null) return null; F[k]=o[k] }
+    for(const c of o.grid){ if(!PARTS[c.kind]||!DIRS[c.dir]||!c.lanes||!canBuildPart(F,c.x,c.y)) return null; F.grid.set(key(c.x,c.y),c) }
+    for(const m of o.machines){ if(!MACHINES[m.type]||!DIRS[m.dir]||!canPlaceMachine(F,m.x,m.y)) return null; F.machines.push(m) }
+    return F.orderIx<ORDERS.length?F:null;
+  }catch(e){ return null }
+}
+
 /* --- machine geometry. A machine faces a direction. The two cells on its front edge
    are where finished work leaves; everything else is an input face. That single rule
    is what makes rotation matter and what makes a wrong layout visibly wrong. */
@@ -570,11 +588,28 @@ const newSeed=()=>Math.random().toString(36).slice(2,7);
 const fmt=t=>{const s=Math.floor(t);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const esc=s=>String(s).replace(/[<>&"]/g,'');
 
+const KEEP='shopfloor.shift';
+let keptAt=0;
+function keepShift(){
+  if(!F||raf===null) return;
+  keptAt=performance.now();
+  try{
+    if(F.done) localStorage.removeItem(KEEP);
+    else if(F.grid.size||F.machines.length||F.t) localStorage.setItem(KEEP,packFloor(F));   // an empty floor replaces nothing
+  }catch(e){ /* no storage: play on without */ }
+}
+const keptShift=()=>{ try{ return unpackFloor(localStorage.getItem(KEEP)) }catch(e){ return null } };
+window.addEventListener('pagehide',keepShift);
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) keepShift() });
+
 function title(){
-  stop();
+  keepShift(); stop();
+  const kept=keptShift();
   app.innerHTML=`
     <h1>SHOPFLOOR</h1>
     <div class="tag" style="margin-top:4px">a factory that only gets one screen</div>
+    ${kept?`<div class="row" style="margin-top:14px"><button class="btn go" id="carry">Carry on</button>
+      <span class="sub">order ${kept.orderIx+1} of ${ORDERS.length} · ${fmt(kept.t)} on the clock · floor ${esc(kept.seed)}</span></div>`:''}
     <p style="max-width:40em">Ore arrives on the left wall. Finished work has to reach the bay on
     the right. Between them is a floor that <em>never gets any bigger</em> — and the belts feeding
     your machines take up exactly as much room as the machines do.</p>
@@ -616,6 +651,7 @@ function title(){
   for(const k in PARTS) rows+=`<tr><td>${PARTS[k].name}</td><td class="sub">${PARTS[k].blurb}</td>
       <td class="mono">${k==='belt'?'~'+LANE_RATE+'/s':''}</td><td class="mono">¤${PARTS[k].cost}</td></tr>`;
   document.getElementById('ref').innerHTML=rows;
+  if(kept) document.getElementById('carry').onclick=()=>{ F=kept; tool='belt'; dir='E'; play() };
   document.getElementById('start').onclick=()=>{
     F=blankFloor(document.getElementById('seed').value.trim()||newSeed());
     tool='belt'; dir='E'; play();
@@ -909,6 +945,7 @@ function loop(){
   const c=document.getElementById('clock'); if(c) c.textContent=fmt(F.t);
   const $=document.getElementById('cash'); if($) $.textContent='¤'+Math.round(F.cash);
   renderOrder(); renderHint(); syncTools(); syncControls(); draw(F,hover);
+  if(now-keptAt>2000) keepShift();
 }
 
 window.__sf={get F(){return F},set F(v){F=v},blankFloor,addPart,addMachine,removeAt,step,order,

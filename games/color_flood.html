@@ -815,12 +815,26 @@ function drawBoard(ctx, px, S) {
   let fx = null; const fxEl = document.createElement('div'); fxEl.id = 'fx'; fxEl.setAttribute('aria-hidden', 'true'); document.body.appendChild(fxEl);
   const disp = { sealT: 0, sheen: 0, col: null, reg: null, bloom: null, curFrom: null, curT: 1, curCss: INKS[0], pre: null, preInk: 0 };
 
+  // The board under way, as the moves made on it. Kept apart from the progress above, so that key stays as it was.
+  const ROUND = 'colorFlood.round';
+  const readRound = () => { try { const r = JSON.parse(localStorage.getItem(ROUND)); return r && Array.isArray(r.moves) ? r : null; } catch (e) { return null; } };
+  const dropRound = () => { try { localStorage.removeItem(ROUND); } catch (e) {} };
+  const sameBoard = (r, s) => !!r && r.kind === s.kind && r.seed === s.seed && r.n === s.n && r.k === s.k;
+  const roundSpec = (r) => {
+    const s = !r ? null : r.kind === 'level' ? F.spec(+r.level) : r.kind === 'daily' ? F.dailySpec(todayKey) : F.sharedSpec(r.seed, r.n, r.k);
+    return s && sameBoard(r, s) ? s : null; // not yesterday's daily board, nor a level that was dealt anew
+  };
+  function keepRound() {
+    if (!G || G.over && !G.lost) return;
+    const s = G.spec; if (!G.st.moves.length && !G.hinted) { dropRound(); return; }
+    try { localStorage.setItem(ROUND, JSON.stringify({ kind: s.kind, level: s.level, seed: s.seed, n: s.n, k: s.k, moves: G.st.moves, hinted: G.hinted })); } catch (e) {}
+  }
   const parseURL = () => {
     const q = new URLSearchParams(location.search);
     if (q.has('seed')) return F.sharedSpec(q.get('seed'), +q.get('n'), +q.get('k'));
     if (q.has('daily')) return F.dailySpec(todayKey);
     if (q.has('level')) return F.spec(+q.get('level'));
-    return F.spec(save.level);
+    return roundSpec(readRound()) || F.spec(save.level);
   };
 
   function initDisp() {
@@ -829,13 +843,16 @@ function drawBoard(ctx, px, S) {
     disp.curFrom = null; disp.curT = 1; disp.curCss = INKS[st.cur]; disp.pre = null; disp.sealT = 0;
   }
 
-  async function startGame(spec) {
+  async function startGame(spec, resume) {
     closeMap(true); clearTimeout(hintTimer); disarmRestart(); pressInk = null; anim = null;
     const token = ++startToken, cells = F.deal(spec.seed, spec.n, spec.k);
     G = { spec, cells, st: F.newGame(cells, spec.n, spec.k), plan: null, par: 0, hinted: false, over: false, ready: false, log: [], sol: null };
+    const round = readRound(), back = sameBoard(round, spec);
+    if (back && !resume) dropRound();
+    else if (back) { for (const ink of round.moves) { const res = F.play(G.st, ink); if (!res) break; G.log.push(res); } G.hinted = !!round.hinted; }
     app.removeAttribute('data-over'); card.hidden = true; document.body.removeAttribute('data-wash'); wash.classList.remove('on');
     if (spec.kind === 'level') { save.level = spec.level; persist(); }
-    initDisp(); buildSwatches(); buildChip(); setCount(0, false); barEl.innerHTML = ''; parEl.textContent = '–';
+    initDisp(); buildSwatches(); buildChip(); setCount(G.st.moves.length, false); barEl.innerHTML = ''; parEl.textContent = '–';
     if (!rm()) { bw.classList.remove('deal'); void bw.offsetWidth; bw.classList.add('deal'); }
     document.documentElement.style.setProperty('--mine', INKS[G.st.cur]);
     resize(); draw(); updateTools();
@@ -843,6 +860,7 @@ function drawBoard(ctx, px, S) {
     if (token !== startToken) return;
     G.par = (r.moves && r.moves.length) || F.lowerBound(cells, spec.n, spec.k) + 3; G.sol = r.moves || [];
     G.plan = F.plan(G.par); G.ready = true; parEl.textContent = G.par; buildBar(); updateUI();
+    if (G.st.moves.length) afterMove(); // a board left on its last move ends now
   }
 
   // ---------- drawing ----------
@@ -911,7 +929,7 @@ function drawBoard(ctx, px, S) {
     const ringMs = rm() ? 0 : Math.min(38, 480 / Math.max(1, res.max));
     Sfx.move(ink, res.max, ringMs); buzz(8);
     if (!save.seen) { save.seen = true; persist(); }
-    setCount(st.moves.length, true); updateUI();
+    setCount(st.moves.length, true); updateUI(); keepRound();
     live.textContent = NAMES[ink] + ' swallowed ' + res.captured.length + ' cells. Move ' + st.moves.length + (G.plan ? ' of ' + G.plan.limit + ', par ' + G.par : '') + '.';
   }
   function undoMove() {
@@ -920,7 +938,7 @@ function drawBoard(ctx, px, S) {
     if (G.over && !card.hidden && G.lost) { G.over = false; G.lost = false; card.hidden = true; app.removeAttribute('data-over'); } else if (G.over) return;
     if (!G.st.moves.length) return;
     clearHint(); const res = G.log.pop(); F.undo(G.st);
-    startAnim('rev', res); Sfx.undo(); setCount(G.st.moves.length, false); updateUI();
+    startAnim('rev', res); Sfx.undo(); setCount(G.st.moves.length, false); updateUI(); keepRound();
   }
   function restart() {
     if (!G || !G.ready || sheetOpen) return;
@@ -946,7 +964,7 @@ function drawBoard(ctx, px, S) {
     const r = await solveAsync('hint', G.st.cells, G.spec.n, G.spec.k);
     if (token !== startToken || !G || G.st.moves.length !== moves || G.over) { hintB.disabled = !!(G && G.over); return; }
     hintB.disabled = false; if (r.ink == null) return;
-    G.hinted = true; updateBar();
+    G.hinted = true; updateBar(); keepRound();
     const b = swEl.children[r.ink + 1]; if (b) b.classList.add('hint'); showPreview(r.ink);
     hintTimer = setTimeout(() => { clearHint(); draw(); }, 3200);
   }
@@ -1054,7 +1072,7 @@ function drawBoard(ctx, px, S) {
   }
   function starsHTML(n) { return '<div class="big" aria-hidden="true">' + [0, 1, 2].map((i) => STAR.replace('<svg', '<svg class="' + (i < n ? 'lit' : '') + '"')).join('') + '</div>'; }
   function win() {
-    G.over = true; const st = G.st, moves = st.moves.length, p = G.plan, stars = F.stars(p, moves, G.hinted), s = G.spec; G.earned = stars; updateBar();
+    G.over = true; const st = G.st, moves = st.moves.length, p = G.plan, stars = F.stars(p, moves, G.hinted), s = G.spec; G.earned = stars; updateBar(); dropRound();
     let best = false, streak = 0;
     if (s.kind === 'level') { best = !save.best[s.level] || moves < save.best[s.level]; F.recordLevel(save, s.level, moves, stars); save.level = Math.min(F.LEVELS, s.level + 1); }
     else if (s.kind === 'daily') { F.recordDaily(save, s.key, moves, stars); streak = F.streakNow(save, todayKey); }
@@ -1157,7 +1175,7 @@ function drawBoard(ctx, px, S) {
 
   // ---------- go ----------
   window.__colorFlood = { game: () => G, core: F, save: () => save };
-  applyMarks(); startGame(parseURL());
+  applyMarks(); startGame(parseURL(), true);
 })();
 </script>
 <script src="../related.js" defer></script>
