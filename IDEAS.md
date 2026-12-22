@@ -230,6 +230,13 @@ chain and reading the per-machine idle times: a roller idle 107 of 120 seconds w
 fed was starved 60 seconds is a contradiction, and contradictions in instrumentation are where the
 bugs are.
 
+Filled since: **an online video editor**, by `tools/online_video_editor.html`, without ffmpeg.wasm: WebCodecs decodes and
+encodes, the page reads and writes the containers itself. Three things generalise. Put the whole timeline on frames of the
+project and sample a source in the *middle* of a frame, and no picture is doubled or skipped at a cut. Test with clips that
+show their frame number and beep at known times, so ffmpeg can read the result instead of a person judging it. And not every
+Chromium has an AAC encoder (Linux builds have none), so the page brings a small AAC-LC encoder of its own, whose delay is
+known to the sample; browsers' encoders each add a different one.
+
 Filled since: **curling**, by `games/curling.html` — the one sport here that is still played after the throw, with
 a second player on the same phone. A test, not play, found its one physics fault: the weight of a throw ignored that
 a slanted path is longer, so a perfect call near the edge of the sheet always stopped 17 cm short. Ask of any aimed shot
@@ -1280,6 +1287,19 @@ half as coarse, the tape half as long, and the combines are a fleet of specks wh
 a few big machines. And an effect that fires on nothing looks broken: a bolt now goes only where a strike
 can still pop something, keeps its charge otherwise, and stays away from fragile wrap, whose print it cracked.
 
+### One Evening: a mystery whose facts renew while its sentences do not
+
+**Let one rule decide what is seen, and give it to the checker too.** The renderer, the dimmed faces and the checker
+all ask the same `sees(person, minute)`: lamps burn until ten, after that only lanterns, windows and lit rooms. So a fair
+case is a search: throw away every evening in which that checker finds more or less than one explanation. The first cases were
+unique and still easy, because one clue gave them away; what helped was measuring how far each clue *alone* gets a
+guesser (motive 31%, unseen 21%, prints 25%, tool 54%) and asking for at least three people with a reason.
+
+**Counting the Toast number.** Every line has to carry a fact of tonight, a reply without one is an icon, and the lines
+are dealt from shuffled decks by the evening's number. Over twenty evenings in a row 5 to 20% of what is said has been said
+before word for word, but from the eighth on 80 to 100% of the sentence *shapes* have. The shapes do run out. The game rests on
+the bet that a sentence naming tonight's debt is read for the debt; whether that holds after two weeks, only players can say.
+
 ## Tried and rejected
 
 Built or prototyped, then deliberately not shipped. These are **not** open gaps — do not re-propose
@@ -1664,7 +1684,6 @@ rather than only a judgement.
 - Text to Speech Converter
 - Speech to Text Transcription Tool
 - Online Meme Generator
-- Online Video Editor
 - Character Name Generator
 - Online Logo Maker
 - Browser Compatibility Checker

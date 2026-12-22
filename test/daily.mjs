@@ -45,6 +45,7 @@ const SAMPLE = {
     color_guessing_game: [{'sixdigits.v1': {v: 1, days: {[T]: {r: [8.1, 7.2, 9, 6.4, 5.6].map(swatch)}}, practiceBest: 0, legacy: null}}, '36.3 points'],
     family_feud: [{'weAsked100.v1': {v: 1, sound: true, best: 0, wins: 1, losses: 0, played: 1, streak: 1, lastDay: T, daily: {day: T, score: 213, opp: 158}, seen: [], game: null}}, '213 to 158'],
     mystery_ai: [{'underTheLamp.v1': {v: 1, sound: true, cases: {}, solved: {[lampSeed]: {rank: 'Inspector', wrong: 1, day: days('2026-01-01', T)}}, streak: 1, lastDay: days('2026-01-01', T)}}, 'Inspector'],
+    one_evening: [{'oneEvening.v1': {v: 1, sound: true, solved: 1, hints: {}, days: {[T]: {no: days('2026-12-21', T), won: true, tries: 2, secs: 547}}}}, 'Solved in 9:07'],
     two_truths_one_lie: [{'twoTruths.v2': {v: 2, sound: true, best: 0, solved: 0, streak: 1, lastDay: T, daily: {day: T, results: '@results'}, seen: [], cleared: [], coached: true}}, '@results'],
     death_by_ai: [{'deathByAI.v2': {v: 2, best: 0, shows: 1, ovations: 0, streak: 1, lastDaily: T, daily: {day: T, grid: [1, 1, 1, 0], won: false}, sound: true, seen: true, earlier: 0}}, '3/7 survived'],
     yahtzee: [{'yacht.v1': {sound: true, best: 214, played: 1, daily: {date: T, game: '@yacht', done: true, score: 214}, free: null, streak: {last: T, n: 1}, learned: {}, skip: {}}}, '214 points'],
@@ -66,6 +67,7 @@ const SAMPLE = {
     simon_says: [{simon_says_v2: {best: 0, days: {[T]: 11}}, simon_says_v2_prefs: {daily: true, mute: false}}, '11 steps'],
     chain_reaction: [{'glowtide.v1': {best: 0, bestLevel: 0, runs: 1, streak: 1, lastDay: T, daily: {day: T, level: 6, score: 900}, seen: true, legacy: 0}}, 'Level 6'],
     asteroids_3d: [{'shatterfield.v1': {best: 0, bestField: 0, daily: {date: num, score: 4310, field: 2}, mute: 0, seen: 1, runs: 1, legacy: 0}}, '4,310 points'],
+    jigsaw: [{'lastpiece.v1': {v: 1, n: 48, rot: false, sound: true, ed: {}, done: {}, days: {[T]: {n: 48, t: 754}}, lifted: true}}, '48 pieces in 12:34'],
     liquid_war: [{['liquidwar.daily.' + U]: 'won with 64%'}, 'Won, 64%']
 };
 // Where the game itself shows that result: [clicks to get there, text]
@@ -80,6 +82,7 @@ const SEES = {
     family_feud: [[], '213 pts'],
     mystery_ai: [[], 'Solved · Inspector'],
     death_by_ai: [[], "Tonight's show · played"],
+    one_evening: [[], 'in 9:07'],
     two_truths_one_lie: [[], "Share today's result"],
     yahtzee: [[], 'best 214'],
     nine_holes: [[], '4 over'],
@@ -98,6 +101,7 @@ const SEES = {
     chain_reaction: [[], 'level 6'],
     lights_out: [['#bStreet'], 'Asleep in 17 moves'],
     glyphgate: [['#gates'], 'Daily · ' + U + '13'],
+    jigsaw: [[], '48 pieces in 12:34'],
     curling: [[], '2Your best']
 };
 // What the link on the daily page opens for someone who has not played yet: the day's round itself, or a start
@@ -112,6 +116,7 @@ const STARTS = {
     glyphgate: "document.querySelector('.info small').textContent === '" + U + "'",
     escape_the_maze: "__maze.kind === 'daily' && /today/i.test(document.getElementById('playBtn').textContent)",
     who_wants_to_be_a_millionaire: "!!__hot.S && __hot.S.daily === '" + T + "'",
+    one_evening: "document.getElementById('no').textContent.startsWith('Tonight')",
     two_truths_one_lie: "/case 1 of 10/i.test(document.body.innerText)",
     family_feud: "!!__feud.S && __feud.S.daily === '" + T + "'",
     nine_holes: "document.getElementById('tWhich').textContent.startsWith('Today')",
@@ -119,6 +124,7 @@ const STARTS = {
     freecell: "__fc.G.daily === true",
     bingo: "document.getElementById('startSub').textContent.startsWith('Daily')",
     curling: "bonspiel.s.mode === 'daily'",
+    jigsaw: "sel.key === 'day:" + T + "' && document.getElementById('hero').textContent.includes('Today')",
     blockdrop: "__bw.G.timeLimit === 120000",
     flappy_bird: "__fugue.mode === 'daily'",
     duck_hunt: "!!__flyway.game && __flyway.game.daily === true",

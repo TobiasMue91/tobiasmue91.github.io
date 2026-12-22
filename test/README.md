@@ -7,6 +7,7 @@ Tests for individual pages. Distinct from `util/`, which is the site-maintenance
 - `npm run test:related` checks the suggestions (`related.js`, `data/related.json`): the file is current, every entry suggests two or three others and is suggested somewhere, and in Chromium that every page with `<related-pages>` shows them only after a round is over or under the tool, inside the window, on top of nothing. Tools are found by the element, so a new one needs no entry; a full run takes several minutes, named pages run on their own. `node test/related.mjs rules` needs no browser; `node test/related.mjs wordle --shots=out/` saves the end screens. A page that gains `<related-pages>` on an end screen gets a way there in `ENDS` (one of the game's own functions, called in its own scope) or, where a round has to be played, in `GAMES`; a page without one fails.
 - `npm run test:converters` drives the Unit, File Size, Time Zone and Number to Words converters in Chromium: what people type, published values, links, saves of older versions, daylight saving against the browser's own clock. `node test/converters.mjs zone` runs one of `unit`, `size`, `zone`, `words`.
 - `npm run test:daily` checks the daily page (`daily/index.html`) and `daily.js`: the rota, the streak, broken saves, and in Chromium that every game with a daily round still accepts a sample of its own save and shows it, that the link on the daily page opens the day's round rather than a menu, and that every daily game links back to `/daily/`. Run it after changing how any of those games saves; `node test/daily.mjs rules` skips the browser.
+- `npm run test:prompt_injection` checks the Prompt Injection Sanitizer: the OWASP cheat sheet's attack types and examples, hidden Unicode against encoders written in the test, ordinary text, emoji and other scripts left alone (this site's own README and IDEAS.md among them), that the clean text is the input minus the cuts to the character, hostile and huge input, and in Chromium the copy, undo, files, old settings and that no request carries the text. Suites run by name: `node test/prompt_injection_sanitizer.mjs owasp calm`; only `page` needs the browser.
 - `npm run test:recipe_converter` checks the Recipe Converter core without dependencies: numbers as people paste them (fractions, ranges, decimal commas), scaling into measures a cook owns, counted nouns, cup-to-gram weights from King Arthur Baking's chart, °F/°C, pan sizes, servings lines, and a 15 000-line list.
 - `npm run test:sunset_hoops` checks 3D rim and board contacts, seeded shooting positions, flick release position, slingshot power, jump timing, wind, spin, scoring and embedded court audio without a browser.
 - `npm run test:video_to_gif` checks trim parsing, frame order, GIF timing, estimates and LZW round-trips without dependencies.
@@ -25,6 +26,19 @@ exception; typing in `#srch` cuts the library cards (`#cards a.cab`) down to exa
 that answers 200; and the footer of the served HTML links to `games/` and `tools/`, whose static
 lists link every entry - the path crawlers take. Run it with `npx http-server -p 8099` and
 `npx cypress run --config baseUrl=http://localhost:8099` (needs `npm i --no-save cypress`).
+
+## Last Piece (Jigsaw Puzzle)
+
+`npm run test:jigsaw` runs the core out of `games/jigsaw.html` in Node, without a browser, in under two seconds.
+
+| area | promise |
+| --- | --- |
+| the cut | a random point of the sheet lies in exactly one piece, for every size and a photo's odd shapes; three cuts broken on purpose must fail the same check |
+| the rules | a bot that lays every piece roughly right finishes, with and without turned pieces, on the board and off it; a piece in the wrong place or with the wrong turn never joins |
+| saves | a save comes back the same, a damaged one is refused, and a half-finished puzzle of the page's first version (`jigsaw.save.v1`) keeps its joined pieces |
+| the pictures | 300 seeds of each scene are drawn without an endless loop, and one seed always draws the same picture |
+
+The daily result is covered by `npm run test:daily`.
 
 ## Everything Converter
 
@@ -1664,6 +1678,7 @@ npm run test:humanizer      # AI Text Humanizer (Naturalizer) suite (plain Node;
 npm run test:casing         # Case Converter suite (plain Node, no server or browser)
 npm run test:challenge      # AI Game Challenge Generator suite (plain Node; its page suite uses Playwright's Chromium)
 npm run test:opposites      # Opposite Word Finder suite (plain Node, no server or browser)
+npm run test:synonyms       # Synonym Finder suite (Node; its browser suite needs Chromium and serves the pages itself)
 npm run test:textshadow     # CSS Text Shadow Generator suite (plain Node; its browser suite uses Playwright's Chromium)
 npm run test:gradient       # CSS Gradient Generator suite (plain Node; its browser suite uses Playwright's Chromium)
 npm run test:clippath       # CSS clip-path Generator suite (plain Node; its browser suite uses Playwright's Chromium and serves the page itself)
@@ -2317,6 +2332,16 @@ it stays text. Its `languages` suite covers the nine other languages in `data/op
 script makes from the Open Multilingual Wordnet 1.4 (French, Spanish, Italian, Portuguese, Polish, Finnish, Catalan,
 Romanian, Japanese; each tied to WordNet 3.0 synsets, loaded only when chosen): textbook pairs in each, no word its own
 opposite, and every synset one the English data has. Run it after rebuilding the data or touching the core.
+
+`test/synonym_finder.mjs` runs the DOM-free `<script id="core">` block of `tools/synonym_finder.html` (Synonym Finder) against
+the data it loads, `data/synonyms.txt` (the 7,000 commonest headwords) and `data/synonyms_more.txt` (the rest), which
+`util/synonyms/` makes: `wiktionary.py`, then `build.py` (Open English WordNet 2024 for the meanings, Wiktionary and the Moby
+Thesaurus for more synonyms, word vectors only to sort them), then `seed.mjs`, which puts the example's entry into the page.
+Its promises: textbook synonyms under the right meaning, never the word itself, its opposite or a slur; a word found however it
+is typed; every synonym in the form the word had (running -> sprinting, children -> kids, gave up -> quit), and a or an and the
+capitals set right in the sentence; in a sentence, the part of speech and whether the verb takes an object decide which meaning
+leads; the AI request goes out only on Ask and as JSON data. The `browser` suite plays the page on a phone and a desk. Run it
+after rebuilding the data or touching the page. The spelling rules live twice, in `rule()` of the core and of `build.py`: change both.
 
 `test/text_shadow.mjs` runs the DOM-free `<script id="core">` block of `tools/text_shadow_generator.html` (CSS Text
 Shadow Generator), whose CSS box is both its output and an input for any text-shadow a person pastes: colours against
@@ -4547,6 +4572,21 @@ payments settle everybody and cannot be fewer (3,000 balance sets against an exh
 are read with either decimal separator, that a pasted chat or table is read right or listed as left out, never guessed at
 silently, and that a link survives the round trip and hostile content. `page` drives the real page at phone size.
 
+## Online Video Editor
+
+```sh
+npx http-server -p 8099                  # only `export` and `page` need it, and Chromium
+npm run test:online_video_editor         # or: node test/online_video_editor.mjs
+node test/online_video_editor.mjs time sound   # named suites only
+```
+
+`online_video_editor.mjs` evaluates the `<script id="core">` block of `tools/online_video_editor.html`; all suites but `time`
+and `sound` need `ffmpeg`, which makes the clips. It promises that every picture and sound of an exported MP4 is where the
+timeline shows it: numbered clips with beeps at known times go through the page, and ffmpeg reads the frame numbers and beeps
+of the result (rotated and variable-rate phone video, no sound, WebM, speed, crossfade, 29.97 fps). `aac` holds the page's own
+AAC encoder to ffmpeg's decoder, `files` holds its container readers to ffprobe, and `page` covers undo, reload, refused files
+and how many decoded pictures are held while scrubbing. Suites whose tools are missing are skipped, and say so.
+
 ## Morse Code Translator
 
 ```sh
@@ -4561,6 +4601,22 @@ Morse pasted with other dots, dashes and separators is read, that whatever canno
 dropped silently, that PARIS is 50 units and the slower gaps follow the ARRL's Farnsworth formula, that the WAV has a tone
 exactly where a sign is, and that a million characters or a hostile paste stay quick. `page` drives the real page at phone
 size. The page's seven-glyph font for dots and dashes is built by `util/morse_font.py`.
+
+## One Evening
+
+```sh
+npm run test:one_evening                 # all parts at once, about a minute; the `page` part needs Chromium
+node test/one_evening.mjs rules 100      # one part: rules [from], words, bot, page, known [from] [to]
+```
+
+`one_evening.mjs` evaluates the `<script id="core">` block of `games/one_evening.html`. `rules` promises, over 300
+evenings, that a seed is an evening, that every place and heading is a function of the minute alone and moves without a
+jump (so the dial can run both ways), that nobody walks through a wall, and that a checker which asks only what a player
+could see or overhear finds exactly one explanation, the true one. It prints how far each single kind of clue gets a
+guesser. `words` prints how much of what is said over 20 consecutive evenings was said before and fails above a limit.
+`bot` plays 70 evenings at a person's pace, once as a perfect strategist and once checking everything. `page` starts its own
+server and solves a case through the interface at phone size. `known` prints the head-start
+table `KNOWN` (two digits an evening, the attempt that is fair) after a change to the simulation; `rules` fails when it is stale.
 
 ## Watershed
 
