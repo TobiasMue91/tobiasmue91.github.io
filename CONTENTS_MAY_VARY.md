@@ -298,10 +298,11 @@ Numbered as the boxes stand since the reorders of 2026-11-06 and 2026-11-13 (the
 | 7 (5) | `warren` | Here Be Rabbits · "Contents may multiply." | drag towers anywhere on open ground and turn a monk's fan; sound the horn for the next wave; draw the dragon's line, the ink's pour and the great bell's ring across the horde; tap golden hares that run for the castle; meet the armoured rabbit knights (from the river on) with stones, falcons and the gifts, since arrows glance off them; take a ferret to the sappers' molehill (from the forest on); set a belfry before the archers and bee skeps where the crowd jams | folios of waves with a pause between them and one wall for them all; a lost folio is taken up again at the wave that broke it, its leaf kept; the Tree of Jesse between folios and between waves; the castle's valley, the river, the forest and village, the mappa mundi, the rabbit king | an English Gothic manuscript of about 1320 on a 2D canvas: every folio a page painted with more of the land (meadow, roads, bracken, woods, a river with bridges, a village) round a castle, the rest of the page a faint underdrawing; a crowd of tens of thousands of marginal rabbits | vellum, iron-gall brown, vermilion, lapis, verdigris, raised gold | the 14th century, the world turned upside down | quill scratches, arrows, squeaks, a bell, a dragon's roar; an original estampie for shawm over a hurdy-gurdy drone that gains a tabor, a second shawm and chimes chapter by chapter | a Tree of Jesse: Jesse asleep at the root, four scrolling boughs, a gilded initial in every medallion | the defeated rabbit king kneels with a book shrine (a cumdach) with the next number on its lid; OPEN IT, and the light comes out |
 | 4 (6) | `guests` | Unwelcome Guests · "Do not open after dark." (built first as a tap-the-furniture draft, shipped as a cold that herded people, remade in November 2026 as a poltergeist) | hold a finger on the house: a whirl follows it, tears loose whatever it passes (teacups and candles first, chairs, then the long-case clock and the armour, last the piano and the chandelier) and carries it round; what it carries hits people; let go and it is all flung down and crashes, frightening everyone where it lands | short nights against ectoplasm and the dawn, the organ between them; a hit frightens and shoves, past their nerve they panic and run out of the door, and every exit costs a pip of resolve for good; five casts, from a family of three to a film company and twenty-six extras | silent film in coloured cut paper: black silhouettes before rooms of lit, tinted paper (teal, ochre, wine, green, violet, rose), what is built in one plane back in the room's own shade, a cream card ghost, grain, intertitles, iris | indigo night, six room colours, black, cream; warm sepia in the cellar | 1920s, gothic comedy | an upright piano in the pit, organ pipes that sound when bought; porcelain, thuds, smashes and the whirl's wind | intertitle plates, cast cards with pips of resolve, the organ in the cellar | a crate delivered after dark; the iris closes on it |
 | 3 (7) | `jetty` | Still Water · "Keep away from water." | walk the jetty, swipe up to cast, tap when the float goes under, then play the fish: hold to reel, let go when the line is red, slide the held finger to lean against a run, let go while it jumps, pump a sulk | no runs and no clock: a day of eight minutes turns over one lake; ten kinds by distance, hour and bait, each met with the tackle of its time and fighting its own way, sizes up to a trophy; the tackle board between casts; a bank rod in the reeds that rings and is walked to | first-person real-time 3D in hand-written WebGL 2: leaf-card woods, willows and reeds from a painted atlas, the sun's shadow, a lake that knows its depth and mirrors the banks; fish painted in ink and wash, the same painting wrapped round a 3D body | meadow and willow greens, peat water, a red float; gold dusk, blue night with fireflies | English summer, cosy angling, the uncanny in the deep | lapping water, birds, crickets, the reel's clicks; a fingerpicked acoustic guitar (Karplus-Strong) that thins at dawn, slows into B minor at dusk and plays harmonics at night | paper cards on the water: the tackle board, the logbook of painted fish, the catch card | the Old One takes the bait in the deep with a tobacco tin wired to its jaw, the next number on the lid; tap it and the lid lifts |
+| 8 (8) | `panes` | Not Responding · "Scan before opening." | hold a frozen error dialog and drag it: it smears copies of itself that eat the files under it, each copy costs memory; let go and it flies, falls and bounces for nothing, leaving a trail like a won game of patience; let go before the scanner's beam arrives, or eat its shield | runs of ten seconds to two minutes that end when the memory is gone (a crash, then a blue screen that counts), an upgrade tree between them; the KB eaten are both the money and the way forward: a disk eaten empty leads to the next of five machines (a family's PC, an insurance office with a scanner, a bank whose read-only files mind only thrown windows, mission control, the internet a few minutes before the year 2000) | one low-resolution pixel canvas: a bitmap face, icons and windows of its own, trails that fade by dither, a desktop that melts column by column | a teal desktop, window grey, navy title bars; amber, green and violet for the windows that open by themselves; a wallpaper per machine; blue-screen blue | office computing of 1995 to 1999, farce | a sound card's two-operator FM: dings, ticks under the smear, a modem; an original office-funk demo tune that gains a part per machine | the system itself: a disk bar, a task bar with a memory meter, a file explorer as the upgrade tree, the crash report | DIR finds one file left: a carton comes across the black screen as a cascade of cartons; Open it, and the view tips until it looks straight down inside |
 
 Pacing as measured by the test (eager / casual minutes, three seeds): Starter 30.5–32 / 55–58 (version 4, November 2026: round before rich; its stubborn hand 36–38, its impatient bot 41–42, its novice 58–62),
 Keep Off the Grass 33–36 / 57–62 (version 5, November 2026: round before rich, a deck that cuts a strip, a chequer at the cup; its impatient bot 44–47, its novice 70–73), Tilt 38–41 / 60–62, Snow Day 30–32 / 77–80 (after its second refinement; its spammer 25–26),
-Here Be Rabbits 42–43 / 77–78 (version 3, with knights, sappers and folios taken up where they broke; its impatient bot 35–36), Unwelcome Guests 31–32 / 57–60 (version 5, November 2026: fewer systems, extras in the film; its impatient bot 29.5–31, its hand that never lets go 38.7–39.6, measured before the last price change), Still Water 40–50 / 40–46.
+Here Be Rabbits 42–43 / 77–78 (version 3, with knights, sappers and folios taken up where they broke; its impatient bot 35–36), Unwelcome Guests 31–32 / 57–60 (version 5, November 2026: fewer systems, extras in the film; its impatient bot 29.5–31, its hand that never lets go 38.7–39.6, measured before the last price change), Still Water 40–50 / 40–46, Not Responding 36–38 / 71–77 (its novice, who is slow and aims badly from first to last, 92–108; the same thumb without aiming 43–45).
 
 Unwelcome Guests was built as box 2 and taken out of the stack again before it shipped: it shares
 Starter's rhythm (wait until something is ready, then tap it), so two boxes in a row felt like the same
@@ -1971,7 +1972,7 @@ gives the next boxes a small, themed head start (Snow Day's bobble hat a few sec
 Tilt's steel ball one more of something), shown on the packing slip, so finishing a box is felt in the next one. It
 needs a field in `K` and an answer from each box, so it belongs to a session about the shell.
 
-- **hi.exe** — you are a virus on a Windows 95 desktop: copy yourself between folders, hide from
+- ~~**hi.exe**~~ (box 8, Not Responding) — you are a virus on a Windows 95 desktop: copy yourself between folders, hide from
   scans, crash the machine. Grey bevels, pixel icons, the chime and the error ding.
 - **The Hamster Power Plant** — a five-year plan for a plant run on hamster wheels; quotas, shifts,
   sunflower-seed rations. Constructivist posters in red, black and cream; a brass band.
@@ -2025,6 +2026,13 @@ needs a field in `K` and an answer from each box, so it belongs to a session abo
 - **Tin Gallery** — a fairground shooting gallery in 3D, tin ducks on rails, cork guns, a fair that grows
   into a carnival. Painted tin and a band organ. Not right after a pachinko parlour.
 
+- **Ministry of Halves** (runner-up for box 8) — cut whatever comes down the belt into exactly equal shares with one swipe: loaves,
+  then violins, then a river, then a country. Constructivist posters in vermilion and cream, a brass band. Wait until the
+  manuscript is a few boxes back.
+- **Switchboard** — plug cords to join callers, overhear them, and learn who should never have been put through. 1920s Bakelite
+  and brass, voices as muted trumpets. Weighed for box 8; it needs a reason to linger on a call, or it is work.
+- **Domino Room** — draw a line on the floor and dominoes stand up along it; one push. A 3D playroom at a child's height. Weighed
+  for box 8; too close to the warren's drawn lines for now.
 - **Kaiju on the Tōkaidō** — a horde survivor turned round: you are huge from the first second, a
   woodblock monster in Edo Bay, and the shogun's armies are the horde; swipe for the tail, tap to stamp,
   hold and drag for the fire breath, a run as long as your rage. The world is a handscroll that unrolls
@@ -3574,6 +3582,54 @@ fixed at their cause.
 - *Night sounds*: a tawny owl far off now and then (the hoot or the kee-wick), frogs in the reeds from dusk, and under rain
   near the hut the drum of drops on its roof, louder as you come near.
 
+### Box 8: Not Responding (as built, December 2026)
+
+**Why this box, and why now.** Every one of these windows has hung on a real screen and been dragged about to paint with, so
+the verb is known before it is explained, and nobody has been given a game of it. After Here Be Rabbits (towers, waves, a
+painted page, thousands of figures, half an hour of watching a defence) it is the other end of all seven axes: one gesture,
+runs of seconds, no figures at all, flat grey pixels.
+
+*The pairs weighed* (surprise / depth / fit to 30–90 minutes / distance from the ledger):
+
+| pair | scores | why not |
+| --- | --- | --- |
+| a computer virus drags a frozen dialog · a 1995 desktop in pixels (**hi.exe**) | 9/7/8/10 | **chosen** |
+| cut goods into exactly equal shares, the Ministry of Halves · constructivist poster | 8/7/7/6 | vermilion and cream right after the vellum page; a cut is a judged moment, near Starter |
+| a kaiju on the Tōkaidō · woodblock handscroll | 8/7/7/6 | another crowd of small figures straight after the rabbits; needs drawn figures to be good |
+| draw a line of dominoes and topple it · a 3D playroom | 7/6/7/6 | one draws, then watches; the warren draws lines as well |
+| scratch cards from a kiosk · foil and cheap print | 5/5/7/8 | already done well elsewhere |
+| pop bubble wrap · packing-room product photography | 6/3/4/8 | nothing to decide after a minute |
+| chain-reaction fireworks · long-exposure night | 6/5/6/5 | idle hands, and Tilt's glow on dark |
+| patch calls on a switchboard · 1920s Bakelite | 7/7/6/8 | sorting under a clock feels like work |
+| wash a filthy town with a pressure hose · clay miniature | 5/5/8/4 | Keep Off the Grass with water |
+| run a pirate radio ship · pop-art sleeves | 7/6/6/8 | choosing and watching, no verb for a thumb |
+
+*The checklist* (**What the owner plays**): fun with nothing bought, since a dialog that smears and cascades is a toy; the
+limit is memory, and the first run lasts about eleven seconds; the goal is a bar at the top that says how much there is to eat;
+the first run pays about 30 KB and the first upgrades cost 10 to 30; what changes the game, not a number: Solitaire (windows
+split where they bounce), Illegal operation, Zip bomb, Autorun, Are you sure? (a second dialog under the first), Passwords,
+Fatal exception (the crash bites); thirteen files and one window become forty files and dozens of windows; Autorun opens
+windows where the hand last let go, while smearing, throwing and dodging the beam stay by hand.
+
+*The systems, and no more:* one hand with two verbs, one limit, one opponent (the scanner), nine kinds of file, sixteen
+upgrades with 82 levels in five folders, five machines. No second currency, no timers, nothing to manage while away.
+
+*What tuning found.* In the first version late runs lasted four to eight minutes and nine tenths of the damage came from windows
+that opened by themselves: the hand no longer mattered. The memory leak now grows with the square of the run's time, a file
+gives back a small share of memory rather than a fixed sum, opening a window costs 5.5%, and helpers are smaller and weaker.
+By cause, hand and throw do 98% of the damage on the first machine and about half on the last. The same thumb without aiming
+takes a fifth longer, which the suite holds.
+
+*Critics.* A mock-up round, then three rounds on filmstrips of real play, a fresh critic each time (first impression / clarity / art
+direction / phone / feel): 8/6/8/7/–, 8/7/7.5/7/7.5, 8.5/7/8.5/7.5/7.5 and last 8.5/7/8/7.5/7.5. Clarity, phone and feel stayed
+under 8. Two close-up critics on the props gave 6 and 7. What the last ones named was then changed, and has not been scored
+again: files are drawn over the helpers, trails of helpers darker, the beam red instead of green, gains on a black plate, a count
+for files eaten in a row, a crash report that fits a low screen, a copying scene when a disk is empty, seven icons redrawn.
+
+*Still open:* the novice bot needs up to 108 minutes, and smaller disks do not help it, since a disk is also its income: it waits
+for upgrades it can pay; on a wide screen the tree shows about five rows at a time and its card has room to spare; the last machines are
+crowded by design, so a phone's screen is mostly windows for the last ten minutes.
+
 ### The reorder of November 2026
 
 The owner wanted to share the anthology on r/aigamedev, a critical audience that mostly plays on a phone and tries a
@@ -3627,6 +3683,24 @@ box or two. Starter, box 1 until then, opens on a still jar and earns "about 0¢
   closed tissue before the box had opened.
 
 ## Lessons from the boxes so far
+
+- **Every box's state calls its levels `lv` and its lifetime takings `earned`.** The browser suite compares those two after a save and a
+  reload. Not Responding had other names for them, and only that suite, the slowest, noticed. `browser --world=<id>` leaves a stack of
+  one box, so its checks on the whole stack fail; judge it by the lines that name the box, and run the suite without `--world` once.
+- **Measure damage by cause before adding a helper.** Not Responding's automatic windows did nine tenths of the eating long
+  before anyone would have noticed in play. Count what each source achieves per machine; if the hand's share falls under two
+  fifths, the box has begun to play itself.
+- **A limit that upgrades refill has to run faster the longer it lasts.** Memory given back per file grew with everything that ate
+  more files, so late runs never ended. A leak that grows with the square of time ends every run and still rewards every upgrade.
+- **One material for every source is mush.** Grey helpers on grey trails hid the player's window and the files. Four things put it
+  right together: helpers smaller, duller and with a title bar of their own colour, the player's windows always on top, a thick
+  yellow frame on the one in the hand, and trails darkened under everything that is live.
+- **Eat from one side.** Icons with chunks missing at random turn to noise at half damage; round bites from one edge keep the
+  silhouette and show how much is left.
+- **A bitmap interface has no antialiasing to hide behind.** Text one pixel into a bevel is seen at once. Shoot every window at every
+  size it can have, the smallest above all: the helpers' size came last and clipped its words.
+- **Check the syntax before filming.** A stray bracket in a view is not an error in Node: the page shows "this box arrived
+  damaged", and a recording script waits for a box that never comes. `new vm.Script` on the template's script takes a moment.
 
 - **A cut-out atlas goes up premultiplied.** Clear texels painted by a 2D canvas are black; a mipmap of straight colours
   averages that black into every edge, so leaves darken toward a crown's rim and blades toward their tips, more the further
