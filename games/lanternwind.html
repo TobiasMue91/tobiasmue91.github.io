@@ -381,9 +381,9 @@ function makeNoise(seed) {
 	const p = new Uint8Array(256);
 	for (let i = 0; i < 256; i++) p[i] = i;
 	for (let i = 255; i > 0; i--) { const j = (rnd() * (i + 1)) | 0; const t = p[i]; p[i] = p[j]; p[j] = t; }
-	const perm = new Uint8Array(512), pm12 = new Uint8Array(512);
-	for (let i = 0; i < 512; i++) { perm[i] = p[i & 255]; pm12[i] = perm[i] % 12; }
 	const G = [1, 1, -1, 1, 1, -1, -1, -1, 1, 0, -1, 0, 1, 0, -1, 0, 0, 1, 0, -1, 0, 1, 0, -1];
+	const perm = new Uint8Array(512), GX = new Float64Array(512), GY = new Float64Array(512);
+	for (let i = 0; i < 512; i++) { perm[i] = p[i & 255]; const g = perm[i] % 12 * 2; GX[i] = G[g]; GY[i] = G[g + 1]; }
 	const F2 = 0.5 * (Math.sqrt(3) - 1), G2 = (3 - Math.sqrt(3)) / 6;
 	function n2(xin, yin) {
 		const s = (xin + yin) * F2;
@@ -394,9 +394,9 @@ function makeNoise(seed) {
 		const x1 = x0 - i1 + G2, y1 = y0 - j1 + G2, x2 = x0 - 1 + 2 * G2, y2 = y0 - 1 + 2 * G2;
 		const ii = i & 255, jj = j & 255;
 		let n = 0, tt, g;
-		tt = 0.5 - x0 * x0 - y0 * y0; if (tt > 0) { g = pm12[ii + perm[jj]] * 2; tt *= tt; n += tt * tt * (G[g] * x0 + G[g + 1] * y0); }
-		tt = 0.5 - x1 * x1 - y1 * y1; if (tt > 0) { g = pm12[ii + i1 + perm[jj + j1]] * 2; tt *= tt; n += tt * tt * (G[g] * x1 + G[g + 1] * y1); }
-		tt = 0.5 - x2 * x2 - y2 * y2; if (tt > 0) { g = pm12[ii + 1 + perm[jj + 1]] * 2; tt *= tt; n += tt * tt * (G[g] * x2 + G[g + 1] * y2); }
+		tt = 0.5 - x0 * x0 - y0 * y0; if (tt > 0) { g = ii + perm[jj]; tt *= tt; n += tt * tt * (GX[g] * x0 + GY[g] * y0); }
+		tt = 0.5 - x1 * x1 - y1 * y1; if (tt > 0) { g = ii + i1 + perm[jj + j1]; tt *= tt; n += tt * tt * (GX[g] * x1 + GY[g] * y1); }
+		tt = 0.5 - x2 * x2 - y2 * y2; if (tt > 0) { g = ii + 1 + perm[jj + 1]; tt *= tt; n += tt * tt * (GX[g] * x2 + GY[g] * y2); }
 		return 70 * n;
 	}
 	function fbm(x, y, oct = 5) {
@@ -465,25 +465,33 @@ function generateWorld(seed = 7) {
 	const n = HN * HN;
 	const H = new Float32Array(n);
 	const half = WORLD / 2;
+	// Most of the million cells are open sea. Noise that would be multiplied by nothing is not asked for, and a cell looks
+	// only at the islands that can reach it (the warp moves a point by less than 120), or a phone stands still for many seconds.
+	const reach = blobs.map(o => 1.62 * o.r + 125), row = [];
 	for (let j = 0; j < HN; j++) {
 		const z = -half + (j + 0.5) * CELL;
+		row.length = 0; for (let k = 0; k < blobs.length; k++) if (Math.abs(z - blobs[k].z) < reach[k]) row.push(k);
 		for (let i = 0; i < HN; i++) {
 			const x = -half + (i + 0.5) * CELL;
-			// domain warp for organic coastlines
-			const wx = x + 120 * N.fbm(x * 0.0014, z * 0.0014, 3);
-			const wz = z + 120 * N.fbm(x * 0.0014 + 31.7, z * 0.0014 - 11.3, 3);
-			const coast = 1 + 0.2 * N2.fbm(x * 0.0075 + 9, z * 0.0075 - 4, 3);
+			let wx = 0, wz = 0, coast = 0, warped = false;
 			let h = SEABED + 9 * N2.fbm(x * 0.0021, z * 0.0021, 3);
 			const edge = Math.max(Math.abs(x), Math.abs(z));
 			h -= smooth(1750, 2048, edge) * 30;
-			for (let k = 0; k < blobs.length; k++) {
-				const o = blobs[k];
+			for (let q = 0; q < row.length; q++) {
+				const k = row[q], o = blobs[k];
+				if (Math.abs(x - o.x) > reach[k]) continue;
+				if (!warped) {
+					// domain warp for organic coastlines
+					wx = x + 120 * N.fbm(x * 0.0014, z * 0.0014, 3);
+					wz = z + 120 * N.fbm(x * 0.0014 + 31.7, z * 0.0014 - 11.3, 3);
+					warped = true;
+				}
 				const wwx = o.stack ? x + (wx - x) * 0.4 : wx, wwz = o.stack ? z + (wz - z) * 0.4 : wz;
 				const qx = wwx - o.x, qz = wwz - o.z;
 				const dx = qx * o.ca + qz * o.sa, dz = (-qx * o.sa + qz * o.ca) / o.asp;
 				let d2 = (dx * dx + dz * dz) / (o.r * o.r);
 				if (d2 > 2.6) continue;
-				if (!o.stack) d2 *= coast * coast;
+				if (!o.stack) { coast ||= 1 + 0.2 * N2.fbm(x * 0.0075 + 9, z * 0.0075 - 4, 3); d2 *= coast * coast; }
 				const d = Math.sqrt(d2);
 				let e;
 				if (d < 1) e = o.stack ? o.h * (0.75 * Math.pow(1 - d2, o.k) + 0.25 * (1 - d) * (1 - d)) : o.h * Math.pow(1 - d2, o.k);
@@ -492,9 +500,9 @@ function generateWorld(seed = 7) {
 			}
 			const land = Math.max(0, h);
 			// detail: rolling hills + ridges scale with elevation
-			h += Math.min(land, 160) * 0.30 * N.fbm(x * 0.0065, z * 0.0065, 5);
-			h += Math.max(0, land - 25) * 0.42 * (N2.ridged(x * 0.0042, z * 0.0042, 4) - 0.35);
-			h += Math.max(0, land - 8) * 0.09 * N.fbm(x * 0.028, z * 0.028, 3);
+			if (land > 0) h += Math.min(land, 160) * 0.30 * N.fbm(x * 0.0065, z * 0.0065, 5);
+			if (land > 25) h += Math.max(0, land - 25) * 0.42 * (N2.ridged(x * 0.0042, z * 0.0042, 4) - 0.35);
+			if (land > 8) h += Math.max(0, land - 8) * 0.09 * N.fbm(x * 0.028, z * 0.028, 3);
 			// gentle beaches: compress the band just above the waterline
 			if (h > -2 && h < 6) h = -2 + (h + 2) * (0.75 + 0.25 * smooth(-2, 6, h));
 			H[j * HN + i] = h;
@@ -535,9 +543,10 @@ function generateWorld(seed = 7) {
 		const idx = j * HN + i;
 		AO[idx] = Math.min(1, Math.max(0.35, 1 - Math.max(0, blur[idx] - H[idx]) * 0.028 + Math.max(0, H[idx] - blur[idx]) * 0.004));
 		const x = -half + (i + 0.5) * CELL, z = -half + (j + 0.5) * CELL;
+		if (H[idx] < -25) continue; // no wood grows on the sea floor, and nobody can see that deep
 		F[idx] = smooth(-0.15, 0.35, N2.fbm(x * 0.004 + 50, z * 0.004 - 20, 4));
 		// the beacon summits are open meadow, not bare forest floor
-		for (const b of beacons) { const d = Math.hypot(x - b.x, z - b.z); if (d < 110) F[idx] *= smooth(45, 110, d); }
+		for (const b of beacons) { if (Math.abs(x - b.x) >= 110 || Math.abs(z - b.z) >= 110) continue; const d = Math.hypot(x - b.x, z - b.z); if (d < 110) F[idx] *= smooth(45, 110, d); }
 }
 	return { H, AO, F, islands, beacons, seed };
 }

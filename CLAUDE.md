@@ -99,6 +99,11 @@ Check these before calling a remade page done; each has now shipped broken in se
   save on one held upright (26 pages). A card or menu over the page gets `overflow-y:auto` and `safe center` (plain `center` pushes the top
   out of reach), a board gets a layout of its own for `(max-height:480px) and (min-aspect-ratio:5/4)`. `npm run test:reach` checks every
   page; it cannot see a board that merely became tiny, so look at the game sideways as well.
+- **Pages that freeze while they open.** Textures, terrain and samples painted in one go on load are instant on a desktop and lock a
+  phone for many seconds: nothing scrolls, no tap lands. Timberbound, Fresh Oil, 8-Ball Pool, Watershed, Lanternwind and the Audio
+  Pitch Shifter each held it for an estimated 6 to 23 s. The causes were a sine or `pow` per pixel or sample (a table or a recurrence gives the
+  same picture), noise asked for where it is multiplied by nothing or again at the same point, and a layer drawn a second time at
+  the size it already had. `node test/opening.mjs <id>` names the functions that take the time.
 - **Rounds that a reload throws away.** A phone drops a page it no longer shows, so a glance at a message ended a game of
   Minesweeper, Mastermind, Connect Four, Color Flood and Shopfloor. A round that takes longer than a minute or two, or
   waits for the player, is written to localStorage as it goes (after each move, and on `visibilitychange` and `pagehide`
