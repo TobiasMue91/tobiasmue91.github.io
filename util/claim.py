@@ -23,7 +23,14 @@ Usage:
     python util/claim.py --tools --list     # the tools' queue
     python util/claim.py --seo exports/ --list   # the queue as --seo orders it
 
+    python util/claim.py --topic homepage-search  # claim work that is not one existing page
+    python util/claim.py --topic --list     # the topics claimed in the last STALE_DAYS
+
 A tool's claim is claim/tools/<id>/<sha>, so a tool and a game can never share a claim name.
+
+A topic is anything without a page of its own to claim: the homepage, a site-wide sweep, a skill, a
+page that does not exist yet (new-game-zatacka). Its claim is claim/topic/<slug>/<n> and holds for
+STALE_DAYS, merged or not. Two sessions can word one topic differently, so read the list first.
 
 Prints the claimed page's path on success; exits 1 if the named game is taken or nothing
 is left to claim.
@@ -175,8 +182,41 @@ def claim(path: str, name: str) -> bool:
     return git("push", "--quiet", f"--force-with-lease={ref}:", "origin", f"{commit}:{ref}", check=False).returncode == 0
 
 
+def topics() -> dict[str, list[datetime]]:
+    """When each topic was claimed, by slug."""
+    out = git("for-each-ref", "--format=%(refname:strip=5) %(committerdate:iso-strict)",
+              "refs/remotes/origin/claim/topic").stdout
+    found = {}
+    for line in out.splitlines():
+        name, stamp = line.split(" ", 1)
+        found.setdefault(name.rsplit("/", 1)[0], []).append(datetime.fromisoformat(stamp))
+    return found
+
+
+def topic(args: list[str]) -> None:
+    if len(args) != 1 or (args[0] != "--list" and not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", args[0])):
+        sys.exit("--topic needs --list or one name in lower case with hyphens, like homepage-search")
+    fetch()
+    now = datetime.now(timezone.utc)
+    held = topics()
+    active = {slug: max(when) for slug, when in held.items() if (now - max(when)).days < STALE_DAYS}
+    slug = args[0]
+    if slug == "--list":
+        for name, when in sorted(active.items(), key=lambda t: t[1], reverse=True):
+            print(f"{when:%Y-%m-%d}  {name}")
+        return
+    if slug in active:
+        sys.exit(f"{slug} is already claimed by another session ({active[slug]:%Y-%m-%d})")
+    if not claim(slug, f"topic/{slug}/{len(held.get(slug, [])) + 1}"):
+        sys.exit(f"could not claim {slug}: another session was faster, or the push failed")
+    print(slug)
+
+
 def main() -> None:
     args = sys.argv[1:]
+    if args and args[0] == "--topic":
+        topic(args[1:])
+        return
     seo = None
     if "--seo" in args:
         i = args.index("--seo")
