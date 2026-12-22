@@ -6,8 +6,10 @@
 
    The element sits in the page's own flow, wherever the page puts it, and never floats over anything. On an end
    screen it lives inside the card the game shows when a round is over, so it is out of sight while playing, and
-   nothing is fetched until it is on screen. It takes its font and colour from around it; a page that wants more
-   sets --related-radius, --related-line or --related-fill. With the attribute `daily` (a finished daily round) its
+   nothing is fetched until it is on screen. A card that is only faded out (opacity, visibility) counts as closed: its
+   links sleep, and wake a moment after it is back. They take taps only where the card does; a card that has
+   pointer-events:none even while it is open gives the element pointer-events:auto. It takes its font and colour from around it; a page that wants more
+   sets --related-radius, --related-line, --related-fill or, on an end screen, --related-gap (the room above it). With the attribute `daily` (a finished daily round) its
    side link leads back to /daily/. No network, no entry in the catalogue: it takes no space at all.
    Test: npm run test:related */
 (() => {
@@ -21,11 +23,11 @@
 :host{display:block;box-sizing:border-box;width:100%;text-align:left;container-type:inline-size;pointer-events:auto;
   text-transform:none;letter-spacing:normal;text-shadow:none;font-style:normal;font-weight:400;font-size:15px;line-height:1.35;
   --line:var(--related-line,color-mix(in srgb,currentColor 24%,transparent));--fill:var(--related-fill,color-mix(in srgb,currentColor 5%,transparent))}
-:host([compact]){margin-top:14px}
+:host([compact]){margin:var(--related-gap,14px) auto 0!important;max-width:560px;pointer-events:inherit}
 :host([hidden]){display:none}
 *{box-sizing:border-box}
 nav{min-height:118px;opacity:0;pointer-events:none;transition:opacity .3s}
-nav.on{opacity:1}nav.ready{pointer-events:auto}
+nav.on{opacity:1}nav.ready{pointer-events:inherit}
 .head{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px;margin:0 0 6px}
 .head b{font-weight:700}
 a{color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
@@ -49,11 +51,12 @@ small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overf
   :host([compact]) .head{font-size:12px;line-height:1.2;margin:0 0 4px}:host([compact]) .head a{padding:2px 0}
   :host([compact]) li a{grid-template-columns:1fr!important;align-content:center;justify-items:center;text-align:center;min-height:46px;padding:5px 3px}}
 /* a phone on its side: one row of names, nothing else but the way back to the dailies */
-@media (max-height:430px){:host([compact]){margin-top:6px}:host([compact]) nav{min-height:32px;display:flex;align-items:center;gap:8px}
+@media (max-height:430px){:host([compact]){margin-top:min(6px,var(--related-gap,6px))!important}:host([compact]) nav{min-height:32px;display:flex;align-items:center;gap:8px}
   :host([compact]) .head{display:none}:host([compact]) nav.daily .head{display:block;margin:0}:host([compact]) nav.daily .head b{display:none}
   :host([compact]) ul{flex:1}:host([compact]) li a{min-height:32px;padding:3px 4px;font-size:12px}}
 @media (hover:hover){li a:hover{border-color:currentColor}.head a:hover{text-decoration-color:currentColor}}
 a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media print{:host{display:none!important}}
 @media (prefers-reduced-motion:reduce){nav{transition:none}}`;
 
     // Where a tap lands on a link, the game behind it must not also take it as a move or a restart. A key
@@ -72,11 +75,28 @@ a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
             }
             // file:// has no fetch; a page opened from disk just goes without
             if (!/^http/.test(location.protocol)) { this.hidden = true; return; }
-            this.eye = new IntersectionObserver(seen => { if (seen.some(s => s.isIntersecting)) { this.eye.disconnect(); this.show(); } }, {rootMargin: '150px'});
+            this.eye = new IntersectionObserver(seen => this.look(seen.at(-1).isIntersecting), {rootMargin: this.hasAttribute('compact') ? '0px' : '150px'});
             this.eye.observe(this);
         }
 
-        disconnectedCallback() { if (this.eye) this.eye.disconnect(); clearTimeout(this.wait); }
+        disconnectedCallback() { if (this.eye) this.eye.disconnect(); this.look(false); }
+
+        // near the window: is it really to be seen? A card hidden by opacity still has its place, so ask now and then
+        look(near) {
+            clearInterval(this.timer);
+            const check = () => {
+                const seen = near && (!this.hasAttribute('compact') || !this.checkVisibility || this.checkVisibility({checkOpacity: true, checkVisibilityCSS: true, opacityProperty: true, visibilityProperty: true}));
+                if (seen === this.seen) return;
+                this.seen = seen;
+                clearTimeout(this.wait);
+                if (!seen) this.nav && this.nav.classList.remove('ready'); else if (this.filled) this.wake(); else this.show();
+            };
+            check();
+            if (near && this.hasAttribute('compact')) this.timer = setInterval(check, 200);
+        }
+
+        // An end screen often comes up under a finger that is still playing: links wake a moment later.
+        wake() { this.wait = setTimeout(() => this.nav.classList.add('ready'), this.hasAttribute('compact') ? 700 : 0); }
 
         async show() {
             let all;
@@ -104,8 +124,8 @@ a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
             this.nav.classList.toggle('daily', daily);
             this.nav.replaceChildren(head, list);
             requestAnimationFrame(() => this.nav.classList.add('on'));
-            // An end screen often comes up under a finger that is still playing: links wake a moment later.
-            this.wait = setTimeout(() => this.nav.classList.add('ready'), this.hasAttribute('compact') ? 700 : 0);
+this.filled = true;
+            if (this.seen) this.wake();
         }
     }
     customElements.define('related-pages', RelatedPages);
