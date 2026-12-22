@@ -556,7 +556,7 @@
         const {list, fuzzy} = CatalogueSearch.find(all, q);
         const count = list.length === 1 ? '1 match' : `${list.length} matches`;
         set('hitsStatus', !list.length ? 'Nothing found' : fuzzy ? `No exact match, ${list.length} close` : count);
-        hits.innerHTML = list.length ? list.slice(0, HITS).map((x, i) => `
+        hits.innerHTML = list.length ? (fuzzy ? '<p class="close" aria-hidden="true">No exact match. Closest:</p>' : '') + list.slice(0, HITS).map((x, i) => `
       <a class="hit" role="option" id="hit${i}" tabindex="-1" aria-selected="false" href="${href(x)}" target="_blank" rel="noopener">
         <img src="${img(x)}" alt="" width="44" height="44">
         <span style="min-width:0"><b>${esc(name(x))}</b><small>${esc(hitLine(x))}</small></span>
