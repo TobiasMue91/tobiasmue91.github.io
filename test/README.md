@@ -4631,3 +4631,17 @@ hand (a ledger texture the page itself does not carry counts all of that), that 
 or faster than its limit, that an untouched sea lies still, that an earth wall holds until it is overtopped and then lets go
 within seconds, that a seed is one land, and that the notebook's finds are read from the state of the water. `page` drives
 the real page: address, press, turn, springs, reload, and the message without WebGL 2. About a minute in all.
+
+## Online Metronome
+
+```sh
+npm run test:metronome
+npm run test:metronome -- page    # Playwright Chromium, starts its own server
+```
+
+`metronome.mjs` runs the inline clock and audio processor without a browser. It checks all six meters and four
+subdivisions, the tap window, beat and gap muting, step and ramp boundaries, saved settings and invalid edits.
+At 44.1 and 48 kHz it renders a minute at 137 BPM and checks the sound and display timestamps against the
+nearest sample. The optional phone test exercises the actual worklet during a main-thread stall, playback,
+pause, corrections, presets, accents, reload, keyboard shortcuts and both trainers. Set `CHROMIUM` to use
+a local Chromium binary.
