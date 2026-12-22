@@ -91,7 +91,9 @@ const GAMES = {
         await until(p, () => !document.getElementById('stats').hidden);
     }
 };
-const TOOLS = ['animal_size_comparison', 'opposite_finder', 'paste_to_download', 'fractal_viewer_3d'];
+// every tool page that has the element; a few are looked at in all three windows, the rest on a phone and a desktop
+const FULL = ['animal_size_comparison', 'opposite_finder', 'paste_to_download', 'fractal_viewer_3d'];
+const TOOLS = entries.filter(e => e.url.startsWith('tools/') && readFileSync(join(ROOT, e.url), 'utf8').includes('<related-pages')).map(e => e.url.slice(6, -5));
 const OPEN = {fractal_viewer_3d: async p => {
     await p.evaluate(() => document.getElementById('helpModal').classList.add('show')); await p.locator('#helpModal related-pages').waitFor();
 }};
@@ -111,7 +113,8 @@ async function pages() {
     const base = `http://localhost:${server.address().port}/`;
     const browser = await chromium.launch();
     const jobs = [...Object.keys(GAMES).map(id => ['games', id]), ...TOOLS.map(id => ['tools', id])]
-        .filter(([, id]) => !only.length || only.includes(id)).flatMap(j => Object.keys(VIEWS).map(v => [...j, v]));
+        .filter(([, id]) => !only.length || only.includes(id)).flatMap(j => Object.keys(VIEWS).map(v => [...j, v]))
+        .filter(([dir, id, v]) => dir === 'games' || FULL.includes(id) || only.length || v !== 'small');
     const worker = async () => {
         for (let job = jobs.shift(); job; job = jobs.shift()) {
             const [dir, id, view] = job, what = `${id} (${view})`;
@@ -145,7 +148,7 @@ async function pages() {
                     const out = [], w = document.documentElement.clientWidth;
                     for (const a of e.shadowRoot.querySelectorAll('a')) {
                         if (!a.offsetParent) continue;
-                        a.scrollIntoView({block: 'nearest', behavior: 'instant'});
+                        a.scrollIntoView({block: 'center', behavior: 'instant'}); // clear of a bar pinned to the bottom, if the page leaves room for it
                         const b = a.getBoundingClientRect();
                         if (b.left < 0 || b.right > w + 1) out.push('outside the window: ' + a.textContent);
                         const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
@@ -156,13 +159,14 @@ async function pages() {
                 });
                 ok(r.n >= 2 && r.n <= 3, what + ': two or three suggestions', String(r.n));
                 ok(!r.out.length, what + ': every link is in the window and on top', r.out.join('\n          '));
-                ok(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), what + ': no sideways scrolling');
+                await p.mouse.move(150, 300); await p.mouse.wheel(300, 0); await p.waitForTimeout(120);
+                ok(!await p.evaluate(() => scrollX), what + ': no sideways scrolling');
                 await last.scrollIntoViewIfNeeded();
                 await Promise.all([p.waitForURL(u => !u.pathname.includes(id), {timeout: 20000, waitUntil: 'commit'}), last.click()]);
                 ok(true, what);
                 if (view === 'phone') {
                     // the same page without the file: no gap, no error
-                    const q = await ctx.newPage();
+                    const alone = await browser.newContext({...VIEWS[view], serviceWorkers: 'block'}), q = await alone.newPage(); // a worker would fetch past the block
                     await q.route('**/related.json', x => x.abort());
                     await q.goto(base + `${dir}/${id}.html`, {waitUntil: 'load'});
                     if (dir === 'tools') {
@@ -170,6 +174,7 @@ async function pages() {
                         await q.evaluate(() => [...document.querySelectorAll('related-pages')].at(-1).scrollIntoView());
                         await until(q, () => { const e = [...document.querySelectorAll('related-pages')].at(-1); return e.hidden && !e.offsetHeight; }).then(() => ok(true, what), () => ok(false, what + ': no space without the network'));
                     }
+                    await alone.close();
                 }
             } catch (e) { ok(false, what + ' ran', String(e.message || e).split('\n').slice(0, 4).join(' ')); }
             ok(!errors.length, what + ': no script errors', errors.join(' | '));

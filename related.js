@@ -54,6 +54,7 @@ small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overf
   :host([compact]) ul{flex:1}:host([compact]) li a{min-height:32px;padding:3px 4px;font-size:12px}}
 @media (hover:hover){li a:hover{border-color:currentColor}.head a:hover{text-decoration-color:currentColor}}
 a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media print{:host{display:none!important}}
 @media (prefers-reduced-motion:reduce){nav{transition:none}}`;
 
     // Where a tap lands on a link, the game behind it must not also take it as a move or a restart. A key
