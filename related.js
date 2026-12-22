@@ -12,6 +12,15 @@
    sets --related-radius, --related-line, --related-fill or, on an end screen, --related-gap (the room above it). With the attribute `daily` (a finished daily round) its
    side link leads back to /daily/. No network, no entry in the catalogue: it takes no space at all.
    Test: npm run test:related */
+// An iPhone zooms the whole page in when a text field or list under 16px is tapped, and leaves it there. WebKit does
+// not go beyond the page's own maximum-scale for that, while Safari and Chrome let fingers pinch past it. Android
+// would lose the pinch as well, so this is for iPhones only. Pages with small fields and without this file carry the
+// same thing in their head (<script data-iphone>). Test: npm run test:fieldzoom
+if (/iPhone|iPod/.test(navigator.userAgent)) {
+    const view = document.querySelector('meta[name=viewport]');
+    if (view) view.content = view.content.replace(/,?\s*maximum-scale=[^,]*/, '') + ', maximum-scale=1';
+}
+
 (() => {
     if (!window.customElements || customElements.get('related-pages')) return;
     const ROOT = new URL('.', document.currentScript.src);
