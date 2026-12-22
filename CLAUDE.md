@@ -100,6 +100,12 @@ Check these before calling a remade page done; each has now shipped broken in se
   where a clock runs) and is there on return, in sight on the first screen. It goes once it is over or given up, a damaged save
   starts afresh, and there must be a button to give a round up: a reload no longer does it. `test/half_played.mjs` shows how to check it.
 
+- **Unplayable on a phone held sideways.** Laid out for a tall phone and a wide desktop, seventeen games lost their board, their
+  letters or their start button in between, at 740 by 340, and often in a 500px high laptop window too. Look at a new page at
+  both sizes, from the start button to the end card; the usual answer is board left, everything else right, in
+  `@media (max-height:520px) and (min-width:560px)` (not `orientation`: an open keyboard turns an upright phone into "landscape").
+  Existing rules for `max-width:820px` match a sideways phone as well and may have to give way. `test/sideways.mjs` holds the table.
+
 ## Search is part of every page
 
 Most visitors arrive from a search for one page, not through the catalogue, so a page's search identity
