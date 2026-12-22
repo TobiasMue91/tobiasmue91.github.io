@@ -97,6 +97,10 @@
             const seed = 1000 + (((n * 7919) % 9000) + 9000) % 9000, a = (o.solved || {})[seed];
             return a ? done(a.rank) : (o.cases || {})[seed] ? open('On the case') : null;
         }},
+        {id: 'one_evening', name: 'One Evening', group: 'wits', read(s, day) {
+            const o = s.json('oneEvening.v1'), a = (o.days || {})[day], n = (o.cur || {}).no === between('2026-12-21', day) ? o.cur.heard.length : 0;
+            return a ? done(a.won ? 'Solved in ' + clock(a.secs) : 'Got away', !a.won) : n ? open(s1(n, 'talk') + ' overheard') : null;
+        }},
         {id: 'two_truths_one_lie', name: 'Two Truths & a Lie', group: 'wits', link: () => '?daily', read(s, day) {
             const d = s.json('twoTruths.v2').daily;
             return d && d.day === day ? done(d.results.filter(Boolean).length + '/' + d.results.length) : null;
