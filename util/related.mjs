@@ -56,6 +56,7 @@ duck_hunt moorhuhn whac fishing
 whac catchcircle simon_says memory_match reaction_time_trainer
 simon_says memory_match mind_meter jigsaw
 mind_meter reaction_time_trainer the_gap cps_test mouse_accuracy_test
+brain_training mind_meter simon_says memory_match sudoku five_rungs
 artillery worms liquid_war mini_tower_defense
 mini_tower_defense emoji_horde artillery
 blind_crest downhill_dreamer redshift void_runner
