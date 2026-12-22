@@ -77,6 +77,7 @@
         date_calculator: 'day counter, days until, how many days',
         decision_wheel: 'wheel of names, spin the wheel, random name picker, wheel of fortune, raffle',
         descriptocraft: 'adjectives, adjectives to describe a person', dos_player: 'dosbox, old dos games',
+        document_scanner: 'adobe scan, camscanner, microsoft lens, office lens, genius scan, photo to pdf, picture to pdf, scan to pdf, receipt scanner, scan paper, make photo look scanned',
         drawing_for_kids: 'coloring pages, colouring book', emoji_search: 'emoji copy and paste, emojis, smiley, emoji keyboard, emoji list',
         epub_reader: 'ebook reader, open epub',
         everything_converter: 'file converter, excel to json, heic mp3 mp4 mov docx jpg png webp, heic to jpg, mp4 to mp3, video to mp3, extract audio from video',

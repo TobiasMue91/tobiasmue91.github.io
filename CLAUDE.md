@@ -94,6 +94,13 @@ Check these before calling a remade page done; each has now shipped broken in se
   them in or out where it can be seen: a liquid count spreads along a road while sprites keep together, and the correction
   then deletes them at the back and adds them at the front. Make and drop sprites only off screen, at a spawn point or deep
   in a crowd, let a surplus walk to a shortfall, and count the fades that remain in view with a debug counter.
+- **Controls cut off on a phone.** A page with `overflow:hidden` that is a little too tall or wide loses its last buttons, and no
+  width check sees it: on a phone held sideways Icy Tower had no start button and Hangman no letters, and Drawing for Kids could not
+  save on one held upright (26 pages). A card or menu over the page gets `overflow-y:auto` and `safe center` (plain `center` pushes the top
+  out of reach), a board gets a layout of its own, usually board left and everything else right, in `@media (max-height:520px) and
+  (min-width:560px)` (not `orientation`: an open keyboard turns an upright phone into "landscape"); rules for `max-width:820px` match
+  a sideways phone as well and may have to give way. `npm run test:reach` checks every page; it cannot see a board that merely became
+  tiny, so `npm run test:sideways` holds a table of games to a board size. Look at the end card sideways as well.
 - **Pages that freeze while they open.** Textures, terrain and samples painted in one go on load are instant on a desktop and lock a
   phone for many seconds: nothing scrolls, no tap lands. Timberbound, Fresh Oil, 8-Ball Pool, Watershed, Lanternwind and the Audio
   Pitch Shifter each held it for an estimated 6 to 23 s. The causes were a sine or `pow` per pixel or sample (a table or a recurrence gives the
@@ -108,12 +115,6 @@ Check these before calling a remade page done; each has now shipped broken in se
   and a language rule in the middle of a list was ignored: German topics got English quotes (Quotosaurus). Name no other language
   in the prompt; let the reply's JSON name the language first, or say the rule again at the very end. Such a prompt is measured,
   not read: a dozen real requests each in English, German, French and Spanish, before and after.
-
-- **Unplayable on a phone held sideways.** Laid out for a tall phone and a wide desktop, seventeen games lost their board, their
-  letters or their start button in between, at 740 by 340, and often in a 500px high laptop window too. Look at a new page at
-  both sizes, from the start button to the end card; the usual answer is board left, everything else right, in
-  `@media (max-height:520px) and (min-width:560px)` (not `orientation`: an open keyboard turns an upright phone into "landscape").
-  Existing rules for `max-width:820px` match a sideways phone as well and may have to give way. `test/sideways.mjs` holds the table.
 
 ## Search is part of every page
 
