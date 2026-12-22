@@ -94,6 +94,11 @@ Check these before calling a remade page done; each has now shipped broken in se
   them in or out where it can be seen: a liquid count spreads along a road while sprites keep together, and the correction
   then deletes them at the back and adds them at the front. Make and drop sprites only off screen, at a spawn point or deep
   in a crowd, let a surplus walk to a shortfall, and count the fades that remain in view with a debug counter.
+- **Controls cut off on a phone.** A page with `overflow:hidden` that is a little too tall or wide loses its last buttons, and no
+  width check sees it: on a phone held sideways Icy Tower had no start button and Hangman no letters, and Drawing for Kids could not
+  save on one held upright (26 pages). A card or menu over the page gets `overflow-y:auto` and `safe center` (plain `center` pushes the top
+  out of reach), a board gets a layout of its own for `(max-height:480px) and (min-aspect-ratio:5/4)`. `npm run test:reach` checks every
+  page; it cannot see a board that merely became tiny, so look at the game sideways as well.
 - **Pages that freeze while they open.** Textures, terrain and samples painted in one go on load are instant on a desktop and lock a
   phone for many seconds: nothing scrolls, no tap lands. Timberbound, Fresh Oil, 8-Ball Pool, Watershed, Lanternwind and the Audio
   Pitch Shifter each held it for an estimated 6 to 23 s. The causes were a sine or `pow` per pixel or sample (a table or a recurrence gives the
