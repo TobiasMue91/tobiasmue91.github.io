@@ -245,7 +245,7 @@ const NAMES = {
     ball_bouncing: 'Keepy-Uppy', emoji_horde_survival: 'Emoji Survivors', time_travel_agency: 'Time Travel Agency',
     escapement: 'Pinball', selfsame: 'Time Loop Puzzle', everywhere: 'Programming Puzzle', moorhuhn: 'Moorhuhn',
     procession: 'Carnival Deck-Builder', sprocket: 'Platformer', strata: 'Falling Sand', redshift: 'Marble Racing',
-    void: 'VOID Shooter', rack: 'Crossword Tile Game', fathom: 'Deep-Sea Typing', bubble_break: 'Bubble Wrap', fresh_oil: 'Bowling',
+    void: 'VOID', rack: 'Crossword Tile Game', fathom: 'Deep-Sea Typing', bubble_break: 'Bubble Break', fresh_oil: 'Bowling',
     code_diff: 'Text Diff', base64_encoder_decoder: 'Base64', gptranslator: 'AI Translator', sudoku_solver: 'Sudoku Solver',
     paste_to_download: 'Paste to Download', paste_table: 'Paste Table', '1337': 'Leetspeak Converter', curling: 'Curling', color_flood: 'Color Flood',
     cribwork: 'Cipher Workbench', qix: 'Qix', word_rain: 'Word Rain', obstacle_dodge: 'Point & Line', aye_or_nay: 'Persuade the AI Pirates',
