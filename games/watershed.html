@@ -318,27 +318,31 @@ void main(){
       f=min(f,(here?n.y:b.y)*.05); moved+=here?f:-f; }
     if(nh>.05) step_=max(step_,abs(nz+nh-wl)/dist); }
   float rock=b.x, soil=b.y, s=a.w;
+  /* rock wears by the century, not by the day; a hard bed hardly at all, and water in free fall does not scrape the face behind it */
+  float ages=clamp(lapse/50.,.02,1.), fall=smoothstep(1.,2.2,drop);
   /* silt: the current can carry cap; it takes what is missing and lets go of what is too much */
   float fresh=smoothstep(.1,.8,z-at(D,p).z);             // earth just heaped up by hand: loose, unrooted, quick to go
   float shear=sp*sp/pow(h+.15,.3333), hold=.55+3.2*veg*(1.-fresh), cap=h*min(.9,max(lapse,45.*fresh)*.0009*pow(max(0.,shear-hold),1.5));
   float rate=1.-exp(-dt*(.55+1.1/(h+.25))*(1.+2.*fresh)), want=(cap-s)*rate;
   if(h<2e-3) want=-s;
-  if(want>0.){ float lim=.05, t=min(min(want,lim),soil); soil-=t; s+=t; float r=min((min(want,lim)-t)*mix(.42,.035,hard),max(0.,rock-FLOOR)); rock-=r; s+=r; }
+  if(want>0.){ float lim=.05, t=min(min(want,lim),soil); soil-=t; s+=t; float r=min((min(want,lim)-t)*mix(.30,.006,hard)*ages*(1.-.93*fall),max(0.,rock-FLOOR)); rock-=r; s+=r; }
   else { soil-=want; s+=want; }
   /* rock breaks off where it stands too steep, and weathers slowly under thin soil */
-  float brk=min(max(0.,drop-mix(1.5,3.4,hard))*.02+lapse*dt*2e-6*exp(-soil*2.),max(0.,rock-FLOOR)); rock-=brk; soil+=brk;
+  float brk=min(max(0.,drop-mix(2.,5.,hard)-2.*(1.-ages))*.02*ages+lapse*dt*2e-6*exp(-soil*2.),max(0.,rock-FLOOR)); rock-=brk; soil+=brk;
   soil+=moved; if(soil<0.){ rock+=soil; soil=0.; }
   /* damp: 1 at the water, less with every step away and up from it */
   float damp=h>.03?1.:max(near,min(.75,rain*900.)), m=b.z; m+=(damp-m)*min(1.,dt*(damp>m?.8:.05+.02*lapse));
   /* plants: up to 1 is grass, 1 to 2 is wood */
   float g=b.w, steep=smoothstep(1.1,.5,drop), goal=smoothstep(.3,.62,m)*(1.+smoothstep(.45,.8,m))*steep;
   if(h>.12){ g=max(0.,g-dt*(.05+.25*sp*h)*(1.+.2*lapse)); } else g+=clamp(goal-g,-.02*age,(g<1.?.05:.018)*age);
+  vec2 from=vec2(p)-u*dt/dx; ivec2 fi=ivec2(floor(from)); vec2 ff=from-vec2(fi);      // foam drifts with the water it was made in
+  float foam=mix(mix(at(C,fi).z,at(C,fi+ivec2(1,0)).z,ff.x),mix(at(C,fi+ivec2(0,1)).z,at(C,fi+ivec2(1,1)).z,ff.x),ff.y);
   float turb=smoothstep(.35,1.3,step_)*smoothstep(.02,.15,h)*min(1.,sp*.35)+smoothstep(1.1,2.,sp/sqrt(G*h+.05))*smoothstep(.05,.3,h)*.5;
   oA=vec4(h,a.yz,s); oB=vec4(rock,soil,clamp(m,0.,1.),g);
   vec4 cl=at(C,p-ivec2(1,0)), cr=at(C,p+ivec2(1,0)), cd=at(C,p-ivec2(0,1)), cu=at(C,p+ivec2(0,1)); float cs=length(c.xy);
   vec2 turn=c.x*(cr.xy-cl.xy)+c.y*(cu.xy-cd.xy);       // (u.grad)u of the averaged current: its part across the flow is the bend
   float bend=cs>.15?clamp((c.x*turn.y-c.y*turn.x)/(2.*dx*cs*cs*cs),-.1,.1)/cs:0.; bend=mix(bend,.25*(cl.w+cr.w+cd.w+cu.w),.8);
-  oC=vec4(mix(c.xy,h>.05?u:vec2(0.),min(1.,dt*.4)),max(clamp(turb,0.,1.),c.z-dt*.8),mix(c.w,bend,.2));
+  oC=vec4(mix(c.xy,h>.05?u:vec2(0.),min(1.,dt*.4)),h>.02?max(clamp(turb,0.,1.),foam*exp(-dt*.55)-dt*.03):0.,mix(c.w,bend,.2));
 }`;
 
 /* The hand. The place is read from a texel the pick pass wrote, so a stroke never waits for the graphics card. */
@@ -348,6 +352,7 @@ layout(location=0) out vec4 oA; layout(location=1) out vec4 oB; layout(location=
 layout(location=3) out vec4 oL;
 #endif
 uniform sampler2D pickT; uniform int op; uniform float radius,amount; uniform vec4 fixedAt; uniform float useFixed;
+float grain(vec2 w){ vec2 i=floor(w), f=fract(w); f=f*f*(3.-2.*f); float n=i.x+i.y*57.; return mix(mix(hash1(n),hash1(n+1.),f.x),mix(hash1(n+57.),hash1(n+58.),f.x),f.y); }
 void main(){
   ivec2 p=ivec2(gl_FragCoord.xy); vec4 a=at(A,p), b=at(B,p), d=at(D,p); vec4 a0=a, b0=b; vec2 w=(vec2(p)+.5)*dx;
   vec4 now=texelFetch(pickT,ivec2(0,0),0), was=texelFetch(pickT,ivec2(1,0),0), start=texelFetch(pickT,ivec2(2,0),0);
@@ -355,7 +360,8 @@ void main(){
   if(now.w>.5){ if(was.w<.5) was=now;
     vec2 e=now.xy-was.xy; float t=dot(e,e)>1e-6?clamp(dot(w-was.xy,e)/dot(e,e),0.,1.):1., r=length(w-was.xy-e*t)/radius, z=b.x+b.y;
     float k=r<1.?(1.-r*r)*(1.-r*r):0.;
-    if(op==0){ float up=min(amount*k,max(0.,84.-z)); b.x+=up; d.x+=up; d.z+=up; }                       // lift rock, layers and all
+    if(op==0){ float rough=abs(grain(w*.115+3.)*2.-1.)*.7+abs(grain(w*mat2(.8,.6,-.6,.8)*.23)*2.-1.)*.3, up=min(amount*k*(.56+.86*rough),max(0.,84.-z));   // it comes up in ribs and gullies, so water finds a way down instead of coating it
+      b.x+=up; d.x+=up; d.z+=up; }                       // lift rock, layers and all
     if(op==1){ float cut=min(amount*k,max(0.,z-FLOOR)), t1=min(cut,b.y); b.y-=t1; b.x-=min(cut-t1,max(0.,b.x-FLOOR)); }
     if(op==2){ float D1=r*radius, top=start.z+amount-max(0.,D1-radius*.28)*.6; if(top>z+.02){ d.z=min(d.z,z); b.y=top-b.x; } }   // an earth wall with a level crest
     if(op==3){ a.x+=amount*k; }
@@ -537,15 +543,21 @@ float surf(ivec2 p){ vec4 a=at(A,p),b=at(B,p); float z=b.x+b.y; if(a.x>.03) retu
   for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ ivec2 q=p+ivec2(i,j); float h=at(A,q).x; if(h>.03){ vec4 c=at(B,q); s+=c.x+c.y+h; n+=1.; } } return n>0.?min(s/n,z-.12):z-.6; }
 void main(){ ivec2 p=ivec2(gl_FragCoord.xy); vec4 a=at(A,p),b=at(B,p),c=at(C,p); float z=b.x+b.y;
   float fresh=smoothstep(.15,.9,z-at(D,p).z); oG=vec4(b.w-fresh*max(0.,1.-b.w),b.z,min(b.y,3.),b.x-at(D,p).x); oF=vec4(c.xy,c.z,a.x>.01?a.w/a.x/clear:0.);
-  oW=vec4(surf(p),z,-(surf(p+ivec2(1,0))-surf(p-ivec2(1,0)))/(2.*dx),-(surf(p+ivec2(0,1))-surf(p-ivec2(0,1)))/(2.*dx)); }`;
+  oW=vec4(surf(p),z,-(surf(p+ivec2(2,0))-surf(p-ivec2(2,0)))/(4.*dx),-(surf(p+ivec2(0,2))-surf(p-ivec2(0,2)))/(4.*dx)); }`;
+/* the pattern on the water is carried by the water: for every place, how far what is there now has come, for two patterns that
+   take turns. Following the current cell by cell keeps it moving downstream round every bend, where shifting a picture only pulses */
+V.carry = `layout(location=0) out vec4 o; uniform sampler2D TX; uniform float go; uniform vec2 renew;
+void main(){ ivec2 p=ivec2(gl_FragCoord.xy); if(at(A,p).x<.01){ o=vec4(0.); return; } vec2 u=at(C,p).xy, f=vec2(p)-u*go/dx; ivec2 i=ivec2(floor(f)); f-=vec2(i);
+  vec4 d=mix(mix(at(TX,i),at(TX,i+ivec2(1,0)),f.x),mix(at(TX,i+ivec2(0,1)),at(TX,i+ivec2(1,1)),f.x),f.y)+(u*go).xyxy; o=vec4(renew.x>.5?vec2(0.):d.xy,renew.y>.5?vec2(0.):d.zw); }`;
 V.mist = `layout(location=0) out vec4 o; uniform sampler2D s0,s1; uniform float wetAir;
 void main(){ ivec2 p=ivec2(gl_FragCoord.xy); float w=0.,low=0.,d=0.,hi=0.; for(int j=-3;j<=3;j++) for(int i=-3;i<=3;i++){ ivec2 q=clamp(p+ivec2(i,j),ivec2(0),ivec2(63)); float g=exp(-float(i*i+j*j)*.16); vec4 a=texelFetch(s0,q,0),b=texelFetch(s1,q,0);
     w+=g; low+=g*(a.x+a.y); d+=g*b.x; hi+=g*g*(a.x+a.y); }
-  low/=w; vec4 a=texelFetch(s0,p,0); float dip=smoothstep(-1.,5.,low-a.x-a.y+1.5); float land=smoothstep(${(SEA + .5).toFixed(1)},${(SEA + 4).toFixed(1)},low);
-  o=vec4(a.x+a.y,(d/w)*(d/w)*(.06+.94*dip)*mix(.04,1.,land)*(.55+wetAir),0.,1.); }`;
+  low/=w; vec4 a=texelFetch(s0,p,0); float dip=smoothstep(-1.,5.,low-a.x-a.y+1.5), hill=0.; for(int k=0;k<8;k++){ float an=float(k)*.7854; hill=max(hill,texelFetch(s0,clamp(p+ivec2(round(vec2(cos(an),sin(an))*2.)),ivec2(0),ivec2(63)),0).x-a.x); }      // spray hangs where water comes down at the foot of something high
+  float land=smoothstep(${(SEA + .5).toFixed(1)},${(SEA + 4).toFixed(1)},low);
+  o=vec4(a.x+a.y,(d/w)*(d/w)*(.06+.94*dip)*mix(.04,1.,land)*(.55+wetAir)+smoothstep(1.5,8.,texelFetch(s1,p,0).w)*smoothstep(6.,16.,hill)*.9,0.,1.); }`;
 
 const LOOK = `
-uniform sampler2D TN,TG,TF,TM,noise,pickT; uniform vec3 eye; uniform float now,ring,dim; uniform vec4 springs[${MAX_SPRINGS}]; uniform int nSprings,mistSteps; uniform vec3 ringCol;
+uniform sampler2D TN,TG,TF,TM,noise,wave,pickT; uniform vec4 carry; uniform float found; uniform vec3 eye; uniform float now,ring,dim; uniform vec4 springs[${MAX_SPRINGS}]; uniform int nSprings,mistSteps; uniform vec3 ringCol;
 const vec3 S=vec3(${SUN.map(v => v.toFixed(5))}), SUNC=vec3(1.62,1.40,1.08), SKY=vec3(.50,.60,.72), HAZE=vec3(.80,.82,.80);
 float ns(vec2 p){ return texture(noise,p).r; }
 vec3 stone(float m,vec2 w){ m+=(ns(w*.011)-.5)*3.; float b=band(m/3.), t=band(m/1.1+40.); vec3 c=mix(vec3(.50,.29,.17),vec3(.66,.47,.29),smoothstep(.1,.5,b)); c=mix(c,vec3(.76,.67,.51),smoothstep(.45,.8,b)); c=mix(c,vec3(.44,.39,.35),smoothstep(.86,.97,b)); return c*(.86+.24*t); }
@@ -561,7 +573,7 @@ vec3 ground(vec2 w,float drown){                        // colour of the land at
   c*=mix(1.,.58,smoothstep(.60,1.,g.y)*(1.-grass*.6)); c*=.9+.2*grit;
   float sun=max(0.,dot(n,S))*n4.z*(1.-.72*dim); return c*(SUNC*sun+SKY*(.42+.58*n.z)*n4.w*(.78-.15*dim)+vec3(.13,.10,.07)*n4.w); }
 vec3 mark(vec3 c,vec2 w){ vec4 q=texelFetch(pickT,ivec2(0),0); if(ring>0.&&q.w>.5){ float d=abs(length(w-q.xy)-ring), a=max(fwidth(length(w-q.xy)),.05); c=mix(c,ringCol,(1.-smoothstep(a*1.,a*2.2,d))*.95); }
-  for(int i=0;i<nSprings;i++){ float d=length(w-springs[i].xy), t=fract(now*.45), r=2.+t*3.5; float a=max(fwidth(d),.05); c=mix(c,vec3(.93,.97,1.),(1.-smoothstep(a*.4,a*1.5,abs(d-r)))*(1.-t)*.6); } return c; }
+  for(int i=0;i<nSprings;i++){ float d=length(w-springs[i].xy), t=fract(now*.45), r=2.+t*3.5; float a=max(fwidth(d),.05); c=mix(c,vec3(.93,.97,1.),(1.-smoothstep(a*.4,a*1.5,abs(d-r)))*(1.-t)*.6*found); } return c; }
 vec3 air(vec3 c,vec3 p){                                // mist that lies in damp hollows, gathered on the way to the eye
   vec3 d=normalize(eye-p); float len=min(46.,14./max(.2,d.z)), T=0.; for(int i=0;i<mistSteps;i++){ vec3 q=p+d*len*(float(i)+.5)/float(mistSteps); if(q.x<0.||q.y<0.||q.x>${WORLD}.||q.y>${WORLD}.) break; vec4 m=texture(TM,q.xy/${WORLD}.);
     T+=m.y*smoothstep(m.x+9.,m.x,q.z)*smoothstep(.25,.75,ns(q.xy*.006+vec2(now*.004,now*.0022))*.6+ns(q.xy*.017-now*.003)*.4); } T*=len/float(max(1,mistSteps))*.10; return mix(c,HAZE*(1.-.3*dim),1.-exp(-T)); }
@@ -573,23 +585,43 @@ vec2 ground2(ivec2 c){ return vec2(c.x==0?0.:c.x==N-1?${WORLD}.:(float(c.x)+.5)*
 `;
 V.landV = VS + `out vec3 p; void main(){ ivec2 c=ivec2(gl_VertexID%N,gl_VertexID/N); p=vec3(ground2(c),texelFetch(TW,c,0).y); gl_Position=M*vec4(p,1.); }`;
 V.landF = LOOK + `in vec3 p; out vec4 o; void main(){ o=vec4(show(air(mark(ground(p.xy,0.),p.xy),p)),1.); }`;
-V.waterV = VS + `out vec3 p; out vec3 q; void main(){ ivec2 c=ivec2(gl_VertexID%N,gl_VertexID/N); vec4 w=texelFetch(TW,c,0); p=vec3(ground2(c),w.x); q=vec3(w.x-w.y,w.zw); gl_Position=M*vec4(p,1.); }`;
+V.waterV = VS + `uniform sampler2D TX; out vec3 p; out vec3 q; out vec4 far_; void main(){ ivec2 c=ivec2(gl_VertexID%N,gl_VertexID/N); vec4 w=texelFetch(TW,c,0); p=vec3(ground2(c),w.x); q=vec3(w.x-w.y,w.zw); far_=texelFetch(TX,c,0); gl_Position=M*vec4(p,1.); }`;
 const WET = `
-vec3 liquid(vec3 p,float d,vec2 slope,out float a){
-  vec4 f=texture(TF,p.xy/${WORLD}.); vec2 u=f.xy; float sp=length(u), t=now*.55; vec3 V=normalize(eye-p);
-  float f0=fract(t), f1=fract(t+.5), k=abs(f0*2.-1.); vec2 w=p.xy*.085; vec2 e0=w-u*f0*.11, e1=w-u*f1*.11+.37;     // ripples ride the current: two copies, each faded out before it jumps
-  vec2 r0=vec2(texture(noise,e0).g,texture(noise,e0+.31).g)-.5, r1=vec2(texture(noise,e1).g,texture(noise,e1+.31).g)-.5; vec2 lazy=vec2(ns(p.xy*.035+now*.012),ns(p.xy*.035-now*.010+.5))-.5;
-  vec2 al=u/max(sp,.05)*.09; r0=(r0+vec2(texture(noise,e0+al).g,texture(noise,e0+al+.31).g)+vec2(texture(noise,e0-al).g,texture(noise,e0-al+.31).g)-1.)/3.; r1=(r1+vec2(texture(noise,e1+al).g,texture(noise,e1+al+.31).g)+vec2(texture(noise,e1-al).g,texture(noise,e1-al+.31).g)-1.)/3.;
-  vec2 rip=mix(r0,r1,k)*min(1.,.08+sp*.34)*.60+lazy*.06; vec3 n=normalize(vec3(clamp(slope,-1.2,1.2)*.8+rip,1.));
-  float fr=.03+.97*pow(1.-max(0.,dot(n,V)),5.); vec2 off=clamp(-V.xy/max(V.z,.35)*d*.28+n.xy*min(d,3.)*.5,-6.,6.);
+uniform sampler2D TW;
+vec2 rip(vec2 w){ return texture(wave,w).rg*2.-1.; }
+vec3 mirror(vec3 p,vec3 R){                             // the sky with its clouds, and the hills that stand in front of it
+  R.z=max(R.z,.03); vec2 cl=p.xy*.0012+R.xy/(R.z+.25)*.11+now*.0011; vec3 c=mix(vec3(.90,.90,.84),vec3(.30,.52,.74),pow(R.z,.55)); c=mix(c,vec3(.98,.97,.93),smoothstep(.50,.72,ns(cl)*.7+ns(cl*2.7)*.3)*.75);
+  if(mistSteps>4){ float t=1.6; for(int i=0;i<12;i++){ vec3 q=p+R*t; if(q.x<0.||q.y<0.||q.x>${WORLD}.||q.y>${WORLD}.) break; float z=texelFetch(TW,ivec2(q.xy/dx),0).x; if(q.z<z){ vec2 uv=q.xy/${WORLD}.; float g=smoothstep(.2,1.,texture(TG,uv).x); c=mix(vec3(.62,.44,.26),vec3(.20,.27,.10),g)*(.35+.75*texture(TN,uv).z); break; } t*=1.45; } }
+  return c*(1.-.45*dim); }
+vec3 liquid(vec3 p,float d,vec2 slope,vec4 far_,out float a){
+  vec4 f=texture(TF,p.xy/${WORLD}.); vec2 u=f.xy; float sp=length(u), run=smoothstep(.15,.9,sp), t=now; vec3 V=normalize(eye-p), one=vec3(1.);
+  vec2 w0=p.xy-far_.xy+carry.z*vec2(37.,91.), w1=p.xy-far_.zw+carry.w*vec2(53.,29.); float nrm=1./length(carry.xy);
+  vec2 g=(rip(w0*.052)*carry.x+rip(w1*.052)*carry.y)*nrm*.55+(rip(w0*.139)*carry.x+rip(w1*.139)*carry.y)*nrm*.45; g*=run*min(.50,.13+sp*.10);
+  float paw=smoothstep(.35,.70,ns(p.xy*.0065+vec2(t*.004,t*.0025)));                                               // still water: slow swell, and a breeze that ruffles it in patches
+  g+=(rip(p.xy*.021+vec2(t*.010,t*.004))*.6+rip(p.xy*.047+vec2(-t*.011,t*.013))*.4+rip(p.xy*.121+vec2(t*.021,-t*.017))*.45*paw)*(.05+.05*paw)*(1.-.8*run)*smoothstep(.05,.8,d);
+  vec3 n=normalize(vec3(clamp(slope,-1.2,1.2)*.9+g,1.)); float nv=max(0.,dot(n,V)), fr=.02+.98*pow(1.-nv,5.);
   float surge=smoothstep(2.4,5.5,sp*d)*smoothstep(.8,2.2,sp)*smoothstep(${(SEA - .5).toFixed(1)},${(SEA + 1).toFixed(1)},p.z);      // a flood tears its bed along and boils
-  float mud=1.-exp(-f.w*16.-surge*2.2), path=(d+.55*smoothstep(0.,.25,d))*(1.+.4/max(.35,V.z)); vec3 deep=mix(vec3(.030,.180,.260),vec3(.40,.29,.16),mud*.9), T=exp(-path*mix(vec3(1.05,.36,.20),vec3(1.1,.75,.80),mud));
-  float sh=texture(TN,p.xy/${WORLD}.).z*(1.-.7*dim); vec3 c=ground(clamp(p.xy+off,.5,${WORLD}.-.5),1.)*T+deep*(1.-T)*(.55+.6*sh);
-  vec3 h=normalize(S+V); vec3 sky=mix(vec3(.86,.86,.80),vec3(.46,.62,.74),clamp(reflect(-V,n).z,0.,1.)); c=mix(c,sky*(1.-.35*dim),fr*.62)+SUNC*pow(max(0.,dot(n,h)),240.)*2.2*sh;
-  float white=0.; float froth=max(f.z,surge*.62); if(froth>.03){ vec2 along=u/max(sp,.05), run=vec2(0.); float str=0., s1=0.;                       // foam is smeared along the current: the mean of a fine noise on a line that follows it
-    for(int i=0;i<7;i++){ vec2 g=p.xy+along*(float(i)-3.)*.62; str+=texture(noise,g*.27-u*f0*.2).b; s1+=texture(noise,g*.27-u*f1*.2+.5).b; } str=mix(str,s1,k)/7.; white=smoothstep(.55-.17*froth,.68-.17*froth,str)*smoothstep(.10,.5,froth); } c=mix(c,vec3(.95,.97,.96)*(.62+.42*sh),white*.92);
-  a=max(smoothstep(.0,.10,d),white*.8*smoothstep(0.,.05,d)); return c; }`;
-V.waterF = LOOK + WET + `in vec3 p; in vec3 q; out vec4 o; void main(){ if(q.x<=0.) discard; float a; vec3 c=liquid(p,q.x,q.yz,a); o=vec4(show(air(mark(c,p.xy),p)),a); }`;
+  float mud=1.-exp(-max(0.,f.w-.006)*9.-surge*2.2), path=(d+.5*smoothstep(0.,.3,d))*(1.+.5/max(.35,V.z)), sh=texture(TN,p.xy/${WORLD}.).z*(1.-.7*dim);
+  vec2 off=clamp(-V.xy/max(V.z,.35)*d*.25+n.xy*min(d,3.)*.9,-6.,6.);                                             // the bed, bent by the surface, with the net of light on it
+  vec2 b=p.xy+off; vec3 bed=ground(clamp(b,.5,${WORLD}.-.5),.75); float net=min(texture(wave,b*.043+vec2(t*.011,t*.007)-far_.xy*.004).a,texture(wave,b*.051+vec2(-t*.009,t*.012)).a);
+  bed*=one*.94+vec3(1.5,1.45,1.2)*(smoothstep(.0,.85,net)*.34*(1.-.72*run)*smoothstep(.45,.65,ns(p.xy*.013+t*.003)))*sh*smoothstep(.1,.9,d)*exp(-d*.3);
+  vec3 T=exp(-path*mix(vec3(.60,.135,.105),vec3(1.0,.72,.80),mud)), body=mix(vec3(.030,.265,.290),vec3(.012,.120,.205),smoothstep(.8,8.,d)); body=mix(body,vec3(.40,.29,.16),mud*.9);
+  vec3 c=bed*T+body*(one-T)*(.42+.70*sh);
+  vec3 R=reflect(-V,n), h=normalize(S+V); c=mix(c,mirror(p,R),min(.85,fr*1.15+.015)); c*=1.+run*dot(g,normalize(S.xy))*.85*sh;                       // ripples turn to the sun and away from it
+ 
+  float nh=max(0.,dot(n,h)), tw=smoothstep(.55,.85,texture(noise,p.xy*.33+t*vec2(.05,.03)).b)*smoothstep(.45,.75,texture(noise,p.xy*.21-t*vec2(.04,-.05)).g); c+=SUNC*sh*(pow(nh,60.)*.10+pow(nh,420.)*1.1+pow(nh,90.)*tw*1.6);
+  /* foam: made at falls and rapids, carried off by the current, torn into lace as it thins; and a lap of it along every shore */
+  float froth=max(f.z,surge*.55); for(int i=0;i<nSprings;i++){ vec2 q=p.xy-springs[i].xy; froth=max(froth,.42*exp(-dot(q,q)*.22)); }
+  float l0=texture(wave,w0*.050).b*.6+texture(wave,w0*.131).b*.4, l1=texture(wave,w1*.050).b*.6+texture(wave,w1*.131).b*.4, lace=(l0*carry.x+l1*carry.y)/(carry.x+carry.y);
+  float white=smoothstep(.78-.60*froth,1.04-.46*froth,lace+.10)*smoothstep(.03,.22,froth); white=max(white,run*smoothstep(.62,.95,lace)*smoothstep(.7,2.2,sp)*.34);
+  float lap=(1.-run)*smoothstep(1.25,.1,d)*smoothstep(.30,.95,.5+.5*sin(d*5.2-t*1.1+ns(p.xy*.03)*9.))*smoothstep(.22,.55,texture(wave,p.xy*.07+t*vec2(.006,-.004)).b); white=max(white,lap*.55);
+  a=max(smoothstep(.0,.10,d),white*.8*smoothstep(0.,.05,d));
+  /* falling water: strands that hang from the lip and run down the face, the rock dark and wet between them */
+  float st=length(slope), hang=smoothstep(.95,1.9,st); if(hang>0.){ vec2 ax=abs(slope)/max(abs(slope.x)+abs(slope.y),.01); float z=p.z+t*13., z2=p.z+t*19., bx=smoothstep(.35,.65,ax.x);
+    float s1=mix(texture(noise,vec2(p.x*.085,z*.011)).g,texture(noise,vec2(p.y*.085,z*.011)).g,bx), s2=mix(texture(noise,vec2(p.x*.29,z2*.022)).b,texture(noise,vec2(p.y*.29,z2*.022)).b,bx), full=smoothstep(.03,1.1,d*sp);
+    float strand=smoothstep(.62-.24*full,.80-.13*full,s1*.62+s2*.50); c=mix(c,mix(bed*.55+body*.30,c,.35),hang); white=mix(white,strand*(.35+.65*full),hang); a=mix(a,max(strand*(.55+.45*full),.45)*smoothstep(.003,.035,d),hang); }
+  return mix(c,vec3(.93,.96,.95)*(.50+.58*sh)*(1.-.12*mud),min(1.,white)*.94); }`;
+V.waterF = LOOK + WET + `in vec3 p; in vec3 q; in vec4 far_; out vec4 o; void main(){ if(q.x<=0.) discard; float a; vec3 c=liquid(p,q.x,q.yz,far_,a); o=vec4(show(air(mark(c,p.xy),p)),a); }`;
 /* the four cut faces: kind 0 stone, 1 water, 2 a river going over the edge */
 V.sideV = VS + `uniform int kind; out vec3 p; out vec4 s; flat out vec3 nn; void main(){ int v=gl_VertexID, side=v/(2*N), i=(v%(2*N))/2, low=v&1; ivec2 c=side==0?ivec2(i,0):side==1?ivec2(N-1,i):side==2?ivec2(N-1-i,N-1):ivec2(0,N-1-i);
   nn=side==0?vec3(0,-1,0):side==1?vec3(1,0,0):side==2?vec3(0,1,0):vec3(-1,0,0); vec2 g=ground2(c); vec4 w=texelFetch(TW,c,0); float top=w.y, bot=${BASE}.; vec4 b=texelFetch(B,c,0); s=vec4(b.x,texelFetch(D,c,0).x,b.w,0.);
@@ -622,7 +654,7 @@ V.treeF = LOOK + `in vec3 col; in vec3 p; out vec4 o; void main(){ o=vec4(show(a
 V.rainV = VS + `uniform float now; out float a; float h1(float n){ return fract(sin(n*12.9898)*43758.547); } void main(){ float i=float(gl_VertexID/2), e=float(gl_VertexID&1); float t=fract(h1(i+.3)+now*(1.1+.3*h1(i))); vec3 p=vec3(h1(i)*${WORLD}.,h1(i+77.)*${WORLD}.,mix(118.,16.,t)+e*5.); p.xy+=(118.-p.z)*vec2(.10,-.03); a=smoothstep(0.,.1,t)*smoothstep(1.,.85,t); gl_Position=M*vec4(p,1.); }`;
 V.rainF = `in float a; out vec4 o; uniform float dim; void main(){ o=vec4(.24,.33,.40,a*.34*dim); }`;
 
-let gl, sim, draws, targets, wedge, meshN = 0, sheetTex, noiseTex, world, place, timer = null, W = 1, H = 1;
+let gl, sim, draws, targets, wedge, meshN = 0, sheetTex, noiseTex, waveTex, world, place, timer = null, W = 1, H = 1;
 const small16 = {}, cam = {yaw: -.42, pitch: .60, zoom: 1, tx: 128, ty: 122, yawTo: -.42, pitchTo: .60, zoomTo: 1, eye: [0,0,0], M: new Float32Array(16)};
 function tex16(n, linear = true) { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, n, n); const f = linear ? gl.LINEAR : gl.NEAREST; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; }
 function makeNoise() {                 // three tileable fractal noises in one texture
@@ -631,6 +663,15 @@ function makeNoise() {                 // three tileable fractal noises in one t
     for (let cells = c === 2 ? 16 : 8; cells <= 128; cells *= 2) { const g = Float32Array.from({length: cells*cells}, () => R()), s = n/cells; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const u = x/s, v = y/s, i = u|0, j = v|0, a = u-i, b = v-j, p = a*a*(3-2*a), q = b*b*(3-2*b), i1 = (i+1)%cells, j1 = (j+1)%cells; f[y*n+x] += amp*((g[j*cells+i]*(1-p)+g[j*cells+i1]*p)*(1-q) + (g[j1*cells+i]*(1-p)+g[j1*cells+i1]*p)*q); } amp *= .55; }
     let lo = 1e9, hi = -1e9; for (const v of f) { lo = Math.min(lo, v); hi = Math.max(hi, v); } for (let k = 0; k < n*n; k++) d[k*4+c] = clamp(((f[k]-lo)/(hi-lo)-.5)*1.35+.5, 0, 1)*255; }
   noiseTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, noiseTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, d); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+}
+function makeWaves() {                 // tileable: slopes of small waves (r, g), a lace of foam (b), the net of light on a stream bed (a)
+  const n = 256, d = new Uint8Array(n*n*4), R = rng(23), W = Array.from({length: 46}, () => { const k = 2+R()**1.6*17, a = R()*6.283, x = Math.round(Math.cos(a)*k), y = Math.round(Math.sin(a)*k); return [x, y, R()*6.283, 1/Math.max(1, Math.hypot(x, y))**.85]; });
+  const gx = new Float32Array(n*n), gy = new Float32Array(n*n); let top = 0, k = 0;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, k++) { let a = 0, b = 0; for (const [i, j, f, m] of W) { const c = Math.cos((i*x+j*y)/n*6.28319+f)*m; a += c*i; b += c*j; } gx[k] = a; gy[k] = b; top += a*a+b*b; } top = 3.1*Math.sqrt(top/(2*n*n));
+  const web = cells => { const P = Array.from({length: cells*cells}, () => [R(), R()]), o = new Float32Array(n*n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const q = y*n+x, u = (x/n+gx[q]/top*.012)*cells, v = (y/n+gy[q]/top*.012)*cells, i = Math.floor(u), j = Math.floor(v); let a = 9, b = 9; for (let t = -1; t <= 1; t++) for (let s = -1; s <= 1; s++) { const c = P[((j+t+cells)%cells)*cells+(i+s+cells)%cells], e = Math.hypot(i+s+c[0]-u, j+t+c[1]-v); if (e < a) { b = a; a = e; } else if (e < b) b = e; } o[q] = b-a; } return o; };
+  const f1 = web(9), f2 = web(21), c1 = web(12), edge = (v, w) => Math.max(0, 1-v/w);
+  for (k = 0; k < n*n; k++) { d[k*4] = clamp(gx[k]/top*.5+.5, 0, 1)*255; d[k*4+1] = clamp(gy[k]/top*.5+.5, 0, 1)*255; d[k*4+2] = clamp(edge(f1[k], .55)*.62+edge(f2[k], .6)*.48, 0, 1)*255; d[k*4+3] = edge(c1[k], .42)**1.6*255; }
+  waveTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, waveTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, d); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
 }
 function printSheet() {                // the map sheet the block stands on: neatline, grid figures, the name of the land
   const c = document.createElement('canvas'), n = 2048, s = n/400; c.width = c.height = n; const g = c.getContext('2d'), serif = getComputedStyle(document.body).fontFamily;
@@ -646,8 +687,8 @@ function printSheet() {                // the map sheet the block stands on: nea
 function setGrid(N) {                  // everything whose size follows the grid
   if (targets) for (const k in targets) gl.deleteTexture(targets[k]); if (draws) for (const k in draws) gl.deleteProgram(draws[k].p); if (sim) sim.free();
   sim = createSim(gl, {N}); if (!sim.ok()) throw new Error('float-targets');
-  targets = {TN: tex16(N), TG: tex16(N), TF: tex16(N), TW: sim.tex(N), TM: tex16(64)}; const p = (f, v) => sim.program(V[f], v && V[v]);
-  draws = {shade: p('shade'), dress: p('dress'), mist: p('mist'), land: p('landF', 'landV'), water: p('waterF', 'waterV'), side: p('sideF', 'sideV'), table: p('tableF', 'tableV'), tree: p('treeF', 'treeV'), rain: p('rainF', 'rainV')};
+  targets = {TN: tex16(N), TG: tex16(N), TF: tex16(N), TW: sim.tex(N), TX: sim.tex(N), TY: sim.tex(N), TM: tex16(64)}; const p = (f, v) => sim.program(V[f], v && V[v]);
+  draws = {shade: p('shade'), dress: p('dress'), mist: p('mist'), carry: p('carry'), land: p('landF', 'landV'), water: p('waterF', 'waterV'), side: p('sideF', 'sideV'), table: p('tableF', 'tableV'), tree: p('treeF', 'treeV'), rain: p('rainF', 'rainV')};
   if (wedge) for (const k in wedge) if (wedge[k].b) { gl.deleteBuffer(wedge[k].b); gl.deleteVertexArray(wedge[k].v); }
   const mesh = idx => { const v = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(v); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW); gl.bindVertexArray(null); return {v, b, n: idx.length}; };
   const f = new Uint32Array((N-1)*(N-1)*6), s = new Uint32Array(4*(N-1)*6), t = []; let k = 0; for (let j = 0; j < N-1; j++) for (let i = 0; i < N-1; i++) { const a = j*N+i; f.set((i+j)&1 ? [a, a+1, a+N, a+1, a+N+1, a+N] : [a, a+1, a+N+1, a, a+N+1, a+N], k); k += 6; }
@@ -669,11 +710,16 @@ let dimNow = 0, clockNow = 0, quality = {trees: 108, mist: 6};
 function prepare() {
   sim.run(draws.shade, [targets.TN], sim.N, sim.N); sim.run(draws.dress, [targets.TG, targets.TF, targets.TW], sim.N, sim.N, u => gl.uniform1f(u.clear, 1+sim.lapse*.35));
 }
+const LIVES = 2.8, tide = {age: [0, .5], seed: [.31, .77]};       // the two patterns, half a life apart
+function carryPass(dt) {
+  const renew = tide.age.map((a, i) => { a += dt/LIVES; const over = a >= 1; if (over) tide.seed[i] = Math.random(); tide.age[i] = a % 1; return over ? 1 : 0; });
+  sim.run(draws.carry, [targets.TY], sim.N, sim.N, u => { gl.uniform1f(u.go, dt); gl.uniform2f(u.renew, ...renew); }, {TX: targets.TX}); [targets.TX, targets.TY] = [targets.TY, targets.TX];
+}
 function mistPass() { sim.shrink(); sim.run(draws.mist, [targets.TM], 64, 64, u => gl.uniform1f(u.wetAir, dimNow*.9), {s0: sim.small[0], s1: sim.small[1]}); }
 function paint(w, h, ring) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.clearColor(.9, .86, .77, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-  const tx = {A: sim.T.A[0], B: sim.T.B[0], C: sim.T.C[0], D: sim.T.D[0], TN: targets.TN, TG: targets.TG, TF: targets.TF, TW: targets.TW, TM: targets.TM, noise: noiseTex, pickT: sim.pick[0], sheet: sheetTex}, sp = new Float32Array(MAX_SPRINGS*4); sim.springs.forEach((s, i) => sp.set([s.x, s.y, s.q, 0], i*4));
-  const use = (g, m) => { const u = g.u; gl.useProgram(g.p); let i = 0; for (const k in tx) if (u[k]) { gl.activeTexture(gl.TEXTURE0+i); gl.bindTexture(gl.TEXTURE_2D, tx[k]); gl.uniform1i(u[k], i++); } if (u.N) gl.uniform1i(u.N, sim.N); if (u.dx) gl.uniform1f(u.dx, sim.dx); if (u.M) gl.uniformMatrix4fv(u.M, false, cam.M); if (u.eye) gl.uniform3fv(u.eye, cam.eye); if (u.now) gl.uniform1f(u.now, clockNow); if (u.dim) gl.uniform1f(u.dim, dimNow); if (u.ring) gl.uniform1f(u.ring, ring); if (u.ringCol) gl.uniform3fv(u.ringCol, tool === 'pour' || tool === 'spring' ? [.10, .34, .52] : [.70, .13, .06]); if (u.springs) gl.uniform4fv(u.springs, sp); if (u.nSprings) gl.uniform1i(u.nSprings, sim.springs.length); if (u.mistSteps) gl.uniform1i(u.mistSteps, quality.mist); if (u.per) gl.uniform1i(u.per, quality.trees); gl.bindVertexArray(m.v); return u; };
+  const tx = {A: sim.T.A[0], B: sim.T.B[0], C: sim.T.C[0], D: sim.T.D[0], TN: targets.TN, TG: targets.TG, TF: targets.TF, TW: targets.TW, TM: targets.TM, noise: noiseTex, wave: waveTex, TX: targets.TX, pickT: sim.pick[0], sheet: sheetTex}, sp = new Float32Array(MAX_SPRINGS*4); sim.springs.forEach((s, i) => sp.set([s.x, s.y, s.q, 0], i*4));
+  const use = (g, m) => { const u = g.u; gl.useProgram(g.p); let i = 0; for (const k in tx) if (u[k]) { gl.activeTexture(gl.TEXTURE0+i); gl.bindTexture(gl.TEXTURE_2D, tx[k]); gl.uniform1i(u[k], i++); } if (u.N) gl.uniform1i(u.N, sim.N); if (u.dx) gl.uniform1f(u.dx, sim.dx); if (u.M) gl.uniformMatrix4fv(u.M, false, cam.M); if (u.eye) gl.uniform3fv(u.eye, cam.eye); if (u.now) gl.uniform1f(u.now, clockNow); if (u.carry) gl.uniform4f(u.carry, ...tide.age.map(a => Math.sin(a*Math.PI)**2+.001), ...tide.seed); if (u.found) gl.uniform1f(u.found, tool === 'spring' ? 1 : 0); if (u.dim) gl.uniform1f(u.dim, dimNow); if (u.ring) gl.uniform1f(u.ring, ring); if (u.ringCol) gl.uniform3fv(u.ringCol, tool === 'pour' || tool === 'spring' ? [.10, .34, .52] : [.70, .13, .06]); if (u.springs) gl.uniform4fv(u.springs, sp); if (u.nSprings) gl.uniform1i(u.nSprings, sim.springs.length); if (u.mistSteps) gl.uniform1i(u.mistSteps, quality.mist); if (u.per) gl.uniform1i(u.per, quality.trees); gl.bindVertexArray(m.v); return u; };
   gl.disable(gl.BLEND); use(draws.table, wedge.none); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   gl.enable(gl.CULL_FACE); let u = use(draws.side, wedge.sides); gl.uniform1i(u.kind, 0); gl.drawElements(gl.TRIANGLES, wedge.sides.n, gl.UNSIGNED_INT, 0);
   use(draws.land, wedge.field); gl.drawElements(gl.TRIANGLES, wedge.field.n, gl.UNSIGNED_INT, 0);
@@ -806,7 +852,7 @@ function frame(t) {
 function once(dt, t = performance.now()) {
   clockNow = (clockNow + dt*(tempo ? 1 : .15)) % 2000; dimNow += (raining-dimNow)*Math.min(1, dt*1.6); if (film) cam.yawTo += dt*.045; const k = calm ? 1 : 1-Math.exp(-dt*11); cam.yaw += (cam.yawTo-cam.yaw)*k; cam.pitch += (cam.pitchTo-cam.pitch)*k; cam.zoom += (cam.zoomTo-cam.zoom)*k; aimCamera(W/H);
   if (tq && !tqBusy) { tqBusy = gl.createQuery(); gl.beginQuery(tq.TIME_ELAPSED_EXT, tqBusy); tqBusy.open = true; }
-  const ring = work(dt); const n = document.querySelector('dialog[open]') ? 0 : advance(dt); sps = mix(sps, n/dt, .05); prepare(); paint(W, H, film ? 0 : ring); if (tqBusy?.open) { gl.endQuery(tq.TIME_ELAPSED_EXT); tqBusy.open = false; }
+  const ring = work(dt); const n = document.querySelector('dialog[open]') ? 0 : advance(dt); sps = mix(sps, n/dt, .05); prepare(); if (!document.querySelector('dialog[open]')) carryPass(dt*(tempo ? 1 : .15)); paint(W, H, film ? 0 : ring); if (tqBusy?.open) { gl.endQuery(tq.TIME_ELAPSED_EXT); tqBusy.open = false; }
   else if (tqBusy && gl.getQueryParameter(tqBusy, gl.QUERY_RESULT_AVAILABLE)) { if (!gl.getParameter(tq.GPU_DISJOINT_EXT)) gpuMs = gl.getQueryParameter(tqBusy, gl.QUERY_RESULT)/1e6; gl.deleteQuery(tqBusy); tqBusy = null; }
   if (wanted.length && !film && !held && !$('#note').classList.contains('on')) jot(); document.body.classList.toggle('busy', !!held && held.kind !== 'tap'); if (film) filmFrame(); askMap(t);
   if (reader.map && t-lastLook > 450 && tempo) { lastLook = t; look(reader.map); } const c = when(); if (c !== once.c) $('#clock').textContent = once.c = c; if (meterOn && t-meterAt > 300) { meterAt = t; meter(); }
@@ -850,7 +896,7 @@ async function begin() {
   if (!gl) return sorry('The water here is computed on your graphics card, and that needs WebGL 2. This browser does not offer it, or it is switched off. A current Chrome, Firefox, Edge or Safari with hardware acceleration turned on will do.');
   const d = store.get('detail', 'auto'); $('#detail').value = d;
   try { setGrid(d === 'auto' ? autoGrid() : +d); } catch (e) { console.error(e); return sorry('float-targets' === e.message ? 'Your graphics card can draw, but it cannot store water levels precisely enough to compute with them. Another device or browser may work.' : 'The simulation did not start on this graphics card. Updating the browser or the graphics driver often helps.'); }
-  tq = gl.getExtension('EXT_disjoint_timer_query_webgl2'); if (innerWidth <= 760 && innerHeight > innerWidth) { cam.pitchTo = .98; cam.yawTo = -.13; } if (innerWidth <= 760) quality = {trees: 72, mist: 4}; makeNoise(); canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); sim = null; sorry('The graphics card dropped this page, usually because it ran out of memory. Reload to carry on from where you last left.'); });
+  tq = gl.getExtension('EXT_disjoint_timer_query_webgl2'); if (innerWidth <= 760 && innerHeight > innerWidth) { cam.pitchTo = .98; cam.yawTo = -.13; } if (innerWidth <= 760) quality = {trees: 72, mist: 4}; makeNoise(); makeWaves(); canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); sim = null; sorry('The graphics card dropped this page, usually because it ran out of memory. Reload to carry on from where you last left.'); });
   const asked = clean(new URLSearchParams(location.search).get('seed')), saved = await kept(asked); open_(asked || saved?.place || anyName(), saved);
   choose('raise'); setTempo(1); setSize(14); peek = 0; resize(); aimCamera(W/H); addEventListener('resize', resize); if (!calm) { cam.yaw = -.9; cam.pitch = .85; cam.zoom = 1.25; } tell(); requestAnimationFrame(t => { frame(t); $('#veil').classList.add('off'); });
 }
@@ -860,7 +906,7 @@ document.querySelectorAll('dialog').forEach(d => { d.querySelector('.x').onclick
 $('#savePic').onclick = () => cardBlob && save(cardBlob, fileName('png')); $('#sharePic').onclick = async () => { const f = cardBlob && new File([cardBlob], fileName('png'), {type: 'image/png'}), d = {title: 'Watershed: ' + cap(), url: shareUrl()}; try { if (f && navigator.canShare?.({files: [f]})) await navigator.share({...d, files: [f]}); else if (navigator.share) await navigator.share(d); else await copyLink($('#sharePic')); } catch {} }; $('#shoot').onclick = startFilm;
 $('#land').onsubmit = e => { e.preventDefault(); newLand($('#seed').value); }; $('#another').onclick = () => newLand(anyName()); $('#again').onclick = () => newLand(place); $('#link').onclick = e => copyLink(e.target); $('#detail').onchange = e => { store.set('detail', e.target.value); budget.steps = 16; budget.scale = 1; budget.dropped = false; regridTo(e.target.value === 'auto' ? autoGrid() : +e.target.value); resize(); }; $('#showMeter').onchange = e => { meterOn = e.target.checked; $('#meter').style.display = meterOn ? 'block' : 'none'; };
 addEventListener('visibilitychange', () => { if (document.hidden) { keep(); ear.ctx?.suspend(); } else { last = 0; if (ear.on) ear.ctx?.resume(); } });
-window.watershed = {get sim() { return sim; }, cam, budget, once, advance, setTempo, setRain, choose, postcard, survey, memory: () => memory, ear, get seen() { return seen; }, get book() { return book; }, reader, look, keep};
+window.watershed = {carry: carryPass, get targets() { return targets; }, get sim() { return sim; }, cam, budget, once, advance, setTempo, setRain, choose, postcard, survey, memory: () => memory, ear, get seen() { return seen; }, get book() { return book; }, reader, look, keep};
 begin();
 </script>
 <script src="../related.js" defer></script>
