@@ -7,7 +7,7 @@
 // follows the victim, listens, checks who was unseen and follows the tool; it must solve and take about 5 to 20 minutes.
 // "page" (Chromium): the page starts, the dial turns time, a case can be solved through the interface on a phone, a
 // wrong answer is met with something visible, and the daily result is kept in `oneEvening.v1`.
-// Run: npm run test:one_evening (all parts at once, under a minute), or node test/one_evening.mjs rules|words|bot|page
+// Run: npm run test:one_evening (all parts at once, under a minute), or node test/one_evening.mjs rules|words|bot|page|known
 import {readFileSync} from 'node:fs';import {fork} from 'node:child_process';import {fileURLToPath} from 'node:url';import {createServer} from 'node:http';import {createRequire} from 'node:module';
 const PARTS=['rules','rules 100','rules 200','words','bot','page'],part=process.argv[2];
 if(!part){const r=await Promise.all(PARTS.map(p=>new Promise(d=>fork(fileURLToPath(import.meta.url),p.split(' ')).on('exit',c=>d(c)))));const bad=r.some(Boolean);console.log(bad?'one_evening: FAILED':'one_evening: all parts passed');process.exit(bad?1:0)}
@@ -20,7 +20,7 @@ if(part==='rules'){
   const CASES=100,FROM=+process.argv[3]||0,tally={},H={},t0=Date.now();
   const sig=W=>JSON.stringify([W.deed.t,W.deed.by,W.deed.tool,W.target,W.talks.map(k=>k.lines.map(l=>l.text||l.icon))]);
   ok(sig(C.make(5))===sig(C.make(5)),'a seed is an evening');ok(sig(C.make(5))!==sig(C.make(6)),'another seed is another');
-  for(let s=FROM+1;s<=FROM+CASES;s++){const W=C.make(s);ok(W,'evening '+s+' has a case');if(!W)continue;const d=W.deed,r=C.solve(W);
+  for(let s=FROM+1;s<=FROM+CASES;s++){const W=C.make(s);ok(W,'evening '+s+' has a case');if(!W)continue;ok(W.tries-1===C.hint(s),s+': the table KNOWN is up to date (see part known)');const d=W.deed,r=C.solve(W);
     ok(r.fits.length===1&&r.fits[0].by===d.by&&r.fits[0].cause===d.cause,s+': one explanation, the true one '+JSON.stringify(r.fits));
     for(const k of['absent','motive','print','tool'])ok(r[k].includes(d.by),s+': the culprit passes '+k);
     ok(r.absent.length>=3,s+': several unseen');ok(r.motive.length>=2,s+': several with a reason');
@@ -58,6 +58,9 @@ if(part==='bot'){ // seconds a person needs for each thing; both bots know only 
     if(who===null)for(const c of CAST.filter(c=>c.id!==o&&sol.absent.includes(c.id)&&(all||sol.print.includes(c.id)))){t+=8;for(const k of talks(c.id)){listen(k);if(!all&&(who=look())!==null)break}if(who===null)who=look();if(who!==null)break}
     t+=30;if(who===d.by)solved++;secs.push(t/60);listened.push(heard.size)}
   console.log(`bot, ${mode}: solved ${solved}/${N}; minutes 10% ${q(secs,.1).toFixed(1)}, median ${q(secs,.5).toFixed(1)}, 90% ${q(secs,.9).toFixed(1)}; talks heard ${q(listened,.5)}`);ok(solved>=N*.97,'the bot can solve them');if(all)ok(q(secs,.5)>7&&q(secs,.5)<16,'a case lasts about as long as promised')}}
+
+// after a change to the simulation or to fair(): node test/one_evening.mjs known 1 500 prints the digits of KNOWN for evenings 1 to 500
+if(part==='known'){let s='';for(let i=+process.argv[3]||1;i<=(+process.argv[4]||2000);i++){let k=0;while(C.attempt(i,k).fail)k++;s+=k.toString(36).padStart(2,'0')}console.log(s);process.exit(0)}
 
 if(part==='page'){let pw;try{pw=createRequire(import.meta.url)('playwright')}catch{try{pw=createRequire('/opt/node22/lib/node_modules/')('playwright')}catch{}}
   if(!pw){console.log('page: skipped, Playwright is not installed');process.exit(0)}
