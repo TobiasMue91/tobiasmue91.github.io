@@ -21,6 +21,7 @@
         image_converter: 'jpg jpeg png webp gif', scatter: 'pacman', tic_tac_toe_mp: 'tik tak toe', number_to_words_converter: 'numwords',
         expense_splitter: 'splitwise tricount settle up debts bill whom roommates travel shared costs',
         pdf_merger: 'combine join', image_compressor: 'shrink reduce', image_resizer: 'shrink scale', audio_cutter: 'trim mp3',
+        online_video_editor: 'video maker movie maker merge videos capcut clipchamp imovie',
         video_cutter: 'trim shorten'
     };
 
