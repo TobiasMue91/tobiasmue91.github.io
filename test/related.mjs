@@ -123,6 +123,7 @@ const ENDS = {
     living_rps: ['finish', "choose(0)", 'finish(0)'],
     ludo: ['finish', '#newBtn', 'g.winner = 0; g.places = [0, 1, 2, 3].filter(s => g.seats[s]); finish()'],
     mastermind: ['showEnd', '', 'showEnd()'],
+    menagerie: ['won', '#go', 'winner = beasts[0]; crossed()'],
     mini_tower_defense: ['gameOver', '#introGo', 'g.over = true; gameOver()'],
     missile_command: ['gameOver', '', 'gameOver()'],
     monkeytype: ['showResult', '', 'test.start = performance.now() - 40000'],
