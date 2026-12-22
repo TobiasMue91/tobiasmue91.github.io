@@ -22,7 +22,7 @@
         expense_splitter: 'splitwise tricount settle up debts bill whom roommates travel shared costs',
         pdf_merger: 'combine join', image_compressor: 'shrink reduce', image_resizer: 'shrink scale', audio_cutter: 'trim mp3',
         online_video_editor: 'video maker movie maker merge videos capcut clipchamp imovie',
-        video_cutter: 'trim shorten'
+        video_cutter: 'trim shorten', prompt_injection_sanitizer: 'scanner checker jailbreak invisible zero width characters ascii smuggling'
     };
 
     const norm = s => String(s || '').replace(/&amp;/g, '&').toLowerCase()
