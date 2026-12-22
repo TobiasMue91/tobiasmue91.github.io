@@ -150,6 +150,7 @@ const ENDS = {
     word_rain: ['endRun', '#play', 'endRun(false)'],
     chess: ['resign', '', "finish({over: true, result: '0-1', reason: 'resign', winner: G.you ^ 1})"],
     duck_hunt: ['overCard', 'start(false)', 'overCard({hits: 3, quota: 6, stop: 0})'],
+    one_evening: ['endCard', '', 'endCard(true)'],
     mystery_ai: ['ending', 'brief(1234)', 'ending(false)'],
     curling: ['result', "enter('match'); newMatch(0)", 'setTimeout(() => { M.score = [2, 5]; M.ends = [[2, 5]]; result(); }, 1500)'],
     death_by_ai: ['setAfter', 'startShow(null)', 'setTimeout(() => setAfter(false), 4000)'],
