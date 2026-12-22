@@ -26,6 +26,19 @@ that answers 200; and the footer of the served HTML links to `games/` and `tools
 lists link every entry - the path crawlers take. Run it with `npx http-server -p 8099` and
 `npx cypress run --config baseUrl=http://localhost:8099` (needs `npm i --no-save cypress`).
 
+## Last Piece (Jigsaw Puzzle)
+
+`npm run test:jigsaw` runs the core out of `games/jigsaw.html` in Node, without a browser, in under two seconds.
+
+| area | promise |
+| --- | --- |
+| the cut | a random point of the sheet lies in exactly one piece, for every size and a photo's odd shapes; three cuts broken on purpose must fail the same check |
+| the rules | a bot that lays every piece roughly right finishes, with and without turned pieces, on the board and off it; a piece in the wrong place or with the wrong turn never joins |
+| saves | a save comes back the same, a damaged one is refused, and a half-finished puzzle of the page's first version (`jigsaw.save.v1`) keeps its joined pieces |
+| the pictures | 300 seeds of each scene are drawn without an endless loop, and one seed always draws the same picture |
+
+The daily result is covered by `npm run test:daily`.
+
 ## Everything Converter
 
 ```sh
