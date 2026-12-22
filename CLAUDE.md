@@ -156,7 +156,7 @@ python util/update.py       # refresh entry dates from git, re-shoot stale scree
 python util/new_entry.py    # register a newly added page
 python util/timeline.py     # rebuild timeline_data.json and timeline_pages.json: the days and page versions time travel offers
 node util/trailer/render.mjs # the site's trailer, filmed from its own history - four steps, see util/trailer/README.md
-node util/dot/render.mjs     # the 28-second trailer, one dot through thirteen games - three steps, see util/dot/README.md
+node util/dot/render.mjs     # the 28-second trailer, one dot through thirteen pages - three steps, see util/dot/README.md
 python util/claim.py        # claim a game (--tools: a tool) before reworking it, so two sessions never take the same one; --seo exports/ ranks by search impressions
 python util/seo_report.py exports/  # Search Console / Bing CSV exports -> title rewrites, near-page-one pages, unanswered queries (exports/ is gitignored: search data never goes in the repo)
 python util/check_site.py   # do catalogue, sitemap, sidebar, canonicals, og images and lists agree? --fix adds missing og: tags and sets the sitemap dates from `updated`
