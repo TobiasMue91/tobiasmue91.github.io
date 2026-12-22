@@ -24,24 +24,24 @@
 
     const GAMES = [
         // words
-        {id: 'wordle', name: 'Wordle', group: 'word', read(s, day) {
+        {id: 'wordle', name: 'Wordle', group: 'word', link: () => '?daily', read(s, day) {
             const g = s.json('proof.v1').daily;
             if (!g || g.day !== between('2024-01-01', day) || !g.rows || !g.rows.length) return null;
             return g.done ? done((g.won ? g.rows.length : 'X') + '/6', !g.won) : open(s1(g.rows.length, 'guess', 'guesses'));
         }},
-        {id: 'hangman', name: 'Hangman', group: 'word', read(s, day) {
+        {id: 'hangman', name: 'Hangman', group: 'word', link: () => '?daily', read(s, day) {
             const g = s.json('lastwords').daily;
             if (!g || g.no !== between('2026-10-01', day) + 1 || !g.guesses || !g.guesses.length) return null;
             const marks = g.guesses.filter(l => !g.word.includes(l)).length;
             if ([...g.word].every(l => g.guesses.includes(l))) return done(marks ? 'Saved, ' + s1(marks, 'miss', 'misses') : 'Saved, no misses');
             return marks >= 6 ? done('Hanged', true) : open(s1(marks, 'miss', 'misses'));
         }},
-        {id: 'word_search', name: 'Word Search', group: 'word', read(s, day) {
+        {id: 'word_search', name: 'Word Search', group: 'word', link: day => '#day:' + day, read(s, day) {
             const o = s.json('highlight.v1'), k = 'day:' + day, a = (o.solved || {})[k], p = (o.progress || {})[k];
             return a ? done(clock(a.t)) : p && p.found && p.found.length ? open(s1(p.found.length, 'word')) : null;
         }},
         // logic
-        {id: 'mastermind', name: 'Mastermind', group: 'logic', read(s, day) {
+        {id: 'mastermind', name: 'Mastermind', group: 'logic', link: () => '?daily', read(s, day) {
             const g = s.json('mm.daily');
             if (g.date !== day || !g.rows || !g.rows.length) return null;
             return g.over ? done((g.won ? g.rows.length : 'X') + '/10', !g.won) : open(s1(g.rows.length, 'row'));
@@ -54,23 +54,23 @@
             const d = (s.json('lumenwright.v2').daily || {})[day];
             return d ? done(s1(d[0], 'move') + ', par ' + d[1]) : null;
         }},
-        {id: 'nonogram', name: 'Nonogram', group: 'logic', read(s, day) {
+        {id: 'nonogram', name: 'Nonogram', group: 'logic', link: () => '?daily', read(s, day) {
             return s.json('tesserae.v1').dailyDone === day ? done('Solved') : null;
         }},
         {id: 'color_flood', name: 'Color Flood', group: 'logic', link: () => '?daily', read(s, day) {
             const d = ((s.json('colorFlood.v2').daily || {}).results || {})[day];
             return d ? done(s1(d.moves, 'move') + ' ' + '★'.repeat(d.stars)) : null;
         }},
-        {id: 'number_guess', name: 'Guess the Number', group: 'logic', read(s, day) {
+        {id: 'number_guess', name: 'Guess the Number', group: 'logic', link: () => '?daily', read(s, day) {
             const o = s.json('tumbler'), line = (o.days || {})[day], d = o.daily;
             if (line) return done(s1([...line].filter(c => c !== '🟥').length, 'safe') + ' opened');
             return d && d.date === day && d.run && d.run.log && d.run.log.length ? open(s1(d.run.log.length, 'safe')) : null;
         }},
-        {id: 'glyphgate', name: 'Glyphgate', group: 'logic', utc: true, read(s, day) {
+        {id: 'glyphgate', name: 'Glyphgate', group: 'logic', link: () => '?daily', utc: true, read(s, day) {
             const n = (s.json('glyphgate.v2').best || {})['daily-' + day];
             return n != null ? done(s1(n, 'test')) : null;
         }},
-        {id: 'escape_the_maze', name: 'Escape the Maze', group: 'logic', read(s, day) {
+        {id: 'escape_the_maze', name: 'Escape the Maze', group: 'logic', link: () => '?daily', read(s, day) {
             return (s.json('escape_the_maze_v2').daily || {})[day] ? done('Escaped') : null;
         }},
         {id: 'five_rungs', name: 'Five Rungs', group: 'logic', utc: true, read(s, day) {
@@ -79,7 +79,7 @@
             return over >= 5 ? done(won + '/5 solved') : r.length ? open(over + '/5 done') : null;
         }},
         // knowledge and nerve
-        {id: 'who_wants_to_be_a_millionaire', name: 'Hot Seat', group: 'wits', read(s, day) {
+        {id: 'who_wants_to_be_a_millionaire', name: 'Hot Seat', group: 'wits', link: () => '?daily', read(s, day) {
             const d = s.json('hotSeat.v1').daily;
             return d && d.day === day ? done('$' + fmt(d.payout)) : null;
         }},
@@ -88,7 +88,7 @@
             if (!e || !e.r || !e.r.length) return null;
             return e.r.length >= 5 ? done((Math.round(e.r.reduce((a, x) => a + x.s, 0) * 10) / 10) + ' points') : open(e.r.length + '/5');
         }},
-        {id: 'family_feud', name: 'We Asked 100', group: 'wits', read(s, day) {
+        {id: 'family_feud', name: 'We Asked 100', group: 'wits', link: () => '?daily', read(s, day) {
             const d = s.json('weAsked100.v1').daily;
             return d && d.day === day ? done(d.score + ' to ' + d.opp, d.score < d.opp) : null;
         }},
@@ -97,7 +97,7 @@
             const seed = 1000 + (((n * 7919) % 9000) + 9000) % 9000, a = (o.solved || {})[seed];
             return a ? done(a.rank) : (o.cases || {})[seed] ? open('On the case') : null;
         }},
-        {id: 'two_truths_one_lie', name: 'Two Truths & a Lie', group: 'wits', read(s, day) {
+        {id: 'two_truths_one_lie', name: 'Two Truths & a Lie', group: 'wits', link: () => '?daily', read(s, day) {
             const d = s.json('twoTruths.v2').daily;
             return d && d.day === day ? done(d.results.filter(Boolean).length + '/' + d.results.length) : null;
         }},
@@ -105,18 +105,22 @@
             const d = s.json('deathByAI.v2').daily;
             return d && d.day === day ? done(d.grid.filter(Boolean).length + '/7 survived', !d.won) : null;
         }},
+        {id: 'aye_or_nay', name: 'Aye or Nay', group: 'wits', read(s, day) {
+            const best = +s.get('ayeOrNay.best.' + num(day)), g = s.json('ayeOrNay.game'), n = g.seed === num(day) ? (g.log || []).length : 0;
+            return best || n >= 6 ? done(best + ' of 5 ayes', best < 4) : n ? open(s1(n, 'speech', 'speeches')) : null;
+        }},
         // cards, dice and a steady hand
-        {id: 'yahtzee', name: 'Yahtzee', group: 'table', read(s, day) {
+        {id: 'yahtzee', name: 'Yahtzee', group: 'table', link: () => '?daily', read(s, day) {
             const d = s.json('yacht.v1').daily;
             if (!d || d.date !== day) return null;
             return d.done ? done(s1(d.score, 'point')) : d.game && d.game.turn ? open('Turn ' + (d.game.turn + 1) + '/13') : null;
         }},
-        {id: 'nine_holes', name: 'Mini Golf', group: 'table', read(s, day) {
+        {id: 'nine_holes', name: 'Mini Golf', group: 'table', link: () => '?daily', read(s, day) {
             const o = s.json('nineholes.v2'), b = (o.best || {})['day-' + day], p = o.progress;
             if (b) return done(s1(b.total, 'stroke') + ', par ' + b.par);
             return p && p.seed === 'day-' + day ? open(s1((p.scores || []).length, 'hole')) : null;
         }},
-        {id: 'freecell', name: 'FreeCell', group: 'table', read(s, day) {
+        {id: 'freecell', name: 'FreeCell', group: 'table', link: () => '?daily', read(s, day) {
             const o = s.json('gptgames.freecell.v2'), t = (o.doneDays || {})[day];
             return t != null ? done(clock(t)) : null;
         }},
@@ -131,19 +135,25 @@
             const d = s.json('gptgames.alphabet.v2').daily;
             return d && d.key === day && d.best ? done(d.best.time.toFixed(2) + ' s') : null;
         }},
+        {id: 'curling', name: 'Curling', group: 'table', link: () => '?day', read(s, day) {
+            const d = (s.json('bonspiel').days || {})[day];
+            if (!d || !d.tries || !d.tries.length) return null;
+            const best = Math.max(...d.tries), text = best + ' of ' + d.par + ' with one stone';
+            return best >= d.par || d.tries.length >= 3 ? done(text, best < d.par) : open(s1(d.tries.length, 'try', 'tries'));
+        }},
         // arcade
         {id: '2048', name: '2048', group: 'arcade', link: () => '?daily', read(s, day) {
             const o = s.json('g2048'), v = (o.daily || {})[day], g = o.game;
             if (!v) return null;
             return g && g.seed === 'daily-' + day && !g.over && g.score >= v ? open(s1(v, 'point')) : done(s1(v, 'point'));
         }},
-        {id: 'blockdrop', name: 'Falling Blocks', group: 'arcade', read: (s, day) => points((s.json('boogie-woogie').daily || {})[day])},
+        {id: 'blockdrop', name: 'Falling Blocks', group: 'arcade', link: () => '?daily', read: (s, day) => points((s.json('boogie-woogie').daily || {})[day])},
         {id: 'bubble_shooter', name: 'Bubble Shooter', group: 'arcade', read: (s, day) => points(+s.get('plink:day' + num(day)))},
-        {id: 'flappy_bird', name: 'Flappy Bird', group: 'arcade', utc: true, read(s, day) {
+        {id: 'flappy_bird', name: 'Flappy Bird', group: 'arcade', link: () => '?daily', utc: true, read(s, day) {
             const d = s.json('fugue.v1').daily;
             return d && d.key === day && d.played ? done(s1(d.best, 'point')) : null;
         }},
-        {id: 'duck_hunt', name: 'Duck Hunt', group: 'arcade', read(s, day) {
+        {id: 'duck_hunt', name: 'Duck Hunt', group: 'arcade', link: () => '?daily', read(s, day) {
             const d = s.json('flyway.v1').daily;
             return d && d.date === day ? done(s1(d.best, 'point')) : null;
         }},
@@ -156,7 +166,7 @@
             const d = s.json('voidRunner.v2').daily;
             return d && d.day === day ? points(d.best) : null;
         }},
-        {id: 'simon_says', name: 'Simon Says', group: 'arcade', read(s, day) {
+        {id: 'simon_says', name: 'Simon Says', group: 'arcade', link: () => '?daily', read(s, day) {
             const v = (s.json('simon_says_v2').days || {})[day];
             return v ? done(s1(v, 'step')) : null;
         }},
@@ -181,7 +191,7 @@
         word: ['wordle', 'word_search', 'hangman'],
         logic: ['mastermind', 'color_flood', 'number_guess', 'lumenwright', 'glyphgate', 'nonogram', 'escape_the_maze'],
         wits: ['color_guessing_game', 'who_wants_to_be_a_millionaire', 'two_truths_one_lie', 'family_feud'],
-        table: ['nine_holes', 'yahtzee', 'freecell', 'bingo', 'sunset_hoops'],
+        table: ['nine_holes', 'yahtzee', 'freecell', 'bingo', 'sunset_hoops', 'curling'],
         arcade: ['2048', 'bubble_shooter', 'flappy_bird', 'emoji_puzzle_mania', 'blockdrop', 'duck_hunt', 'redshift', 'simon_says']
     };
     const number = day => between(FIRST, day) + 1;

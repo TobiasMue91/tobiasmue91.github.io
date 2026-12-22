@@ -23,12 +23,12 @@ def get_git_last_modified_date(file_path):
 
 def format_timestamp(timestamp):
     try:
-        dt = datetime.fromisoformat(timestamp)
+        dt = datetime.fromisoformat(timestamp.replace('Z', '+00:00'))
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=timezone.utc)
-        return dt.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S+00:00')
+        return dt.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     except Exception:
-        return datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S+00:00')
+        return datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
 def normalize_url(url):
@@ -86,7 +86,7 @@ def load_json_entries(file_path):
                 if not candidate:
                     continue
                 try:
-                    dt = datetime.fromisoformat(candidate)
+                    dt = datetime.fromisoformat(candidate.replace('Z', '+00:00'))
                     if dt.tzinfo is None:
                         dt = dt.replace(tzinfo=timezone.utc)
                     timestamp = dt.astimezone(timezone.utc).isoformat()

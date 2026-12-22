@@ -45,7 +45,7 @@ who has opened every box before it.
    also scoring feel. Fix the biggest issues and repeat until every score is at least 8, for at
    most four rounds; if a score stays lower, say so in the PR.
 7. WRITE IT DOWN. Fill in the box's row in the ledger and its pacing, move the runners-up into the
-   ideas, add what you learnt to the lessons. Set the page's `updated` date in `data/games.json`
+   ideas, add what you learnt to the lessons. Run `python util/touch.py contents_may_vary`
    (CLAUDE.md, "Changing an existing game or tool"), commit, push, open a PR, and give me the
    filmstrips and the critic's last scores.
 

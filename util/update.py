@@ -17,7 +17,10 @@ import socket
 import subprocess
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
+
+from touch import stamp
 
 # Optional deps – imported lazily so the date-only path stays lightweight
 PIL = None
@@ -125,17 +128,17 @@ def git_last_commit_epoch(rel_path: str) -> int | None:
 
 
 def git_last_commit_date(rel_path: str) -> str | None:
-    """Return YYYY-MM-DD of the last commit that touched *rel_path*, or None."""
+    """Return the UTC moment (2026-12-22T01:15:44Z) of the last commit that touched *rel_path*, or None."""
     try:
         r = subprocess.run(
-            ["git", "log", "-1", "--format=%ad", "--date=short", "--", rel_path],
+            ["git", "log", "-1", "--format=%aI", "--", rel_path],
             cwd=PROJECT_ROOT,
             capture_output=True,
             text=True,
             check=True,
         )
         val = r.stdout.strip()
-        return val or None
+        return stamp(datetime.fromisoformat(val)) if val else None
     except subprocess.CalledProcessError:
         return None
 
@@ -182,7 +185,7 @@ def update_dates():
             url = (entry.get("url") or "").replace("\\", "/")
             if not url:
                 continue
-            commit_date = git_last_commit_date(url) or entry.get("date")
+            commit_date = git_last_commit_date(url) or entry.get("updated")
             if entry.get("updated") != commit_date:
                 entry["updated"] = commit_date
                 changed += 1

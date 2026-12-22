@@ -829,9 +829,15 @@ function nextUnsolved(after) {
   for (let k = 0; k < PI.length; k++) { const p = PI[(start + k) % PI.length]; if (!save.solved[p.id] && p !== after) return p; }
   return null;
 }
+// The day's panel is chosen once, from what was unsolved then, and kept: choosing again after every solved panel
+// would swap it, and laying it would no longer count as the day's.
+function todaysPanel() {
+  if (!save.today || save.today.d !== dayKey() || !byId[save.today.id]) { save.today = {d: dayKey(), id: TESS.dailyPick(dayKey(), PI.map(p => p.id), save.solved)}; persist(); }
+  return byId[save.today.id];
+}
 function renderWall() {
   const w = $('wall'), laid = PI.filter(p => save.solved[p.id]).length;
-  const daily = byId[TESS.dailyPick(dayKey(), PI.map(p => p.id), save.solved)];
+  const daily = todaysPanel();
   const todayDone = save.dailyDone === dayKey();
   const nxt = nextUnsolved(null);
   let h = '<div class="wallin"><div class="mast"><div class="logo"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div><h1>TESSERAE</h1><p>Lay the tiles. Find the picture.</p></div><div class="total">' + laid + '/' + PI.length + '<span>laid</span></div></div>';
@@ -1148,8 +1154,8 @@ $('hintb').onclick = () => giveHint(false);
 function solve() {
   won = true; stopClock(); clearHint(); hideBands(); coach = false; save.coach = true;
   const prev = save.solved[P.id];
+  if (todaysPanel() === P) save.dailyDone = dayKey();
   save.solved[P.id] = {t: prev ? Math.min(prev.t, Math.round(elapsed)) : Math.round(elapsed), cracks: prev ? Math.min(prev.cracks, S.cracks) : S.cracks};
-  save.dailyDone = byId[TESS.dailyPick(dayKey(), PI.map(p => p.id), {})] === P ? dayKey() : save.dailyDone;
   delete save.cur[P.id]; persist();
   locked = true; setChip('');
   const lastD = P.w + P.h;
@@ -1181,7 +1187,8 @@ function finishView(instant) {
   if (instant) { P.glaze.forEach((g, i) => cells[i].style.setProperty('--g', g || P.bg)); gridEl.classList.add('solved', 'instant'); board.classList.add('solved'); won = true; }
   const rec = save.solved[P.id];
   const cr = rec.cracks;
-  $('stats').innerHTML = (cr === 0 ? '<span class="fl">Flawless</span>' : '<span>' + cr + (cr === 1 ? ' crack' : ' cracks') + '</span>') + '<i></i><span>' + (gallery ? 'Best ' : '') + TESS.fmtTime(gallery ? rec.t : Math.round(elapsed)) + '</span>';
+  $('stats').innerHTML = (cr === 0 ? '<span class="fl">Flawless</span>' : '<span>' + cr + (cr === 1 ? ' crack' : ' cracks') + '</span>') + '<i></i><span>' + (gallery ? 'Best ' : '') + TESS.fmtTime(gallery ? rec.t : Math.round(elapsed)) + '</span>' +
+    (P === todaysPanel() && save.dailyDone === dayKey() ? '<i></i><a href="../daily/" style="color:inherit;font-size:.8em;letter-spacing:.06em">More dailies</a>' : '');
   $('pNext').textContent = gallery ? 'Play again' : (nextUnsolved(P) ? 'Next picture' : 'Play again');
   dock.classList.add('won'); updateHud(); updateButtons(); fit();
 }
@@ -1202,6 +1209,7 @@ syncSnd();
   const anyPlayed = Object.keys(save.solved).length || Object.keys(save.cur).length;
   renderWall();
   if (want) openPuzzle(want);
+  else if (new URLSearchParams(location.search).has('daily')) openPuzzle(todaysPanel());
   else if (!anyPlayed) openPuzzle(PI[0]);
   else { show('wall'); }
   requestAnimationFrame(fit);

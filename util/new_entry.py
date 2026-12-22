@@ -12,6 +12,8 @@ from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
 from bs4 import BeautifulSoup
 
+from touch import stamp
+
 logging.basicConfig(level=logging.INFO,format='%(asctime)s %(levelname)s %(message)s')
 API_URL="https://chatgpt.tobiasmue91.workers.dev/"
 G_CATS=["puzzle","arcade","card","strategy","simulation","word","trivia","multiplayer","other"]
@@ -178,7 +180,7 @@ def update_sitemap(base_dir, file_path, entry_date):
 
     block = (f"  <url>\n"
              f"    <loc>{loc}</loc>\n"
-             f"    <lastmod>{entry_date}T00:00:00+00:00</lastmod>\n"
+             f"    <lastmod>{entry_date}</lastmod>\n"
              f"    <priority>0.80</priority>\n"
              f"  </url>\n")
 
@@ -347,6 +349,7 @@ if __name__ == "__main__":
 
     entry_id = Path(file_path).stem
     today = date.today().strftime("%Y-%m-%d")
+    now = stamp()
     json_entry = {
         "id": entry_id,
         "title": title,
@@ -357,7 +360,7 @@ if __name__ == "__main__":
         "aiPowered": ai_powered,
         "featured": featured,
         "date": today,
-        "updated": today,
+        "updated": now,
         "categories": categories,
         "tags": tags
     }
@@ -367,7 +370,7 @@ if __name__ == "__main__":
     git_add_file(json_file)
     update_sidebar(base_dir, file_path, title)
     git_add_file(base_dir / "sidebar.html")
-    update_sitemap(base_dir, file_path, today)
+    update_sitemap(base_dir, file_path, now)
     git_add_file(base_dir / "sitemap.xml")
     # The static lists in games/index.html and tools/index.html are a crawler's way to the new page.
     subprocess.run([sys.executable, str(base_dir / "util" / "hub_pages.py")], check=True)

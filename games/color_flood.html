@@ -133,11 +133,12 @@ body[data-marks] .sw.cur::after{width:18%;height:18%;top:auto;left:auto;position
 @keyframes fly{0%{transform:translate(0,0) rotate(0) scale(.3);opacity:1}15%{opacity:1}100%{transform:translate(var(--dx),var(--dy)) rotate(var(--rot)) scale(1);opacity:0}}
 .card[data-s="3"] h2{font-size:46px}.card[data-s="2"] h2{font-size:38px}.card h2{font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1;font-variation-settings:"opsz" 80}
 .card p{font-size:17px;font-weight:700;color:rgba(27,26,56,.86)}
+.card related-pages{margin-top:6px}
 .card .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:4px}
 .card .streak{font-weight:800;font-size:18px;background:var(--gold);color:var(--ink);padding:4px 16px 5px;border-radius:999px;border:2.5px solid var(--ink);box-shadow:2px 2px 0 var(--ink)}
 #app[data-over] .swatches,#app[data-over] .tools{opacity:0;pointer-events:none;visibility:hidden}
 .stage{transition:transform .5s cubic-bezier(.2,.9,.3,1)}
-@media (max-width:819px){#app[data-over] .stage{transform:translateY(-46px) scale(.86)}}
+@media (max-width:819px){#app[data-over] .stage{transform:translateY(var(--lift,-46px)) scale(var(--fit,.86))}}
 #app[data-over="win"] .bar{opacity:0}
 #app[data-over="lose"] .bar{opacity:.45}
 #app[data-over="lose"] canvas{filter:saturate(.82) brightness(.97);transition:filter .5s}
@@ -201,7 +202,7 @@ body[data-marks] .sw.cur::after{width:18%;height:18%;top:auto;left:auto;position
   #app.r1 .sw{max-width:80px;aspect-ratio:1;border-radius:32%}
   .tools{grid-area:tools;justify-content:space-between}
   .tools .l{gap:8px}
-  .card{position:relative;left:auto;right:auto;bottom:auto;grid-area:sw/sw/tools/tools;align-self:center;margin:0}
+  .card{position:relative;left:auto;right:auto;bottom:auto;grid-column:2;grid-row:1/-1;align-self:end;margin:0;padding:12px 20px 14px;gap:6px}
   .panel{border-bottom:2.5px solid var(--ink);border-radius:28px;margin:auto}
   .sheet{align-items:center}
   .coach{bottom:calc(100% + 10px)}
@@ -1039,6 +1040,18 @@ function drawBoard(ctx, px, S) {
   // ---------- winning and losing ----------
   const ordinalDay = (key) => { const d = F.keyDate(key); return d ? d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '') : key; };
   function title(stars, moves, p, hinted) { if (!hinted && moves < p.par) return 'Under par!'; if (!hinted && moves === p.par) return 'Par!'; return stars >= 2 ? 'Nicely done' : 'Made it'; }
+  const nextUp = (s) => '<related-pages compact' + (s.kind === 'daily' ? ' daily' : '') + '></related-pages>';
+  // on a phone the finished board shrinks into the room between the count and the card, so the card never covers it
+  function fitStage() {
+    const stage = app.querySelector('.stage'), top0 = app.getBoundingClientRect().top;
+    stage.style.transition = stage.style.transform = 'none';
+    const b = app.querySelector('.boardwrap').getBoundingClientRect(), st = stage.getBoundingClientRect(), mid = r => r.top + r.height / 2 - top0;
+    stage.style.transform = ''; void stage.offsetWidth; stage.style.transition = '';
+    const top = app.querySelector('.meter .stat').getBoundingClientRect().bottom - top0 + 12, room = card.offsetTop - 14 - top;
+    const s = Math.max(.25, Math.min(.86, room / b.height));
+    stage.style.setProperty('--fit', s.toFixed(3));
+    stage.style.setProperty('--lift', Math.round(top + room / 2 - mid(st) - (mid(b) - mid(st)) * s) + 'px');
+  }
   function starsHTML(n) { return '<div class="big" aria-hidden="true">' + [0, 1, 2].map((i) => STAR.replace('<svg', '<svg class="' + (i < n ? 'lit' : '') + '"')).join('') + '</div>'; }
   function win() {
     G.over = true; const st = G.st, moves = st.moves.length, p = G.plan, stars = F.stars(p, moves, G.hinted), s = G.spec; G.earned = stars; updateBar();
@@ -1051,11 +1064,11 @@ function drawBoard(ctx, px, S) {
     const nextLabel = s.kind === 'level' ? (s.level < F.LEVELS ? 'Next level' : 'Today’s board') : s.kind === 'daily' ? 'Share result' : 'Play again';
     let html = starsHTML(stars) + '<h2>' + title(stars, moves, p, G.hinted) + '</h2><p>' + moves + ' moves · par ' + G.par + (G.hinted ? ' · hint used' : '') + (best && moves > 0 && s.kind === 'level' && stars >= 1 && save.best[s.level] === moves && moves !== p.par ? ' · new best' : '') + '</p>';
     if (s.kind === 'daily' && streak > 0) html += '<span class="streak">' + streak + '-day streak</span>';
-    html += '<div class="row"><button class="btn go" id="primary">' + nextLabel + '</button><button class="btn" id="replay">Replay</button></div>';
+    html += '<div class="row"><button class="btn go" id="primary">' + nextLabel + '</button><button class="btn" id="replay">Replay</button></div>' + nextUp(s);
     card.innerHTML = html; card.dataset.s = stars; card.hidden = true; app.setAttribute('data-over', 'win'); updateTools();
     $('replay').addEventListener('click', () => startGame(G.spec));
     $('primary').addEventListener('click', () => primary());
-    const showCard = rm() ? 0 : 560, tok = startToken; setTimeout(() => { if (tok === startToken && G.over) card.hidden = false; }, showCard);
+    const showCard = rm() ? 0 : 560, tok = startToken; setTimeout(() => { if (tok === startToken && G.over) { card.hidden = false; fitStage(); } }, showCard);
     if (kbUser) setTimeout(() => $('primary') && $('primary').focus({ preventScroll: true }), 700);
     disp.sealT = rm() ? 1 : 0; celebrate(stars); draw(); Sfx.win(); buzz(30);
     live.textContent = title(stars, moves, p, G.hinted) + ' ' + moves + ' moves, par ' + G.par + ', ' + stars + ' stars.';
@@ -1090,8 +1103,8 @@ function drawBoard(ctx, px, S) {
   function lose() {
     G.over = true; G.lost = true; const p = G.plan; updateBar();
     const short = G.spec.n * G.spec.n - G.st.size; card.dataset.s = 0; countEl.classList.add('bust');
-    card.innerHTML = '<h2>Out of moves</h2><p>' + (short === 1 ? 'One cell' : short + ' cells') + ' still unflooded.</p><div class="row"><button class="btn go" id="again">Try again</button><button class="btn" id="back">Undo a move</button></div>';
-    card.hidden = false; app.setAttribute('data-over', 'lose'); updateTools();
+    card.innerHTML = '<h2>Out of moves</h2><p>' + (short === 1 ? 'One cell' : short + ' cells') + ' still unflooded.</p><div class="row"><button class="btn go" id="again">Try again</button><button class="btn" id="back">Undo a move</button></div>' + nextUp(G.spec);
+    card.hidden = false; app.setAttribute('data-over', 'lose'); updateTools(); fitStage();
     $('again').addEventListener('click', () => startGame(G.spec)); $('back').addEventListener('click', undoMove);
     Sfx.lose(); live.textContent = 'Out of moves. Par is ' + G.par + '.';
   }
@@ -1147,5 +1160,6 @@ function drawBoard(ctx, px, S) {
   applyMarks(); startGame(parseURL());
 })();
 </script>
+<script src="../related.js" defer></script>
 </body>
 </html>

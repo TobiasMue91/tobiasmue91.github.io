@@ -103,7 +103,6 @@ async function chromium() {
 // inside a quoted string. Custom properties get only the first of those, because pages read
 // them back from script.
 const CANONICAL_CSS = () => {
-    const probe = document.body.appendChild(document.createElement('div'));
     const asWritten = (v, loose) => {
         let depth = 0;
         return v.split(/("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/).map((part, k) => {
@@ -127,9 +126,13 @@ const CANONICAL_CSS = () => {
     const value = (prop, v, priority) => {
         if (prop.startsWith('--')) return 'as written: ' + asWritten(v, false) + priority;
         if (/var\(|env\(/i.test(v)) return 'as written: ' + asWritten(v, true) + priority;
-        probe.style.cssText = '';
+        // A new element every time: on one that is used again, a `transition-duration` just measured makes the
+        // next property travel from its old value, and what comes back is the start of that journey.
+        const probe = document.body.appendChild(document.createElement('div'));
         probe.style.setProperty(prop, v);
-        return getComputedStyle(probe).getPropertyValue(prop) + priority;
+        const computed = getComputedStyle(probe).getPropertyValue(prop);
+        probe.remove();
+        return computed + priority;
     };
     window.canonicalCSS = css => {
         const sheet = new CSSStyleSheet();
@@ -206,7 +209,9 @@ async function cssSuite() {
     section('css');
     const sheets = [];
     for (const page of pagesOnSite()) {
-        [...source(page).matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].forEach((m, k) => {
+        // a <style> inside a script is a string being put together, not a stylesheet
+        const html = source(page).replace(/<script\b[\s\S]*?<\/script>/gi, '');
+        [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].forEach((m, k) => {
             if (m[1].trim()) sheets.push([`${page} <style> ${k + 1}`, m[1]]);
         });
     }
@@ -375,9 +380,14 @@ async function htmlSuite() {
         documents.push([p + ' as written', p, html], [p + ' through The Crusher', p, await crush(html)], [p + ' through minify.html', p, tidy(html)]);
     }
     // The judge has to be seen failing: deleting the whitespace between tags, as the old
-    // Crusher did, must show on the pages where it fuses words.
-    const naive = ['games/breakout.html', 'games/blackjack.html'];
-    for (const p of naive) documents.push([p + ' with whitespace between tags deleted', p, source(p).replace(/>\s+</g, '><')]);
+    // Crusher did, must show where it fuses words. Two small documents of its own, because the
+    // pages of the site get rebuilt and stop having such a place.
+    const naive = ['games/judge_words.html', 'games/judge_buttons.html'];
+    const JUDGE = {
+        'games/judge_words.html': '<!doctype html><body><p><b>Score</b> <span>120</span>\n<a href="#">Play again</a></p></body>',
+        'games/judge_buttons.html': '<!doctype html><body><div><button>Yes</button>\n  <button>No</button></div></body>'
+    };
+    for (const p of naive) documents.push([p + ' as written', p, JUDGE[p]], [p + ' with whitespace between tags deleted', p, JUDGE[p].replace(/>\s+</g, '><')]);
     const t0 = Date.now();
     const drawn = await drawnPages(documents, [1280, 390]);
     const at = new Map(drawn.map(d => [d.width + ' ' + d.name, d]));

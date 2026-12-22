@@ -327,7 +327,8 @@ if (wantBrowser) {
         section('page');
         check(pinned && pinned[1] === '6.5.438', 'pdf.js pinned to 6.5.438', pinned && pinned[1]);
         const hosts = [...new Set([...html.matchAll(/https:\/\/([a-z0-9.-]+)\//g)].map(m => m[1]))];
-        eq(hosts.filter(h => h !== 'cdn.jsdelivr.net'), [], 'no third-party host but jsDelivr');
+        // the site's own address stands in the canonical and og: tags; nothing is loaded from it
+        eq(hosts.filter(h => h !== 'cdn.jsdelivr.net' && h !== 'www.gptgames.dev'), [], 'no third-party host but jsDelivr');
         check(/<title>PDF to Image Converter/.test(html), 'the title says what it does');
         const {ctx, page, errors, requests, seen} = await fresh();
         const s = await info(page);

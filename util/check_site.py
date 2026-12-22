@@ -7,7 +7,7 @@
 Errors: entries without a page, screenshot or description, doubled ids, links missing from sitemap.xml or
 sidebar.html (or left there after a page went), a <lastmod> that is not the entry's `updated` date, a
 canonical or og:url that is not the page's own www address, a missing og: tag, an og:image that does not exist, stale lists
-or counts from util/hub_pages.py. Pages in games/ and tools/ that no entry lists are only named.
+or counts from util/hub_pages.py, an `updated` without its time (util/touch.py fills it in from git). Pages in games/ and tools/ that no entry lists are only named.
 """
 import argparse
 import html
@@ -16,8 +16,10 @@ import re
 import subprocess
 import sys
 from collections import Counter
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+
+from touch import stamp
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = 'https://www.gptgames.dev/'
@@ -73,7 +75,7 @@ def fix_og(entries):
         path.write_bytes((page[:anchor.end()] + tags + page[anchor.end():]).encode('utf-8'))
         done.append(e['id'])
 
-    today = date.today().isoformat()
+    now = stamp()
     for kind in ('games', 'tools') if done else ():
         path = ROOT / 'data' / f'{kind}.json'
         text = path.read_bytes().decode('utf-8')
@@ -81,8 +83,8 @@ def fix_og(entries):
             if e['id'] in done and e['url'].startswith(kind + '/'):
                 start = text.index(f'"id": "{e["id"]}"')
                 end = text.index('}', start)
-                text = text[:start] + re.sub(r'("updated": ")[^"]*', rf'\g<1>{today}', text[start:end]) + text[end:]
-                e['updated'] = today
+                text = text[:start] + re.sub(r'("updated": ")[^"]*', rf'\g<1>{now}', text[start:end]) + text[end:]
+                e['updated'] = now
         path.write_bytes(text.encode('utf-8'))
     print(f'og: tags added to {len(done)} pages')
 
@@ -93,8 +95,8 @@ def fix_sitemap(entries):
     for e in entries:
         pattern = rf'(<loc>{re.escape(SITE + e["url"])}</loc>\s*<lastmod>)([^<]*)'
         m = re.search(pattern, text)
-        if m and not m[2].startswith(e['updated']):
-            text = text[:m.start(2)] + f'{e["updated"]}T00:00:00+00:00' + text[m.end(2):]
+        if m and m[2] != e['updated']:
+            text = text[:m.start(2)] + e['updated'] + text[m.end(2):]
             changed += 1
     if changed:
         (ROOT / 'sitemap.xml').write_text(text, encoding='utf-8', newline='\n')
@@ -115,12 +117,17 @@ def check(entries):
     for e in entries:
         where, url = e['id'], e['url']
         errors += [f'{where}: no {f}' for f in FIELDS if not e.get(f)]
-        if e.get('updated', '') > date.today().isoformat() or e.get('updated', '') < e.get('date', ''):
-            errors.append(f'{where}: updated {e.get("updated")} is in the future or before the release')
+        if not re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ', e.get('updated', '')):
+            errors.append(f'{where}: updated {e.get("updated")} is not a moment like 2026-12-22T01:15:44Z (run util/touch.py)')
+        else:
+            when = datetime.fromisoformat(e['updated'].replace('Z', '+00:00'))
+            # `date` is a day on somebody's calendar, so its first hours can still be the day before in UTC
+            if when > datetime.now(timezone.utc) + timedelta(minutes=10) or when.date() < date.fromisoformat(e['date']) - timedelta(days=1):
+                errors.append(f'{where}: updated {e["updated"]} is in the future or before the release')
         if url not in sitemap:
             errors.append(f'{where}: not in sitemap.xml')
-        elif not sitemap[url].startswith(e['updated']):
-            errors.append(f'{where}: sitemap.xml says {sitemap[url][:10]}, updated says {e["updated"]}')
+        elif sitemap[url] != e['updated']:
+            errors.append(f'{where}: sitemap.xml says {sitemap[url]}, updated says {e["updated"]}')
         if url not in sidebar:
             errors.append(f'{where}: not in sidebar.html')
         if not (ROOT / e['screenshot']).exists():

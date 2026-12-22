@@ -98,7 +98,7 @@ is as much part of it as its rules. Every change to a page in `games/` or `tools
 - **`<link rel="canonical">`** and the `og:title` / `og:description` / `og:image` / `og:url` tags stay if the
   old page had them, and a new page gets them (`og:image` is its catalogue screenshot).
 - **One visible or screen-reader `<h1>`** that names the page in the same words.
-- **`sitemap.xml`**: the page's `<lastmod>` moves to the date of the change, in the same commit as `updated`.
+- **`sitemap.xml`**: the page's `<lastmod>` moves to the time of the change together with `updated` (`python util/touch.py <id>` sets both).
 - **Conventions players already know are part of the mechanics.** A genre's colour meanings (green in place
   in a Wordle game), controls and terms are what a searcher expects to find; keep them as the default and offer
   any departure as a setting.
@@ -111,7 +111,7 @@ uses the same exports to put pages that are seen most first in the rework queue.
 ## Adding a game or tool
 
 `util/new_entry.py` does this interactively (Selenium screenshot, LLM classification, JSON and sidebar
-edits). By hand it means six edits:
+edits). By hand it means seven edits:
 
 1. `games/<id>.html` or `tools/<id>.html` — the `<title>` and `<meta name="description">` are what the
    catalogue and its search read.
@@ -133,14 +133,19 @@ edits). By hand it means six edits:
    `aiPowered` game, plus the AI toys listed in `AI_TOOLS`; a new AI game gets a line in its `AI_ROLE`). The homepage builds its
    cards with JavaScript, so these two generated lists are the plain links a crawler follows to every
    entry; run it again after a rename or removal, too.
+7. `node util/related.mjs` — rewrites `data/related.json`, the two or three pages `related.js` suggests under a tool
+   and on a game's end screen. `--show <id>` prints a page's suggestions; if they miss, add the id to a line of
+   `SUBJECTS` there. Run it after a changed title or description, too (`npm run test:related` fails otherwise).
+   In the page: `<script src="../related.js" defer></script>` and `<related-pages></related-pages>` under the tool, or
+   `<related-pages compact>` inside the card a game shows when a round is over, never where it can be seen in play.
 
 ## Changing an existing game or tool
 
 Any commit that changes a page in `games/` or `tools/` - a remake, a fix, a tweak - also sets that page's
-`updated` field in `data/games.json` / `data/tools.json` to today's date (`YYYY-MM-DD`), in the same commit.
-The catalogue sorts and badges by it, and nothing else updates it for you: `util/update.py` only runs when
-someone remembers to. Edit the one field by hand (do not run `update.py` over the whole file for it), leave
-`date` (the first release) alone, and check the diff of the JSON before committing. A remake that renames the
+`updated` field in `data/games.json` / `data/tools.json` to the current moment in UTC (`2026-12-22T01:15:44Z`), in the
+same commit. `python util/touch.py <id> ...` does it, for the sitemap's `<lastmod>` too; run it just before committing.
+The catalogue sorts by it, so two pages changed on one day keep their order. Do not run `update.py` over the whole file
+for it, leave `date` (the first release, only a day) alone, and check the diff of the JSON before committing. A remake that renames the
 page also updates `title` and `description` there and its line in `sidebar.html`.
 
 ## Commands
@@ -151,9 +156,11 @@ python util/update.py       # refresh entry dates from git, re-shoot stale scree
 python util/new_entry.py    # register a newly added page
 python util/timeline.py     # rebuild timeline_data.json and timeline_pages.json: the days and page versions time travel offers
 node util/trailer/render.mjs # the site's trailer, filmed from its own history - four steps, see util/trailer/README.md
+node util/dot/render.mjs     # the 28-second trailer, one dot through thirteen pages - three steps, see util/dot/README.md
 python util/claim.py        # claim a game (--tools: a tool) before reworking it, so two sessions never take the same one; --seo exports/ ranks by search impressions
 python util/seo_report.py exports/  # Search Console / Bing CSV exports -> title rewrites, near-page-one pages, unanswered queries (exports/ is gitignored: search data never goes in the repo)
 python util/check_site.py   # do catalogue, sitemap, sidebar, canonicals, og images and lists agree? --fix adds missing og: tags and sets the sitemap dates from `updated`
+python util/touch.py snake  # these pages change now: `updated` and the sitemap's <lastmod>; without ids it gives day-only entries their time from git
 python util/hub_pages.py    # rewrite games/, tools/ and ai-games/ index.html, the static lists of every entry, and the counts in index.html (--check: exit 1 if stale)
 node util/cmv_props.mjs starter out/ # Contents May Vary: every prop of a box shot large, to find drawing faults
 ```

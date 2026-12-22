@@ -283,7 +283,7 @@ The long-term answer is a habit and a tool:
 6. Play it with real input in Playwright on a phone and a desktop, make filmstrips of the first
    minute, a typical action, every big moment and the ending, and run critic rounds (rule 4).
 7. Fill in the ledger row, move the runners-up into the ideas, write the lessons you learnt, set the
-   page's `updated` date in `data/games.json`, and commit.
+   page's `updated` with `python util/touch.py contents_may_vary`, and commit.
 
 ## The ledger
 
@@ -2941,7 +2941,7 @@ The boxes live in `games/contents_may_vary.html` and are edited there, in place.
   canvas with CSS `backdrop-filter` above it; `K.debug.snap()` returns the canvas itself.
 - Pacing changes go through `node test/contents_may_vary.mjs pacing --world=lawn`; anything else
   through `npm run test:cmv` and the `browser` suite. Each commit that changes the page sets its
-  `updated` date in `data/games.json`.
+  `updated` (`python util/touch.py contents_may_vary`).
 
 ### Genres and looks to draw from
 
