@@ -10,6 +10,7 @@ Tests for individual pages. Distinct from `util/`, which is the site-maintenance
 - `npm run test:recipe_converter` checks the Recipe Converter core without dependencies: numbers as people paste them (fractions, ranges, decimal commas), scaling into measures a cook owns, counted nouns, cup-to-gram weights from King Arthur Baking's chart, °F/°C, pan sizes, servings lines, and a 15 000-line list.
 - `npm run test:sunset_hoops` checks 3D rim and board contacts, seeded shooting positions, flick release position, slingshot power, jump timing, wind, spin, scoring and embedded court audio without a browser.
 - `npm run test:video_to_gif` checks trim parsing, frame order, GIF timing, estimates and LZW round-trips without dependencies.
+- `npm run test:handwriting_to_font` draws the printed sheet with known letters, bends, shades and tilts it into a photo and checks that every letter comes back where it was drawn; then the TTF writer (tables, checksums, accents, alternates, kerning) and, in Chromium, writing on the pad, reload and download. `node test/handwriting_to_font.mjs read|font|browser` runs one part. With `pip install fonttools opentype-sanitizer uharfbuzz` (`PYTHON=path` picks the interpreter) the font also goes through those; without them that step says SKIPPED.
 
 Most pages in `games/` and `tools/` do not have tests and do not need them: they are small
 enough to check by opening them. A page earns a suite here when it grows past the point
