@@ -3,8 +3,7 @@
 //
 // Runs the page's DOM-free <script id="core"> and its stories in Node, then the page in Chromium. The tool promises that
 // N words per minute are N words in a minute with every pause included, that a word is what a reader reads, that the
-// focus letter is a whole character, that questions made from any text have one right answer among four words of that
-// text, that advice and bests follow the answers, and that results saved by both older versions still count.
+// focus letter is a whole character, that questions made from any text have one right answer among four that would fit and never set a best, that advice and bests follow the answers, and that results saved by both older versions still count.
 //
 //   node test/speed_reading_trainer.mjs                 # everything (page needs Playwright's Chromium; starts its own server)
 //   node test/speed_reading_trainer.mjs words pace      # named suites only
@@ -83,7 +82,7 @@ if (on('questions')) {
     const d = S.parse(t);
     for (let seed = 1; seed <= 60; seed++) {
       const q = S.questions(d, 0, d.n, 5, seed), prompts = q.map(x => x.q.toLowerCase());
-      const ok = q.length >= 3 && q.every((x, i) => x.options.length === 4 && new Set(x.options.map(o => o.toLowerCase())).size === 4 && x.options.filter(o => o === x.answer).length === 1 && (x.next || x.q.split('_____').length === 2) && x.options.every(o => x.next ? S.join(d, 0, d.n).includes(o.replace(/ …$/, '')) : /\d/.test(o) || t.includes(o)) && !prompts.some(p => p.split(/[^\p{L}]+/u).includes(x.answer.toLowerCase())) && !(x.next && prompts.some(p => p.includes(x.answer.toLowerCase().replace(/ …$/, '')))));
+      const ok = q.length >= 3 && q.every((x, i) => x.options.length === 4 && new Set(x.options.map(o => o.toLowerCase())).size === 4 && x.options.filter(o => o === x.answer).length === 1 && (x.next || x.q.split('_____').length === 2) && x.options.every(o => x.next ? S.join(d, 0, d.n).includes(o.replace(/ …$/, '')) : !x.easy || /\d/.test(o) || t.includes(o)) && !prompts.some(p => p.split(/[^\p{L}]+/u).includes(x.answer.toLowerCase())) && !(x.next && prompts.some(p => p.includes(x.answer.toLowerCase().replace(/ …$/, '')))));
       if (!ok) { check(false, `${name}, seed ${seed}`, JSON.stringify(q)); break; } else good++;
     }
     const where = [0, 0, 0, 0]; for (let s = 1; s <= 200; s++) S.questions(d, 0, d.n, 5, s).forEach(x => where[x.options.indexOf(x.answer)]++);
@@ -95,6 +94,12 @@ if (on('questions')) {
     asked.add(q.answer); const len = q.answer.length; if (!(q.options.length === 4 && new Set(q.options).size === 4 && q.options.every(o => o.length === len && (q.answer !== '30' || +o <= 31)))) check(false, 'a figure and three like it', q.options.join(' / '));
   }
   eq([...asked].sort(), ['1934', '2,4', '30', '3\u00A0812'], 'figures are asked for');
+  const plain = 'Thinking about an argument means asking what would follow if it were false. Most readers accept a claim because the sentence sounds finished and the author sounds certain. A better habit is to look for the weakest premise and imagine a clever opponent attacking it. Nothing is lost by doing so, since a sound argument survives the exercise and becomes clearer. What remains afterwards is usually shorter than the original and considerably more useful to everybody involved in the discussion.';
+  const abstract = S.parse(plain), weak = S.questions(abstract, 0, abstract.n, 5, 1); check(weak.length >= 3 && weak.every(q => q.easy), 'without words to swap the questions are marked as easy');
+  eq(S.counts({...S.result({words: 300, ms: 60000, right: 5, total: 5, mode: 'follow', title: 'x'}), easy: true}), false, 'and their result does not count');
+  const kinds = new Map([[S.parse(facts.tok.join(' ') + ' The river rose in April and the fair came in August.'), /Januar$|Juni$|Juli$|Oktober|Dezember|März|Mai$/], [S.parse('Im April kam die Post und der Bote ging. ' + texts.german + ' Das Fest war im August und die Ernte im September.'), /January|March|May$|June|July|October|December/]]);
+  for (const [doc, other] of kinds) for (let s = 1; s <= 60; s++) for (const q of S.questions(doc, 0, doc.n, 5, s)) if (q.options.some(o => other.test(o)) || q.options.filter(o => /\d/.test(o)).length % 4) check(false, 'no month of the other language', q.options.join('/')); good++;
+  const an = S.parse('She carried an orange bag. '.repeat(1) + 'He saw an eleven year old. '.repeat(0) + LONG); for (let s = 1; s <= 60; s++) for (const q of S.questions(an, 0, an.n, 5, s)) if (/\ban _____/i.test(q.q)) check(q.options.every(o => /^[aeiou]/.test(o)), 'an is no hint', q.options.join('/'));
   const d = S.parse(texts.story);
   eq(S.questions(d, 0, 59, 5, 1), [], 'under sixty words there are none');
   eq(S.questions(S.parse('word '.repeat(500)), 0, 500, 5, 1), [], 'one word five hundred times gives none');
@@ -121,6 +126,11 @@ if (on('results')) {
   const free = (wpm, x) => ({mode: 'free', wpm, comprehension: 1, words: 200, ...x});
   eq([S.doubtful(free(300), []), S.doubtful(free(600), []), S.doubtful(free(440), [free(280)]), S.doubtful(free(600), [free(560, {unsure: true})]), S.doubtful(free(600, {mode: 'flash'}), []), S.doubtful(free(600, {comprehension: .4}), [])], [false, true, true, false, false, false], 'a surprising test waits for a second one');
   eq(S.best([free(280), free(600, {unsure: true})]), 280, 'and is no best before');
+  const mixed = [free(250), free(700, {unsure: true}), {mode: 'flash', wpm: 400, comprehension: .8, words: 200}, {wpm: 330, comprehension: 1, words: 142}, free(500, {comprehension: .2})].map(x => ({...x, timeMs: x.words / x.wpm * 60000}));
+  eq([S.measured(mixed), S.kept(mixed), S.measured([]), S.kept([])], [250, 400, 0, 0], 'a measured speed and a pace set are never one figure');
+  eq(S.measured([free(200, {timeMs: 60000}), free(400, {timeMs: 30000})]), 267, 'several tests are one long one');
+  const op = t => { const d = S.parse(t); return S.opening(d, 0); }, tail = ' Then more words follow here.'.repeat(30);
+  eq([op('Short text. ' + 'a '.repeat(100)), op('The rain had stopped.' + tail), op('one two three four five six seven eight, ' + 'word '.repeat(200)), op('word '.repeat(200))], [0, 4, 8, 12], 'the opening of a test');
   const u = new Uint8Array(1000); u.fill(1, 304, 310); u.fill(1, 55, 65); eq(S.covered(u), {words: 16, from: 55, to: 65}, 'going far back counts no word that was not shown'); eq(S.covered(new Uint8Array(5)), {words: 0, from: 0, to: 0}, 'nothing shown');
   eq([0.2, 1, 44.4, 89.6, 150, 599.7, 3599, 5400].map(S.duration), ['under a second', '1 second', '44 seconds', '1 min 30 s', '2 min 30 s', '10 min', '1 h', '1 h 30 min'], 'durations');
 }
@@ -183,7 +193,7 @@ if (on('page')) {
       check(/4 of 5\s*right at 600 words per minute\s*You kept up/.test(await text(p, '#result')) && /Next story at 630/.test(await text(p, '#go')), 'the verdict and what is next', await text(p, '#go'));
       await p.locator('#result .links button').last().click(); check(/^\d+ words per minute, 4 of 5/.test(await p.evaluate(() => navigator.clipboard.readText())), 'copied');
       await p.click('#b3'); check(!/Last Ferry/.test(await text(p, '#title')) && await p.inputValue('#wpmOut') === '630', 'another story waits at the new pace');
-      check(await p.locator('#prog circle').count() === 1, 'the chart has the run'); return p;
+      check(await p.locator('#prog .dot').count() === 1, 'the chart has the run'); return p;
     },
     async 'own text, kept'() {
       const p = await open(); await own(p, SECRET + ' ' + LONG); await pace(p, 1000); await p.click('#go'); await p.waitForTimeout(3500); await p.click('#go');
@@ -208,10 +218,17 @@ if (on('page')) {
       const p = await open({'speed-reading-text': JSON.stringify({text: LONG, pos: 303}), 'speed-reading-settings': '{"cur":"own","wpm":600,"mode":"follow"}'});
       check(/^from word 304 of/.test(await text(p, '#meta')), 'resumes'); await p.click('#go'); await p.waitForTimeout(1500);
       for (let k = 0; k < 12; k++) await p.click('#b2'); await p.waitForTimeout(8000); await p.click('#b3'); if (await p.locator('#ask').count()) await p.keyboard.press('Escape'); await until(p, '#result');
-      const r = JSON.parse(await ls(p, 'reader-history-v2') || '[]')[0]; check(r && r.wpm <= 606 && r.wpm > 400, 'the pace is never above the one set', JSON.stringify(r)); check(/at 600 with going back, which makes \d+ over all/.test(await text(p, '#result')) && /at 600$/.test((await text(p, '#go')).trim()), 'going back is explained and the pace set is kept', await text(p, '#go')); return p;
+      const r = JSON.parse(await ls(p, 'reader-history-v2') || '[]')[0]; check(!r || !r.total || r.easy === true, 'a quick check is marked and sets no best'); check(r && r.wpm <= 606 && r.wpm > 400, 'the pace is never above the one set', JSON.stringify(r)); check(/at 600 with going back, which makes \d+ over all/.test(await text(p, '#result')) && /at 600$/.test((await text(p, '#go')).trim()), 'going back is explained and the pace set is kept', await text(p, '#go')); return p;
     },
     async 'a newcomer'() {
       const p = await open({}); check(/How fast do you read/.test(await text(p, '#stage')) && await p.locator('[data-m=free][aria-checked=true]').count() === 1 && !await p.locator('#pace').isVisible(), 'starts with the test'); await own(p, LONG); check(await p.locator('#pace').isVisible(), 'own text opens with a pace to set'); return p;
+    },
+    async 'text size, wide screen'() {
+      const p = await open({}, {width: 1280, height: 800}); const box = q => p.locator(q).boundingBox();
+      const s = await box('#stage'), m = await box('#modes'), a = await box('#acts'); check(m.x + m.width < s.x && a.y >= s.y + s.height && a.y + a.height <= 800, 'settings stand beside the text, Start is in view', JSON.stringify([s, m, a]));
+      await p.click('#go'); await p.click('#go'); const cut = () => p.evaluate(() => { const f = document.getElementById('free'), t = f.getBoundingClientRect().top, r = document.createRange(); r.selectNodeContents(f); return Math.min(...[...r.getClientRects()].filter(q => q.height < 60 && q.bottom > t + 4).map(q => q.top - t)); });
+      for (let k = 0; k < 6; k++) await p.click('#larger'); check(await cut() > -3, 'no half line at the top after a change of size', await cut()); eq(await p.evaluate(() => getComputedStyle(document.getElementById('free')).fontSize), '32px', 'larger while reading');
+      eq(JSON.parse(await ls(p, 'speed-reading-settings')).size, 32, 'and kept'); return p;
     },
     async 'files, undo'() {
       const p = await open(); await p.click('#own'); await p.fill('#txt', 'mine'); const put = (name, buffer) => p.setInputFiles('#file', {name, mimeType: 'application/octet-stream', buffer}), val = () => p.inputValue('#txt');
@@ -224,15 +241,15 @@ if (on('page')) {
     },
     async 'older saves, keyboard, modes'() {
       const p = await open({'speedReadingHistory': '[{"date":"2025-05-10T10:00:00.000Z","wpm":300,"textLength":150,"timeSeconds":30}]', 'reader-theme': 'dark', 'speed-reading-settings': '{"mode":"flash"}'}, {width: 1200, height: 800});
-      check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark' && await p.locator('#prog circle').count() === 1, 'old theme and results');
-      await p.keyboard.press('ArrowUp'); await p.keyboard.press('Shift+ArrowUp'); await p.keyboard.press('ArrowDown'); eq(await p.inputValue('#wpmOut'), '350', 'arrows'); await p.fill('#wpmOut', '412'); await p.press('#wpmOut', 'Enter'); eq(await p.inputValue('#wpmOut'), '410', 'a pace can be typed'); await p.fill('#wpmOut', '350'); await p.press('#wpmOut', 'Enter');
+      check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark' && await p.locator('#prog .dot').count() === 1, 'old theme and results');
+      await p.keyboard.press('ArrowUp'); await p.keyboard.press('Shift+ArrowUp'); await p.keyboard.press('ArrowDown'); eq(await p.inputValue('#wpmOut'), '300', 'arrows'); await p.fill('#wpmOut', '412'); await p.press('#wpmOut', 'Enter'); eq(await p.inputValue('#wpmOut'), '410', 'a pace can be typed'); await p.fill('#wpmOut', '350'); await p.press('#wpmOut', 'Enter');
       await p.keyboard.press('3'); check(await p.locator('#follow .on').count() === 3, 'three words marked'); await p.keyboard.press('Space'); await p.waitForTimeout(2500); await p.keyboard.press('Space');
       const w = +(await text(p, '#title')).match(/word (\d+)/)[1]; check(w > 3 && w < 14, 'Space starts and pauses', w);
       await p.locator('#page [data-i="40"]').click(); check(/word 41 /.test(await text(p, '#title')), 'a tapped word is the new place'); await p.keyboard.press('ArrowLeft'); check(+(await text(p, '#title')).match(/word (\d+)/)[1] < 41, 'and back a sentence');
-      await p.keyboard.press('Escape'); await p.keyboard.press('1'); check(!/Marta/.test(await text(p, '#stage')), 'the text stays hidden until the clock runs'); await p.click('#go'); await p.waitForTimeout(1000); check(/Marta/.test(await text(p, '#free')), 'and then it is there');
+      await p.keyboard.press('Escape'); await p.keyboard.press('1'); check(/Marta had/.test(await text(p, '#stage')) && !/warm loaf/.test(await text(p, '#stage')), 'only the opening sentence stands there before the clock runs'); await p.click('#go'); await p.waitForTimeout(1000); check(/warm loaf/.test(await text(p, '#free')), 'and then the rest is there'); check(await p.evaluate(() => { const g = s => s.replace(/\s+/g, ' ').trim(); return g([...document.querySelectorAll('#free p')].map(x => x.textContent).join(' ')) === g(PASSAGES.find(x => x.id === 'ferry').text); }), 'every sentence of it, once');
       eq(await text(p, '#go'), 'Next page', 'the clock cannot be stopped before the end was seen'); await p.click('#go'); await p.waitForTimeout(600); const top = () => p.evaluate(() => document.getElementById('free').scrollTop), was = await top(); await p.click('#b2'); await p.click('#go'); eq(await top(), was, 'a pause keeps the page');
       await p.waitForTimeout(13500); for (let k = 0; k < 9 && await text(p, '#go') === 'Next page'; k++) { await p.click('#go'); await p.waitForTimeout(600); } await p.click('#go');
-      await until(p, '#ask'); await answer(p, 4); check(/Unusually fast/.test(await text(p, '#result h2')) && await text(p, '#go') === 'Test again' && !/Fastest/.test(await text(p, '#prog h2')), 'a surprising speed asks for a second text'); check(/timed from the first word/.test(await text(p, '#result')), 'timed, not set'); await p.keyboard.press('Escape'); eq(await text(p, '#go'), 'Start', 'the next one waits for Start');
+      await until(p, '#ask'); await answer(p, 4); check(/Unusually fast/.test(await text(p, '#result h2')) && await text(p, '#go') === 'Test again' && !/Your reading speed/.test(await text(p, '#prog')), 'a surprising speed asks for a second text'); check(/timed from Start/.test(await text(p, '#result')), 'timed, not set'); eq(JSON.parse(await ls(p, 'reader-history-v2')).pop().words, await p.evaluate(() => { const d = SRT.parse(PASSAGES.find(x => x.id === 'ferry').text); return d.n - SRT.opening(d, 0); }), 'the opening is not counted'); await p.keyboard.press('Escape'); eq(await text(p, '#go'), 'Start', 'the next one waits for Start');
       check(await p.locator('[data-m=free][aria-checked=true]').count() === 1, 'still the test');
       const [d] = await Promise.all([p.waitForEvent('download'), p.evaluate(() => document.getElementById('exp').click())]); eq(d.suggestedFilename(), 'reader-history.json', 'export');
       await p.evaluate(() => document.getElementById('clr').click()); eq(await ls(p, 'reader-history-v2'), '[]', 'cleared'); await p.click('#undoClr'); check(JSON.parse(await ls(p, 'reader-history-v2')).length === 2, 'and undone'); return p;
@@ -245,7 +262,7 @@ if (on('page')) {
       const w = await p.evaluate(() => document.querySelectorAll('#ask .o button').length); eq(w, 4, 'four answers'); await p.waitForTimeout(1500);
       while (await p.locator('#ask').count()) await p.locator('#ask .o button').first().click();
       check(/of 2 right/.test(await text(p, '#title')), 'says how it went', await text(p, '#title')); await p.click('#go'); await p.waitForTimeout(3000); await p.click('#b3'); await until(p, '#ask'); while (await p.locator('#ask').count()) await p.locator('#ask .o button').first().click();
-      const r = JSON.parse(await ls(p, 'reader-history-v2'))[0]; check(Math.abs(r.wpm - 300) < 12 && r.total >= 6, 'the time spent on questions is not reading time', JSON.stringify(r)); return p;
+      const r = JSON.parse(await ls(p, 'reader-history-v2'))[0]; check(Math.abs(r.wpm - 300) < 12 && r.total >= 6 && r.easy, 'the time spent on questions is not reading time', JSON.stringify(r)); return p;
     },
   };
   await Promise.all(Object.entries(cases).map(async ([name, f]) => { try { const p = await f(); eq(p.errs, [], name + ': no errors'); await p.context().close(); } catch (e) { check(false, name, e.stack.split('\n').slice(0, 6).join('\n        ')); } }));
