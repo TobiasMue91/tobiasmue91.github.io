@@ -4546,6 +4546,21 @@ payments settle everybody and cannot be fewer (3,000 balance sets against an exh
 are read with either decimal separator, that a pasted chat or table is read right or listed as left out, never guessed at
 silently, and that a link survives the round trip and hostile content. `page` drives the real page at phone size.
 
+## Online Video Editor
+
+```sh
+npx http-server -p 8099                  # only `export` and `page` need it, and Chromium
+npm run test:online_video_editor         # or: node test/online_video_editor.mjs
+node test/online_video_editor.mjs time sound   # named suites only
+```
+
+`online_video_editor.mjs` evaluates the `<script id="core">` block of `tools/online_video_editor.html`; all suites but `time`
+and `sound` need `ffmpeg`, which makes the clips. It promises that every picture and sound of an exported MP4 is where the
+timeline shows it: numbered clips with beeps at known times go through the page, and ffmpeg reads the frame numbers and beeps
+of the result (rotated and variable-rate phone video, no sound, WebM, speed, crossfade, 29.97 fps). `aac` holds the page's own
+AAC encoder to ffmpeg's decoder, `files` holds its container readers to ffprobe, and `page` covers undo, reload, refused files
+and how many decoded pictures are held while scrubbing. Suites whose tools are missing are skipped, and say so.
+
 ## Morse Code Translator
 
 ```sh
