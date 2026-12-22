@@ -230,6 +230,13 @@ chain and reading the per-machine idle times: a roller idle 107 of 120 seconds w
 fed was starved 60 seconds is a contradiction, and contradictions in instrumentation are where the
 bugs are.
 
+Filled since: **an online video editor**, by `tools/online_video_editor.html`, without ffmpeg.wasm: WebCodecs decodes and
+encodes, the page reads and writes the containers itself. Three things generalise. Put the whole timeline on frames of the
+project and sample a source in the *middle* of a frame, and no picture is doubled or skipped at a cut. Test with clips that
+show their frame number and beep at known times, so ffmpeg can read the result instead of a person judging it. And not every
+Chromium has an AAC encoder (Linux builds have none), so the page brings a small AAC-LC encoder of its own, whose delay is
+known to the sample; browsers' encoders each add a different one.
+
 Filled since: **curling**, by `games/curling.html` — the one sport here that is still played after the throw, with
 a second player on the same phone. A test, not play, found its one physics fault: the weight of a throw ignored that
 a slanted path is longer, so a perfect call near the edge of the sheet always stopped 17 cm short. Ask of any aimed shot
@@ -1671,7 +1678,6 @@ rather than only a judgement.
 - Text to Speech Converter
 - Speech to Text Transcription Tool
 - Online Meme Generator
-- Online Video Editor
 - Character Name Generator
 - Online Logo Maker
 - Browser Compatibility Checker
