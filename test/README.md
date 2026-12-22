@@ -4468,6 +4468,19 @@ x² − 4 and 2x + 1 at 1 ± √6, ∫₀^π sin x = 2, ∫ e^(−x²) = √π),
 | `link` | the `#e=…&v=…&deg=1` hash written by the Link button reads back unchanged; broken hashes do not throw |
 | `edges` | pasted ² ³ − × ÷ √ π θ ≤, LaTeX from other graphers, decimal comma, a trailing `=`; plain error messages; huge and deeply nested input refused fast; tan sampled as separate pieces, floor without risers, sqrt reaching x = 0; contour of a circle on the circle and of xy = 1 not joined across its asymptotes |
 
+## Sensitive Data Redactor
+
+```sh
+npm run test:redactor                        # or: node test/sensitive_data_redactor.mjs
+```
+
+Runs the DOM-free `<script id="core">` block of `tools/sensitive_data_redactor.html` in Node. `HIDE` lists texts with what
+must no longer be readable in them, `LEAVE` texts that must come back unchanged, `EXACT` where a finding has to end. The
+page's own samples are run too: the old page left the password in its "Leaky JSON" sample. It also holds the page to what
+stands in for the data (nothing derived from it: no hash, no length) and to not hanging on 300,000 characters of anything.
+With Chromium and `npx http-server -p 8099` it copies right after typing and searches a two-page PDF; without them that
+part is skipped. OCR is not covered. When something slips through, add it to `HIDE` first; a miss is worse than a wrong hit.
+
 ## Mojibake Fixer
 
 ```sh
