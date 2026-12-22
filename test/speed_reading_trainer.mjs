@@ -112,6 +112,7 @@ if (on('results')) {
   const r = S.result({words: 246, ms: 47400, right: 4, total: 5, mode: 'flash', title: 'x', date: '2026-12-22T10:00:00.000Z'});
   eq(r, {date: '2026-12-22T10:00:00.000Z', wpm: 311, eWPM: 249, comprehension: 0.8, words: 246, timeMs: 47400, mode: 'flash', title: 'x', right: 4, total: 5}, 'a saved result keeps the old fields');
   eq(S.best([{wpm: 300, comprehension: .8, words: 200}, {wpm: 500, comprehension: .6, words: 200}, {wpm: 400, comprehension: null, words: 200}, {wpm: 450, comprehension: 1, words: 200, repeat: true}, {wpm: 4000, comprehension: 1, words: 200}, {wpm: 480, comprehension: 1, words: 20}]), 300, 'a best is understood, new, long enough and possible');
+  const u = new Uint8Array(1000); u.fill(1, 304, 310); u.fill(1, 55, 65); eq(S.covered(u), {words: 16, from: 55, to: 65}, 'going far back counts no word that was not shown'); eq(S.covered(new Uint8Array(5)), {words: 0, from: 0, to: 0}, 'nothing shown');
   eq([0.2, 1, 44.4, 89.6, 150, 599.7, 3599, 5400].map(S.duration), ['under a second', '1 second', '44 seconds', '1 min 30 s', '2 min 30 s', '10 min', '1 h', '1 h 30 min'], 'durations');
 }
 
@@ -192,6 +193,12 @@ if (on('page')) {
         check(await p.evaluate(() => { const f = document.getElementById('frame').getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(document.getElementById('word')); const w = r.getBoundingClientRect(); return document.documentElement.scrollWidth <= innerWidth && (w.width === 0 || w.left >= f.left - 1); }), 'no overflow: ' + t.slice(0, 12));
       }
       eq(await ls(p, 'reader-history-v2'), null, 'short texts are not saved as results'); return p;
+    },
+    async 'back before the start, then finish'() {
+      const p = await open({'speed-reading-text': JSON.stringify({text: LONG, pos: 303}), 'speed-reading-settings': '{"cur":"own","wpm":600,"mode":"follow"}'});
+      check(/^from word 304 of/.test(await text(p, '#meta')), 'resumes'); await p.click('#go'); await p.waitForTimeout(1500);
+      for (let k = 0; k < 12; k++) await p.click('#b2'); await p.waitForTimeout(8000); await p.click('#b3'); if (await p.locator('#ask').count()) await p.keyboard.press('Escape'); await until(p, '#result');
+      const r = JSON.parse(await ls(p, 'reader-history-v2') || '[]')[0]; check(r && r.wpm <= 606 && r.wpm > 400, 'the pace is never above the one set', JSON.stringify(r)); return p;
     },
     async 'files, undo'() {
       const p = await open(); await p.click('#own'); await p.fill('#txt', 'mine'); const put = (name, buffer) => p.setInputFiles('#file', {name, mimeType: 'application/octet-stream', buffer}), val = () => p.inputValue('#txt');
