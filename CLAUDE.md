@@ -94,6 +94,11 @@ Check these before calling a remade page done; each has now shipped broken in se
   them in or out where it can be seen: a liquid count spreads along a road while sprites keep together, and the correction
   then deletes them at the back and adds them at the front. Make and drop sprites only off screen, at a spawn point or deep
   in a crowd, let a surplus walk to a shortfall, and count the fades that remain in view with a debug counter.
+- **Pages that freeze while they open.** Textures, terrain and samples painted in one go on load are instant on a desktop and lock a
+  phone for many seconds: nothing scrolls, no tap lands. Timberbound, Fresh Oil, 8-Ball Pool, Watershed, Lanternwind and the Audio
+  Pitch Shifter each held it for an estimated 6 to 23 s. The causes were a sine or `pow` per pixel or sample (a table or a recurrence gives the
+  same picture), noise asked for where it is multiplied by nothing or again at the same point, and a layer drawn a second time at
+  the size it already had. `node test/opening.mjs <id>` names the functions that take the time.
 - **Rounds that a reload throws away.** A phone drops a page it no longer shows, so a glance at a message ended a game of
   Minesweeper, Mastermind, Connect Four, Color Flood and Shopfloor. A round that takes longer than a minute or two, or
   waits for the player, is written to localStorage as it goes (after each move, and on `visibilitychange` and `pagehide`
