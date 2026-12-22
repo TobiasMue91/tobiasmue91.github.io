@@ -15,8 +15,9 @@
 // Suites: moves, scramble, run, gesture, saves, page.
 
 import { readFileSync } from 'fs';
-import { fileURLToPath, pathToFileURL } from 'url';
-import { dirname, join } from 'path';
+import { createServer } from 'http';
+import { fileURLToPath } from 'url';
+import { dirname, extname, join, resolve } from 'path';
 import vm from 'vm';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -346,7 +347,15 @@ async function pageSuite() {
   try { ({ chromium } = await import('playwright')); } catch (e) { try { ({ chromium } = await import('/opt/node22/lib/node_modules/playwright/index.mjs')); } catch (e2) { console.log('  skipped: playwright is not installed'); return; } }
   let browser;
   try { browser = await chromium.launch({ args: ['--no-sandbox'] }); } catch (e) { console.log('  skipped: no Chromium to launch'); return; }
-  const url = pathToFileURL(PAGE).href;
+  // over http, as visitors get it: from file:// the page's own scripts and fetches are refused, which fails the "no errors" checks
+  const root = resolve(HERE, '..'), types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
+  const server = createServer((q, r) => {
+    const path = decodeURIComponent(q.url.split('?')[0]);
+    try { const body = path === '/games/cube-under-test.html' ? HTML : readFileSync(join(root, path)); r.writeHead(200, { 'content-type': types[extname(path)] || 'application/octet-stream' }); r.end(body); }
+    catch (e) { r.writeHead(404); r.end(); }
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${server.address().port}/games/cube-under-test.html`;
   for (const [name, vp, touch] of [['desktop', { width: 1280, height: 800 }, false], ['phone', { width: 390, height: 844 }, true]]) {
     const context = await browser.newContext({ viewport: vp, hasTouch: touch, isMobile: touch });
     const p = await context.newPage(); const errs = [];
