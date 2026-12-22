@@ -33,6 +33,11 @@ appears on the site only once it is in that JSON. The ranking lives in `search.j
 (which GitHub Pages serves for every unknown address, so all its paths start at the root); a name people
 search for that a page's title and description lack goes into its `ALIASES`.
 
+`daily/index.html` is the page of the day: five games from the rota in `daily.js`, the other games with a daily round
+below, and the visitor's results and streak. `daily.js` only reads what each game keeps in localStorage. A game that
+changes its save key or format, or gains a daily round, needs its `read()` there, its row in `daily/index.html` and its
+sample in `test/daily.mjs`; `npm run test:daily` fails otherwise.
+
 ## Mistakes that have come back in more than one game
 
 Check these before calling a remade page done; each has now shipped broken in several games.

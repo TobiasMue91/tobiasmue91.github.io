@@ -170,7 +170,7 @@ def build(kind, entries, counts):
 </head>
 <body>
 <main>
-<nav class="top" aria-label="Site"><a href="../">GPTGames home</a><a href="../{other_kind}/">{esc(other_text.format(n=counts[other_kind]))}</a>{ai_link}</nav>
+<nav class="top" aria-label="Site"><a href="../">GPTGames home</a><a href="../daily/">Daily games</a><a href="../{other_kind}/">{esc(other_text.format(n=counts[other_kind]))}</a>{ai_link}</nav>
 <h1>{esc(cfg['h1'].format(n=n))}</h1>
 <p class="intro">{esc(cfg['intro'])}</p>
 <ul class="toc">
@@ -235,7 +235,7 @@ def build_ai(data, counts):
     intro = '\n'.join(f'<p class="intro">{esc(p)}</p>' for p in cfg['intro'])
     return head(cfg['title'].format(n=n), cfg['description'].format(n=n), url, 'data/games.json and data/tools.json') + f"""<body>
 <main>
-<nav class="top" aria-label="Site"><a href="../">GPTGames home</a><a href="../games/">{esc(f'all {counts["games"]} free browser games')}</a><a href="../tools/">{esc(f'all {counts["tools"]} free online tools')}</a></nav>
+<nav class="top" aria-label="Site"><a href="../">GPTGames home</a><a href="../daily/">Daily games</a><a href="../games/">{esc(f'all {counts["games"]} free browser games')}</a><a href="../tools/">{esc(f'all {counts["tools"]} free online tools')}</a></nav>
 <h1>{esc(cfg['h1'].format(n=n))}</h1>
 {intro}
 <ul class="toc">

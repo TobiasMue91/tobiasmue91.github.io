@@ -5,6 +5,17 @@
         const s = document.querySelector('#srch');
         if (s) s.focus({preventScroll: true});
     }
+    // The strip to daily/: today's five by name, and how many of them are done in this browser (daily.js reads the saves)
+    const showToday = () => {
+        const st = Daily.state(Daily.storage()), n = st.five.filter(g => (st.results[g.id] || {}).done).length;
+        document.getElementById('todayNum').textContent = +st.today.slice(8);
+        document.getElementById('todayList').textContent = st.five.map(g => g.name).join(', ');
+        document.getElementById('todayState').textContent = [n ? `${n} of 5 done` : 'Play', ...(st.now > 1 ? [`${st.now} days in a row`] : [])].join(' · ');
+    };
+    showToday();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) showToday(); });
+    window.addEventListener('pageshow', e => { if (e.persisted) showToday(); });
+
     const SITE = 'https://www.gptgames.dev/';
     const [games, tools] = await Promise.all([
         fetch('data/games.json').then(r => r.json()),
