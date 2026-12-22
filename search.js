@@ -18,7 +18,7 @@
         solitaire: 'klondike patience', reversi: 'othello', suika: 'watermelon',
         duck_hunt: 'shooting', monkeytype: 'wpm typing speed', mastermind: 'bulls and cows',
         image_background_remover: 'transparent cutout', everything_converter: 'file converter heic mp3 mp4 mov docx jpg png webp',
-        image_converter: 'jpg jpeg png webp gif', scatter: 'pacman', tic_tac_toe_mp: 'tik tak toe'
+        image_converter: 'jpg jpeg png webp gif', scatter: 'pacman', tic_tac_toe_mp: 'tik tak toe', number_to_words_converter: 'numwords'
     };
 
     const norm = s => String(s || '').replace(/&amp;/g, '&').toLowerCase()
