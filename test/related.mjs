@@ -91,7 +91,79 @@ const GAMES = {
         await until(p, () => !document.getElementById('stats').hidden);
     }
 };
-const TOOLS = ['animal_size_comparison', 'opposite_finder', 'paste_to_download', 'fractal_viewer_3d'];
+// Games that only need one of their own functions called: [a function in the same scope, how a round starts (a selector to
+// click, or code), what ends it]. The page is served with one line put in front of that function, so the code runs where the
+// game's own variables are. The end screen is the game's own, with its real contents.
+const ENDS = {
+    '8-ball': ['showOver', "start({mode: 'cpu', level: 'regular'})", "G.S.winner = 0; G.S.reason = 'eight'; showOver()"],
+    artillery: ['setScreen', '#goCpu', 'M.winner = 0; finish()'],
+    asteroids: ['gameOver', '#launch', 'gameOver()'],
+    asteroids_3d: ['startRun', '#play', "S.hull = 0; S.phase = 'over'; S.events.push({type: 'over', field: 1, score: 1200})"],
+    aye_or_nay: ['finish', '', 'finish()'],
+    backgammon: ['doOver', '#bCpu', "S.result = {winner: 0, kind: 'single', mult: 1}; doOver(runId)"],
+    bingo: ['finish', '#goAlt', 'finish()'],
+    blobby_volley: ['showOver', '#startBtn', 'setTimeout(showOver)'],
+    bubble_shooter: ['gameOver', '#sNew', 'gameOver()'],
+    catchcircle: ['show', 'start()', "game.lives = 0; game.over = true; onEvents([{type: 'over'}])"],
+    checkers: ['finish', '#play', "finish({winner: C.RED, why: 'moves'})"],
+    color_guessing_game: ['showSheet', '', "(function go() { if (document.querySelector('.sheet')) return; document.getElementById('stub').click(); setTimeout(go, 250); })()"],
+    connect_four: ['showWinModal', '', "game.winner = 'red'; showWinModal()"],
+    emoji_horde_survival: ['finish', '#play', 'finish()'],
+    emoji_puzzle_mania: ['end', '#modeBtn', 'end(performance.now())'],
+    escapement: ['gameOver', '#go', 'gameOver({score: 10, parts: 1})'],
+    fathom: ['die', 'start()', 'die()'],
+    frogger: ['gameOver', 'begin()', "G.state = 'over'; gameOver()"],
+    icy_tower: ['gameOver', '#startBtn', 'gameOver()'],
+    jigsaw: ['checkWin', "document.getElementById('go').click()", 'setTimeout(() => { S.groups = new S.groups.constructor([[...S.groups][0]]); checkWin(); }, 2500)'],
+    jump: ['showResults', 'startRun()', 'showResults(false)'],
+    kurve: ['endRound', "['human', 'bot'].forEach((k, i) => joined.set(i, k)); go()", 'players[0].score = target + 2; players[1].score = 0; endRound()'],
+    liquid_war: ['finish', "turnDismissed = true; checkOrientation(); document.getElementById('playSkirmish').click()", 'finish(0)'],
+    living_rps: ['finish', "choose(0)", 'finish(0)'],
+    ludo: ['finish', '#newBtn', 'g.winner = 0; g.places = [0, 1, 2, 3].filter(s => g.seats[s]); finish()'],
+    mastermind: ['showEnd', '', 'showEnd()'],
+    mini_tower_defense: ['gameOver', '#introGo', 'g.over = true; gameOver()'],
+    missile_command: ['gameOver', '', 'gameOver()'],
+    monkeytype: ['showResult', '', 'test.start = performance.now() - 40000'],
+    moorhuhn: ['endHunt', '#startBtn', 'endHunt()'],
+    // the other holes are still being dealt by a worker; one that is there stands in for them
+    nine_holes: ['endRound', '#bPlay', "(function go() { const h = course.holes.find(Boolean); if (!h) return setTimeout(go, 100); course.holes = course.holes.map(x => x || h); G.scores = [2, 3, 2, 1, 4, 3, 2, 2, 3]; endRound(); })()"],
+    obstacle_dodge: ['die', 'start()', 'die({})'],
+    pong: ['finish', '#playBtn', 'finish(0)'],
+    rack: ['newGame', "$('howOv').hidden = true; newGame(7, [{name: 'You', kind: 'h'}, {name: 'Computer', kind: 1}])", 'setTimeout(() => finish(0), 1500)'],
+    reversi: ['finish', 'begin(1, E)', 'finish()'],
+    skyline: ['endRun', 'startBuild()', 'endRun()'],
+    snake: ['gameOver', 'startRun()', 'gameOver()'],
+    space_invaders: ['', '', "game.gameOver('The invaders landed')"],
+    stack_tower: ['showOver', '', "(function go() { if (document.querySelector('#over.show')) return; press(); setTimeout(go, 60); })()"],
+    sudoku: ['checkWin', '', 'S.grid = S.solution.slice(); checkWin()'],
+    suika: ['gameOver', '', 'gameOver()'],
+    tic_tac_toe_mp: ['matchOver', '#bCpu', "matchOver({winner: G.me, score: {x: 3, o: 1}})"],
+    tilt_maze: ['showEnd', '#bStart', 'showEnd(83000, true)'],
+    two_truths_one_lie: ['finishRun', "startRun({kind: 'daily', label: 'File', seed: 7})", 'run.results = run.cases.map((c, i) => i % 3 > 0); finishRun()'],
+    void: ['showResult', 'startRun(false)', 'showResult()'],
+    void_runner: ['showOver', 'begin(false)', "S.dead = 'block'; showOver()"],
+    whac: ['finish', 'start()', 'finish()'],
+    who_wants_to_be_a_millionaire: ['finish', '#go', 'finish()'],
+    word_rain: ['endRun', '#play', 'endRun(false)'],
+    chess: ['resign', '', "finish({over: true, result: '0-1', reason: 'resign', winner: G.you ^ 1})"],
+    duck_hunt: ['overCard', 'start(false)', 'overCard({hits: 3, quota: 6, stop: 0})'],
+    mystery_ai: ['ending', 'brief(1234)', 'ending(false)'],
+    curling: ['result', "enter('match'); newMatch(0)", 'setTimeout(() => { M.score = [2, 5]; M.ends = [[2, 5]]; result(); }, 1500)'],
+    death_by_ai: ['setAfter', 'startShow(null)', 'setTimeout(() => setAfter(false), 4000)'],
+    alphabet: ['showSheet', '', "'abcdefghijklmnopqrstuvwxyz'.split('').forEach((c, i) => setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keydown', {key: c, code: 'Key' + c.toUpperCase(), bubbles: true})), i * 60))"],
+    yahtzee: ['showEnd', "document.getElementById('mFree').click()", 'showEnd()'],
+};
+for (const [id, [, start, end]] of Object.entries(ENDS)) GAMES[id] = async p => {
+    const run = code => p.evaluate(s => { (window.__in || (0, eval))(s); }, code);
+    if (start.startsWith('#')) await p.locator(start).click({force: true}); else if (start) await run(start);
+    await p.waitForTimeout(600);
+    await run(end);
+    await until(p, () => { const e = document.querySelector('related-pages'); return e && e.checkVisibility({checkOpacity: true, checkVisibilityCSS: true}); });
+    await p.waitForTimeout(600);
+};
+// every tool page that has the element; a few are looked at in all three windows, the rest on a phone and a desktop
+const FULL = ['animal_size_comparison', 'opposite_finder', 'paste_to_download', 'fractal_viewer_3d'];
+const TOOLS = entries.filter(e => e.url.startsWith('tools/') && readFileSync(join(ROOT, e.url), 'utf8').includes('<related-pages')).map(e => e.url.slice(6, -5));
 const OPEN = {fractal_viewer_3d: async p => {
     await p.evaluate(() => document.getElementById('helpModal').classList.add('show')); await p.locator('#helpModal related-pages').waitFor();
 }};
@@ -110,14 +182,22 @@ async function pages() {
     }).listen(0);
     const base = `http://localhost:${server.address().port}/`;
     const browser = await chromium.launch();
+    for (const e of entries) if (e.url.startsWith('games/') && readFileSync(join(ROOT, e.url), 'utf8').includes('<related-pages')) ok(!!GAMES[e.url.slice(6, -5)], e.url + ': has a way to its end screen in GAMES or ENDS');
     const jobs = [...Object.keys(GAMES).map(id => ['games', id]), ...TOOLS.map(id => ['tools', id])]
-        .filter(([, id]) => !only.length || only.includes(id)).flatMap(j => Object.keys(VIEWS).map(v => [...j, v]));
+        .filter(([, id]) => !only.length || only.includes(id)).flatMap(j => Object.keys(VIEWS).map(v => [...j, v]))
+        .filter(([dir, id, v]) => dir === 'games' || FULL.includes(id) || only.length || v !== 'small')
+        .filter(([, id, v]) => !['asteroids_3d', 'death_by_ai'].includes(id) || v !== 'small'); // no room for it there, the page leaves it out
     const worker = async () => {
         for (let job = jobs.shift(); job; job = jobs.shift()) {
             const [dir, id, view] = job, what = `${id} (${view})`;
             const ctx = await browser.newContext({...VIEWS[view], ...(id === 'family_feud' && {reducedMotion: 'reduce'}), deviceScaleFactor: shots ? 2 : 1});
             const p = await ctx.newPage(), errors = [];
             p.setDefaultTimeout(25000);
+            if (dir === 'games' && ENDS[id]) await p.route(`**/games/${id}.html`, r => {
+                const page = readFileSync(join(ROOT, `games/${id}.html`), 'utf8'), at = ENDS[id][0] ? page.search(new RegExp(`(async )?function ${ENDS[id][0]}\\s*\\(`)) : 0;
+                if (at < 0) throw new Error(`${id} has no function ${ENDS[id][0]}`);
+                r.fulfill({contentType: 'text/html; charset=utf-8', body: at ? page.slice(0, at) + ';window.__in = s => eval(s);' + page.slice(at) : page});
+            });
             let fetched = 0;
             p.on('pageerror', e => errors.push(e.message));
             p.on('request', r => { if (r.url().endsWith('related.json')) fetched++; });
@@ -125,7 +205,7 @@ async function pages() {
                 await p.goto(base + `${dir}/${id}.html`, {waitUntil: 'load'});
                 await p.waitForTimeout(700);
                 if (dir === 'games') {
-                    ok(!fetched && !await p.evaluate(() => [...document.querySelectorAll('related-pages')].some(e => e.offsetParent)), what + ': nothing of it before the round is over');
+                    ok(!fetched && !await p.evaluate(() => [...document.querySelectorAll('related-pages')].some(e => { const b = e.getBoundingClientRect(); return e.checkVisibility({checkOpacity: true, checkVisibilityCSS: true}) && b.height && b.bottom > 0 && b.top < innerHeight; })), what + ': nothing of it before the round is over');
                     // looks every frame, so the moment the links appear is not missed
                     await p.evaluate(() => { (function look() {
                         const n = [...document.querySelectorAll('related-pages')].map(e => e.shadowRoot && e.shadowRoot.querySelector('nav')).find(n => n && n.querySelector('a'));
@@ -137,15 +217,21 @@ async function pages() {
                 const el = p.locator('related-pages:visible').last();
                 await el.evaluate(e => e.scrollIntoView({block: 'center', behavior: 'instant'}));
                 await p.waitForTimeout(1300);
-                if (dir === 'games') { const early = await p.evaluate(() => window.__early); ok(early === 'none', what + ': the links wait a moment before they can be tapped', early); }
+                if (dir === 'games') { const early = await p.evaluate(() => window.__early); ok(early === 'none', what + ': the links wait a moment before they can be tapped', String(early)); }
                 if (shots) await p.screenshot({path: join(shots, `${id}_${view}.png`)});
+                if (id === 'stack_tower') {
+                    // a card that is only faded out: its links must not catch the taps of the next round
+                    await p.evaluate(() => window.__in('press()')); await p.waitForTimeout(1200);
+                    ok(await p.evaluate(() => !document.querySelector('related-pages').shadowRoot.querySelector('nav').classList.contains('ready')), what + ': the links sleep in the next round');
+                    await GAMES[id](p); await p.waitForTimeout(1300);
+                }
                 const last = el.locator('li a').last();
                 await last.scrollIntoViewIfNeeded();
                 const r = await el.evaluate(e => {
                     const out = [], w = document.documentElement.clientWidth;
                     for (const a of e.shadowRoot.querySelectorAll('a')) {
                         if (!a.offsetParent) continue;
-                        a.scrollIntoView({block: 'nearest', behavior: 'instant'});
+                        a.scrollIntoView({block: 'center', behavior: 'instant'}); // clear of a bar pinned to the bottom, if the page leaves room for it
                         const b = a.getBoundingClientRect();
                         if (b.left < 0 || b.right > w + 1) out.push('outside the window: ' + a.textContent);
                         const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
@@ -156,13 +242,14 @@ async function pages() {
                 });
                 ok(r.n >= 2 && r.n <= 3, what + ': two or three suggestions', String(r.n));
                 ok(!r.out.length, what + ': every link is in the window and on top', r.out.join('\n          '));
-                ok(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), what + ': no sideways scrolling');
+                await p.mouse.move(150, 300); await p.mouse.wheel(300, 0); await p.waitForTimeout(120);
+                ok(!await p.evaluate(() => scrollX), what + ': no sideways scrolling');
                 await last.scrollIntoViewIfNeeded();
                 await Promise.all([p.waitForURL(u => !u.pathname.includes(id), {timeout: 20000, waitUntil: 'commit'}), last.click()]);
                 ok(true, what);
                 if (view === 'phone') {
                     // the same page without the file: no gap, no error
-                    const q = await ctx.newPage();
+                    const alone = await browser.newContext({...VIEWS[view], serviceWorkers: 'block'}), q = await alone.newPage(); // a worker would fetch past the block
                     await q.route('**/related.json', x => x.abort());
                     await q.goto(base + `${dir}/${id}.html`, {waitUntil: 'load'});
                     if (dir === 'tools') {
@@ -170,6 +257,7 @@ async function pages() {
                         await q.evaluate(() => [...document.querySelectorAll('related-pages')].at(-1).scrollIntoView());
                         await until(q, () => { const e = [...document.querySelectorAll('related-pages')].at(-1); return e.hidden && !e.offsetHeight; }).then(() => ok(true, what), () => ok(false, what + ': no space without the network'));
                     }
+                    await alone.close();
                 }
             } catch (e) { ok(false, what + ' ran', String(e.message || e).split('\n').slice(0, 4).join(' ')); }
             ok(!errors.length, what + ': no script errors', errors.join(' | '));

@@ -17,9 +17,11 @@
     window.addEventListener('pageshow', e => { if (e.persisted) showToday(); });
 
     const SITE = 'https://www.gptgames.dev/';
-    const [games, tools] = await Promise.all([
+    const [games, tools, related] = await Promise.all([
         fetch('data/games.json').then(r => r.json()),
-        fetch('data/tools.json').then(r => r.json())
+        fetch('data/tools.json').then(r => r.json()),
+        // Only for the short names; without it they are cut from the titles.
+        fetch('data/related.json').then(r => r.json()).catch(() => ({}))
     ]);
     const set = (id, v) => {
         const el = document.getElementById(id);
@@ -30,22 +32,23 @@
         if (el) el.innerHTML = v;
     };
     const all = [...games, ...tools].map(x => ({...x, url: (x.url || '').replace(/\\/g, '/')}));
-    const isNew = x => (Date.now() - new Date(x.date).getTime()) < 1000 * 60 * 60 * 24 * 120;
+    const isNew = x => (Date.now() - new Date(x.date).getTime()) < 1000 * 60 * 60 * 24 * 30;
     const lastTouched = x => new Date(x.updated || x.date);
     const img = x => SITE + (x.screenshot || '').replace(/^\//, '');
     const href = x => SITE + (x.url || '').replace(/^\//, '');
-    const clean = t => (t || '').replace(/\(AI\)\s*/, '').replace(/&/g, '&amp;');
     const esc = s => (s || '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
     const desc = x => ((x.description) || '').replace(/\s+/g, ' ').trim();
+    // The titles are written for search results. What a card shows is the short name util/related.mjs makes for
+    // each page (first field in data/related.json); a page too new to be in there gets the same cut of its title.
+    const key = x => `${x.type}s/${x.id}`;
+    const plain = t => (t || '').replace(/&amp;/g, '&');
+    const name = x => (related[key(x)] || [])[0] || plain(x.title).split(/ [—–|/] | - |: /)[0].trim();
 
     const MOBILE_Q = window.matchMedia('(max-width: 1000px)');
 
     // ── Dynamic counts ─────────────
     const aiCount = all.filter(x => x.aiPowered).length;
     const featList = all.filter(x => x.featured);
-    set('sGames', games.length);
-    set('sTools', tools.length);
-    set('sAI', aiCount);
     set('hGames', games.length);
     set('hTools', tools.length);
     set('featCount', featList.length);
@@ -69,13 +72,13 @@
         day: 'numeric'
     }).toUpperCase());
     html('dailypick', `
-    <a class="dailypick-img" href="${href(daily)}" target="_blank" rel="noopener" aria-label="${esc(daily.title)}"><img src="${img(daily)}" alt="${esc(daily.title)}" width="800" height="500" loading="eager"></a>
+    <a class="dailypick-img" href="${href(daily)}" target="_blank" rel="noopener" aria-label="${esc(name(daily))}"><img src="${img(daily)}" alt="" width="800" height="500" loading="eager"></a>
     <div class="dailypick-body">
       <div class="dailypick-kicker">
         <span>◆ ${daily.type === 'game' ? 'GAME' : 'TOOL'}${daily.aiPowered ? ' · AI-NATIVE' : ''}</span>
         <span class="date">PICKED ${today.toLocaleDateString('en-US', {month: 'short', day: 'numeric'}).toUpperCase()}</span>
       </div>
-      <h3>${clean(daily.title)}</h3>
+      <h3>${esc(name(daily))}</h3>
       <p>${esc(desc(daily))}</p>
       <div class="dailypick-cta">
         <a class="pixbtn hot" href="${href(daily)}" target="_blank" rel="noopener" style="font-size:12px;padding:10px 18px">▶ &nbsp;Open</a>
@@ -97,16 +100,16 @@
         strip.push(next);
     }
     html('featGrid', strip.slice(0, 3).map((x, i) => `
-    <a class="feat" href="${href(x)}" target="_blank" rel="noopener" aria-label="${esc(x.title)}">
+    <a class="feat" href="${href(x)}" target="_blank" rel="noopener" aria-label="${esc(name(x))}">
       <div class="feat-img">
         <div class="feat-top">
           <span class="feat-num">№${String(i + 1).padStart(2, '0')}</span>
           <span class="feat-badge ${x.type}">${x.type.toUpperCase()}</span>
         </div>
-        <img src="${img(x)}" alt="${esc(x.title)}" width="400" height="250" loading="lazy">
+        <img src="${img(x)}" alt="" width="400" height="250" loading="lazy">
       </div>
       <div class="feat-body">
-        <div class="feat-title">${clean(x.title)}</div>
+        <div class="feat-title">${esc(name(x))}</div>
         <div class="feat-desc">${esc(desc(x))}</div>
         <div class="feat-meta">
           <span class="t">${esc((x.tags || [])[0] || x.type)}</span>
@@ -118,10 +121,15 @@
 
     // ── Ticker ─────
     const recent = [...all].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 24);
-    const tickItem = x => `<a class="ticker-item" href="${href(x)}" target="_blank" rel="noopener"><span class="star" aria-hidden="true">★</span><span>${clean(x.title)}</span><span class="tag ${x.type}">${x.type}</span></a>`;
+    const tickItem = x => `<a class="ticker-item" href="${href(x)}" target="_blank" rel="noopener"><span class="star" aria-hidden="true">★</span><span>${esc(name(x))}</span><span class="tag ${x.type}">${x.type}</span></a>`;
     const tickHtml = recent.map(tickItem).join('');
     const track = document.getElementById('ticker');
     track.innerHTML = tickHtml + tickHtml;
+    // The second round only closes the loop: not for the keyboard or a screen reader.
+    [...track.children].slice(recent.length).forEach(a => {
+        a.tabIndex = -1;
+        a.setAttribute('aria-hidden', 'true');
+    });
 
     function measureTicker() {
         const half = track.scrollWidth / 2;
@@ -148,7 +156,8 @@
     // drawer simultaneously — we just mark both sets of matching items as "on"
     // via data attributes. Delegated click handler on document.body dispatches
     // correctly regardless of which one the user tapped.
-    const state = {type: 'all', filter: null, kind: null, tag: null, sort: 'newest', search: '', limit: 48};
+    const PAGE = () => MOBILE_Q.matches ? 20 : 48;
+    const state = {type: 'all', filter: null, kind: null, tag: null, sort: 'newest', search: '', limit: PAGE()};
 
     // ── URL state (shareable links) ──────────────────────────────────
     // The filter state is mirrored into the query string so a copied URL
@@ -188,8 +197,8 @@
         return s ? '?' + s : '';
     }
 
-    function readStateFromURL() {
-        const p = new URLSearchParams(location.search);
+    function readStateFromURL(query = location.search) {
+        const p = new URLSearchParams(query);
         const pick = (v, allowed, fallback) => allowed.includes(v) ? v : fallback;
         state.search = p.get('q') || DEFAULTS.search;
         state.type = pick(p.get('type'), TYPES, DEFAULTS.type);
@@ -197,7 +206,7 @@
         state.sort = pick(p.get('sort'), SORTS, DEFAULTS.sort);
         state.kind = pick(p.get('kind'), Object.keys(KINDS), DEFAULTS.kind);
         state.tag = p.get('tag') || DEFAULTS.tag;   // free-form: tags come from data
-        state.limit = 48;
+        state.limit = PAGE();
         // Only its own keys count; ?travel=… belongs to the time travel bar (timeline.js).
         return ['q', 'type', 'filter', 'kind', 'tag', 'sort'].some(k => p.has(k));
     }
@@ -246,6 +255,7 @@
         kindsShownFor = state.type;
         html('kindList', kindListHtml());
         html('mfKind', kindListHtml());
+        html('stripKind', kindListHtml());
     }
 
     function tagListHtml() {
@@ -268,6 +278,7 @@
         if (specD) specD.innerHTML = specListHtml();
         if (tagD) tagD.innerHTML = tagListHtml();
         if (typeM) typeM.innerHTML = typeListHtml();
+        html('stripType', typeListHtml());
         if (specM) specM.innerHTML = specListHtml();
         if (tagM) tagM.innerHTML = tagListHtml();
         reflectSelection();
@@ -336,11 +347,8 @@
         });
         burger.setAttribute('aria-expanded', 'true');
         document.body.classList.add('drawer-open');
-        // Focus first focusable in drawer
-        setTimeout(() => {
-            const firstInput = document.getElementById('srchMobile');
-            if (firstInput) firstInput.focus();
-        }, 250);
+        // Not the search field: on a phone its keyboard would cover the filters
+        setTimeout(() => document.getElementById('drawerClose').focus(), 250);
     }
 
     function closeDrawer(opts) {
@@ -400,12 +408,14 @@
     });
 
     // ── Helpers for applying filters from either surface ──
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+
     function scrollToBrowse() {
         const el = document.getElementById('browse');
         if (!el) return;
         // account for sticky header
-        const y = el.getBoundingClientRect().top + window.pageYOffset - 70;
-        window.scrollTo({top: y, behavior: 'smooth'});
+        const y = el.getBoundingClientRect().top + window.pageYOffset - 80;
+        window.scrollTo({top: y, behavior: calm.matches ? 'auto' : 'smooth'});
     }
 
     function applyAndClose(opts) {
@@ -419,15 +429,12 @@
         }
     }
 
-    // Delegated click on filter li elements.
-    // Works for #typeList/#specList/#tagList AND #mfType/#mfSpec/#mfTags.
+    // Delegated click on filter li elements: sidebar, drawer, and the strip above the cards.
+    const FILTER_LISTS = '#typeList, #specList, #kindList, #tagList, #mfType, #mfSpec, #mfKind, #mfTags, #stripType, #stripKind';
     function onFilterClick(e) {
         const li = e.target.closest('li[role="button"]');
         if (!li) return;
-        // Only act if inside a known filter list
-        const inDesktop = li.closest('#typeList, #specList, #kindList, #tagList');
-        const inMobile = li.closest('#mfType, #mfSpec, #mfKind, #mfTags');
-        if (!inDesktop && !inMobile) return;
+        if (!li.closest(FILTER_LISTS)) return;
 
         if (li.dataset.type) {
             state.type = li.dataset.type;
@@ -442,7 +449,7 @@
         } else {
             return;
         }
-        state.limit = 48;
+        state.limit = PAGE();
         applyAndClose();
     }
 
@@ -453,8 +460,7 @@
         if (e.key !== 'Enter' && e.key !== ' ') return;
         const li = e.target.closest('li[role="button"]');
         if (!li) return;
-        const inFilter = li.closest('#typeList, #specList, #kindList, #tagList, #mfType, #mfSpec, #mfKind, #mfTags');
-        if (!inFilter) return;
+        if (!li.closest(FILTER_LISTS)) return;
         e.preventDefault();
         li.click();
     });
@@ -468,7 +474,7 @@
 
     // ── Search (desktop header + mobile drawer) ──
     function syncSearchInputs(v, source) {
-        ['srch', 'srchMobile', 'srchBrowse'].forEach(id => {
+        ['srch', 'srchTop', 'srchMobile', 'srchBrowse'].forEach(id => {
             const el = document.getElementById(id);
             if (el && el !== source && el.value !== v) el.value = v;
         });
@@ -476,17 +482,16 @@
 
     function onSearchInput(e) {
         state.search = e.target.value;
-        state.limit = 48;
+        state.limit = PAGE();
         syncSearchInputs(state.search, e.target);
         updateBurgerDot();
         urlWriteMode = 'replace';   // one history entry per search session, not per keystroke
         apply();
         // Bring the results up, unless the visitor is typing right above them.
-        if (e.target.id === 'srch') scrollToBrowse();
+        if (e.target.id === 'srchTop') scrollToBrowse();
     }
 
-    const srchEl = document.getElementById('srch');
-    if (srchEl) srchEl.addEventListener('input', onSearchInput);
+    document.getElementById('srchTop').addEventListener('input', onSearchInput);
     const srchElB = document.getElementById('srchBrowse');
     if (srchElB) srchElB.addEventListener('input', onSearchInput);
     const srchElM = document.getElementById('srchMobile');
@@ -502,9 +507,137 @@
         });
     }
 
+    // ── The big search: hits right under it, the library below follows ──
+    // A combobox: focus stays in the field, aria-activedescendant names the hit the arrows stand on.
+    const find = document.getElementById('find');
+    const field = document.getElementById('srch');
+    const hits = document.getElementById('hits');
+    const HITS = 7;
+    let at = -1, gridTimer = 0;
+
+    const hitOptions = () => [...hits.querySelectorAll('[role="option"]')];
+    // The title says more than the description where it holds another name ("Falling Blocks" is Boogie Woogie).
+    const hitLine = x => plain(x.title).toLowerCase() === name(x).toLowerCase() ? desc(x) : plain(x.title);
+
+    function moveTo(n) {
+        const list = hitOptions();
+        at = list.length ? (n + list.length + 1) % (list.length + 1) : -1;   // one stop past the end: back in the field
+        if (at === list.length) at = -1;
+        list.forEach((o, i) => {
+            o.classList.toggle('at', i === at);
+            o.setAttribute('aria-selected', String(i === at));
+        });
+        if (at < 0) field.removeAttribute('aria-activedescendant');
+        else {
+            field.setAttribute('aria-activedescendant', list[at].id);
+            list[at].scrollIntoView({block: 'nearest'});
+        }
+    }
+
+    // What is left under the field, above a phone's keyboard
+    function measureRoom() {
+        const v = window.visualViewport;
+        const bottom = v ? v.offsetTop + v.height : window.innerHeight;
+        hits.style.setProperty('--room', Math.min(476, bottom - field.getBoundingClientRect().bottom - 14) + 'px');
+    }
+
+    function closeHits() {
+        hits.hidden = true;
+        field.setAttribute('aria-expanded', 'false');
+        moveTo(-1);
+    }
+
+    function showHits() {
+        const q = field.value.trim();
+        if (!q) {
+            set('hitsStatus', '');
+            return closeHits();
+        }
+        const {list, fuzzy} = CatalogueSearch.find(all, q);
+        const count = list.length === 1 ? '1 match' : `${list.length} matches`;
+        set('hitsStatus', !list.length ? 'Nothing found' : fuzzy ? `No exact match, ${list.length} close` : count);
+        hits.innerHTML = list.length ? list.slice(0, HITS).map((x, i) => `
+      <a class="hit" role="option" id="hit${i}" tabindex="-1" aria-selected="false" href="${href(x)}" target="_blank" rel="noopener">
+        <img src="${img(x)}" alt="" width="44" height="44">
+        <span style="min-width:0"><b>${esc(name(x))}</b><small>${esc(hitLine(x))}</small></span>
+        <i class="${x.type}">${x.type}</i>
+      </a>`).join('') + (list.length > HITS ? `<a class="hit all" role="option" id="hitAll" tabindex="-1" aria-selected="false" href="#browse">Show all ${list.length} ${fuzzy ? 'close matches' : 'matches'}</a>` : '')
+            : `<p>Nothing found for “${esc(q)}”. Try another word, or look through <a href="games/">all games</a> or <a href="tools/">all tools</a>.</p>`;
+        hits.scrollTop = 0;
+        hits.hidden = false;
+        field.setAttribute('aria-expanded', String(list.length > 0));
+        measureRoom();
+        moveTo(-1);
+    }
+
+    function searchLibrary() {
+        clearTimeout(gridTimer);
+        gridTimer = 0;
+        // This field asks the whole catalogue, whatever was filtered before.
+        Object.assign(state, {type: 'all', filter: null, kind: null, tag: null, search: field.value, limit: PAGE()});
+        syncSearchInputs(state.search, field);
+        reflectSelection();
+        updateBurgerDot();
+        urlWriteMode = 'replace';
+        apply();
+    }
+
+    function showAllHits() {
+        if (gridTimer) searchLibrary();
+        closeHits();
+        field.blur();   // puts a phone's keyboard away
+        scrollToBrowse();
+    }
+
+    field.addEventListener('input', () => {
+        showHits();
+        clearTimeout(gridTimer);
+        gridTimer = setTimeout(searchLibrary, 150);   // 345 cards need not be redrawn for every letter
+    });
+    field.addEventListener('keydown', e => {
+        if (e.isComposing) return;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            if (hits.hidden) showHits();
+            if (hits.hidden) return;
+            e.preventDefault();
+            moveTo(at < 0 && e.key === 'ArrowUp' ? -2 : at + (e.key === 'ArrowDown' ? 1 : -1));
+        } else if (e.key === 'Enter' && field.value.trim()) {
+            e.preventDefault();
+            const o = hitOptions()[at];
+            if (o) o.click(); else showAllHits();
+        } else if (e.key === 'Escape' && !hits.hidden) {
+            e.preventDefault();   // the first Escape closes the hits, the next one empties the field
+            closeHits();
+        }
+    });
+    field.addEventListener('focus', () => {
+        if (field.value.trim() && hits.hidden) showHits();
+        // Up under the header, so that the hits fit between field and keyboard
+        if (MOBILE_Q.matches) window.scrollTo({top: find.getBoundingClientRect().top + window.scrollY - document.querySelector('.hdr').offsetHeight - 8});
+    });
+    hits.addEventListener('click', e => {
+        if (!e.target.closest('#hitAll')) return;
+        e.preventDefault();
+        showAllHits();
+    });
+    document.addEventListener('pointerdown', e => {
+        if (!hits.hidden && !find.contains(e.target)) closeHits();
+    });
+    find.addEventListener('focusout', e => {
+        if (e.relatedTarget && !find.contains(e.relatedTarget)) closeHits();
+    });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', () => {
+        if (!hits.hidden) measureRoom();
+    });
+
+    // The header offers a search only while the big one is out of sight.
+    new IntersectionObserver(([e]) => document.querySelector('.hdr').classList.toggle('past-search', !e.isIntersecting),
+        {rootMargin: '-60px 0px 0px'}).observe(find);
+    document.getElementById('searchJump').addEventListener('click', () => field.focus());
+
     // Clear controls: every one of them clears everything, the search included
     function clearAll() {
-        Object.assign(state, {type: 'all', filter: null, kind: null, tag: null, search: '', limit: 48});
+        Object.assign(state, {type: 'all', filter: null, kind: null, tag: null, search: '', limit: PAGE()});
         syncSearchInputs('', null);
         reflectSelection();
         updateBurgerDot();
@@ -514,18 +647,50 @@
     ['filterBannerClear', 'drawerClear'].forEach(id =>
         document.getElementById(id).addEventListener('click', clearAll));
 
-    // "Puzzle games" & co. under the headline. Without this script they lead to games/#puzzle.
-    document.querySelectorAll('.quick [data-go-kind]').forEach(a => a.addEventListener('click', e => {
+    // Play, Use a tool, "Card games" & co.: data-go holds the library's URL parameters. Without this script,
+    // or opened in a new tab, they lead to games/ and tools/.
+    document.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', e => {
         if (e.metaKey || e.ctrlKey || e.shiftKey) return;
         e.preventDefault();
-        Object.assign(state, {type: a.dataset.goType, kind: a.dataset.goKind, filter: null, tag: null, search: '', limit: 48});
-        syncSearchInputs('', null);
+        readStateFromURL(a.dataset.go);
+        syncSearchInputs(state.search, null);
         applyAndClose();
         scrollToBrowse();
     }));
 
+    // ── Last used ──
+    // The pages opened from here, in localStorage only. index.html draws the row (showRecent) before the first
+    // paint; it is redrawn while the page is out of sight, so it never moves things under the visitor's finger.
+    const RECENT = 'home.recent.v1';
+    const byKey = new Map(all.map(x => [key(x), x]));
+
+    function remember(x) {
+        try {
+            const old = JSON.parse(localStorage.getItem(RECENT) || '[]');
+            const list = (Array.isArray(old) ? old : []).filter(r => r && r.k !== key(x) && byKey.has(r.k));
+            list.unshift({k: key(x), n: name(x), i: x.screenshot.replace(/^\//, '')});
+            localStorage.setItem(RECENT, JSON.stringify(list.slice(0, 8)));
+        } catch (e) { /* no storage, no row */ }
+    }
+
+    const noteLink = e => {
+        if (e.type === 'auxclick' && e.button !== 1) return;
+        const a = e.target.closest('a[href]');
+        const m = a && !e.target.closest('.more-toggle') && a.href.match(/\/((?:games|tools)\/[^/?#]+)\.html/);
+        if (m && byKey.has(m[1])) remember(byKey.get(m[1]));
+    };
+    document.addEventListener('click', noteLink);
+    document.addEventListener('auxclick', noteLink);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) showRecent(); });
+    window.addEventListener('pagehide', () => showRecent());
+    document.getElementById('recentClear').addEventListener('click', () => {
+        try { localStorage.removeItem(RECENT); } catch (e) { /* nothing was kept */ }
+        showRecent();
+        field.focus({preventScroll: true});
+    });
+
     document.getElementById('loadmore').addEventListener('click', () => {
-        state.limit += 5555;
+        state.limit += 2 * PAGE();
         apply()
     });
 
@@ -548,7 +713,7 @@
         if (newestPill) newestPill.textContent = searching ? 'Best match' : 'Newest';
         if (state.sort === 'newest' && !searching) list.sort((a, b) => new Date(b.date) - new Date(a.date));
         if (state.sort === 'updated') list.sort((a, b) => lastTouched(b) - lastTouched(a) || new Date(b.date) - new Date(a.date));
-        if (state.sort === 'az') list.sort((a, b) => a.title.localeCompare(b.title));
+        if (state.sort === 'az') list.sort((a, b) => name(a).localeCompare(name(b)));
         if (state.sort === 'feat') list.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || new Date(b.date) - new Date(a.date));
 
         set('browseTotal', list.length);
@@ -560,6 +725,7 @@
 
         // Filter banner above the grid
         const banner = document.getElementById('filterBanner');
+        banner.setAttribute('aria-live', document.activeElement === field ? 'off' : 'polite');   // the hits speak for themselves
         const bannerText = document.getElementById('filterBannerText');
         const summary = [];
         if (state.type !== 'all') summary.push(state.type.toUpperCase() + 'S');
@@ -591,13 +757,13 @@
             if (isNew(x)) tags.push('<span class="cab-tag new">NEW</span>');
             const cat = KINDS[(x.categories || [])[0]] || (x.tags || [])[0] || '';
             const hiddenCls = i >= visibleCount ? ' hidden' : '';
-            return `<a class="cab${hiddenCls}" href="${href(x)}" target="_blank" rel="noopener" aria-label="${esc(x.title)}">
+            return `<a class="cab${hiddenCls}" href="${href(x)}" target="_blank" rel="noopener" aria-label="${esc(name(x))}">
         <div class="cab-img">
           <div class="cab-corner">${tags.join('')}</div>
-          <img src="${img(x)}" alt="${esc(x.title)}" width="320" height="200" loading="lazy">
+          <img src="${img(x)}" alt="" width="320" height="200" loading="lazy">
         </div>
         <div class="cab-body">
-          <div class="cab-title">${clean(x.title)}</div>
+          <div class="cab-title">${esc(name(x))}</div>
           <div class="cab-desc">${esc(desc(x))}</div>
           <div class="cab-footer">
             <span class="cat">${esc(cat)}</span>
@@ -663,21 +829,28 @@
     });
 
     // ── Toolshed ─────────
-    const toolsSorted = [...tools].sort((a, b) => a.title.localeCompare(b.title));
+    const toolsSorted = [...tools].sort((a, b) => name(a).localeCompare(name(b)));
     html('ledger', toolsSorted.map((x, i) => {
         const cat = KINDS[(x.categories || [])[0]] || (x.tags || [])[0] || '—';
-        return `<a class="ledger-row" href="${href(x)}" target="_blank" rel="noopener" aria-label="${esc(x.title)}">
+        return `<a class="ledger-row" href="${href(x)}" target="_blank" rel="noopener" aria-label="${esc(name(x))}">
       <span class="idx">${String(i + 1).padStart(3, '0')}</span>
-      <span class="t">${clean(x.title)}</span>
+      <span class="t">${esc(name(x))}</span>
       <span class="c">${esc(cat)}</span>
       <span class="go">OPEN ↗</span>
     </a>`;
     }).join(''));
 
+    // Folded; a link to #toolshed opens it.
+    const openShed = () => { if (location.hash === '#toolshed') document.getElementById('fold').open = true; };
+    openShed();
+    window.addEventListener('hashchange', openShed);
+    document.querySelectorAll('a[href="#toolshed"]').forEach(a => a.addEventListener('click', () => { document.getElementById('fold').open = true; }));
+
     // ── Random ─────────
     const lucky = () => {
         const x = all[Math.floor(Math.random() * all.length)];
-        window.open(href(x), '_blank')
+        remember(x);
+        window.open(href(x), '_blank');
     };
     const lb1 = document.getElementById('luckyBtn');
     if (lb1) lb1.addEventListener('click', lucky);
@@ -693,16 +866,13 @@
     document.addEventListener('keydown', e => {
         if (e.key === '/' && document.activeElement.tagName !== 'INPUT') {
             e.preventDefault();
-            if (MOBILE_Q.matches) {
-                openDrawer();
-            } else {
-                const target = document.getElementById('srch');
-                if (target) target.focus();
-            }
+            const top = document.getElementById('srchTop');
+            if (drawer.classList.contains('open')) document.getElementById('srchMobile').focus();
+            else (getComputedStyle(top).visibility === 'visible' && top.offsetParent ? top : field).focus();
         }
     });
 
-    set('hiScoreRow', `RECENT · ${recent[0] ? clean(recent[0].title).toUpperCase() : '—'}`);
+    set('hiScoreRow', `NEWEST · ${recent[0] ? name(recent[0]).toUpperCase() : '—'}`);
 
     // Back/forward: re-read the URL and rebuild the view from it.
     window.addEventListener('popstate', () => {
@@ -717,10 +887,13 @@
 
     // First paint: seed the inputs from the URL and normalise the address bar
     // (replaceState, so we don't push a bogus entry on top of the landing page).
+    const early = !hadURLState && field.value;   // typed before the catalogue had arrived
+    if (early) state.search = early;
     syncSearchInputs(state.search, null);
     urlWriteMode = 'replace';
     apply();
     updateBurgerDot();
+    if (early) showHits();
 
     // A shared link points at a filtered result set — land the reader on it.
     if (hadURLState && !location.hash) {
