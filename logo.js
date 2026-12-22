@@ -1,5 +1,6 @@
 window.addEventListener('load', function () {
-    if (localStorage.getItem('hideLogo') === 'true') return;
+    // reading or writing throws where the browser blocks storage
+    try { if (localStorage.getItem('hideLogo') === 'true') return; } catch (e) {}
     const c = Array.from(document.scripts).find(s => s.src.includes('logo.js'));
     const p = c ? c.getAttribute('data-position') || 'bottom-right' : 'bottom-right';
     const l = document.createElement('a');
@@ -68,7 +69,7 @@ window.addEventListener('load', function () {
         n.style.top = top + 'px';
         n.addEventListener('click', function () {
             if (document.body.contains(l)) document.body.removeChild(l);
-            localStorage.setItem('hideLogo', 'true');
+            try { localStorage.setItem('hideLogo', 'true'); } catch (e) {}
             if (document.body.contains(n)) document.body.removeChild(n)
         });
         document.body.appendChild(n);

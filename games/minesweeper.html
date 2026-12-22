@@ -402,6 +402,29 @@
 
       get over() { return this.status === 'won' || this.status === 'lost'; }
 
+      // A game under way as plain data, and back; null if there is nothing to keep or the data is no such game.
+      pack() {
+        if (this.status !== 'playing') return null;
+        return {W: this.W, H: this.H, M: this.M, noGuess: !!this.opt.noGuess, sure: this.guaranteed,
+          mine: Array.from(this.mine).join(''), state: Array.from(this.state).join('')};
+      }
+
+      static unpack(o) {
+        if (!o || !(o.W > 0 && o.W <= 50 && o.H > 0 && o.H <= 50)) return null;
+        const N = o.W * o.H;
+        if (!/^[01]+$/.test(o.mine) || !/^[012]+$/.test(o.state) || o.mine.length !== N || o.state.length !== N) return null;
+        const g = new Game(o.W, o.H, o.M, {noGuess: !!o.noGuess});
+        g.mine = Uint8Array.from(o.mine, Number);
+        g.state = Uint8Array.from(o.state, Number);
+        if (g.mine.reduce((s, m) => s + m, 0) !== g.M || g.mine.some((m, i) => m && g.state[i] === OPEN)) return null;
+        g.cnt = counts(g.nb, g.mine);
+        g.flags = g.state.filter(s => s === FLAGGED).length;
+        g.opened = g.state.filter(s => s === OPEN).length;
+        g.guaranteed = !!o.sure;
+        g.status = 'playing';
+        return g.opened && g.opened < N - g.M ? g : null;
+      }
+
       _open(i) {
         const stack = [i];
         while (stack.length) {
@@ -473,7 +496,7 @@
   const presetEl = $('preset'), rowsEl = $('rows'), colsEl = $('columns'), minesEl = $('mines');
   const noGuessEl = $('noguess'), flagBtn = $('flag-mode'), face = $('face');
   let game, cells = [], flagMode = false, transposed = false;
-  let time = 0, timerInterval = null;
+  let time = 0, timerInterval = null, resumed = false;
 
   const store = {
     get() { try { return JSON.parse(localStorage.getItem('minesweeper') || '{}'); } catch (e) { return {}; } },
@@ -506,6 +529,7 @@
     matchPreset();
     store.set({rows: R, cols: C, mines: M, noGuess: noGuessEl.checked});
     game = new MS.Game(C, R, M, {noGuess: noGuessEl.checked});
+    resumed = false;
     stopTimer();
     time = 0;
     $('timer').textContent = '0';
@@ -569,6 +593,9 @@
     } else if (g.status === 'playing' && g.opt.noGuess && !g.guaranteed) {
       msg.className = '';
       msg.textContent = 'Too many mines to find a guess-free board in time — this one may need a guess.';
+    } else if (resumed) { // stays up while playing: a line that went would move the board under the next tap
+      msg.className = '';
+      msg.textContent = 'Your game is as you left it. New Game deals another board.';
     } else if (g.status === 'ready') {
       msg.className = '';
       msg.textContent = 'Right-click or long-press to flag, or switch on 🚩 Flag. Click a number to open its neighbours once its mines are flagged.';
@@ -578,10 +605,22 @@
     }
   }
 
+  // Phones drop pages in the background, so the game under way is kept: after every move, and with the clock on leaving.
+  // On leaving, only the game that is still the kept one: another tab may have ended it or dealt a new one since.
+  function keep(leaving) {
+    const s = store.get(), g = game.pack();
+    if (leaving && !(g && s.game && s.game.mine === g.mine)) return;
+    if (g) s.game = {...g, time, flagging: flagMode}; else delete s.game;
+    store.set(s);
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) keep(true); });
+  window.addEventListener('pagehide', () => keep(true));
+
   function afterMove() {
     if (game.status === 'playing' && !timerInterval) startTimer();
     if (game.over) stopTimer();
     render();
+    keep();
   }
 
   function primary(i) {
@@ -633,9 +672,13 @@
   table.addEventListener('pointercancel', () => { if (press) clearTimeout(press.timer); press = null; });
 
   flagBtn.addEventListener('click', () => {
-    flagMode = !flagMode;
-    flagBtn.setAttribute('aria-pressed', flagMode);
+    setFlagMode(!flagMode);
+    keep(true);
   });
+  function setFlagMode(on) {
+    flagMode = on;
+    flagBtn.setAttribute('aria-pressed', on);
+  }
   presetEl.addEventListener('change', () => { applyPreset(); newGame(); });
   [rowsEl, colsEl, minesEl].forEach(el => el.addEventListener('change', matchPreset));
   noGuessEl.addEventListener('change', () => { if (game.status === 'ready') newGame(); });
@@ -661,7 +704,20 @@
   const saved = store.get();
   if (saved.rows) [rowsEl.value, colsEl.value, minesEl.value] = [saved.rows, saved.cols, saved.mines];
   noGuessEl.checked = !!saved.noGuess;
-  newGame();
+  const left = MS.Game.unpack(saved.game);
+  if (left) {
+    [rowsEl.value, colsEl.value, minesEl.value] = [left.H, left.W, left.M];
+    noGuessEl.checked = left.opt.noGuess;
+    matchPreset();
+    game = left;
+    resumed = true;
+    setFlagMode(!!saved.game.flagging);
+    time = saved.game.time > 0 ? Math.floor(saved.game.time) : 0;
+    $('timer').textContent = time;
+    buildTable();
+    render();
+    startTimer();
+  } else newGame();
 </script>
 </body>
 </html>
