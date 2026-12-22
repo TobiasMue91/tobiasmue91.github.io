@@ -4092,6 +4092,20 @@ repeat faster than 110 ms, holds end after they start), that every chart note is
 insane chord partner) so a hit always plays the song, that every style composes inside its tempo
 range and length, and that judging windows and the 1,000,000-point score behave at their edges.
 
+## password_generator.mjs
+
+```sh
+npm run test:pwgenerator                  # or: node test/password_generator.mjs
+node test/password_generator.mjs parse    # named suites only
+```
+
+Runs the DOM-free `<script id="core">` of `tools/password_generator.html` in Node: the random source draws without bias, the
+number of possible passwords and PINs (which the strength line is computed from) matches brute force on small cases, no
+allowed password is favoured when every kind must appear, the word list is EFF's published one byte for byte and no word begins
+another, pasted symbol lists ("!, @ and #") and lengths ("8-16") are read as meant, and saved settings are checked field by
+field. The `page` suite drives the page in Chromium (skipped without `playwright`; it starts its own server): the copy is exact,
+the slider never moves, a bad entry keeps the last password, nothing is stored or requested, and its policy blocks connections.
+
 ## password_strength_checker.mjs
 
 ```sh
