@@ -1,9 +1,25 @@
 # GPTGames
 
-Over 120 browser games and 210 browser tools, almost all of them written by language models.
+Some 130 browser games and over 220 browser tools, almost all of them written by language models.
 Plain HTML, CSS and JS — every page is a single self-contained file, no framework, no build step.
 
-**View current version:** https://www.gptgames.dev/
+**Play it here:** https://www.gptgames.dev/
+
+[![Lanternwind](screenshots/screenshot_354.webp)](https://www.gptgames.dev/games/lanternwind.html)
+[![Watershed](screenshots/screenshot_374.webp)](https://www.gptgames.dev/games/watershed.html)
+[![Boogie Woogie](screenshots/screenshot_44.webp)](https://www.gptgames.dev/games/blockdrop.html)
+
+## Where to start
+
+- [Lanternwind](https://www.gptgames.dev/games/lanternwind.html) - glide across an archipelago at sunset and light eight beacons.
+- [Timberbound](https://www.gptgames.dev/games/timberbound.html) - a first-person voxel incremental about impossible trees.
+- [Watershed](https://www.gptgames.dev/games/watershed.html) - pour water over a 3D landscape and watch rivers cut valleys.
+- [Push Mine](https://www.gptgames.dev/games/push_mine.html) - a mining game played with real push-ups, counted by your camera.
+- [Under the Lamp](https://www.gptgames.dev/games/mystery_ai.html) - question four suspects, each voiced by an AI.
+- [Afterglow](https://www.gptgames.dev/tools/music_video_maker.html) - turns a song into a music video that hits on the beat.
+- [Everything Converter](https://www.gptgames.dev/tools/everything_converter.html) - converts 85+ file formats without uploading them.
+
+There are also [daily games](https://www.gptgames.dev/daily/) and a list of [games you play with an AI](https://www.gptgames.dev/ai-games/).
 
 ---
 
@@ -15,11 +31,15 @@ today mostly [Claude](https://claude.ai/). Other models are tested as they appea
 
 Some games contain assets (mainly background images). The images have been generated with the help of MidJourney and some sounds have been taken from pixabay.
 
-No cookies, tracking or server-sided data saving is done in this project. Almost all tools are client-sided, limited to JS, CSS and HTML.
+## Data
 
-Some data is stored in firebase and firestore. (multiplayer functionality in Tic-Tac-Toe and Rock-Paper-Scissors, savegames in Family Feud and Who Wants to Be a Millionaire and plans from the Household Planner)
+There is no analytics and no tracking, and the site sets no cookies of its own. Almost everything runs in the
+browser, and settings, scores and saved games stay there. The exceptions:
 
-A few dozen tools call a language model through a Cloudflare Worker proxy, so no API key ever sits in a page.
+- **Firebase:** online Tic-Tac-Toe and Rock-Paper-Scissors keep their matches there, and the Household Planner
+  its plans. Family Feud only reads boards that were shared by link from its older version.
+- **AI pages:** about two dozen games and tools send what you type to a language model, through a Cloudflare
+  Worker proxy, so no API key ever sits in a page.
 
 ## Workflow
 
@@ -31,17 +51,29 @@ The early entries were copy-pasted out of a chat window. These days most work ru
 - A session develops on its own branch and opens a pull request; merging to `main` publishes,
   since GitHub Pages serves the repository as-is.
 
-Registering a finished page is still six edits (`games/` or `tools/`, the JSON catalogue,
-`sidebar.html`, `sitemap.xml`, a screenshot, the generated lists) — `util/new_entry.py` does most of
-them interactively, `util/hub_pages.py` rewrites the lists, `util/update.py` refreshes dates and stale
+Registering a finished page takes seven edits (`games/` or `tools/`, the JSON catalogue,
+`sidebar.html`, `sitemap.xml`, a screenshot, the generated lists, the suggested pages) — `util/new_entry.py` does most of
+them interactively, `util/hub_pages.py` rewrites the lists, `util/related.mjs` the suggestions, `util/update.py` refreshes dates and stale
 screenshots, and `util/check_site.py` says whether everything still fits together.
+
+## Running it locally
+
+```sh
+npx http-server -p 8099
+```
+
+Then open http://localhost:8099. Pages need http, not `file://`. Some pages have their own tests;
+[`test/README.md`](test/README.md) says what they check and how to run them.
 
 ## Documentation
 
 - [Ideas for Future Projects](https://www.gptgames.dev/IDEAS) - Explore potential future additions to the collection.
+
+From the early ChatGPT days, kept as an archive:
+
 - [Prompt Examples](https://www.gptgames.dev/PROMPTS) - See examples of prompts used to create the games and tools.
 - [Prompt Engineering Tips](https://www.gptgames.dev/TIPS) - Discover tips and tricks for effective prompt engineering.
-- [Instruction for Custom GPTs](https://www.gptgames.dev/GPTS) - Instructions for GPT's that have been created by me.
+- [Instructions for Custom GPTs](https://www.gptgames.dev/GPTS) - Instructions for GPTs that have been created by me.
 
 ## Attribution
 
