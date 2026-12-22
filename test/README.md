@@ -4561,3 +4561,19 @@ Morse pasted with other dots, dashes and separators is read, that whatever canno
 dropped silently, that PARIS is 50 units and the slower gaps follow the ARRL's Farnsworth formula, that the WAV has a tone
 exactly where a sign is, and that a million characters or a hostile paste stay quick. `page` drives the real page at phone
 size. The page's seven-glyph font for dots and dashes is built by `util/morse_font.py`.
+
+## One Evening
+
+```sh
+npm run test:one_evening                 # all parts at once, about a minute; the `page` part needs Chromium
+node test/one_evening.mjs rules 100      # one part: rules [from], words, bot, page, known [from] [to]
+```
+
+`one_evening.mjs` evaluates the `<script id="core">` block of `games/one_evening.html`. `rules` promises, over 300
+evenings, that a seed is an evening, that every place and heading is a function of the minute alone and moves without a
+jump (so the dial can run both ways), that nobody walks through a wall, and that a checker which asks only what a player
+could see or overhear finds exactly one explanation, the true one. It prints how far each single kind of clue gets a
+guesser. `words` prints how much of what is said over 20 consecutive evenings was said before and fails above a limit.
+`bot` plays 70 evenings at a person's pace, once as a perfect strategist and once checking everything. `page` starts its own
+server and solves a case through the interface at phone size. `known` prints the head-start
+table `KNOWN` (two digits an evening, the attempt that is fair) after a change to the simulation; `rules` fails when it is stale.

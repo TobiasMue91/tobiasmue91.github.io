@@ -1274,6 +1274,19 @@ half as coarse, the tape half as long, and the combines are a fleet of specks wh
 a few big machines. And an effect that fires on nothing looks broken: a bolt now goes only where a strike
 can still pop something, keeps its charge otherwise, and stays away from fragile wrap, whose print it cracked.
 
+### One Evening: a mystery whose facts renew while its sentences do not
+
+**Let one rule decide what is seen, and give it to the checker too.** The renderer, the dimmed faces and the checker
+all ask the same `sees(person, minute)`: lamps burn until ten, after that only lanterns, windows and lit rooms. So a fair
+case is a search: throw away every evening in which that checker finds more or less than one explanation. The first cases were
+unique and still easy, because one clue gave them away; what helped was measuring how far each clue *alone* gets a
+guesser (motive 31%, unseen 21%, prints 25%, tool 54%) and asking for at least three people with a reason.
+
+**Counting the Toast number.** Every line has to carry a fact of tonight, a reply without one is an icon, and the lines
+are dealt from shuffled decks by the evening's number. Over twenty evenings in a row 5 to 20% of what is said has been said
+before word for word, but from the eighth on 80 to 100% of the sentence *shapes* have. The shapes do run out. The game rests on
+the bet that a sentence naming tonight's debt is read for the debt; whether that holds after two weeks, only players can say.
+
 ## Tried and rejected
 
 Built or prototyped, then deliberately not shipped. These are **not** open gaps — do not re-propose
