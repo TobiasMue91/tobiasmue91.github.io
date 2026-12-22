@@ -52,7 +52,7 @@
         number_guess: 'guess the number, higher or lower', obstacle_dodge: 'dodge game', one_evening: 'detective game, whodunit', peggle: 'pachinko',
         pingu_throw: 'yeti sports, penguin game', procession: 'slay the spire', pulseforge: 'guitar hero, music game, rhythm game, osu',
         push_mine: 'pushups, fitness game', qix: 'xonix', rack: 'scrabble', reversi: 'othello', rock_paper_scissors_mp: 'roshambo, stone paper scissors',
-        rubiks_cube: 'rubix cube, magic cube', scatter: 'pacman, pac man', selfsame: 'time loop', shopfloor: 'factorio, factory game',
+        rubiks_cube: 'rubix cube, magic cube', scatter: 'pacman, pac man', selfsame: 'time loop', shopfloor: 'factorio, factory game, automation game, conveyor belt game, assembly line',
         simon_says: 'simon, repeat the pattern', solitaire: 'klondike patience', space_invaders: 'galaga, alien shooter',
         sprocket: 'jump and run, super mario', stack_tower: 'stack', strata: 'falling sand, powder game, sandbox', suika: 'watermelon game, fruit merge',
         sudoku: 'soduko, sodoku', sunset_hoops: 'basketball shooting', tic_tac_toe_mp: 'tik tak toe, noughts and crosses, xo', tilt_maze: 'ball maze, marble labyrinth',

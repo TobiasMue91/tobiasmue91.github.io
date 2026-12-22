@@ -4691,3 +4691,20 @@ At 44.1 and 48 kHz it renders a minute at 137 BPM and checks the sound and displ
 nearest sample. The optional phone test exercises the actual worklet during a main-thread stall, playback,
 pause, corrections, presets, accents, reload, keyboard shortcuts and both trainers. Set `CHROMIUM` to use
 a local Chromium binary.
+
+## Shopfloor (Factory Game)
+
+`npm run test:shopfloor` runs the rules out of `games/shopfloor.html` in Node, then plays the page in Chromium (it starts
+its own server; about half a minute). `node test/shopfloor.mjs flow draw` runs suites by name; only `page` needs the browser.
+
+| suite | promise |
+| --- | --- |
+| `flow` | machine rates, bridges, splitters, merges, flush machines, jams and sweeping; goods on a belt never overlap |
+| `draw` | what a stroke of the belt tool builds and takes back, and that money is always the budget less what stands there |
+| `floors` | a floor number always gives the same floor with its doors free; an old `?seed=` link leads to one floor |
+| `save` | a floor comes back as it was, a damaged save does no harm |
+| `bot` | factories built at random with the player's own stroke ship all six orders inside the budget, on five floors |
+| `page` | the first line by hand on a phone, a small phone, a phone on its side and a desktop; undo, reload, the last card, next floor |
+
+Medal times (`GOLD`, `SILVER` in the page) come from the bot's runs: one plain line per order takes about 7:06 in all, its best layouts
+about 4:30. After changing a rate, an order or a price, look at the seconds the `bot` suite prints.
