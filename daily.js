@@ -101,6 +101,10 @@
             const o = s.json('oneEvening.v1'), a = (o.days || {})[day], n = (o.cur || {}).no === between('2026-12-21', day) ? o.cur.heard.length : 0;
             return a ? done(a.won ? 'Solved in ' + clock(a.secs) : 'Got away', !a.won) : n ? open(s1(n, 'talk') + ' overheard') : null;
         }},
+        {id: 'brain_training', name: 'Brain Training', group: 'wits', read(s, day) {
+            const g = s.json('hanamaru.v1'), d = (g.days || {})[day], c = g.cur;
+            return d ? done('Brain age ' + d.age) : c && c.day === day && c.parts && c.parts.length ? open(c.parts.length + ' of 3 sheets') : null;
+        }},
         {id: 'two_truths_one_lie', name: 'Two Truths & a Lie', group: 'wits', link: () => '?daily', read(s, day) {
             const d = s.json('twoTruths.v2').daily;
             return d && d.day === day ? done(d.results.filter(Boolean).length + '/' + d.results.length) : null;
@@ -200,7 +204,7 @@
     const ROTA = {
         word: ['wordle', 'word_search', 'hangman'],
         logic: ['mastermind', 'color_flood', 'number_guess', 'lumenwright', 'glyphgate', 'nonogram', 'escape_the_maze'],
-        wits: ['color_guessing_game', 'who_wants_to_be_a_millionaire', 'two_truths_one_lie', 'family_feud'],
+        wits: ['color_guessing_game', 'who_wants_to_be_a_millionaire', 'two_truths_one_lie', 'family_feud', 'brain_training'],
         table: ['nine_holes', 'yahtzee', 'freecell', 'bingo', 'sunset_hoops', 'curling'],
         arcade: ['2048', 'bubble_shooter', 'flappy_bird', 'emoji_puzzle_mania', 'blockdrop', 'duck_hunt', 'redshift', 'simon_says']
     };
