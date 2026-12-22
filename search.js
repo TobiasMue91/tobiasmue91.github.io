@@ -3,44 +3,173 @@
 // CatalogueSearch.find(entries, query) -> {list, fuzzy}: entries that contain every word of
 // the query, best match first. A word counts most in the title, then in the file name, the
 // kind and tags, then the description, so "pdf" lists the PDF tools before a page that only
-// mentions one. If nothing contains all the words, words one or two typos away are tried
-// and `fuzzy` is true.
-// Test: node test/catalogue_search.mjs
+// mentions one. A word may be answered by another that means the same (SAME: photo, picture, image),
+// for a little less, and a query that is one of a page's ALIASES puts that page first.
+// If nothing contains all the words, these are tried in turn and `fuzzy` is true: words written
+// apart or together ("stop watch"), words one or two typos away, and last the entries that have
+// the weightier words of the query, whole, in their title or names. A single word nothing knows still finds nothing.
+// Test: node test/catalogue_search.mjs (test/catalogue_queries.tsv holds what people type)
 (function (root) {
     // Words people add to a query that say nothing about which page they want.
-    const FILLER = new Set(['a', 'an', 'the', 'to', 'for', 'of', 'and', 'or', 'with', 'in', 'my',
-        'free', 'online', 'browser', 'web', 'app']);
+    const FILLER = new Set(('a an the to for of and or with in on at by from into it is be my me your i you we us do does can how what '
+        + 'that this some any want need please free online browser web app website best good make making made get use using '
+        + 'something someone without take show am are really').split(' '));
     const TYPE_WORDS = {game: 'game', games: 'game', tool: 'tool', tools: 'tool'};
-    // Names a page is looked for under but does not carry in its own title or description.
+    // Words that ask for the same thing. Only true equals belong here: a word that merely lies near ("cut" and
+    // "crop") sends people to the wrong page. What only one page is called goes into ALIASES.
+    const SAME = new Map();
+    for (const line of ['image picture photo pic photograph', 'merge combine join', 'maker generator creator builder',
+        'compress shrink smaller reduce compressor', 'resize rescale', 'cut trim', 'cutter trimmer', 'remove delete remover', 'background bg',
+        'convert converter conversion', 'translate translator translation', 'color colour', 'gray grey', 'edit editor', 'compare comparison',
+        'extract extractor', 'rotate rotator', 'split splitter', 'count counter', 'calculate calculator calc', 'viewer reader opener',
+        'read reader', 'solve solver', 'check checker', 'record recorder', 'pick picker', 'test tester', 'mp4 video', 'mp3 audio', 'jpg jpeg',
+        'math maths', 'soccer football', 'typing type', 'draw drawing', 'race racing', 'shoot shooter shooting', 'film movie',
+        'unlock unlocker', 'two 2', 'three 3', 'four 4', 'five 5', 'eight 8']) {
+        const group = line.split(' ');
+        for (const w of group) SAME.set(w, [...(SAME.get(w) || []), ...group.filter(o => o !== w)]);
+    }
+    // Names a page is looked for under but does not carry in its own title or description; commas part the phrases.
     const ALIASES = {
-        blockdrop: 'tetris falling blocks', catchcircle: 'catch circle', whac: 'whack a mole',
-        qr_generator: 'barcode', archive_tool: 'zip rar 7z tar unzip', minify: 'compress',
-        solitaire: 'klondike patience', reversi: 'othello', suika: 'watermelon',
-        duck_hunt: 'shooting', monkeytype: 'wpm typing speed', mastermind: 'bulls and cows',
-        image_background_remover: 'transparent cutout', everything_converter: 'file converter heic mp3 mp4 mov docx jpg png webp',
-        image_converter: 'jpg jpeg png webp gif', scatter: 'pacman', tic_tac_toe_mp: 'tik tak toe', number_to_words_converter: 'numwords',
-        expense_splitter: 'splitwise tricount settle up debts bill whom roommates travel shared costs',
-        pdf_merger: 'combine join', image_compressor: 'shrink reduce', image_resizer: 'shrink scale', audio_cutter: 'trim mp3',
-        online_video_editor: 'video maker movie maker merge videos capcut clipchamp imovie',
-        video_cutter: 'trim shorten', prompt_injection_sanitizer: 'scanner checker jailbreak invisible zero width characters ascii smuggling'
+        // games
+        '8-ball': 'pool, billiards', alibi: 'couple game, party game', animals: 'cat game, game for cats', artillery: 'tank game, tanks',
+        asteroids_3d: 'space shooter', aye_or_nay: 'convince the ai, pirate game', bingo: 'housie', blackjack: '21, twenty one',
+        blind_crest: 'car game, racing game, driving game, car racing', blobby_volley: 'volleyball', blockdrop: 'tetris, falling blocks',
+        bottom_of_the_sea: 'ocean game, idle game', breakout: 'arkanoid, brick breaker', bubble_break: 'pop it, bubble wrap', catchcircle: 'catch circle',
+        chain_reaction: 'chain reaction', checkers: 'draughts', color_guessing_game: 'guess the color',
+        connect_four: 'connect 4, 4 in a row, four in a row, 4 wins', contents_may_vary: 'idle game, clicker game, cookie clicker, incremental',
+        crazy_eights: 'uno, mau mau', dead_letter: 'cryptogram, cryptoquote', deep_miner: 'motherload, digging game', doodling: 'doodle',
+        downhill_dreamer: 'tiny wings', duck_hunt: 'shooting, duck hunt', emoji_horde_survival: 'vampire survivors',
+        emoji_match_three: 'match 3, match three, candy crush, bejeweled', emoji_puzzle_mania: 'hidden object, find the odd one out',
+        escape_the_maze: 'maze, labyrinth', escapement: 'pinball', family_feud: 'family feud', fathom: 'typing practice',
+        firefly_jar: 'cozy game, relaxing game', flappy_bird: 'flappy', fling: 'angry birds', frogger: 'cross the road, crossy road',
+        getting_up_here: 'getting over it', hangman: 'galgenmännchen', hummingbird: 'singing game, voice control', icy_tower: 'tower jump',
+        interactive_buddy: 'kick the buddy, ragdoll', jump: 'doodle jump', kurve: 'zatacka, curve fever', lanternwind: 'flying game',
+        lights_out: 'lights out', liquid_war: 'army game', living_rps: 'rock paper scissors simulation', lumenwright: 'laser puzzle, mirrors',
+        mastermind: 'bulls and cows', memory_match: 'memory, memory game, matching pairs, pairs, concentration', menagerie: 'natural selection, evolution game',
+        mind_meter: 'human benchmark, brain training', mini_tower_defense: 'td game', monkeytype: 'wpm typing speed', moorhuhn: 'crazy chicken, moorhuhn',
+        mystery_ai: 'detective game, murder mystery, crime game', nine_holes: 'crazy golf, putt putt', nonogram: 'picross, griddler, hanjie',
+        number_guess: 'guess the number, higher or lower', obstacle_dodge: 'dodge game', one_evening: 'detective game, whodunit', peggle: 'pachinko',
+        pingu_throw: 'yeti sports, penguin game', procession: 'slay the spire', pulseforge: 'guitar hero, music game, rhythm game, osu',
+        push_mine: 'pushups, fitness game', qix: 'xonix', rack: 'scrabble', reversi: 'othello', rock_paper_scissors_mp: 'roshambo, stone paper scissors',
+        rubiks_cube: 'rubix cube, magic cube', scatter: 'pacman, pac man', selfsame: 'time loop', shopfloor: 'factorio, factory game',
+        simon_says: 'simon, repeat the pattern', solitaire: 'klondike patience', space_invaders: 'galaga, alien shooter',
+        sprocket: 'jump and run, super mario', stack_tower: 'stack', strata: 'falling sand, powder game, sandbox', suika: 'watermelon game, fruit merge',
+        sudoku: 'soduko, sodoku', sunset_hoops: 'basketball shooting', tic_tac_toe_mp: 'tik tak toe, noughts and crosses, xo', tilt_maze: 'ball maze, marble labyrinth',
+        timberbound: 'lumberjack, tree cutting', topple: 'party game', two_truths_one_lie: 'icebreaker', typing_game: 'typing race, learn to type',
+        void: 'hole io', void_runner: 'endless runner', webcraft: 'minecraft', whac: 'whack a mole',
+        who_wants_to_be_a_millionaire: 'quiz, quiz game, trivia, general knowledge', word_rain: 'falling words', word_search: 'wordsearch, find words',
+        worms: 'worms armageddon', yahtzee: 'kniffel, dice game, yatzy',
+        // tools
+        '1337': 'hacker text, l33t speak', age_calculator: 'how old am i, birthday calculator',
+        ai_text_naturalizer: 'humanize ai text, chatgpt text sound human, rewrite text',
+        animal_age_calculator: 'cat age in human years, dog age in human years, how old is my cat dog',
+        animal_size_comparison: 'how big is a blue whale, dinosaur size, size of dinosaurs', app_creator: 'vibe coding',
+        archive_tool: 'zip rar 7z tar unzip', audio_cutter: 'trim mp3, ringtone maker', audio_normalizer: 'make mp3 louder, volume booster, increase volume',
+        audio_pitch_shifter: 'change key of song, nightcore, transpose', binary_to_text_converter: 'binary code translator, 01', bloomplan: 'plant watering, how often to water plants',
+        bmi_calculator: 'body mass index, am i overweight', calculator: 'calc, fraction calculator, sin cos tan',
+        character_map_explorer: 'special characters, symbols, copy paste symbols, unicode', chord_identifier: 'guitar chord finder, chord finder',
+        clock: 'alarm clock, world time, what time is it', code_case_converter: 'camel case, snake case',
+        code_diff: 'compare two texts, text compare, compare, diff', code_minifier: 'javascript minifier, css minifier',
+        color_blindness_simulator: 'colorblind', color_picker: 'what colour is this, color code, html color',
+        cps_test: 'click speed test, clicks per second', cron_expression_builder: 'crontab, cron job',
+        daily_quote_generator: 'inspirational quotes, quote of the day, motivational quotes, famous quotes',
+        date_calculator: 'day counter, days until, how many days',
+        decision_wheel: 'wheel of names, spin the wheel, random name picker, wheel of fortune, raffle',
+        descriptocraft: 'adjectives, adjectives to describe a person', dos_player: 'dosbox, old dos games',
+        drawing_for_kids: 'coloring pages, colouring book', emoji_search: 'emoji copy and paste, emojis, smiley, emoji keyboard, emoji list',
+        epub_reader: 'ebook reader, open epub',
+        everything_converter: 'file converter, excel to json, heic mp3 mp4 mov docx jpg png webp, heic to jpg, mp4 to mp3, video to mp3, extract audio from video',
+        expense_splitter: 'splitwise tricount settle up debts bill whom roommates travel shared costs, split expenses',
+        family_tree_builder: 'ancestry, genealogy', favicon_generator: 'ico converter, png to ico', file_renamer: 'bulk rename, batch rename',
+        file_size_converter: 'mb to gb, gb to mb, bytes', file_type_identifier: 'unknown file',
+        flashcard_creator: 'anki, quizlet, vocabulary trainer, index cards, study cards, learn vocabulary', focus_noise: 'white noise, brown noise',
+        gptranslator: 'google translate, translate, translator, english to german, english to spanish', grammar_check: 'spell check, grammarly, proofread',
+        graphing_calculator: 'desmos, function plotter, plot a function', handwriting_to_font: 'make my own font, font maker, custom font',
+        hash_generator: 'sha256, sha1, checksum', hourly_rate_calculator: 'how much do i earn, wage calculator, salary pay timesheet',
+        household_planner: 'chore chart, cleaning schedule', html_link_extractor: 'get all links, extract urls',
+        image_background_remover: 'transparent cutout, remove background', image_color_extractor: 'color from image, eyedropper',
+        image_comparison_slider: 'before and after photo', image_compressor: 'shrink reduce, photo file size',
+        image_converter: 'jpg jpeg png webp gif, png to jpg, jpg to png, webp to png, webp to jpg', image_cropper: 'crop, cut picture',
+        image_editor: 'photoshop, photo editor', image_exif_data_viewer: 'photo metadata, where was photo taken',
+        image_noise_reducer: 'denoise, grainy photo fix, grain', image_placeholder_generator: 'dummy image', image_resizer: 'shrink scale, enlarge image',
+        image_splitter: 'photo grid, instagram grid, carousel', image_to_ascii_converter: 'text art, picture to text art',
+        image_to_sketch_converter: 'photo to drawing, pencil drawing', image_to_text_converter: 'ocr, text from picture, copy text from image',
+        interactive_periodic_table: 'chemistry, chemical elements', invoice_generator: 'bill maker',
+        json_formatter: 'json beautifier, pretty print json, json viewer, json validator', jwt_decoder: 'token decoder', keyboard_tester: 'keyboard test',
+        latex_editor: 'overleaf', letter_frequency_counter: 'letter counter', lorem_ipsum: 'dummy text, filler text, blindtext',
+        metadata_cleaner: 'remove location from photo, remove exif, strip metadata', minify: 'compress',
+        mojibake_fixer: 'strange symbols instead of letters, encoding repair, utf 8 broken text', mouse_accuracy_test: 'aim trainer',
+        movie_script_generator: 'screenplay', music_video_maker: 'music visualizer', name_generator: 'baby names, girl names, boy names',
+        number_converter: 'binary to decimal, decimal to binary, hex to decimal, binary converter',
+        number_to_words_converter: 'numwords, write a cheque in words, check amount', online_business_card_maker: 'visiting card',
+        online_color_palette_generator: 'colour scheme, color combinations, matching colors', online_dice_roller: 'roll a die, dice, d20, dnd dice',
+        online_kanban_board: 'trello', online_notepad: 'notes, text editor', online_pixel_art_editor: 'piskel, aseprite',
+        online_qr_code_reader: 'scan qr code, qr scanner, barcode scanner', online_signature_maker: 'draw signature, handwritten signature',
+        online_text_case_converter: 'uppercase, lowercase, capitalize text, all caps, change caps to lowercase, title case, capital letters',
+        online_video_editor: 'video maker movie maker merge videos capcut clipchamp imovie, add text to video, add music to video',
+        online_voice_recorder: 'record my voice, dictaphone, microphone recorder', online_webcam_filters: 'camera filters, photo booth, webcam effects',
+        online_word_scrambler: 'unscramble worksheet', opposite_finder: 'antonyms',
+        overtone: 'guitar tuner, tuner, pitch detector, vocal pitch monitor, singing pitch, tune my guitar',
+        password_generator: 'random password, strong password, passphrase',
+        password_strength_checker: 'is my password safe secure, how strong is my password, test password',
+        paste_table: 'copy table from website, table to excel', pdf_editor: 'write on pdf, fill pdf', pdf_merger: 'combine join',
+        pdf_page_rotator: 'turn pdf upside down, sideways pdf', pdf_password_unlocker: 'unlock pdf, remove pdf password',
+        pdf_sign: 'e signature, sign document', pdf_splitter: 'extract pdf pages',
+        percentage_calculator: 'percent off, discount calculator, percentage increase', photo_filter_editor: 'instagram filters, black and white photo',
+        physics_simulator: 'gravity simulator, physics sandbox', pixel_art_animator: 'sprite animation, animated gif maker',
+        pixelate: 'blur face, censor image, blur picture', planet_size_comparison: 'solar system, planets',
+        pomodoro_timer: 'study timer, focus timer',
+        prompt_injection_sanitizer: 'scanner checker jailbreak invisible zero width characters ascii smuggling',
+        qr_generator: 'qr code maker, create qr code, qr code, qr', radial_spectrum_visualizer: 'audio visualizer, music visualizer',
+        random_number_generator: 'lottery numbers, rng', reaction_time_trainer: 'reaction time test, reflex test',
+        reading_time_estimator: 'how long does my speech take, speech length', recipe_converter: 'cooking converter, cups to grams', regex_tester: 'regexp',
+        regexpress: 'regex generator, text to regex', running_pace_calculator: 'marathon time',
+        sensitive_data_redactor: 'black out text in pdf, censor document, anonymize', seo_meta_tag_generator: 'open graph, serp preview',
+        sleep_cycle_calculator: 'bedtime calculator, when should i go to bed', sleeve: 'mp3 tag editor, id3',
+        sober_time_tracker: 'days sober, quit drinking', sound_effect_generator: '8 bit sounds, sfxr', speed_reading_trainer: 'read faster',
+        sports_plan_generator: 'workout plan, training plan', subtitle_timing_shifter: 'srt sync, subtitle sync, subtitles out of sync',
+        sudoku_solver: 'solve my sudoku', synonym_finder: 'thesaurus, another word for',
+        temperature_converter: 'celsius to fahrenheit, fahrenheit to celsius, kelvin',
+        text_to_speech: 'read text out loud', text_to_handwriting: 'fake handwriting, handwriting generator, handwritten homework', the_gap: 'attention test, focus test',
+        time_zone_converter: 'world clock, time difference, time in other cities, meeting planner, est to cet, pst',
+        timer: 'egg timer, countdown timer, kitchen timer, set a timer', tip_calculator: 'restaurant bill',
+        todo_list: 'task list, checklist, to do list, to do, todo',
+        unit_converter: 'cm to inches, inches to cm, kg to lbs, lbs to kg, miles to km, km to miles, feet to meters, metric imperial, ounces grams, kg to pounds, pounds to kg, measurement converter, length weight, liters gallons',
+        unix_converter: 'epoch time, epoch converter', url_encoder: 'percent encoding, urldecode', verbose_o_matic: 'make sentence longer, fancy words',
+        video_compressor: 'make video smaller, reduce video size', video_cutter: 'trim shorten',
+        video_frame_extractor: 'screenshot from video, still from video, video to jpg, video to images', video_to_gif_converter: 'gif maker, make a gif',
+        whats_my_screen: 'screen size, screen resolution, my resolution', word_counter: 'how many words, character limit, essay length',
+        word_explainer: 'dictionary, define word', wordle_helper: 'wordle cheat, wordle solver, wordle hints', workout_rep_counter: 'push up counter',
+        zalgo_text_generator: 'glitch text, cursed text, creepy text'
     };
+    // What the tags of the catalogue are called by the people who look for one.
+    const TAG_WORDS = {multiplayer: '2 two player players friend friends versus coop'};
 
     const norm = s => String(s || '').replace(/&amp;/g, '&').toLowerCase()
         .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const words = s => norm(s).match(/[\p{L}\p{N}]+/gu) || [];
     const stem = w => w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w;
+    // A phrase as it is compared as a whole: "how old am I" and "how old am i?" are one. `bare` leaves the filler
+    // out as well, so "make a qr code" is the alias "qr code"; an alias keeps its own ("what time is it" is not "time").
+    const phrase = (s, bare) => words(s).filter(w => !TYPE_WORDS[w] && !(bare && FILLER.has(w))).map(stem).join(' ');
 
     const indexed = new WeakMap();
 
     function index(x) {
         let i = indexed.get(x);
         if (!i) {
+            const own = words(String(x.id || '').replace(/_/g, ' '));
+            const tags = [...(x.categories || []), ...(x.tags || [])];
             i = {
                 title: words(x.title),
-                id: words(String(x.id || '').replace(/_/g, ' ') + ' ' + (ALIASES[x.id] || '')),
-                tags: words([...(x.categories || []), ...(x.tags || [])].join(' ')),
-                desc: words(x.description)
+                id: [...own, ...words(ALIASES[x.id]).filter(w => !FILLER.has(w))],
+                tags: words(tags.map(t => t + ' ' + (TAG_WORDS[t] || '')).join(' ')),
+                desc: words(x.description),
+                names: new Set((ALIASES[x.id] || '').split(',').map(s => phrase(s)).filter(Boolean))
             };
+            // Neighbours written as one word, for "wordsearch" and "minegolf"; ids for "8ball".
+            const pairs = list => list.slice(1).map((w, n) => list[n] + w);
+            i.joined = new Set([...pairs(i.title), ...pairs(own)]);
             indexed.set(x, i);
         }
         return i;
@@ -58,7 +187,19 @@
         return best;
     }
 
+    // The same few thousand words are held against each query word in every pass, so the answers are kept.
+    const nearby = new Map();
     function near(a, b) {
+        let known = nearby.get(a);
+        if (!known) {
+            if (nearby.size > 200) nearby.clear();
+            nearby.set(a, known = new Map());
+        }
+        if (!known.has(b)) known.set(b, isNear(a, b));
+        return known.get(b);
+    }
+
+    function isNear(a, b) {
         const max = a.length > 7 ? 2 : a.length > 3 ? 1 : 0;
         if (!max || Math.abs(a.length - b.length) > max || a[0] !== b[0]) return false;
         // Edit distance in which two swapped letters are one typo.
@@ -76,13 +217,17 @@
     }
 
     function wordScore(i, w, fuzzy) {
-        const s = Math.max(
+        let s = Math.max(
             fieldScore(i.title, w, 100, 60, 30),
             fieldScore(i.id, w, 70, 45, 25),
             fieldScore(i.tags, w, 25, 20, 0),
-            fieldScore(i.desc, w, 12, 8, 3));
+            fieldScore(i.desc, w, 12, w.length > 3 ? 8 : 0, 3),
+            i.joined.has(w) ? 90 : 0);
+        // A word of the same meaning counts only whole, and never beats the word itself.
+        for (const o of SAME.get(w) || []) s = Math.max(s,
+            fieldScore(i.title, o, 80, 0, 0), fieldScore(i.id, o, 56, 0, 0), fieldScore(i.desc, o, 9, 0, 0));
         if (s || !fuzzy) return s;
-        if ([...i.title, ...i.id].some(c => near(w, c))) return 20;
+        if ([...i.title, ...i.id].some(c => near(w, c) || near(w, stem(c)))) return 20;
         return 0;
     }
 
@@ -98,34 +243,52 @@
         if (!terms.length) terms = all;
         terms = terms.map(stem);
         if (!terms.length) return {list: [...entries], fuzzy: false};
+        const whole = phrase(query), bare = phrase(query, true);
 
-        const run = fuzzy => entries.map((x, n) => {
-            const i = index(x);
-            let score = 0;
-            for (const w of terms) {
-                const s = wordScore(i, w, fuzzy);
-                if (!s) return null;
-                score += s;
-            }
-            // The more of the title the query covers, the likelier it is the page itself: "timer"
-            // is Timer before Pomodoro Timer.
-            const said = c => terms.includes(stem(c)) || (fuzzy && terms.some(w => near(w, c)));
-            score += 30 * i.title.filter(said).length / (i.title.length || 1);
-            if (norm(x.id).split('_').every(said)) score += 20;
-            // "card game" leans towards games without hiding the tools.
-            if (type && x.type === type) score += 90;
-            return {x, n, score};
-        }).filter(Boolean).sort((a, b) => b.score - a.score
-            || String(b.x.date).localeCompare(String(a.x.date)) || a.n - b.n).map(r => r.x);
+        const kept = new Map();   // the passes below ask for the same words again
+        const column = (w, fuzzy) => {
+            const key = w + (fuzzy ? '~' : '');
+            if (!kept.has(key)) kept.set(key, entries.map(x => wordScore(index(x), w, fuzzy)));
+            return kept.get(key);
+        };
+        // `least` is the share of the query an entry has to answer, each word weighing the more the fewer entries know it.
+        const run = (terms, fuzzy, least = 1) => {
+            const columns = terms.map(w => column(w, fuzzy)), scores = entries.map((x, n) => columns.map(c => c[n]));
+            const weight = terms.map((w, t) => Math.log(1 + entries.length / Math.max(1, scores.filter(s => s[t]).length)));
+            const total = weight.reduce((a, b) => a + b, 0);
+            return entries.map((x, n) => {
+                const i = index(x), called = i.names.has(whole) || i.names.has(bare), s = scores[n];
+                if (!called && (least === 1 ? s.includes(0) : weight.reduce((a, b, t) => a + (s[t] >= 50 ? b : 0), 0) < least * total)) return null;
+                let score = s.reduce((a, b) => a + b, 0);
+                // The more of the title the query covers, the likelier it is the page itself: "timer"
+                // is Timer before Pomodoro Timer.
+                const said = c => terms.includes(stem(c)) || (fuzzy && terms.some(w => near(w, c)));
+                score += 30 * i.title.filter(said).length / (i.title.length || 1);
+                if (norm(x.id).split('_').every(said)) score += 20;
+                if (called) score += 100 * terms.length;
+                // "card game" leans towards games without hiding the tools.
+                if (type && x.type === type) score += 90;
+                return {x, n, score};
+            }).filter(Boolean).sort((a, b) => b.score - a.score
+                || String(b.x.date).localeCompare(String(a.x.date)) || a.n - b.n).map(r => r.x);
+        };
 
-        const list = run(false);
+        let list = run(terms, false);
+        // A number no page knows is part of the job, not of the name: "12 minute timer".
+        const plain = terms.filter(w => !/^\d+$/.test(w));
+        if (!list.length && plain.length && plain.length < terms.length) list = run(plain, false);
         if (list.length) return {list, fuzzy: false};
-        const loose = run(true);
-        return {list: loose, fuzzy: loose.length > 0};
+        for (let n = 1; n < terms.length && !list.length; n++) list = run([...terms.slice(0, n - 1), terms[n - 1] + terms[n], ...terms.slice(n + 1)], false);
+        if (!list.length) list = run(terms, true);
+        if (!list.length && terms.length > 1) list = run(terms, false, .45).slice(0, 12);
+        return {list, fuzzy: list.length > 0};
     }
 
-    // What an entry is about, for util/related.mjs: its words by field, names people search it by included.
-    const terms = x => { const i = index(x); return {title: i.title.map(stem), id: i.id.map(stem), desc: i.desc.map(stem)}; };
+    // What an entry is about, for util/related.mjs: its words by field. ALIASES stay out of it, so that a new name
+    // for one page does not deal out the suggestions of a hundred others anew.
+    const terms = x => ({
+        title: words(x.title).map(stem), id: words(String(x.id || '').replace(/_/g, ' ')).map(stem), desc: words(x.description).map(stem)
+    });
 
     root.CatalogueSearch = {find, terms};
 })(typeof globalThis !== 'undefined' ? globalThis : window);

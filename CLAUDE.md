@@ -31,7 +31,8 @@ A few older pages do ship images, under `games/img/`.
 `data/tools.json` at runtime and render the cards, filters, search and daily pick — so a new page
 appears on the site only once it is in that JSON. The ranking lives in `search.js`, shared with `404.html`
 (which GitHub Pages serves for every unknown address, so all its paths start at the root); a name people
-search for that a page's title and description lack goes into its `ALIASES`.
+search for that a page's title and description lack goes into its `ALIASES` (only if the page really
+does it), a true synonym of a common word into `SAME`; `npm run test:search` holds the ranking to `test/catalogue_queries.tsv`.
 
 `daily/index.html` is the page of the day: five games from the rota in `daily.js`, the other games with a daily round
 below, and the visitor's results and streak. `daily.js` only reads what each game keeps in localStorage. A game that
@@ -115,7 +116,8 @@ edits). By hand it means seven edits:
 
 1. `games/<id>.html` or `tools/<id>.html` — the `<title>` and `<meta name="description">` are what the
    catalogue and its search read.
-2. `data/games.json` / `data/tools.json` — append an entry. `id` matches the filename. `categories` and
+2. `data/games.json` / `data/tools.json` — append an entry. `id` matches the filename. Add the names people know it by to
+   `ALIASES` in `search.js`. `categories` and
    `tags` come from the fixed vocabularies at the top of `util/new_entry.py`. `aiPowered` marks entries
    that call a language model; it, `featured` and the tags drive the homepage filters.
 

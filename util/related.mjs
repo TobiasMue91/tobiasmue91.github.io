@@ -6,7 +6,7 @@
 //   node util/related.mjs --show wordle family_feud    # what these pages suggest, and why
 //
 // Two entries belong together when they share words that few other entries use (the words search.js
-// knows them by, its aliases included), categories or tags that few others carry, and above all when they
+// knows them by; its aliases, names only searchers use, stay out), categories or tags that few others carry, and above all when they
 // stand together in one of the SUBJECTS below - "chess" and "reversi" have no word in common. Then the
 // suggestions are dealt out over the whole catalogue: no page may be suggested more than MAX_IN times,
 // so the same few do not appear under everything, and an entry nobody would suggest takes the last place
