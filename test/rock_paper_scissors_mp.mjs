@@ -350,6 +350,7 @@ async function pageSuite(chromium) {
     try {
         const A = await player('A'), B = await player('B', false);
         await A.goto(url);
+        await A.waitForFunction(() => document.querySelector('.screen.on'));      // a screen rises in two frames after it is shown
         check(await screen(A) === 'home', 'a first visit lands on the start screen');
         await A.click('#newGo');
         check(await A.evaluate(() => document.activeElement.id) === 'newName', 'starting without a name asks for one instead');
