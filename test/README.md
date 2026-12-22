@@ -446,6 +446,20 @@ and 9 checks), a clamp in place of the limiter (25), a ramp that starts from uni
 of the file (11), a make-up loop that chases an unreachable target (1), surrounds weighted like
 fronts (2), and in-between peaks attributed three samples early (1) or late (10).
 
+## SQL Minifier & Formatter
+
+```sh
+npm run test:sql                         # or: node test/sql_minifier.mjs
+node test/sql_minifier.mjs exact tokens  # one or more named suites
+npm i --no-save libpg-query && node test/sql_minifier.mjs pg --corpus=<folder of .sql files>
+```
+
+`tools/sql_minifier.html` never asks which database a script is for: its `<script id="core">` may only
+change white space and the case of keywords, reads its own result back, and returns the script untouched
+if anything else moved. The suites check layouts written out exactly, the operators, parameters, quoting
+and comments of nine databases (`tokens`), the table count (`about`), the page in Chromium (`page`) and,
+with `libpg-query` installed, that PostgreSQL's own parser sees the same tree before and after (`pg`).
+
 ## The Crusher and HTML Minify
 
 ```sh
