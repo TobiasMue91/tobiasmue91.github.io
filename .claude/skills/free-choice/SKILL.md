@@ -28,22 +28,30 @@ The list is there to widen your view, not to choose from. Something that is not 
    * `git fetch origin main`, start from it, and read the last 40 or so commits.
    * Open and recent PRs, with what earlier free choices picked and left for later:
      `gh api 'repos/TobiasMue91/tobiasmue91.github.io/pulls?state=all&per_page=50' --jq '.[] | "#\(.number) \(.state) \(.title)", ((.body // "") | split("\n")[] | select(startswith("Free choice:") or startswith("Left for later:")))'`
-   * `python util/claim.py --topic --list`, and `python util/claim.py --list` (also with `--tools`)
-     for claimed pages.
+   * The files each open PR changes: `gh api 'repos/TobiasMue91/tobiasmue91.github.io/pulls/<n>/files?per_page=100' --jq '.[].filename'`.
+   * `python util/claim.py --topic --list`, and for pages `python util/claim.py --list | grep 'claimed '`,
+     then the same with `--tools`.
    Whatever an open PR or a live claim covers is not available.
 2. LOOK AT THE SITE, NOT ONLY AT THE REPO. Serve it and use it in headless Chromium as a stranger, at
    phone and desktop size: arrive on the homepage and look for something; land straight on two or
-   three pages picked at random, as a search visitor does; finish something and see where it leads.
-   Note every moment you hesitate, wait, or would leave.
+   three pages picked at random (by a script, not by you), as a search visitor does; finish something
+   and see where it leads. Note every moment you hesitate, wait, or would leave. First screens
+   here mostly look good, so a round of screenshots finds little: play a round to its end, bring
+   your own awkward input, come back a second time.
    Then the state of things: `python util/check_site.py`, `python util/hub_pages.py --check`, a few
    test suites, the last deploys (`gh api 'repos/TobiasMue91/tobiasmue91.github.io/actions/runs?per_page=5'`),
    `python util/seo_report.py exports/` if exports are at hand, and IDEAS.md from **Read this first**
    to the gap lists, plus **Tried and rejected**. Consider the date too: a season or an event is
    a reason only if the work is still worth having afterwards.
+   A fault counts once you have seen it twice and know it is the site's. A suite that fails while
+   others run beside it, or is cut off by a time limit, proves nothing: run it again alone. A font or
+   an API that does not load may only be this container's network. And look in the open PRs
+   whether it is mended already.
    This is a look around, not an audit. Stop once you have enough to choose from.
 3. MAKE A SHORTLIST of five to eight candidates from at least four different kinds of work, at least
    one of which you did not have in mind before step 2. For each, one line on who is better off and
-   how they would notice, what you saw that says so, and what could go wrong.
+   how they would notice, what you saw that says so, and what could go wrong. Without exports nobody
+   knows how many visitors a page has: call a guess a guess.
 4. CHOOSE ONE. Take the one whose benefit is largest for the people it reaches and best supported by
    what you saw, at a size you can finish properly in this session. Before you settle, check
    yourself:
@@ -51,7 +59,7 @@ The list is there to widen your view, not to choose from. Something that is not 
      Choose one because it won, not because it is the familiar shape of work here.
    * If recent work all went the same way, that is a reason to look harder at the rest, not a
      rule against it.
-   * Small is fine. One repaired thing that hundreds of visitors touch beats a large thing nobody
+   * Small is fine. One repaired thing that most visitors touch beats a large thing nobody
      asked for. Several small repairs count as one choice if one sentence covers them all.
    * Maintenance has to change something for a visitor or for the next session. Tidying that
      nobody would notice is not a choice.
