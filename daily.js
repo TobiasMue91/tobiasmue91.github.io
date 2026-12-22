@@ -145,6 +145,12 @@
             const best = Math.max(...d.tries), text = best + ' of ' + d.par + ' with one stone';
             return best >= d.par || d.tries.length >= 3 ? done(text, best < d.par) : open(s1(d.tries.length, 'try', 'tries'));
         }},
+        {id: 'jigsaw', name: 'Jigsaw Puzzle', group: 'table', link: () => '?daily', read(s, day) {
+            const d = (s.json('lastpiece.v1').days || {})[day], p = s.json('lastpiece.save.day:' + day);
+            if (d) return done(s1(d.n, 'piece') + ' in ' + clock(d.t));
+            const n = p.b ? p.b.length + p.l.reduce((a, l) => a + (l[3].length > 1 ? l[3].length : 0), 0) : 0;
+            return n ? open(n + ' of ' + s1(p.c * p.r, 'piece')) : null;
+        }},
         // arcade
         {id: '2048', name: '2048', group: 'arcade', link: () => '?daily', read(s, day) {
             const o = s.json('g2048'), v = (o.daily || {})[day], g = o.game;

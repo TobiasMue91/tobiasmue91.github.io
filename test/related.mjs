@@ -114,7 +114,7 @@ const ENDS = {
     fathom: ['die', 'start()', 'die()'],
     frogger: ['gameOver', 'begin()', "G.state = 'over'; gameOver()"],
     icy_tower: ['gameOver', '#startBtn', 'gameOver()'],
-    jigsaw: ['checkWin', "document.getElementById('go').click()", 'setTimeout(() => { S.groups = new S.groups.constructor([[...S.groups][0]]); checkWin(); }, 2500)'],
+    jigsaw: ['checkWin', "document.getElementById('go').click()", 'setTimeout(checkWin, 2500)'],
     jump: ['showResults', 'startRun()', 'showResults(false)'],
     kurve: ['endRound', "['human', 'bot'].forEach((k, i) => joined.set(i, k)); go()", 'players[0].score = target + 2; players[1].score = 0; endRound()'],
     liquid_war: ['finish', "turnDismissed = true; checkOrientation(); document.getElementById('playSkirmish').click()", 'finish(0)'],
