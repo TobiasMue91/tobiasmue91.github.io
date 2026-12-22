@@ -4529,3 +4529,17 @@ energy in a knock, nobody can knock a stone out before the fourth throw, and the
 follow the rules. Twelve daily boards must be led by yellow, reach their stated best and not be solved by most shots.
 Bots then play the ladder: the first rink has to be welcoming, the last hard but beatable, and throwing every stone at
 the button must not climb it. `window.bonspiel` steps the page itself by hand for filmstrips.
+
+## Expense Splitter
+
+```sh
+npx http-server -p 8099                  # only the `page` suite needs it, and Chromium
+npm run test:expense-splitter            # or: node test/expense_splitter.mjs
+node test/expense_splitter.mjs settle paste   # named suites only
+```
+
+`expense_splitter.mjs` evaluates the `<script id="core">` block of `tools/expense_splitter.html`. It promises that shares
+always add up to the total and nobody is a whole cent off (4,000 random lists against a second, naive calculation), that the
+payments settle everybody and cannot be fewer (3,000 balance sets against an exhaustive search over groupings), that amounts
+are read with either decimal separator, that a pasted chat or table is read right or listed as left out, never guessed at
+silently, and that a link survives the round trip and hostile content. `page` drives the real page at phone size.
