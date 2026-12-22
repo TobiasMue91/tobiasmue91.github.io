@@ -4560,6 +4560,21 @@ payments settle everybody and cannot be fewer (3,000 balance sets against an exh
 are read with either decimal separator, that a pasted chat or table is read right or listed as left out, never guessed at
 silently, and that a link survives the round trip and hostile content. `page` drives the real page at phone size.
 
+## Online Video Editor
+
+```sh
+npx http-server -p 8099                  # only `export` and `page` need it, and Chromium
+npm run test:online_video_editor         # or: node test/online_video_editor.mjs
+node test/online_video_editor.mjs time sound   # named suites only
+```
+
+`online_video_editor.mjs` evaluates the `<script id="core">` block of `tools/online_video_editor.html`; all suites but `time`
+and `sound` need `ffmpeg`, which makes the clips. It promises that every picture and sound of an exported MP4 is where the
+timeline shows it: numbered clips with beeps at known times go through the page, and ffmpeg reads the frame numbers and beeps
+of the result (rotated and variable-rate phone video, no sound, WebM, speed, crossfade, 29.97 fps). `aac` holds the page's own
+AAC encoder to ffmpeg's decoder, `files` holds its container readers to ffprobe, and `page` covers undo, reload, refused files
+and how many decoded pictures are held while scrubbing. Suites whose tools are missing are skipped, and say so.
+
 ## Morse Code Translator
 
 ```sh
@@ -4574,3 +4589,19 @@ Morse pasted with other dots, dashes and separators is read, that whatever canno
 dropped silently, that PARIS is 50 units and the slower gaps follow the ARRL's Farnsworth formula, that the WAV has a tone
 exactly where a sign is, and that a million characters or a hostile paste stay quick. `page` drives the real page at phone
 size. The page's seven-glyph font for dots and dashes is built by `util/morse_font.py`.
+
+## One Evening
+
+```sh
+npm run test:one_evening                 # all parts at once, about a minute; the `page` part needs Chromium
+node test/one_evening.mjs rules 100      # one part: rules [from], words, bot, page, known [from] [to]
+```
+
+`one_evening.mjs` evaluates the `<script id="core">` block of `games/one_evening.html`. `rules` promises, over 300
+evenings, that a seed is an evening, that every place and heading is a function of the minute alone and moves without a
+jump (so the dial can run both ways), that nobody walks through a wall, and that a checker which asks only what a player
+could see or overhear finds exactly one explanation, the true one. It prints how far each single kind of clue gets a
+guesser. `words` prints how much of what is said over 20 consecutive evenings was said before and fails above a limit.
+`bot` plays 70 evenings at a person's pace, once as a perfect strategist and once checking everything. `page` starts its own
+server and solves a case through the interface at phone size. `known` prints the head-start
+table `KNOWN` (two digits an evening, the attempt that is fair) after a change to the simulation; `rules` fails when it is stale.
