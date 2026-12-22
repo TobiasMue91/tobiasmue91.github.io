@@ -42,6 +42,8 @@ if (!only.length || only.includes('rules')) {
 // ---------- the pages: how to get each to the end of a round ----------
 const until = (p, f, arg) => p.waitForFunction(f, arg, {timeout: 25000});
 const GAMES = {
+    // the page of the exercises, there once the day's three sheets are done
+    brain_training: async p => { await until(p, () => window.brain && brain.Paper.Q); await p.evaluate(() => { brain.S.days[brain.day] = {age: 34, parts: []}; brain.home(false); }); },
     // a toy without an end: the links are in the dialog for a new land
     watershed: async p => { await until(p, () => window.watershed && watershed.cam.basis); await p.evaluate(() => document.querySelector('#bMore').click()); },
     '2048': async p => {
