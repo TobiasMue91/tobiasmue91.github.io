@@ -111,7 +111,7 @@ uses the same exports to put pages that are seen most first in the rework queue.
 ## Adding a game or tool
 
 `util/new_entry.py` does this interactively (Selenium screenshot, LLM classification, JSON and sidebar
-edits). By hand it means six edits:
+edits). By hand it means seven edits:
 
 1. `games/<id>.html` or `tools/<id>.html` — the `<title>` and `<meta name="description">` are what the
    catalogue and its search read.
@@ -133,6 +133,11 @@ edits). By hand it means six edits:
    `aiPowered` game, plus the AI toys listed in `AI_TOOLS`; a new AI game gets a line in its `AI_ROLE`). The homepage builds its
    cards with JavaScript, so these two generated lists are the plain links a crawler follows to every
    entry; run it again after a rename or removal, too.
+7. `node util/related.mjs` — rewrites `data/related.json`, the two or three pages `related.js` suggests under a tool
+   and on a game's end screen. `--show <id>` prints a page's suggestions; if they miss, add the id to a line of
+   `SUBJECTS` there. Run it after a changed title or description, too (`npm run test:related` fails otherwise).
+   In the page: `<script src="../related.js" defer></script>` and `<related-pages></related-pages>` under the tool, or
+   `<related-pages compact>` inside the card a game shows when a round is over, never where it can be seen in play.
 
 ## Changing an existing game or tool
 

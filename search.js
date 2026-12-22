@@ -120,5 +120,8 @@
         return {list: loose, fuzzy: loose.length > 0};
     }
 
-    root.CatalogueSearch = {find};
+    // What an entry is about, for util/related.mjs: its words by field, names people search it by included.
+    const terms = x => { const i = index(x); return {title: i.title.map(stem), id: i.id.map(stem), desc: i.desc.map(stem)}; };
+
+    root.CatalogueSearch = {find, terms};
 })(typeof globalThis !== 'undefined' ? globalThis : window);
