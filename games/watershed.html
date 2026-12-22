@@ -42,7 +42,7 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
 #tray .water[aria-pressed=true]{color:var(--blue)}
 #size{display:grid;justify-items:center;align-content:center;gap:4px;font-size:13px;line-height:1.1;color:#4b4034;border-left:1px solid var(--line);margin-left:6px;padding:0 12px}
 #size input{width:104px;height:30px;accent-color:var(--red);margin:0;touch-action:none}
-#hint{position:fixed;left:50%;bottom:104px;transform:translateX(-50%);width:max-content;max-width:min(88vw,460px);text-align:center;font-size:19px;font-style:italic;color:var(--blue);background:var(--paper);padding:7px 20px 8px;pointer-events:none;opacity:0;transition:opacity .7s;box-shadow:0 3px 14px #1d0f0540}
+#hint{text-wrap:balance;position:fixed;left:50%;bottom:104px;transform:translateX(-50%);width:max-content;max-width:min(88vw,460px);text-align:center;font-size:19px;font-style:italic;color:var(--blue);background:var(--paper);padding:7px 20px 8px;pointer-events:none;opacity:0;transition:opacity .7s;box-shadow:0 3px 14px #1d0f0540}
 #hint.on{opacity:1}
 body.busy #hint{opacity:0}body:has(#note.on) #hint{opacity:0}
 #tray .call{animation:call 1.6s ease-in-out infinite}@keyframes call{50%{color:var(--red)}}
@@ -452,8 +452,9 @@ function survey(m, springs, mem, {rain = 0} = {}) {
   let peak = 0, at = 0; for (let k = 0; k < S; k++) if (!sea(k) && q(k) > peak) { peak = q(k); at = k; }
   const calm = Math.min(...mem.flows.map(f => f.peak)), full = Math.max(...mem.flows.map(f => f.stored)); if (mem.flows.length >= 4 && peak > 6 && peak > 2*calm && full > 90 && stored < full*.75) say('burst', [at]);
   mem.flows.push({peak, stored, wet: watery(m)}); if (mem.flows.length > 8) mem.flows.shift();
-  for (let k = 0; k < S; k++) mem.was[k] = Math.max(mem.was[k]*.9995, sea(k) ? 0 : Math.min(1, q(k)));
-  const sure = {}; for (const id in found) { mem.held[id] = (mem.held[id] || 0) + 1; if (mem.held[id] >= (PATIENCE[id] || 2)) sure[id] = found[id]; } for (const id in mem.held) if (!found[id]) mem.held[id] = 0;
+  for (let k = 0; k < S; k++) { const now = sea(k) ? 0 : Math.min(1, q(k)); mem.was[k] = now > mem.was[k] ? mem.was[k] + (now-mem.was[k])*(start ? 1 : .03) : mem.was[k]*.9995; }     // a river has to run a while before its bed counts as one; a flood does not make one
+  const flood = peak > 1.5*calm && peak > 4, sure = {}; for (const id in found) { if (flood && id !== 'burst') { mem.held[id] = 0; continue; }       // nothing is named while it is under a flood
+     mem.held[id] = (mem.held[id] || 0) + 1; if (mem.held[id] >= (PATIENCE[id] || 2)) sure[id] = found[id]; } for (const id in mem.held) if (!found[id]) mem.held[id] = 0;
   return {found: sure, paths, stored, peak};
 }
 
@@ -655,7 +656,7 @@ function setGrid(N) {                  // everything whose size follows the grid
   wedge = {field: mesh(f), sides: mesh(s), tree: mesh(new Uint32Array(t)), none: {v: gl.createVertexArray()}};
 }
 function aimCamera(aspect, w = W, h = H, tray = trayRoom) {      // fits the block to the window, then the eye and the matrix
-  const fov = .50, half = Math.tan(fov/2), wide = aspect, fit = Math.max(205/(half*Math.min(wide*1.02, 1.62)), 150/half) * (wide < .75 ? .80 : .95), dist = fit*cam.zoom, cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const fov = .50, half = Math.tan(fov/2), wide = aspect, fit = Math.max(205/(half*Math.min(wide*1.02, 1.62)), 150/half) * (wide < .75 ? .84 : .95), dist = fit*cam.zoom, cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   const f = [Math.sin(cam.yaw)*-cp, Math.cos(cam.yaw)*cp, -sp], r = [Math.cos(cam.yaw), Math.sin(cam.yaw), 0], u = [r[1]*f[2]-r[2]*f[1], r[2]*f[0]-r[0]*f[2], r[0]*f[1]-r[1]*f[0]], t = [cam.tx, cam.ty, 14], e = t.map((v, i) => v - f[i]*dist);
   const n = Math.max(4, dist-520), z = dist+3000, sy = 1/half, sx = sy/aspect, shift = tray/h, A = (z+n)/(n-z), B = 2*z*n/(n-z), dot = a => -(a[0]*e[0]+a[1]*e[1]+a[2]*e[2]);
   const rows = [[r[0]*sx, r[1]*sx, r[2]*sx, dot(r)*sx], [u[0]*sy, u[1]*sy, u[2]*sy, dot(u)*sy], [-A*f[0], -A*f[1], -A*f[2], -A*dot(f)+B], [f[0], f[1], f[2], dot(f)]]; for (let i = 0; i < 4; i++) rows[1][i] += rows[3][i]*shift;
@@ -847,7 +848,7 @@ async function begin() {
   if (!gl) return sorry('The water here is computed on your graphics card, and that needs WebGL 2. This browser does not offer it, or it is switched off. A current Chrome, Firefox, Edge or Safari with hardware acceleration turned on will do.');
   const d = store.get('detail', 'auto'); $('#detail').value = d;
   try { setGrid(d === 'auto' ? autoGrid() : +d); } catch (e) { console.error(e); return sorry('float-targets' === e.message ? 'Your graphics card can draw, but it cannot store water levels precisely enough to compute with them. Another device or browser may work.' : 'The simulation did not start on this graphics card. Updating the browser or the graphics driver often helps.'); }
-  tq = gl.getExtension('EXT_disjoint_timer_query_webgl2'); if (innerWidth <= 760 && innerHeight > innerWidth) { cam.pitchTo = .92; cam.yawTo = -.30; } if (innerWidth <= 760) quality = {trees: 72, mist: 4}; makeNoise(); canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); sim = null; sorry('The graphics card dropped this page, usually because it ran out of memory. Reload to carry on from where you last left.'); });
+  tq = gl.getExtension('EXT_disjoint_timer_query_webgl2'); if (innerWidth <= 760 && innerHeight > innerWidth) { cam.pitchTo = .98; cam.yawTo = -.13; } if (innerWidth <= 760) quality = {trees: 72, mist: 4}; makeNoise(); canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); sim = null; sorry('The graphics card dropped this page, usually because it ran out of memory. Reload to carry on from where you last left.'); });
   const asked = clean(new URLSearchParams(location.search).get('seed')), saved = await kept(asked); open_(asked || saved?.place || anyName(), saved);
   choose('raise'); setTempo(1); setSize(14); peek = 0; resize(); aimCamera(W/H); addEventListener('resize', resize); if (!calm) { cam.yaw = -.9; cam.pitch = .85; cam.zoom = 1.25; } tell(); requestAnimationFrame(t => { frame(t); $('#veil').classList.add('off'); });
 }
