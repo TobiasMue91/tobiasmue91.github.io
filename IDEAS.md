@@ -950,7 +950,7 @@ whether the ten minutes are worth spending, and that stays a question for a huma
 
 Filled since: **the world to put your hands in**, by `games/watershed.html` - water, stone and plants on the graphics
 card, no goal. Two findings worth reusing. A sum of what may come in and go out, kept in a second texture the page never
-sees, finds a leak of one part in a million that no picture shows. And a page that names what the player has made
+sees, finds a leak of a few parts in a million that no picture shows. And a page that names what the player has made
 ("an oxbow lake") must wait until it is sure: judged on one look, a flood's side arm was an oxbow and a drowned shore a
 delta, so a thing now has to last, and nothing but the flood is named while one runs.
 
