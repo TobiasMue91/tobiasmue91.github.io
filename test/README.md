@@ -1664,6 +1664,7 @@ npm run test:humanizer      # AI Text Humanizer (Naturalizer) suite (plain Node;
 npm run test:casing         # Case Converter suite (plain Node, no server or browser)
 npm run test:challenge      # AI Game Challenge Generator suite (plain Node; its page suite uses Playwright's Chromium)
 npm run test:opposites      # Opposite Word Finder suite (plain Node, no server or browser)
+npm run test:synonyms       # Synonym Finder suite (Node; its browser suite needs Chromium and serves the pages itself)
 npm run test:textshadow     # CSS Text Shadow Generator suite (plain Node; its browser suite uses Playwright's Chromium)
 npm run test:gradient       # CSS Gradient Generator suite (plain Node; its browser suite uses Playwright's Chromium)
 npm run test:clippath       # CSS clip-path Generator suite (plain Node; its browser suite uses Playwright's Chromium and serves the page itself)
@@ -2317,6 +2318,16 @@ it stays text. Its `languages` suite covers the nine other languages in `data/op
 script makes from the Open Multilingual Wordnet 1.4 (French, Spanish, Italian, Portuguese, Polish, Finnish, Catalan,
 Romanian, Japanese; each tied to WordNet 3.0 synsets, loaded only when chosen): textbook pairs in each, no word its own
 opposite, and every synset one the English data has. Run it after rebuilding the data or touching the core.
+
+`test/synonym_finder.mjs` runs the DOM-free `<script id="core">` block of `tools/synonym_finder.html` (Synonym Finder) against
+the data it loads, `data/synonyms.txt` (the 7,000 commonest headwords) and `data/synonyms_more.txt` (the rest), which
+`util/synonyms/` makes: `wiktionary.py`, then `build.py` (Open English WordNet 2024 for the meanings, Wiktionary and the Moby
+Thesaurus for more synonyms, word vectors only to sort them), then `seed.mjs`, which puts the example's entry into the page.
+Its promises: textbook synonyms under the right meaning, never the word itself, its opposite or a slur; a word found however it
+is typed; every synonym in the form the word had (running -> sprinting, children -> kids, gave up -> quit), and a or an and the
+capitals set right in the sentence; in a sentence, the part of speech and whether the verb takes an object decide which meaning
+leads; the AI request goes out only on Ask and as JSON data. The `browser` suite plays the page on a phone and a desk. Run it
+after rebuilding the data or touching the page. The spelling rules live twice, in `rule()` of the core and of `build.py`: change both.
 
 `test/text_shadow.mjs` runs the DOM-free `<script id="core">` block of `tools/text_shadow_generator.html` (CSS Text
 Shadow Generator), whose CSS box is both its output and an input for any text-shadow a person pastes: colours against
