@@ -27,6 +27,11 @@ Assets are rare. Sound comes from Web Audio, graphics from canvas or CSS, and an
 reproducible (levels, songs, boards) from a seeded PRNG, so a seed in the URL is a shareable artefact.
 A few older pages do ship images, under `games/img/`.
 
+An iPhone zooms the whole page in when a text field or `<select>` under 16px is tapped, and leaves it zoomed. `related.js`
+prevents that on every page that loads it; a page with such fields and without it carries the `<script data-iphone>` line
+right after its viewport tag (copy it from `games/minesweeper.html`). Never write `maximum-scale=1` into the tag itself on
+a tool: on Android that takes pinch-zoom away. `npm run test:fieldzoom` checks every page.
+
 `index.html` + `arcade.js` are the catalogue front end. They fetch `data/games.json` and
 `data/tools.json` at runtime and render the cards, filters, search and daily pick — so a new page
 appears on the site only once it is in that JSON. The ranking lives in `search.js`, shared with `404.html`
