@@ -32,7 +32,8 @@ A few older pages do ship images, under `games/img/`.
 appears on the site only once it is in that JSON. The ranking lives in `search.js`, shared with `404.html`
 (which GitHub Pages serves for every unknown address, so all its paths start at the root); a name people
 search for that a page's title and description lack goes into its `ALIASES` (only if the page really
-does it), a true synonym of a common word into `SAME`; `npm run test:search` holds the ranking to `test/catalogue_queries.tsv`.
+does it), a true synonym of a common word into `SAME`; `npm run test:search` holds the ranking to `test/catalogue_queries.tsv`
+and `test/catalogue_sentences.tsv`.
 
 `daily/index.html` is the page of the day: five games from the rota in `daily.js`, the other games with a daily round
 below, and the visitor's results and streak. `daily.js` only reads what each game keeps in localStorage. A game that
