@@ -83,12 +83,18 @@ if (on('questions')) {
     const d = S.parse(t);
     for (let seed = 1; seed <= 60; seed++) {
       const q = S.questions(d, 0, d.n, 5, seed), prompts = q.map(x => x.q.toLowerCase());
-      const ok = q.length >= 3 && q.every((x, i) => x.options.length === 4 && new Set(x.options.map(o => o.toLowerCase())).size === 4 && x.options.filter(o => o === x.answer).length === 1 && x.q.split('_____').length === 2 && x.options.every(o => t.includes(o)) && !prompts.some(p => p.split(/[^\p{L}]+/u).includes(x.answer.toLowerCase())));
+      const ok = q.length >= 3 && q.every((x, i) => x.options.length === 4 && new Set(x.options.map(o => o.toLowerCase())).size === 4 && x.options.filter(o => o === x.answer).length === 1 && (x.next || x.q.split('_____').length === 2) && x.options.every(o => x.next ? S.join(d, 0, d.n).includes(o.replace(/ …$/, '')) : /\d/.test(o) || t.includes(o)) && !prompts.some(p => p.split(/[^\p{L}]+/u).includes(x.answer.toLowerCase())) && !(x.next && prompts.some(p => p.includes(x.answer.toLowerCase().replace(/ …$/, '')))));
       if (!ok) { check(false, `${name}, seed ${seed}`, JSON.stringify(q)); break; } else good++;
     }
     const where = [0, 0, 0, 0]; for (let s = 1; s <= 200; s++) S.questions(d, 0, d.n, 5, s).forEach(x => where[x.options.indexOf(x.answer)]++);
     check(Math.min(...where) > Math.max(...where) * 0.7, name + ': the right answer sits anywhere', where.join(' '));
   }
+  const facts = S.parse('The council met on the 14th to discuss the old pool by the river. It was opened in 1934 by a mayor who could not swim at all. Repairs would cost 2,4 million according to the engineers who looked at it. A petition with 3 812 signatures was handed over by a retired teacher on Monday. The volunteers have until 30 September to collect a quarter of the money. After that the site will be sold to somebody who plans apartments. Nobody asked the swimmers what they thought about the whole matter. Coffee was served although the biscuits had exceeded the budget again.');
+  check(facts.tok.includes('3\u00A0812'), '3 812 is one number');
+  const asked = new Set(); for (let s = 1; s <= 80; s++) for (const q of S.questions(facts, 0, facts.n, 5, s)) if (/\d/.test(q.answer) && q.gap) {
+    asked.add(q.answer); const len = q.answer.length; if (!(q.options.length === 4 && new Set(q.options).size === 4 && q.options.every(o => o.length === len && (q.answer !== '30' || +o <= 31)))) check(false, 'a figure and three like it', q.options.join(' / '));
+  }
+  eq([...asked].sort(), ['1934', '2,4', '30', '3\u00A0812'], 'figures are asked for');
   const d = S.parse(texts.story);
   eq(S.questions(d, 0, 59, 5, 1), [], 'under sixty words there are none');
   eq(S.questions(S.parse('word '.repeat(500)), 0, 500, 5, 1), [], 'one word five hundred times gives none');
@@ -153,7 +159,7 @@ if (on('page')) {
   const url = `http://localhost:${server.address().port}/tools/speed_reading_trainer.html`;
   const browser = await chromium.launch(process.env.CHROMIUM ? {executablePath: process.env.CHROMIUM} : {});
   const SECRET = 'Zanzibarian';
-  const open = async (store = {}, view = {width: 390, height: 664}) => {
+  const open = async (store = {'speed-reading-settings': '{"mode":"flash"}'}, view = {width: 390, height: 664}) => {
     const c = await browser.newContext({viewport: view, permissions: ['clipboard-read', 'clipboard-write'], acceptDownloads: true}), p = await c.newPage();
     p.errs = []; p.sent = []; p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/fonts\.g|ERR_/.test(m.text() + m.location().url) && p.errs.push(m.text()));
     p.on('request', r => p.sent.push(r.url() + (r.postData() || '')));
@@ -171,9 +177,9 @@ if (on('page')) {
       const p = await open(); await pace(p, 600); const n = +(await text(p, '#meta')).match(/^\d+/)[0]; await p.click('#go'); await until(p, '#ask'); await answer(p, 4);
       const run = JSON.parse(await ls(p, 'reader-history-v2'))[0];
       check(Math.abs(run.wpm - 600) <= 6 && run.words === n && run.comprehension === 0.8, '600 set is 600 measured', JSON.stringify(run));
-      check(/Understood, with 4 of 5/.test(await text(p, '#result')) && /Next story at 630/.test(await text(p, '#go')), 'the verdict and what is next', await text(p, '#go'));
+      check(/4 of 5\s*right at 600 words per minute\s*You kept up/.test(await text(p, '#result')) && /Next story at 630/.test(await text(p, '#go')), 'the verdict and what is next', await text(p, '#go'));
       await p.locator('#result .links button').last().click(); check(/^\d+ words per minute, 4 of 5/.test(await p.evaluate(() => navigator.clipboard.readText())), 'copied');
-      await p.click('#b3'); check(!/Last Ferry/.test(await text(p, '#title')) && await text(p, '#wpmOut') === '630', 'another story waits at the new pace');
+      await p.click('#b3'); check(!/Last Ferry/.test(await text(p, '#title')) && await p.inputValue('#wpmOut') === '630', 'another story waits at the new pace');
       check(await p.locator('#prog circle').count() === 1, 'the chart has the run'); return p;
     },
     async 'own text, kept'() {
@@ -200,6 +206,9 @@ if (on('page')) {
       for (let k = 0; k < 12; k++) await p.click('#b2'); await p.waitForTimeout(8000); await p.click('#b3'); if (await p.locator('#ask').count()) await p.keyboard.press('Escape'); await until(p, '#result');
       const r = JSON.parse(await ls(p, 'reader-history-v2') || '[]')[0]; check(r && r.wpm <= 606 && r.wpm > 400, 'the pace is never above the one set', JSON.stringify(r)); return p;
     },
+    async 'a newcomer'() {
+      const p = await open({}); check(/How fast do you read/.test(await text(p, '#stage')) && await p.locator('[data-m=free][aria-checked=true]').count() === 1 && !await p.locator('#pace').isVisible(), 'starts with the test'); return p;
+    },
     async 'files, undo'() {
       const p = await open(); await p.click('#own'); await p.fill('#txt', 'mine'); const put = (name, buffer) => p.setInputFiles('#file', {name, mimeType: 'application/octet-stream', buffer}), val = () => p.inputValue('#txt');
       await put('b.epub', EPUB); await p.waitForFunction(() => /Chapter/.test(document.getElementById('txt').value)); eq(await val(), 'Chapter One\n\nFirst & only line.\n\nSecond\nchapter.', 'EPUB in reading order');
@@ -210,23 +219,24 @@ if (on('page')) {
       await p.click('#wipe'); eq(await val(), '', 'cleared'); await p.click('#undo'); eq(await val(), 'Grüße', 'and back'); return p;
     },
     async 'older saves, keyboard, modes'() {
-      const p = await open({'speedReadingHistory': '[{"date":"2025-05-10T10:00:00.000Z","wpm":300,"textLength":150,"timeSeconds":30}]', 'reader-theme': 'dark'}, {width: 1200, height: 800});
+      const p = await open({'speedReadingHistory': '[{"date":"2025-05-10T10:00:00.000Z","wpm":300,"textLength":150,"timeSeconds":30}]', 'reader-theme': 'dark', 'speed-reading-settings': '{"mode":"flash"}'}, {width: 1200, height: 800});
       check(await p.evaluate(() => document.documentElement.dataset.theme) === 'dark' && await p.locator('#prog circle').count() === 1, 'old theme and results');
-      await p.keyboard.press('ArrowUp'); await p.keyboard.press('Shift+ArrowUp'); await p.keyboard.press('ArrowDown'); eq(await text(p, '#wpmOut'), '350', 'arrows');
-      await p.keyboard.press('2'); check(await p.locator('#follow .on').count() === 3, 'three words marked'); await p.keyboard.press('Space'); await p.waitForTimeout(2500); await p.keyboard.press('Space');
+      await p.keyboard.press('ArrowUp'); await p.keyboard.press('Shift+ArrowUp'); await p.keyboard.press('ArrowDown'); eq(await p.inputValue('#wpmOut'), '350', 'arrows'); await p.fill('#wpmOut', '412'); await p.press('#wpmOut', 'Enter'); eq(await p.inputValue('#wpmOut'), '410', 'a pace can be typed'); await p.fill('#wpmOut', '350'); await p.press('#wpmOut', 'Enter');
+      await p.keyboard.press('3'); check(await p.locator('#follow .on').count() === 3, 'three words marked'); await p.keyboard.press('Space'); await p.waitForTimeout(2500); await p.keyboard.press('Space');
       const w = +(await text(p, '#title')).match(/word (\d+)/)[1]; check(w > 3 && w < 14, 'Space starts and pauses', w);
       await p.locator('#page [data-i="40"]').click(); check(/word 41 /.test(await text(p, '#title')), 'a tapped word is the new place'); await p.keyboard.press('ArrowLeft'); check(+(await text(p, '#title')).match(/word (\d+)/)[1] < 41, 'and back a sentence');
-      await p.keyboard.press('Escape'); await p.keyboard.press('3'); check(!/Marta/.test(await text(p, '#stage')), 'the text stays hidden until the clock runs'); await p.click('#go'); await p.waitForTimeout(1000); check(/Marta/.test(await text(p, '#free')), 'and then it is there');
+      await p.keyboard.press('Escape'); await p.keyboard.press('1'); check(!/Marta/.test(await text(p, '#stage')), 'the text stays hidden until the clock runs'); await p.click('#go'); await p.waitForTimeout(1000); check(/Marta/.test(await text(p, '#free')), 'and then it is there');
       eq(await text(p, '#go'), 'Next page', 'the clock cannot be stopped before the end was seen'); await p.click('#go'); await p.waitForTimeout(600); const top = () => p.evaluate(() => document.getElementById('free').scrollTop), was = await top(); await p.click('#b2'); await p.click('#go'); eq(await top(), was, 'a pause keeps the page');
-      for (let k = 0; k < 9 && await text(p, '#go') === 'Next page'; k++) { await p.click('#go'); await p.waitForTimeout(600); } await p.click('#go');
-      await until(p, '#ask'); await answer(p, 5); check(/Timed from the first word/.test(await text(p, '#result')), 'timed, not set'); await p.keyboard.press('Escape'); eq(await text(p, '#go'), 'Start', 'the next one waits for Start');
+      await p.waitForTimeout(13500); for (let k = 0; k < 9 && await text(p, '#go') === 'Next page'; k++) { await p.click('#go'); await p.waitForTimeout(600); } await p.click('#go');
+      await until(p, '#ask'); await answer(p, 4); check(/Train at /.test(await text(p, '#go')), 'a test leads into training'); check(/timed from the first word/.test(await text(p, '#result')), 'timed, not set'); await p.keyboard.press('Escape'); eq(await text(p, '#go'), 'Start', 'the next one waits for Start');
+      check(await p.locator('[data-m=free][aria-checked=true]').count() === 1, 'still the test');
       const [d] = await Promise.all([p.waitForEvent('download'), p.evaluate(() => document.getElementById('exp').click())]); eq(d.suggestedFilename(), 'reader-history.json', 'export');
       await p.evaluate(() => document.getElementById('clr').click()); eq(await ls(p, 'reader-history-v2'), '[]', 'cleared'); await p.click('#undoClr'); check(JSON.parse(await ls(p, 'reader-history-v2')).length === 2, 'and undone'); return p;
     },
     async 'check every minute'() { // the page's clock runs six times as fast
       const c = await browser.newContext({viewport: {width: 390, height: 664}}), p = await c.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); await p.route(/fonts\.g/, r => r.abort());
       await p.addInitScript(() => { const raf = requestAnimationFrame, now = performance.now.bind(performance); performance.now = () => now() * 6; window.requestAnimationFrame = f => raf(t => f(t * 6)); });
-      await p.addInitScript(([t]) => { localStorage.setItem('speed-reading-text', JSON.stringify({text: t, pos: 0})); localStorage.setItem('speed-reading-settings', '{"cur":"own","drill":true,"wpm":300}'); }, [LONG]);
+      await p.addInitScript(([t]) => { localStorage.setItem('speed-reading-text', JSON.stringify({text: t, pos: 0})); localStorage.setItem('speed-reading-settings', '{"cur":"own","mode":"flash","drill":true,"wpm":300}'); }, [LONG]);
       await p.goto(url); await p.click('#go'); await until(p, '#ask'); check(/clock is stopped/.test(await text(p, '#ask')), 'stops after a minute');
       const w = await p.evaluate(() => document.querySelectorAll('#ask .o button').length); eq(w, 4, 'four answers'); await p.waitForTimeout(1500);
       while (await p.locator('#ask').count()) await p.locator('#ask .o button').first().click();
