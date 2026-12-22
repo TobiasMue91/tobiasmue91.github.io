@@ -214,6 +214,14 @@ own header and in `test/README.md`, add its `test:` script to `package.json`, an
 re-makes the hands Hands Up embeds, from Microsoft's MIT-licensed Fluent Emoji 3D set. Tells
 (`games/rock_paper_scissors.html`) inlines the same set's Flat SVGs verbatim, coloured by CSS, so it needs no script.
 
+## Opening a pull request
+
+Many sessions work here at once. Before a pull request is opened its branch holds the newest main and is pushed:
+`git fetch origin main && git merge origin/main`, then the suites of the pages the merge touched. A hook
+(`.claude/hooks/pr_is_current.py`) stops the call otherwise; open the pull request in a command of its own. Another one can still be
+merged afterwards, so before you report that yours is done, and whenever you return to it, look at its `mergeable_state`
+(`gh api repos/<owner>/<repo>/pulls/<n> --jq .mergeable_state`; `unknown` means ask again in a few seconds). On `dirty` merge main and push.
+
 ## Shared services
 
 - **OpenAI** — ~27 tools call a Cloudflare Worker proxy (`https://chatgpt.tobiasmue91.workers.dev/`)
