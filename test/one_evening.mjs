@@ -12,6 +12,7 @@ import {readFileSync} from 'node:fs';import {fork} from 'node:child_process';imp
 const PARTS=['rules','rules 100','rules 200','words','bot','page'],part=process.argv[2];
 if(!part){const r=await Promise.all(PARTS.map(p=>new Promise(d=>fork(fileURLToPath(import.meta.url),p.split(' ')).on('exit',c=>d(c)))));const bad=r.some(Boolean);console.log(bad?'one_evening: FAILED':'one_evening: all parts passed');process.exit(bad?1:0)}
 const file=new URL('../games/one_evening.html',import.meta.url),html=readFileSync(file,'utf8');
+const KNOWN=/const KNOWN='([0-9a-z]+)'/.exec(html)[1].length/2; // evenings in the table; later ones search for themselves
 const C=new Function(html.match(/<script id="core">([\s\S]*?)<\/script>/)[1]+';return CORE')();
 let fail=0,n=0;const ok=(c,m)=>{n++;if(!c){fail++;if(fail<25)console.log('FAIL',part,m)}};
 const {CAST,T,TK,TOOLS,B,BK,hyp}=C,name=i=>CAST[i].name,q=(a,p)=>a.slice().sort((x,y)=>x-y)[Math.floor(p*(a.length-1))];
@@ -59,7 +60,6 @@ if(part==='bot'){ // seconds a person needs for each thing; both bots know only 
     t+=30;if(who===d.by)solved++;secs.push(t/60);listened.push(heard.size)}
   console.log(`bot, ${mode}: solved ${solved}/${N}; minutes 10% ${q(secs,.1).toFixed(1)}, median ${q(secs,.5).toFixed(1)}, 90% ${q(secs,.9).toFixed(1)}; talks heard ${q(listened,.5)}`);ok(solved>=N*.97,'the bot can solve them');if(all)ok(q(secs,.5)>7&&q(secs,.5)<16,'a case lasts about as long as promised')}}
 
-const KNOWN=/const KNOWN='([0-9a-z]+)'/.exec(html)[1].length/2; // evenings in the table; later ones search for themselves
 // after a change to the simulation or to fair(): node test/one_evening.mjs known 1 500 prints the digits of KNOWN for evenings 1 to 500
 if(part==='known'){let s='';for(let i=+process.argv[3]||1;i<=(+process.argv[4]||2000);i++){let k=0;while(C.attempt(i,k).fail)k++;s+=k.toString(36).padStart(2,'0')}console.log(s);process.exit(0)}
 
