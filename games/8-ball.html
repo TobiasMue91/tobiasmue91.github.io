@@ -930,7 +930,7 @@ function layout() {
   hn.style.left = (left + tw * k / 2) + 'px'; hn.style.bottom = 'auto'; hn.style.top = (top + Math.max(10, RAIL * k * .5) + 4) + 'px';
   colLeft = left + tw * k + gap;
   $('hud').style.maxWidth = Math.max(340, tableRect.w + colW + gap + 8) + 'px';
-  tableCache = null; V.sprite = []; buildSpinUi(); drawFine(); buildTicks();
+  V.sprite = []; buildSpinUi(); drawFine(); buildTicks();
 }
 function buildTicks() {
   const pw = $('power'); pw.querySelectorAll('.tick').forEach(t => t.remove());
@@ -952,7 +952,6 @@ function vnoise(x, y) {
   const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
-const lampLight = (x, y) => { let s = 0; for (const [lx, ly] of LAMPS) { const dx = (x - lx) / 520, dy = (y - ly) / 540; s += Math.exp(-(dx * dx + dy * dy)); } return s; };
 
 // ---------------------------------------------------------------- the table, drawn once per size
 const holeOf = p => p.kind === 'corner' ? {x: p.cx - p.sx * 30, y: p.cy - p.sy * 30, r: 60} : {x: p.cx, y: p.cy - p.sy * 52, r: 57};
@@ -1038,14 +1037,26 @@ function drawTable() {
   // light and grain, per pixel, from world coordinates: lamps above, wood grain along the rails, nap in the cloth
   g.setTransform(1, 0, 0, 1, 0, 0);
   const img = g.getImageData(0, 0, c.width, c.height), px = img.data;
-  const det = M.a * M.d - M.b * M.c;
+  // The table lies along the screen or across it, so x and y each follow one screen axis. What depends on x alone or on y
+  // alone (a lamp's falloff, the place in the nap) is worked out once per column and row: per pixel it froze a phone for seconds.
+  const det = M.a * M.d - M.b * M.c, flat = !!M.a;
+  const axis = (n, off, mul, lamp, soft, nap) => {
+    const v = new Float64Array(n), cell = new Int32Array(n), t = new Float64Array(n), glow = LAMPS.map(() => new Float64Array(n));
+    for (let q = 0; q < n; q++) {
+      v[q] = (q / dpr - off) * mul / det; const f = Math.floor(v[q] / nap), e = v[q] / nap - f; cell[q] = f; t[q] = e * e * (3 - 2 * e);
+      LAMPS.forEach((l, z) => { const d = (v[q] - l[lamp]) / soft; glow[z][q] = Math.exp(-d * d); });
+    }
+    return {v, cell, t, glow};
+  };
+  const ax = flat ? axis(c.width, M.e, M.d, 0, 520, 6) : axis(c.height, M.f, -M.c, 0, 520, 6);
+  const ay = flat ? axis(c.height, M.f, M.a, 1, 540, 30) : axis(c.width, M.e, -M.b, 1, 540, 30);
+  const xs = ax.v, ys = ay.v;
+  let nx = NaN, ny = NaN, na = 0, nb = 0, nc = 0, nd = 0;
   for (let j = 0; j < c.height; j++) {
-    const Y = j / dpr - M.f;
     for (let i = 0; i < c.width; i++) {
-      const X = i / dpr - M.e;
-      const x = (M.d * X - M.c * Y) / det, y = (-M.b * X + M.a * Y) / det;
+      const p = flat ? i : j, q = flat ? j : i, x = xs[p], y = ys[q];
       const o = (j * c.width + i) * 4;
-      const light = lampLight(x, y);
+      let light = 0; for (let z = 0; z < LAMPS.length; z++) light += ax.glow[z][p] * ay.glow[z][q];
       const onTable = x > -RAIL && x < L + RAIL && y > -RAIL && y < W + RAIL;
       let m;
       if (!onTable) { m = 1 + light * 1.6; px[o] = 13 * m + light * 10; px[o + 1] = 10 * m + light * 5; px[o + 2] = 8 * m; continue; }
@@ -1062,7 +1073,11 @@ function drawTable() {
         // a long lamp highlight down the middle of each rail top
         const dMid = Math.abs(Math.min(Math.abs(x + (RAIL + CUSH) / 2), Math.abs(x - L - (RAIL + CUSH) / 2), Math.abs(y + (RAIL + CUSH) / 2), Math.abs(y - W - (RAIL + CUSH) / 2)));
         m *= 1 + Math.exp(-dMid * dMid / 900) * .28 * Math.min(1, light);
-      } else m *= 0.95 + hash(i, j) * 0.06 + vnoise(x / 6, y / 30) * 0.05;
+      } else {
+        const xi = ax.cell[p], yi = ay.cell[q], u = ax.t[p], v = ay.t[q];
+        if (xi !== nx || yi !== ny) { nx = xi; ny = yi; na = hash(xi, yi); nb = hash(xi + 1, yi); nc = hash(xi, yi + 1); nd = hash(xi + 1, yi + 1); }
+        m *= 0.95 + hash(i, j) * 0.06 + (na + (nb - na) * u + (nc - na) * v + (na - nb - nc + nd) * u * v) * 0.05;
+      }
       px[o] = Math.min(255, px[o] * m); px[o + 1] = Math.min(255, px[o + 1] * m); px[o + 2] = Math.min(255, px[o + 2] * m);
     }
   }
@@ -1148,7 +1163,7 @@ function paintBall(n, m, size, lx, ly, cloth, opt = {}) {
     }
     const nd = X * Lx + Y * Ly + Z * Lz, diff = Math.max(0, nd);
     const nh = Math.max(0, X * Hx + Y * Hy + Z * Hz);
-    const spec = Math.pow(nh, 110) * 1.15 + Math.pow(nh, 14) * .07;
+    const n2 = nh * nh, n4 = n2 * n2, spec = (nh > .88 ? Math.pow(nh, 110) * 1.15 : 0) + n4 * n4 * n4 * n2 * .07;
     const ao = 0.62 + 0.38 * Math.pow(Z, .6);
     const sh = (0.3 + 0.82 * diff) * ao, bounce = (1 - Z) * Math.max(0, Y * Ly + X * Lx < 0 ? .5 : .2) * .22;
     px[o] = Math.min(255, cr * sh + cloth[0] * bounce + 255 * spec);
@@ -1248,7 +1263,8 @@ function tick(dt) {
 
 function draw() {
   const S = G.S;
-  if (!tableCache || cacheKey !== store.cloth) { tableCache = drawTable(); cacheKey = store.cloth; }
+  const key = [store.cloth, cv.width, cv.height, dpr, ...Object.values(M)].join();   // laid out twice while opening, painted once
+  if (!tableCache || cacheKey !== key) { tableCache = drawTable(); cacheKey = key; }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(tableCache, 0, 0);
   worldT();
