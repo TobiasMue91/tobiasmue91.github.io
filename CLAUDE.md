@@ -73,6 +73,10 @@ Check these before calling a remade page done; each has now shipped broken in se
   steps come from `setTimeout` falls apart on a slow device, under a speed-up, or paused: cards before the judges
   arrive, a fold that starts before its parts exist. Anything that follows the game's own motion waits on game time
   (a small queue drained by the frame's `dt`); keep `setTimeout` for things that are truly about real time.
+- **Sound that plays on in a hidden tab.** Frames stop when the tab is hidden or the phone locked, the audio clock does not:
+  a game that only pauses left its music, wind or engine on at the last frame's level (twelve games did). A game with
+  music or any endless sound loads `<script src="../quiet.js"></script>` right after its viewport tag, or suspends its
+  own AudioContext; `npm run test:quiet` listens to every game. A suite with its own server has to serve that file too.
 - **Canvas text in the wrong face.** `ctx.font = '700 20px Caveat'` draws in the browser's default serif until the web
   font has loaded, and a sprite or backdrop cached in that moment keeps the serif for good. Give every canvas font a
   generic fallback (`'700 20px Caveat, cursive'`, `'400 12px Bungee, sans-serif'`) and clear cached drawings when
