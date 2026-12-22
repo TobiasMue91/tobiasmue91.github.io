@@ -176,29 +176,28 @@ const GAMES = {
     },
 
     async shopfloor(p, {check, open, reload, damaged}) {
-        const look = () => p.evaluate(() => { const {F} = __sf; return {seed: F.seed, cash: F.cash, spent: F.spent, ship: F.ship, ix: F.orderIx, t: F.t, grid: [...F.grid], machines: F.machines.map(m => ({...m, why: undefined}))}; });
-        await open();
-        check(await p.locator('#carry').count() === 0, 'nothing to carry on at first');
-        await p.fill('#seed', 'abc'); await p.click('#start');
-        await p.evaluate(() => { const s = __sf, F = s.F; for (let y = 0; y < 8 && !F.machines.length; y++) { const row = [...Array(14).keys()].map(i => i + 1); if (row.some(x => F.blocked.has(y * s.W + x)) || F.blocked.has((y + 1) * s.W + 6) || F.blocked.has((y + 1) * s.W + 7)) continue; s.addMachine(F, 6, y, 'furnace', 'E'); for (const x of row) if (x !== 6 && x !== 7) s.addPart(F, x, y, 'belt', 'E'); } });
-        await p.click('#run'); await p.waitForFunction(() => (__sf.F.ship.ingot || 0) >= 2, null, {timeout: 20000});
-        await p.click('#run');
+        const ready = () => p.waitForFunction(() => window.shop), look = () => p.evaluate(() => shop.Core.save(shop.g));
+        const pieces = () => p.evaluate(() => shop.Core.pieces(shop.g).length);
+        await open(); await ready();
+        check(await pieces() === 0, 'an empty floor at first');
+        await p.evaluate(() => { const {Core, g} = shop; Core.put(g, 'furnace', 3, 3, 0); for (const x of [0, 1, 2, 5, 6, 7, 8, 9, 10, 11]) Core.put(g, 'belt', x, 3, 0); });
+        await p.click('#go'); await p.waitForFunction(() => (shop.g.done.ingot || 0) >= 2, null, {timeout: 20000});
+        await p.click('#go');
         const was = await look();
-        await reload();
-        check(/order 1 of/.test(await p.textContent('#app')), 'the first page offers to carry on');
-        await p.click('#carry');
-        check(same(await look(), was), 'floor, goods on the belts, budget and clock come back');
-        check(await p.evaluate(() => __sf.F.paused), 'with the clock stopped');
-        await p.click('#run'); await p.waitForFunction(n => __sf.F.ship.ingot > n, was.ship.ingot, {timeout: 20000});
+        await reload(); await ready();
+        check(was.layout.some(r => r[0] === 'belt' && r[4][0][0].length) && same(await look(), was), 'floor, goods on the belts, order and clock come back');
+        check(await p.evaluate(() => !shop.running), 'with the clock stopped');
+        await p.click('#go'); await p.waitForFunction(n => shop.g.done.ingot > n, was.done.ingot, {timeout: 20000});
         check(true, 'and the factory runs on');
-        await p.click('#giveup');
-        check(await p.locator('#carry').count() === 1, 'Restart by mistake can be taken back');
-        await p.click('#start'); await reload();
-        check(await p.locator('#carry').count() === 1, 'an empty floor does not replace a built one');
-        await p.click('#carry');
-        await p.evaluate(() => { __sf.F.orderIx = __sf.ORDERS.length; __sf.F.done = true; }); await reload();
-        check(await p.locator('#carry').count() === 0, 'a finished shift does not come back');
-        await damaged('shopfloor.shift', ['{"seed":"abc"}', '{"seed":"abc","grid":[{"x":99,"y":1,"kind":"belt","dir":"E","lanes":{}}],"machines":[],"ship":{},"t":1,"orderIx":0,"cash":1,"spent":1,"speed":1,"splits":[]}', 'x'], async () => await p.locator('#carry').count() === 0 && await p.locator('#start').count() === 1);
+        await p.click('#go'); await p.evaluate(() => shop.openFloor(2)); await reload(); await ready();
+        check(await p.evaluate(() => shop.g.floor) === 2 && await pieces() === 0, 'another floor is another round');
+        await p.evaluate(() => shop.openFloor(1));
+        check(await pieces() === 11, 'and an empty one does not replace a built one');
+        await p.evaluate(() => shop.openFloor(1, true)); await reload(); await ready();
+        check(await pieces() === 0, 'a floor that was cleared does not come back');
+        const fresh = async () => { await ready(); return await pieces() === 0 && await p.evaluate(() => shop.g.order === 0 && shop.g.clock === 0); };
+        await damaged('shopfloor.v2', ['{"at":1,"floors":{"1":{"floor":1}}}', '{"at":"x","floors":7}', '{"at":1,"floors":{"1":{"floor":1,"order":0,"clock":0,"splits":[],"layout":[["belt",99,1,0]]}}}', 'null', 'x'], fresh);
+        await damaged('shopfloor.shift', ['{"seed":"abc","grid":[],"machines":[]}'], async () => await fresh() && await p.evaluate(() => localStorage.getItem('shopfloor.shift') === null));
     }
 };
 
@@ -228,8 +227,8 @@ await Promise.all(Object.keys(GAMES).filter(g => !names.length || names.includes
         const q = await start();
         await q.addInitScript(() => Object.defineProperty(window, 'localStorage', {get() { throw new DOMException('denied', 'SecurityError'); }}));
         await q.goto(url, {waitUntil: 'load'});
-        await q.evaluate(g => ({minesweeper: () => primary(3), mastermind: () => { [0, 1, 2, 3].forEach(pick); check(); }, connect_four: () => makeMove(3), color_flood: () => 0, shopfloor: () => { document.getElementById('start').click(); __sf.addPart(__sf.F, 1, 1, 'belt', 'E'); keepShift(); }})[g](), game);
-        check(await q.evaluate(g => ({minesweeper: () => game.opened > 0, mastermind: () => G.rows.length === 1, connect_four: () => game.moveHistory.length === 1, color_flood: () => !!__colorFlood.game(), shopfloor: () => __sf.F.grid.size === 1})[g](), game), 'plays without storage');
+        await q.evaluate(g => ({minesweeper: () => primary(3), mastermind: () => { [0, 1, 2, 3].forEach(pick); check(); }, connect_four: () => makeMove(3), color_flood: () => 0, shopfloor: () => { shop.Core.put(shop.g, 'belt', 1, 1, 0); dispatchEvent(new Event('pagehide')); }})[g](), game);
+        check(await q.evaluate(g => ({minesweeper: () => game.opened > 0, mastermind: () => G.rows.length === 1, connect_four: () => game.moveHistory.length === 1, color_flood: () => !!__colorFlood.game(), shopfloor: () => shop.Core.pieces(shop.g).length === 1})[g](), game), 'plays without storage');
     } catch (e) { check(false, 'ran to the end', e.message.split('\n')[0]); }
 }));
 await browser.close(); server.close();
