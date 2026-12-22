@@ -21,7 +21,7 @@
     <meta property="og:url" content="https://www.gptgames.dev/">
     <meta property="og:title" content="GPTGames: Collection of AI-Generated HTML Games and Utilities">
     <meta property="og:description"
-          content="An open-source arcade of browser games and tiny tools, almost all written by language models. Everything runs in the browser, nothing to install.">
+          content="Free browser games and online tools, almost all written by AI: arcade, puzzle and card games, file converters, PDF and image tools. Open source, nothing to install.">
     <meta property="og:image" content="https://www.gptgames.dev/img/og-cover.png">
     <meta property="og:image:type" content="image/png">
     <meta property="og:image:width" content="1200">
@@ -30,7 +30,7 @@
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="GPTGames: Collection of AI-Generated HTML Games and Utilities">
     <meta name="twitter:description"
-          content="An open-source arcade of browser games and tiny tools, almost all written by language models.">
+          content="Free browser games and online tools, almost all written by AI: arcade, puzzle and card games, file converters, PDF and image tools.">
     <meta name="twitter:image" content="https://www.gptgames.dev/img/og-cover.png">
     <meta name="twitter:image:alt" content="GPTGames — browser toys, tiny tools, mostly AI-made.">
 
@@ -40,7 +40,7 @@
       "@type": "WebSite",
       "name": "GPTGames",
       "url": "https://www.gptgames.dev/",
-      "description": "An open-source arcade of browser games and tiny tools, almost all written by language models.",
+      "description": "Free browser games and online tools, almost all written by AI: arcade, puzzle and card games, file converters, PDF and image tools.",
       "image": "https://www.gptgames.dev/img/og-cover.png",
       "publisher": {
         "@type": "Organization",
@@ -59,6 +59,7 @@
     <!-- Preload JSON fetches so they race with HTML parsing -->
     <link rel="preload" as="fetch" href="data/games.json" crossorigin>
     <link rel="preload" as="fetch" href="data/tools.json" crossorigin>
+    <link rel="preload" as="fetch" href="data/related.json" crossorigin>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -125,7 +126,8 @@
             --lime:#b4f04a;
         }
         *{box-sizing:border-box;margin:0;padding:0}
-        html,body{background:var(--bg);color:var(--ink);font-family:'Space Grotesk','Space Grotesk Fallback',system-ui,sans-serif;font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
+        html{background:var(--bg)} /* not on body, or it would cover the scanlines */
+        html,body{color:var(--ink);font-family:'Space Grotesk','Space Grotesk Fallback',system-ui,sans-serif;font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
         html{overflow-x:hidden}
         body{overflow-x:clip}
         body.drawer-open{overflow:hidden}
@@ -148,12 +150,9 @@
 
         body::before{
             content:"";
-            position:fixed;inset:0;pointer-events:none;z-index:200;
-            background:
-                    repeating-linear-gradient(0deg, rgba(255,255,255,0.014) 0 1px, transparent 1px 3px),
-                    radial-gradient(circle at 50% 20%, transparent 30%, rgba(0,0,0,0.35) 100%);
+            position:fixed;inset:0;pointer-events:none;z-index:-1; /* behind the page: never over a picture or text */
+            background:repeating-linear-gradient(0deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 3px);
         }
-        body.noscan::before{display:none}
 
         .mono{font-family:'JetBrains Mono','JetBrains Mono Fallback',monospace;letter-spacing:0.02em}
         .tnum{font-variant-numeric:tabular-nums;display:inline-block}
@@ -209,7 +208,6 @@
         }
         .hdr-nav a:hover{color:var(--amber)}
         .hdr-nav a:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
-        .hdr-nav a.on{color:var(--bg);background:var(--amber)}
         .hdr-right{margin-left:auto;display:flex;align-items:center;gap:10px;flex-shrink:0}
         .search{position:relative;width:260px}
         .search input{
@@ -222,6 +220,16 @@
         }
         .search input::placeholder{color:var(--ink-3);text-transform:uppercase}
         .search input:focus{border-color:var(--amber)}
+        /* The big search is in the hero; this one takes over once that has scrolled away */
+        .hdr .search,.search-jump{visibility:hidden}
+        .hdr.past-search .search,.hdr.past-search .search-jump{visibility:visible}
+        .search-jump{
+            display:none; /* shown at ≤1000px */
+            width:40px;height:40px;border:2px solid var(--line);background:var(--panel);color:var(--amber);
+            align-items:center;justify-content:center;flex-shrink:0;
+        }
+        .search-jump:hover{border-color:var(--amber)}
+        .search-jump:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
         .search-caret{
             position:absolute;left:10px;top:7px;
             font-family:'VT323','VT323 Fallback',monospace;font-size:22px;
@@ -283,76 +291,114 @@
         /* ── Hero ────────────────────────────── */
         .hero{
             max-width:1440px;margin:0 auto;
-            padding:36px 28px 20px;
+            padding:26px 28px 0;
         }
-        .hero-kicker{
-            font-family:'JetBrains Mono','JetBrains Mono Fallback',monospace;font-size:10px;
-            color:var(--hot);text-transform:uppercase;letter-spacing:0.14em;
-            margin-bottom:16px;
-            display:flex;align-items:center;gap:10px;
-        }
-        .hero-kicker::before{content:"";width:28px;height:2px;background:var(--hot)}
         .hero-title{
-            font-family:'Press Start 2P','Press Start Fallback',monospace;
-            font-size:clamp(28px, 5vw, 68px);
-            line-height:1.15;letter-spacing:0;
-            color:var(--amber);
-            margin-bottom:0;
-            text-shadow: 4px 4px 0 var(--bg-2);
-            word-wrap:break-word;
-            overflow-wrap:break-word;
+            font-family:'Press Start 2P','Press Start Fallback',monospace;font-weight:400;
+            font-size:clamp(28px, 3.05vw, 44px);line-height:1.25;
+            color:var(--amber);white-space:nowrap;
         }
-        .hero-title .l2{color:var(--cyan);display:block;margin-top:0.3em}
-        .hero-title .l3{color:var(--ink);display:block;margin-top:0.3em}
-        .hero-sub{
-            display:grid;grid-template-columns: 1fr auto;
-            gap:40px;align-items:end;
-            margin-top:24px;
-            padding-top:18px;
-            border-top:1px dashed var(--line);
+        .hero-title .l2{color:var(--cyan)}
+        .hero-title .l3{color:var(--ink)}
+        /* The dot of gptgames.dev: it drops in once and stays */
+        .hero-dot{
+            display:inline-block;width:0.42em;height:0.42em;margin-left:0.12em;border-radius:50%;
+            background:var(--hot);overflow:hidden;text-indent:2em;vertical-align:0.12em;
+            animation:dotdrop 1.1s linear both;
         }
-        .hero-sub p{
-            font-size:16px;color:var(--ink-2);
-            max-width:58ch;line-height:1.55;
-            min-height:3em;
+        @keyframes dotdrop{
+            0%{transform:translateY(-3.2em);animation-timing-function:cubic-bezier(.5,0,1,.6)}
+            38%{transform:translateY(0);animation-timing-function:cubic-bezier(0,.4,.5,1)}
+            58%{transform:translateY(-1em);animation-timing-function:cubic-bezier(.5,0,1,.6)}
+            76%{transform:translateY(0);animation-timing-function:cubic-bezier(0,.4,.5,1)}
+            87%{transform:translateY(-0.3em);animation-timing-function:cubic-bezier(.5,0,1,.6)}
+            100%{transform:translateY(0)}
         }
-        .hero-sub p strong{color:var(--amber);font-weight:600;font-variant-numeric:tabular-nums}
-        .hero-stats{display:flex;gap:0;border:2px solid var(--line)}
-        .hero-stat{padding:10px 18px;border-right:2px solid var(--line);text-align:left;min-width:92px}
-        .hero-stat:last-child{border-right:none}
-        .hero-stat .n{
-            font-family:'VT323','VT323 Fallback',monospace;font-size:36px;line-height:1;color:var(--amber);
-            font-variant-numeric:tabular-nums;
-            display:inline-block;min-width:2ch;
+        .hero-sub{margin-top:12px;font-size:16px;color:var(--ink-2)}
+
+        /* The big search and its hits */
+        .find{position:relative;margin-top:20px;z-index:40}
+        .find-box{position:relative}
+        .find-box input{
+            width:100%;height:60px;border-radius:0;outline:none;
+            background:var(--panel);border:2px solid var(--amber);
+            padding:0 56px 0 50px;color:var(--ink);
+            font-family:'JetBrains Mono','JetBrains Mono Fallback',monospace;font-size:18px; /* under 16px iOS zooms the page */
         }
-        .hero-stat .l{font-family:'JetBrains Mono','JetBrains Mono Fallback',monospace;font-size:9px;color:var(--ink-3);text-transform:uppercase;letter-spacing:0.1em;margin-top:2px}
-        .hero-stat:nth-child(2) .n{color:var(--cyan)}
-        .hero-stat:nth-child(3) .n{color:var(--magenta)}
+        input[type=search]{color-scheme:dark} /* a light × on the dark field */
+        .find-box input::placeholder{color:var(--ink-2)}
+        .find-box input:focus{box-shadow:4px 4px 0 var(--amber)}
+        .find-box .search-caret{left:20px;top:12px;font-size:36px;pointer-events:none}
+        .find-box kbd{
+            position:absolute;right:18px;top:17px;padding:2px 9px;border:1px solid var(--line-2);color:var(--ink-3);
+            font-family:'JetBrains Mono','JetBrains Mono Fallback',monospace;font-size:14px;pointer-events:none;
+        }
+        .find-box input:not(:placeholder-shown) + kbd{display:none}
+        .hits{
+            position:absolute;top:calc(100% + 6px);left:0;right:0;
+            max-height:max(168px, var(--room, 440px));overflow-y:auto;overscroll-behavior:contain;
+            background:var(--bg-2);border:2px solid var(--amber);box-shadow:0 16px 40px rgba(0,0,0,0.6);
+        }
+        .hit{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:56px;padding:6px 14px 6px 8px;border-bottom:1px solid var(--line)}
+        .hit:last-child{border-bottom:none}
+        .hit:hover,.hit.at{background:var(--panel-2)}
+        .hit.at{box-shadow:inset 4px 0 0 var(--amber)}
+        .hit img{width:44px;height:44px;object-fit:cover}
+        .hit b{display:block;font-family:'VT323','VT323 Fallback',monospace;font-weight:400;font-size:24px;line-height:1;color:var(--amber);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .hit small{display:block;margin-top:3px;font-size:13px;line-height:1.3;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .hit i{font-family:'JetBrains Mono','JetBrains Mono Fallback',monospace;font-style:normal;font-size:11px;text-transform:uppercase;color:var(--cyan)}
+        .hit i.game{color:var(--hot-2)}
+        .hit.all{display:flex;padding-left:14px;color:var(--ink);font-weight:600}
+        .hits p{padding:16px;color:var(--ink-2)}
+        .hits p a{color:var(--amber);text-decoration:underline;text-underline-offset:3px}
+
+        /* Last opened from this page (kept in this browser only) */
+        .recent{display:flex;align-items:center;gap:8px;margin-top:14px}
+        .recent[hidden]{display:none}
+        .recent-label{font-size:13px;color:var(--ink-3);white-space:nowrap}
+        .recent ul{display:flex;gap:8px;list-style:none;min-width:0;overflow-x:auto;scrollbar-width:none;padding:2px}
+        .recent ul::-webkit-scrollbar{display:none}
+        .recent li{flex-shrink:0}
+        .recent li a{display:flex;align-items:center;gap:8px;height:40px;padding-right:12px;border:2px solid var(--line-2);background:var(--panel);font-size:14px;white-space:nowrap}
+        .recent li a:hover{border-color:var(--amber);color:var(--amber)}
+        .recent li img{width:36px;height:36px;object-fit:cover}
+        .recent a:focus-visible,.recent button:focus-visible{outline:2px solid var(--amber);outline-offset:0}
+        .recent button{flex-shrink:0;width:40px;height:40px;color:var(--ink-3)}
+        .recent button:hover{color:var(--hot-2)}
+
+        /* The two ways in, each with its shortcuts */
+        .ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px;margin-top:20px}
+        .door{--c:var(--hot);display:block;padding:14px;background:var(--panel);border:2px solid var(--line-2);border-top:6px solid var(--c);transition:transform .15s,box-shadow .15s,border-color .15s}
+        .door.tool{--c:var(--cyan)}
+        .door:hover,.door:focus-visible{outline:none;border-color:var(--c);transform:translate(-2px,-2px);box-shadow:5px 5px 0 var(--c)}
+        .door-head{display:flex;align-items:center;justify-content:space-between;gap:12px;height:28px;margin-bottom:12px}
+        .door-head b{font-family:'Press Start 2P','Press Start Fallback',monospace;font-weight:400;font-size:22px;line-height:1.2;color:var(--ink);white-space:nowrap}
+        .door-head span{font-size:14px;color:var(--ink-2)}
+        .door-pics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+        .door-pics img{width:100%;height:auto;aspect-ratio:1;object-fit:cover}
+        .tasks{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start}
+        .tasks a{
+            display:inline-flex;align-items:center;min-height:40px;padding:0 13px;
+            border:2px solid var(--line-2);background:var(--panel);font-size:14px;font-weight:500;transition:all .1s;
+        }
+        .tasks a:hover{border-color:var(--hot);color:var(--hot-2)}
+        .tasks.tool a:hover{border-color:var(--cyan);color:var(--cyan)}
+        .tasks a:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 
         /* ── Ticker ─────────────────────────────── */
         .ticker{
-            margin:30px 0 0;
+            margin:24px 0 0;
             background:var(--amber);color:var(--bg);
             overflow:hidden;
             border-top:2px solid var(--ink);
             border-bottom:2px solid var(--ink);
             position:relative;
-            height:48px;
+            height:36px;
             display:flex;align-items:center;
         }
-        .ticker::before,.ticker::after{
-            content:"";
-            position:absolute;left:0;right:0;height:8px;
-            background-image:radial-gradient(circle at 6px 4px, var(--bg) 1.2px, transparent 1.6px);
-            background-size:14px 8px;
-            background-repeat:repeat-x;
-            pointer-events:none;
-        }
-        .ticker::before{top:0}
-        .ticker::after{bottom:0}
         .ticker-track{
             display:flex;white-space:nowrap;
-            font-family:'VT323','VT323 Fallback',monospace;font-size:26px;line-height:1;
+            font-family:'VT323','VT323 Fallback',monospace;font-size:22px;line-height:1;
             will-change:transform;
         }
         .ticker-item{
@@ -362,6 +408,7 @@
             color:var(--bg);
             transition:background .1s;
         }
+        .ticker:hover .ticker-track,.ticker:focus-within .ticker-track{animation-play-state:paused !important}
         .ticker-item:hover{background:rgba(13,11,20,0.08)}
         .ticker-item:focus-visible{outline:2px solid var(--bg);outline-offset:-4px}
         .ticker-item .tag{
@@ -558,7 +605,6 @@
         /* Clear the sticky header when a #link or a search jumps to a section */
         .sec{scroll-margin-top:78px}
 
-        /* Quick links under the headline */
         /* the way to the daily page: today's leaf, the five games, how far the visitor is */
         .today{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:16px;margin-top:22px;padding:10px 16px 10px 10px;border:2px solid var(--line);background:var(--bg-2);color:var(--ink);text-decoration:none}
         .today:hover{border-color:var(--amber)}
@@ -567,15 +613,16 @@
         .today-text b{display:block;font-size:17px}
         .today-text span{display:block;color:var(--ink-2);font-size:14px;line-height:1.4}
         .today-state{color:var(--amber);font-weight:700;font-size:14px;text-align:right}
-        .quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
-        .quick a{
-            font-family:'JetBrains Mono','JetBrains Mono Fallback',monospace;font-size:12px;
-            padding:8px 13px;border:2px solid var(--line-2);background:var(--panel);
-            color:var(--ink);text-transform:uppercase;letter-spacing:0.05em;transition:all .1s;
-        }
-        .quick a:hover{border-color:var(--amber);color:var(--amber)}
-        .quick a:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
-        .quick a.tool:hover{border-color:var(--cyan);color:var(--cyan)}
+        /* Type and kind in one row above the cards, where the sidebar has no room */
+        .strip{display:none;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -12px 12px;padding:2px 12px}
+        .strip::-webkit-scrollbar{display:none}
+        .strip ul{display:flex;gap:6px;list-style:none;flex-shrink:0}
+        .strip ul + ul{padding-left:12px;border-left:2px solid var(--line-2);margin-left:6px}
+        .strip li{display:flex;align-items:center;gap:7px;min-height:40px;padding:0 12px;border:2px solid var(--line-2);background:var(--panel);font-size:14px;white-space:nowrap;cursor:pointer;user-select:none}
+        .strip li .n{font-size:12px;color:var(--ink-3)}
+        .strip li.on{background:var(--amber);border-color:var(--amber);color:var(--bg);font-weight:700}
+        .strip li.on .n{color:var(--bg)}
+        .strip li:focus-visible{outline:2px solid var(--cyan);outline-offset:0}
 
         /* Search above the cards, where the header has no room for one */
         .browse-search{display:none;position:relative;margin-bottom:12px}
@@ -656,12 +703,7 @@
             position:relative;overflow:hidden;
             border-right:2px solid var(--line);
         }
-        .dailypick-img img{width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
-        .dailypick-img::after{
-            content:"";position:absolute;inset:0;
-            background:repeating-linear-gradient(0deg, rgba(0,0,0,0) 0 3px, rgba(0,0,0,0.18) 3px 4px);
-        }
-        .noscan .dailypick-img::after{display:none}
+        .dailypick-img img{width:100%;height:100%;object-fit:cover}
         .dailypick-body{
             padding:24px 26px;
             display:flex;flex-direction:column;gap:12px;
@@ -712,9 +754,8 @@
         .feat-grid{
             display:grid;grid-template-columns:repeat(3,1fr);
             gap:14px;margin-bottom:48px;
-            min-height:280px;
+            min-height:385px;
         }
-        .feat-grid:empty{min-height:280px}
         .feat{
             position:relative;cursor:pointer;
             border:2px solid var(--line);
@@ -726,13 +767,7 @@
         .feat:hover{transform:translate(-3px,-3px);border-color:var(--amber);box-shadow:6px 6px 0 var(--amber)}
         .feat:focus-visible{outline:none;transform:translate(-3px,-3px);border-color:var(--amber);box-shadow:6px 6px 0 var(--amber)}
         .feat-img{aspect-ratio:16/10;position:relative;overflow:hidden;border-bottom:2px solid var(--line)}
-        .feat-img img{width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
-        .feat-img::after{
-            content:"";position:absolute;inset:0;
-            background:repeating-linear-gradient(0deg, rgba(0,0,0,0) 0 2px, rgba(0,0,0,0.2) 2px 3px);
-            pointer-events:none;
-        }
-        .noscan .feat-img::after{display:none}
+        .feat-img img{width:100%;height:100%;object-fit:cover}
         .feat-top{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;z-index:2}
         .feat-num{
             font-family:'Press Start 2P','Press Start Fallback',monospace;font-size:11px;line-height:1;
@@ -796,6 +831,7 @@
             grid-template-columns:repeat(auto-fill,minmax(210px,1fr));
             gap:14px;
         }
+        .cards:empty{min-height:3600px} /* about what the first cards take: a reload down here stays where it was */
         .cards > .hidden{display:none !important}
         .cab{
             background:var(--panel);
@@ -807,9 +843,7 @@
         .cab:hover{border-color:var(--cyan);transform:translate(-2px,-2px);box-shadow:4px 4px 0 var(--cyan)}
         .cab:focus-visible{outline:none;border-color:var(--amber);transform:translate(-2px,-2px);box-shadow:4px 4px 0 var(--amber)}
         .cab-img{aspect-ratio:16/10;background:var(--bg-2);overflow:hidden;position:relative;border-bottom:2px solid var(--line)}
-        .cab-img img{width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
-        .cab-img::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg, rgba(0,0,0,0) 0 2px, rgba(0,0,0,0.2) 2px 3px)}
-        .noscan .cab-img::after{display:none}
+        .cab-img img{width:100%;height:100%;object-fit:cover}
         .cab-corner{position:absolute;top:8px;left:8px;right:8px;display:flex;flex-wrap:wrap;gap:4px;z-index:2}
         .cab-tag{
             font-family:'JetBrains Mono','JetBrains Mono Fallback',monospace;font-size:9px;
@@ -881,6 +915,18 @@
 
         /* Toolshed ledger */
         .toolshed{margin-top:56px}
+        .fold summary{
+            display:inline-flex;align-items:center;min-height:44px;padding:0 18px;cursor:pointer;list-style:none;
+            background:var(--panel);border:2px solid var(--line-2);font-size:15px;font-weight:600;
+        }
+        .fold summary::-webkit-details-marker{display:none}
+        .fold summary::after{content:"▾";margin-left:10px;color:var(--cyan)}
+        .fold[open] summary::after{content:"▴"}
+        .fold summary:hover{border-color:var(--cyan);color:var(--cyan)}
+        .fold summary:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+        .fold[open] summary{margin-bottom:16px}
+        .fold-alt{margin-top:12px;font-size:14px;color:var(--ink-2)}
+        .fold-alt a{text-decoration:underline;text-underline-offset:3px;color:var(--ink)}
         .ledger{
             display:grid;grid-template-columns:repeat(2,1fr);
             border-top:1px solid var(--line);
@@ -948,8 +994,9 @@
                 animation-iteration-count:1 !important;
                 transition-duration:0.01ms !important;
             }
+            .ticker{overflow-x:auto}
             .ticker-track{animation:none !important;transform:none !important}
-            body::before{display:none}
+            .hero-dot{animation:none !important}
             .topline .coin, .search-caret, .drawer-search .caret{animation:none !important}
             .drawer{transition:none}
             .drawer-backdrop{transition:none}
@@ -960,13 +1007,22 @@
             .layout{grid-template-columns:1fr;padding:20px 20px 0;gap:0}
             .aside{display:none}
             .hdr-nav{display:none}
-            .hdr .search{display:none} /* Search is in the drawer and above the cards */
+            .hdr .search{display:none}
+            .search-jump{display:flex}
+            .strip{display:flex}
             .browse-search{display:block}
             .drawer-search input{font-size:16px}
             .burger{display:flex}
-            .hero{padding:24px 20px 16px}
-            .hero-sub{grid-template-columns:1fr;gap:18px}
-            .hero-stats{overflow-x:auto}
+            .hero{padding:22px 20px 0}
+            .hero-title{font-size:3vw}
+            .tasks{grid-column:1/-1}
+            .find-box kbd{display:none}
+            .find-box input{padding-right:14px}
+            /* The time travel tab floats over the page on a wide screen; here it waits at the foot of it.
+               Open, or on a trip into the past, it is the bar timeline.js makes of it. */
+            html:not(.tt-travelling) #tt:not(.open){position:static;display:flex;justify-content:center;padding:0 0 20px}
+            html:not(.tt-travelling) #tt:not(.open) #tt-tab{position:static;transform:none;min-height:44px;border-bottom:2px solid var(--amber)}
+            html:not(.tt-travelling) body.drawer-open #tt:not(.open){display:none}
             .dailypick{grid-template-columns:1fr;min-height:0}
             .feat-grid{grid-template-columns:repeat(2,1fr)}
             .ledger{grid-template-columns:1fr}
@@ -978,26 +1034,43 @@
         @media (max-width:640px){
             .hdr-in{padding:12px 16px;gap:10px}
             .topline{display:none}
-            .hero{padding:20px 16px 14px}
-            .hero-title{font-size:clamp(22px, 7vw, 42px);text-shadow:2px 2px 0 var(--bg-2)}
-            .hero-sub p{font-size:14px}
-            .hero-stat{padding:8px 12px;min-width:70px}
-            .hero-stat .n{font-size:28px}
+            .hero{padding:18px 16px 0}
+            .hero-title{font-size:clamp(24px, 8.2vw, 40px);line-height:1.18}
+            .hero-title > span{display:block}
+            .hero-sub{margin-top:8px;font-size:14px;line-height:1.45;min-height:2.9em}
+            .find{margin-top:12px}
+            .find-box input{height:54px;font-size:16px;padding-left:42px}
+            .find-box .search-caret{left:16px;top:10px;font-size:34px}
+            .recent{margin-top:12px}
+            .recent-label{display:none}
+            .ways{gap:12px 10px;margin-top:14px}
+            .door{padding:10px}
+            .door-head{margin-bottom:8px;flex-direction:column;align-items:flex-start;gap:2px;height:44px}
+            .door-head b{font-size:clamp(11px, 3.6vw, 18px)}
+            .door-head span{font-size:13px}
+            .door-pics{grid-template-columns:repeat(2,1fr);gap:6px}
+            .tasks{gap:6px}
+            .tasks a{padding:0 11px}
             .ftr-in{padding-bottom:16px}
             .about-grid{grid-template-columns:1fr;gap:22px}
             .today{grid-template-columns:auto minmax(0,1fr);gap:2px 14px;margin-top:16px}
             .today-date{grid-row:1/3}
             .today-state{grid-column:2;text-align:left}
-            .quick{margin-top:16px;gap:6px}
-            .quick a{padding:8px 10px;font-size:11px}
+            .today-text span{min-height:2.8em}
             .ftr-bot{flex-direction:column;gap:6px}
-            .feat-grid{grid-template-columns:1fr;gap:10px}
+            .feat-grid{grid-template-columns:1fr;gap:10px;min-height:380px;margin-bottom:32px}
+            .feat{flex-direction:row}
+            .feat-img{width:120px;flex-shrink:0;aspect-ratio:auto;border-bottom:none;border-right:2px solid var(--line)}
+            .feat-img img{position:absolute;inset:0}
+            .feat-num{display:none}
+            .feat-body{min-width:0}
+            .dailypick{margin-bottom:32px}
+            .filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:10px 0}
+            .filters .pill-btn{flex-shrink:0;min-height:36px}
+            .filters .label{display:none}
             .sec + .sec{margin-top:32px}
             .dailypick-body{padding:16px 18px;min-height:180px}
             .dailypick-body h3{font-size:40px}
-            body::before{opacity:0.4}
-            .ticker{height:44px}
-            .ticker-track{font-size:22px}
             .ticker-track:active{animation-play-state:paused !important}
             .logo-text{font-size:26px}
         }
@@ -1006,14 +1079,17 @@
             .hdr-in{padding:10px 12px;gap:8px}
             .logo-text{font-size:24px}
             .logo-glyph{width:30px;height:30px;font-size:12px}
-            .hero{padding:16px 12px 10px}
-            .hero-title{font-size:clamp(20px, 8vw, 36px)}
+            .hero{padding:16px 12px 0}
             .layout{padding:16px 12px 0}
             .cards{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
             .ledger-row{grid-template-columns: 20px 1fr auto;gap:8px;padding:8px 10px}
             .ledger-row .c{display:none}
             /* Keep Random button with its label on small screens for parity with burger width */
+            .hdr-right{gap:8px}
             .hdr-right .pixbtn.hot{padding:0 10px}
+        }
+        @media (max-width:374px){
+            .hdr-right .btn-label{display:none}
         }
     </style>
 </head>
@@ -1023,7 +1099,7 @@
 
 <div class="topline" aria-hidden="true">
     <span><span class="coin">●</span> INSERT COIN — UNLIMITED CREDITS · OPEN SOURCE · NO TRACKING</span>
-    <span id="topRight">CRT-01 · ONLINE · <span class="tnum" style="min-width:3ch"><!--n:all-->345<!--/n--></span> ENTRIES LOADED</span>
+    <span id="topRight">CRT-01 · ONLINE · <span class="tnum" style="min-width:3ch"><!--n:all-->346<!--/n--></span> ENTRIES LOADED</span>
 </div>
 
 <header class="hdr">
@@ -1033,18 +1109,21 @@
             <span class="logo-text" aria-hidden="true">GPT<em>games</em></span>
         </a>
         <nav class="hdr-nav" aria-label="Primary">
-            <a href="#browse" class="on">Browse</a>
+            <a href="games/" data-go="type=game">Games</a>
+            <a href="tools/" data-go="type=tool">Tools</a>
             <a href="daily/">Daily</a>
-            <a href="#toolshed">Toolshed</a>
-            <a href="#featured">Featured</a>
+            <a href="ai-games/">AI games</a>
             <a href="#about">About</a>
         </nav>
         <div class="hdr-right">
-            <label for="srch" class="sr-only">Search library</label>
+            <label for="srchTop" class="sr-only">Search library</label>
             <div class="search">
                 <span class="search-caret" aria-hidden="true">&gt;</span>
-                <input id="srch" type="search" placeholder="Search…" autocomplete="off">
+                <input id="srchTop" type="search" placeholder="Search…" autocomplete="off">
             </div>
+            <button class="search-jump" id="searchJump" aria-label="Search">
+                <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="M11 11l6 6"/></svg>
+            </button>
             <button class="pixbtn hot" id="luckyBtn" aria-label="Open a random game or tool">
                 <span aria-hidden="true">⚀</span><span class="btn-label">Random</span>
             </button>
@@ -1094,34 +1173,87 @@
 
 <main id="main">
     <section class="hero" aria-labelledby="hero-title">
-        <div class="hero-kicker"><span id="kicker">An open-source arcade</span></div>
-        <h1 class="hero-title" id="hero-title">
-            BROWSER TOYS.<span class="l2">TINY TOOLS.</span><span class="l3">MOSTLY AI-MADE.</span>
-        </h1>
-        <div class="hero-sub">
-            <p>A growing catalogue of <strong><span id="hTools" class="tnum" style="min-width:3ch"><!--n:tools-->218<!--/n--></span></strong> utilities and <strong><span id="hGames" class="tnum" style="min-width:3ch"><!--n:games-->127<!--/n--></span></strong> games, where most of the code was written by language models. Everything runs in the browser. Nothing to install. <strong>Pick something up, put it down.</strong></p>
-            <div class="hero-stats">
-                <div class="hero-stat"><div class="n" id="sTools"><!--n:tools-->218<!--/n--></div><div class="l">Tools</div></div>
-                <div class="hero-stat"><div class="n" id="sGames"><!--n:games-->127<!--/n--></div><div class="l">Games</div></div>
-                <div class="hero-stat"><div class="n" id="sAI"><!--n:ai-->27<!--/n--></div><div class="l">AI-Native</div></div>
+        <h1 class="hero-title" id="hero-title"><span><span id="hGames"><!--n:games-->127<!--/n--></span> games.</span> <span class="l2"><span id="hTools"><!--n:tools-->219<!--/n--></span> tools.</span> <span class="l3">All free<span class="hero-dot">.</span></span></h1>
+        <p class="hero-sub">Free browser games and online tools, mostly written by AI. Nothing to install, no account.</p>
+
+        <div class="find" id="find" role="search">
+            <label for="srch" class="sr-only">Search games and tools</label>
+            <div class="find-box">
+                <span class="search-caret" aria-hidden="true">&gt;</span>
+                <input id="srch" type="search" placeholder="Search games and tools" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"
+                       role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="hits">
+                <kbd aria-hidden="true">/</kbd>
             </div>
+            <div class="hits" id="hits" role="listbox" aria-label="Matching games and tools" hidden></div>
+            <div class="sr-only" id="hitsStatus" role="status"></div>
         </div>
+
+        <nav class="recent" id="recent" aria-label="Last used" hidden>
+            <span class="recent-label" aria-hidden="true">Last used</span>
+            <ul id="recentList"></ul>
+            <button type="button" id="recentClear" aria-label="Forget the last used pages" title="Forget these">✕</button>
+        </nav>
+        <!-- Inline, so a returning visitor's row is there with the first paint and pushes nothing down later.
+             arcade.js writes the list: [{k: 'games/snake', n: 'Snake', i: 'screenshots/….webp'}, …], last used first. -->
+        <script>
+            window.showRecent = function () {
+                var box = document.getElementById('recent'), ul = document.getElementById('recentList'), list = [];
+                try { list = JSON.parse(localStorage.getItem('home.recent.v1')) || []; } catch (e) { /* no storage, no row */ }
+                list = (Array.isArray(list) ? list : []).filter(function (r) {
+                    return r && /^(games|tools)\/[\w-]+$/.test(r.k) && /^screenshots\/[\w.-]+$/.test(r.i) && r.n;
+                }).slice(0, 8);
+                ul.textContent = '';
+                list.forEach(function (r) {
+                    var li = document.createElement('li'), a = document.createElement('a'), img = document.createElement('img');
+                    a.href = 'https://www.gptgames.dev/' + r.k + '.html';
+                    a.target = '_blank';
+                    a.rel = 'noopener';
+                    img.src = r.i;
+                    img.alt = '';
+                    img.width = img.height = 36;
+                    a.append(img, String(r.n));
+                    li.append(a);
+                    ul.append(li);
+                });
+                box.hidden = !list.length;
+            };
+            window.showRecent();
+        </script>
+
+        <div class="ways">
+            <a class="door game" href="games/" data-go="type=game">
+                <span class="door-head"><b>Play</b> <span><!--n:games-->127<!--/n--> games</span></span>
+                <span class="door-pics"><img src="screenshots/screenshot_367.webp" alt="" width="260" height="260"><img src="screenshots/screenshot_197.webp" alt="" width="260" height="260"><img src="screenshots/screenshot_302.webp" alt="" width="260" height="260"><img src="screenshots/screenshot_295.webp" alt="" width="260" height="260"></span>
+            </a>
+            <a class="door tool" href="tools/" data-go="type=tool">
+                <span class="door-head"><b>Use a tool</b> <span><!--n:tools-->219<!--/n--> tools</span></span>
+                <span class="door-pics"><img src="screenshots/screenshot_107.webp" alt="" width="260" height="260"><img src="screenshots/screenshot_181.webp" alt="" width="260" height="260"><img src="screenshots/screenshot_30.webp" alt="" width="260" height="260"><img src="screenshots/screenshot_53.webp" alt="" width="260" height="260"></span>
+            </a>
+            <!-- data-go holds the library's own URL parameters; without the script the links lead to the static lists -->
+            <nav class="tasks game" aria-label="Find a game">
+                <a href="games/#arcade" data-go="type=game&amp;tag=fast-paced">Five minutes to kill</a>
+                <a href="games/#multiplayer" data-go="type=game&amp;tag=multiplayer">Play with a friend</a>
+                <a href="games/#card" data-go="type=game&amp;kind=card">Card games</a>
+                <a href="games/#puzzle" data-go="type=game&amp;kind=puzzle">Puzzle games</a>
+                <a href="games/#word" data-go="type=game&amp;kind=word">Word games</a>
+                <a href="ai-games/">Play with an AI</a>
+            </nav>
+            <nav class="tasks tool" aria-label="Find a tool">
+                <a href="tools/" data-go="type=tool&amp;q=pdf">Edit a PDF</a>
+                <a href="tools/everything_converter.html" target="_blank" rel="noopener">Convert a file</a>
+                <a href="tools/#image" data-go="type=tool&amp;kind=image">Fix a photo</a>
+                <a href="tools/" data-go="type=tool&amp;q=video">Work on a video</a>
+                <a href="tools/qr_generator.html" target="_blank" rel="noopener">Make a QR code</a>
+                <a href="tools/#calculator" data-go="type=tool&amp;kind=calculator">Calculators</a>
+                <a href="tools/#developer" data-go="type=tool&amp;kind=developer">Developer tools</a>
+            </nav>
+        </div>
+
         <a class="today" id="today" href="daily/">
             <span class="today-date" id="todayNum" aria-hidden="true">▦</span>
             <span class="today-text"><b>Today's five daily games</b><span id="todayList">New every day, the same for everyone</span></span>
             <span class="today-state" id="todayState">Play</span>
         </a>
-        <nav class="quick" aria-label="Popular kinds">
-            <a class="game" href="games/#puzzle" data-go-type="game" data-go-kind="puzzle">Puzzle games</a>
-            <a class="game" href="games/#arcade" data-go-type="game" data-go-kind="arcade">Arcade</a>
-            <a class="game" href="games/#card" data-go-type="game" data-go-kind="card">Card games</a>
-            <a class="game" href="games/#word" data-go-type="game" data-go-kind="word">Word games</a>
-            <a class="tool" href="tools/#converter" data-go-type="tool" data-go-kind="converter">Converters</a>
-            <a class="tool" href="tools/#image" data-go-type="tool" data-go-kind="image">Image tools</a>
-            <a class="tool" href="tools/#developer" data-go-type="tool" data-go-kind="developer">Developer tools</a>
-            <a class="tool" href="tools/#calculator" data-go-type="tool" data-go-kind="calculator">Calculators</a>
-            <a class="game" href="ai-games/">Play with an AI</a>
-        </nav>
     </section>
 
     <div class="ticker" aria-label="Recently added items" aria-live="off"><div class="ticker-track" id="ticker"></div></div>
@@ -1185,6 +1317,11 @@
                     <input id="srchBrowse" type="search" placeholder="Search games and tools…" autocomplete="off" enterkeyhint="search">
                 </div>
 
+                <div class="strip" id="strip">
+                    <ul id="stripType" aria-label="Filter by type"></ul>
+                    <ul id="stripKind" aria-label="Filter by kind"></ul>
+                </div>
+
                 <!-- Active filter banner (visible when filters applied; especially helpful on mobile) -->
                 <div class="filter-banner" id="filterBanner" role="status" aria-live="polite">
                     <span class="dot" aria-hidden="true">●</span>
@@ -1209,7 +1346,11 @@
                     <h2 id="toolshed-head">Toolshed <em>A–Z</em></h2>
                     <span class="count"><span class="b" id="ledgerCount">—</span> utilities · in your browser · no tracking</span>
                 </div>
-                <div class="ledger" id="ledger"></div>
+                <details class="fold" id="fold">
+                    <summary>All <!--n:tools-->219<!--/n--> tools by name</summary>
+                    <div class="ledger" id="ledger"></div>
+                </details>
+                <p class="fold-alt">Or see them <a href="tools/">sorted by kind</a>.</p>
             </section>
 
             <section class="sec" id="about" style="padding-bottom:24px" aria-labelledby="about-head">
@@ -1220,7 +1361,7 @@
                 <div class="about-grid">
                     <div>
                         <h3>A LIVING CATALOGUE</h3>
-                        One person's playground for tiny web things, growing since 2023. Most of the source is written by language models, then curated and finished by hand. The <em>Time travel</em> tab at the foot of this page shows how it looked on any earlier day.
+                        One person's playground for games and tools on the web, growing since 2023. Most of the source is written by language models, then curated and finished by hand. The <em>Time travel</em> tab at the foot of this page shows how it looked on any earlier day.
                     </div>
                     <div>
                         <h3>NO TRACKING, NO ADS</h3>
@@ -1241,7 +1382,7 @@
     <div class="ftr-in">
         <div>
             <div class="ftr-logo" aria-hidden="true">GPT<em>games</em></div>
-            <div class="ftr-blurb">An open-source collection of browser games and tiny tools, mostly written by language models. Maintained in the open since 2023.</div>
+            <div class="ftr-blurb">An open-source collection of browser games and online tools, mostly written by language models. Maintained in the open since 2023.</div>
         </div>
         <div>
             <h3>Elsewhere</h3>
@@ -1258,7 +1399,7 @@
         <div>
             <h3>Shortcuts</h3>
             <a href="#browse">Browse library</a>
-            <a href="#toolshed">Toolshed A–Z</a>
+            <a href="#toolshed">Tools A–Z</a>
             <a href="#featured">Featured</a>
         </div>
     </div>
