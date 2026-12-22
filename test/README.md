@@ -4617,3 +4617,17 @@ guesser. `words` prints how much of what is said over 20 consecutive evenings wa
 `bot` plays 70 evenings at a person's pace, once as a perfect strategist and once checking everything. `page` starts its own
 server and solves a case through the interface at phone size. `known` prints the head-start
 table `KNOWN` (two digits an evening, the attempt that is fair) after a change to the simulation; `rules` fails when it is stale.
+
+## Watershed
+
+```sh
+npm run test:watershed                   # or: node test/watershed.mjs - needs Chromium with WebGL 2, no server
+node test/watershed.mjs balance rest     # named parts only
+```
+
+`watershed.mjs` runs the shaders `games/watershed.html` ships, cut from between `BEGIN CORE` and `END CORE`; software
+rendering will do. It promises that water and ground stay what they were but for rain, springs, the rim, evaporation and the
+hand (a ledger texture the page itself does not carry counts all of that), that no blow makes the water infinite, negative
+or faster than its limit, that an untouched sea lies still, that an earth wall holds until it is overtopped and then lets go
+within seconds, that a seed is one land, and that the notebook's finds are read from the state of the water. `page` drives
+the real page: address, press, turn, springs, reload, and the message without WebGL 2. About a minute in all.

@@ -42,6 +42,8 @@ if (!only.length || only.includes('rules')) {
 // ---------- the pages: how to get each to the end of a round ----------
 const until = (p, f, arg) => p.waitForFunction(f, arg, {timeout: 25000});
 const GAMES = {
+    // a toy without an end: the links are in the dialog for a new land
+    watershed: async p => { await until(p, () => window.watershed && watershed.cam.basis); await p.evaluate(() => document.querySelector('#bMore').click()); },
     '2048': async p => {
         await p.evaluate(() => { for (let i = 0; i < 9000 && !__g2048.game.over; i++) __g2048.tryMove(['left', 'down', 'right', 'up'][i % 4]); });
         await until(p, () => document.querySelector('.veil.show'));

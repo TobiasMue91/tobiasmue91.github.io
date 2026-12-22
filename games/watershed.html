@@ -1,0 +1,868 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>River & Erosion Simulator — 3D Terrain and Water Sandbox | Watershed</title>
+<meta name="description" content="Shape a small 3D landscape by hand, pour water on it and watch rivers cut valleys, build deltas and burst dams. A free water and erosion sandbox in your browser.">
+<link rel="canonical" href="https://www.gptgames.dev/games/watershed.html">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://www.gptgames.dev/games/watershed.html">
+<meta property="og:title" content="River & Erosion Simulator — Watershed">
+<meta property="og:description" content="A landscape the size of your hand. Raise mountains, dam a river, let a thousand years run and see what the water makes of it.">
+<meta property="og:image" content="https://www.gptgames.dev/screenshots/screenshot_374.webp">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5b4636">
+<style>
+/* Colours are those of a printed survey sheet: brown contours, blue water, black lettering, red for what the surveyor
+   adds by hand. Names of waters are set in italics there, so everything the water says here is italic too. */
+:root{--paper:#f3ecd9;--sheet:#5b4636;--ink:#2b2620;--brown:#7d5530;--line:#b99a70;--blue:#1d5f86;--red:#b2371f;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua","URW Palladio L",Georgia,serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--sheet);color:var(--ink);font:16px/1.4 var(--serif);overscroll-behavior:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;cursor:crosshair}
+#view.turn{cursor:grab}#view.turning{cursor:grabbing}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;display:block}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#name{padding:9px 16px 10px;position:fixed;left:max(20px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top));pointer-events:none}
+#name h1{margin:0;font-size:25px;line-height:1.1;font-weight:500;letter-spacing:.02em}
+#name p{margin:3px 0 0;font-size:15px;color:#5f4a34;font-variant-numeric:oldstyle-nums}
+#name i{color:var(--blue)}
+.card{background:var(--paper);border:1px solid var(--line);box-shadow:inset 0 0 0 3px var(--paper),inset 0 0 0 4px #d8c5a1,0 5px 20px #1d0f0545}
+#side{position:fixed;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));display:flex;gap:2px;padding:5px}
+#side button{width:44px;height:44px;display:grid;place-items:center;position:relative}
+#side button b{position:absolute;right:3px;top:2px;min-width:17px;height:17px;border-radius:9px;background:var(--blue);color:#fff;font:600 11px/17px var(--serif);text-align:center;padding:0 4px}
+#side button b:empty{display:none}
+#tray{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:stretch;padding:6px;max-width:calc(100vw - 16px)}
+#tray .set{display:flex}#tray .set+.set{border-left:1px solid var(--line);margin-left:6px;padding-left:6px}
+#tray button{width:62px;height:60px;display:grid;justify-items:center;align-content:center;gap:2px;font-size:13px;line-height:1.1;position:relative;color:#4b4034}
+#tray button[aria-pressed=true]{color:var(--ink);font-weight:600}
+#tray button[aria-pressed=true]::after{content:"";position:absolute;left:12px;right:12px;bottom:1px;height:3px;background:var(--red);border-radius:2px}
+#tray .water[aria-pressed=true]{color:var(--blue)}
+#size{display:grid;justify-items:center;align-content:center;gap:4px;font-size:13px;line-height:1.1;color:#4b4034;border-left:1px solid var(--line);margin-left:6px;padding:0 12px}
+#size input{width:104px;height:30px;accent-color:var(--red);margin:0;touch-action:none}
+#hint{text-wrap:balance;position:fixed;left:50%;bottom:104px;transform:translateX(-50%);width:max-content;max-width:min(88vw,460px);text-align:center;font-size:19px;font-style:italic;color:var(--blue);background:var(--paper);padding:7px 20px 8px;pointer-events:none;opacity:0;transition:opacity .7s;box-shadow:0 3px 14px #1d0f0540}
+#hint.on{opacity:1}
+body.busy #hint{opacity:0}body:has(#note.on) #hint{opacity:0}
+#tray .call{animation:call 1.6s ease-in-out infinite}@keyframes call{50%{color:var(--red)}}
+#tray #bRain::after{display:none}#tray #bRain[aria-pressed=true]{background:#cfdfe2}
+#note{position:fixed;right:max(14px,env(safe-area-inset-right));top:78px;width:270px;padding:12px;display:flex;gap:12px;align-items:center;text-align:left;transform:translateX(calc(100% + 30px));opacity:0;transition:transform .6s cubic-bezier(.2,.8,.2,1),opacity .4s;visibility:hidden}
+#note.on{transform:none;opacity:1;visibility:visible}
+#note img,.find img{width:74px;height:74px;object-fit:cover;flex:none;border:1px solid var(--line)}
+#note em{display:block;font-size:19px;line-height:1.15;color:var(--blue)}#note span{font-size:13px;color:#5f4a34}
+dialog{border:1px solid var(--line);padding:26px 26px 20px;max-width:560px;width:calc(100vw - 24px);max-height:min(86dvh,760px);overflow:auto;color:var(--ink);overscroll-behavior:contain}
+dialog::backdrop{background:#3a2c1a55}
+dialog h2{margin:0 40px 4px 0;font-size:25px;font-weight:500;line-height:1.15}
+dialog p{margin:0 0 14px;color:#4d4032}
+dialog .x{position:absolute;right:12px;top:12px;width:44px;height:44px;display:grid;place-items:center}
+.find{display:flex;gap:14px;padding:12px 0;border-top:1px solid #d8c5a1;align-items:flex-start}
+.find em{font-size:20px;line-height:1.15;color:var(--blue)}.find p{margin:3px 0 0;font-size:15px;line-height:1.35}.find small{font-size:13px;color:#6d553a}
+.act{min-height:46px;padding:8px 18px;border:1px solid var(--brown);background:#fffaf0}.act.main{background:var(--ink);color:#fffaf0;border-color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 14px}
+.row input[type=text]{font:inherit;flex:1;min-width:120px;height:46px;padding:0 12px;border:1px solid var(--line);background:#fffaf0;color:inherit}
+.row label{display:flex;align-items:center;gap:8px;min-height:44px}
+select{font:inherit;height:44px;padding:0 8px;background:#fffaf0;border:1px solid var(--line);color:inherit}
+#cardpic{display:block;width:100%;max-height:52dvh;object-fit:contain;margin:0 0 14px}
+#film{position:fixed;left:50%;top:18px;transform:translateX(-50%);padding:9px 18px;display:none;gap:10px;align-items:center;white-space:nowrap}
+#film::before{content:"";width:11px;height:11px;border-radius:50%;background:var(--red)}
+body.filming #film{display:flex}body.filming #tray,body.filming #side,body.filming #hint{visibility:hidden}
+#meter{position:fixed;left:14px;bottom:14px;padding:12px 14px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre;display:none;pointer-events:none}
+#sorry{position:fixed;inset:0;display:none;place-content:center;justify-items:center;text-align:center;padding:28px;background:var(--paper)}
+#sorry h2{font-weight:500;font-size:27px;margin:0 0 8px}#sorry p{max-width:430px;margin:0 0 16px}
+#veil{position:fixed;inset:0;background:var(--sheet);transition:opacity 1.1s;pointer-events:none}
+#veil.off{opacity:0}
+related-pages{--related-line:#b99a70;--related-fill:#fffaf0;--related-radius:3px;margin-top:8px}
+@media (max-width:760px){
+  #name{left:8px;top:max(8px,env(safe-area-inset-top));padding:6px 12px 7px}#name h1{font-size:21px}#name p{font-size:14px}
+  #side{right:8px;top:max(8px,env(safe-area-inset-top));padding:3px}#side button{width:42px}
+  #tray{bottom:max(8px,env(safe-area-inset-bottom));flex-direction:column;align-items:stretch;width:calc(100vw - 16px);padding:5px}
+  #tray .set{justify-content:space-around}#tray .set+.set{border:0;border-top:1px solid #d8c5a1;margin:4px 0 0;padding:4px 0 0}
+  #tray button{flex:1;height:54px}#tray .time button{height:44px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:14px}#tray .time svg{width:22px}#size{position:absolute;right:8px;bottom:calc(100% + 8px);background:var(--paper);border:1px solid var(--line);margin:0;padding:2px 12px;display:flex;align-items:center;gap:8px}#size input{width:112px;height:38px}
+  #hint{top:72px;bottom:auto;font-size:17px;width:calc(100vw - 32px)}#note{right:8px;top:68px;width:auto;max-width:calc(100vw - 16px);padding:8px 14px 8px 8px;gap:10px}#note img{width:46px;height:46px}#note em{font-size:17px}
+  #meter{bottom:172px;left:8px;right:8px;font-size:11px;white-space:pre-wrap;padding:8px 10px}dialog{padding:22px 18px 16px}}
+@media (max-height:480px) and (orientation:landscape){#tray{flex-direction:row;width:auto}#tray button{width:52px;height:50px;font-size:12px}#tray .set+.set{border:0;border-left:1px solid #d8c5a1;margin:0 0 0 4px;padding:0 0 0 4px}#tray .time button{flex-direction:column;height:50px;font-size:12px;gap:2px}#name p{display:inline}#hint{top:58px;bottom:auto}#size{position:static;border:0;border-left:1px solid #d8c5a1}#size input{width:70px}}
+@media (prefers-reduced-motion:reduce){#tray .call{animation:none;color:var(--red)}#hint,#note,#veil{transition-duration:.01s}}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="A small landscape. Drag on it to shape it, drag beside it to turn it."></canvas>
+<header id="name" class="card"><h1><span class="sr">River and erosion simulator: </span>Watershed</h1><p><i id="place"></i> · <span id="clock">Day 1</span></p></header>
+<div id="hint" role="status"></div>
+<nav id="side" class="card" aria-label="Sheet">
+  <button id="bBook" aria-label="Notebook" title="Notebook"><svg viewBox="0 0 26 26"><path d="M13 6.5C10.500 4.700 7 4.500 4 5v15c3-.5 6.500-.3 9 1.500 2.500-1.800 6-2 9-1.500V5c-3-.5-6.500-.3-9 1.500zM13 6.500v15"/></svg><b id="count"></b></button>
+  <button id="bCard" aria-label="Postcard and film" title="Postcard and film"><svg viewBox="0 0 26 26"><path d="M4 9h4l2-3h6l2 3h4v12H4z"/><circle cx="13" cy="14.500" r="3.800"/></svg></button>
+  <button id="bSound" aria-label="Sound" title="Sound" aria-pressed="true"><svg viewBox="0 0 26 26"><path d="M5 10.500v5h4l5 4v-13l-5 4z"/><path class="on" d="M17.500 10c1.300 1.800 1.300 4.200 0 6M20.500 7.500c2.600 3.300 2.600 7.700 0 11"/><path class="off" d="M18 10.500l5 5M23 10.500l-5 5"/></svg></button>
+  <button id="bMore" aria-label="New land and settings" title="New land and settings"><svg viewBox="0 0 26 26"><path d="M4 7.500l6-2.500 6 2.500 6-2.500v13.500l-6 2.500-6-2.500-6 2.500zM10 5v13.500M16 7.500V21"/></svg></button>
+</nav>
+<button id="note" class="card" aria-label="New in the notebook"><img alt=""><span><em></em><span></span></span></button>
+<div id="tray" class="card" role="toolbar" aria-label="Hand and time">
+  <div class="set" id="tools">
+    <button data-tool="raise"><svg viewBox="0 0 26 26"><path d="M3 21l6.500-11 4 6 2.500-3.500L23 21z"/><path d="M9.500 6.500V2M7.500 4l2-2 2 2"/></svg>Raise</button>
+    <button data-tool="dig"><svg viewBox="0 0 26 26"><path d="M3 9h5l3 9h4l3-9h5"/><path d="M13 3v8M11 9l2 2 2-2"/></svg>Dig</button>
+    <button data-tool="dam"><svg viewBox="0 0 26 26"><path d="M10 21L11.500 7h4L18 21z"/><path d="M3 10.500c1.500-1 2.500-1 4 0M3 14.500c1.500-1 2.500-1 4 0M3 18.500c1.500-1 2.500-1 4 0"/></svg>Dam</button>
+    <button data-tool="pour" class="water"><svg viewBox="0 0 26 26"><path d="M13 3.500c4 5 6.500 8 6.500 11.500a6.500 6.500 0 0 1-13 0C6.500 11.500 9 8.500 13 3.500z"/></svg>Pour</button>
+    <button data-tool="spring" class="water"><svg viewBox="0 0 26 26"><path d="M13 21V10M13 12c0-4-2-6.500-5.500-7M13 12c0-4 2-6.500 5.500-7M4 21c3-1.800 6-1.800 9 0 3-1.800 6-1.800 9 0"/></svg>Spring</button>
+    <button id="bRain" class="water" aria-pressed="false"><svg viewBox="0 0 26 26"><path d="M8 14.500a4.500 4.500 0 0 1 .3-9A6 6 0 0 1 19.500 7a3.800 3.800 0 0 1-.5 7.500zM8.500 18l-1 3M13.500 18l-1 3M18.500 18l-1 3"/></svg>Rain</button>
+  </div>
+  <label id="size">Size <input type="range" min="5" max="34" step="1" value="14" aria-label="Size of the hand"></label>
+  <div class="set time" id="time">
+    <button data-time="0"><svg viewBox="0 0 26 26"><path d="M9.500 6v14M16.500 6v14"/></svg>Stop</button>
+    <button data-time="1"><svg viewBox="0 0 26 26"><path d="M9 6l10 7-10 7z"/></svg>Days</button>
+    <button data-time="2"><svg viewBox="0 0 26 26"><path d="M4 6.500l9 6.500-9 6.500zM13 6.500l9 6.500-9 6.500z"/></svg>Centuries</button>
+  </div>
+</div>
+<div id="film" class="card">Filming <span id="filmLeft"></span></div>
+<div id="meter" class="card"></div>
+
+<dialog id="book" class="card"><button class="x" aria-label="Close"><svg viewBox="0 0 26 26"><path d="M7 7l12 12M19 7L7 19"/></svg></button><h2>Notebook</h2><p id="bookLead"></p><div id="finds"></div></dialog>
+<dialog id="post" class="card"><button class="x" aria-label="Close"><svg viewBox="0 0 26 26"><path d="M7 7l12 12M19 7L7 19"/></svg></button><h2>Postcard</h2><img id="cardpic" alt="Postcard of this landscape"><div class="row"><button class="act main" id="savePic">Save postcard</button><button class="act" id="sharePic">Share</button><button class="act" id="shoot">Film 12 seconds of centuries</button></div><p id="filmNote" hidden></p></dialog>
+<dialog id="more" class="card"><button class="x" aria-label="Close"><svg viewBox="0 0 26 26"><path d="M7 7l12 12M19 7L7 19"/></svg></button><h2>Land</h2>
+  <p>A name stands for one landscape, on every device. What the water makes of it is up to you.</p>
+  <form class="row" id="land"><input type="text" id="seed" maxlength="40" autocomplete="off" spellcheck="false" aria-label="Name of the land"><button class="act main">Open</button></form>
+  <div class="row"><button class="act" id="another">Another land</button><button class="act" id="again">This one from the start</button><button class="act" id="link">Copy link</button></div>
+  <div class="row"><label>Detail <select id="detail"><option value="auto">Automatic</option><option value="128">Coarse</option><option value="192">Medium</option><option value="256">Fine</option><option value="384">Very fine</option></select></label><label><input type="checkbox" id="showMeter"> Show frame rate and balance</label></div>
+  <related-pages compact></related-pages></dialog>
+<div id="veil"></div>
+<div id="sorry" role="alert"><h2>This land needs a stronger map table</h2><p id="why"></p><p><a href="./">See the other games</a></p></div>
+
+<script>
+// BEGIN CORE - no DOM in here; test/watershed.mjs runs this block as it stands
+const WORLD = 256;                    // the block is 256 units wide whatever the grid
+const SEA = 14;                       // sea level
+const FLOOR = 1;                      // nothing digs or scours below this
+const MAX_SPRINGS = 8;
+
+function rng(seed) {                  // mulberry32
+  let a = seed >>> 0;
+  return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+function hashSeed(text) { let h = 2166136261; for (const c of String(text)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; }
+function noise2(seed) {               // gradient noise, octaves turned against each other so no grid shows; about -1..1
+  const g = (i, j, x, y) => { let n = Math.imul(i, 374761393) + Math.imul(j, 668265263) + seed | 0; n = Math.imul(n ^ n >>> 13, 1274126177); const a = ((n ^ n >>> 16) >>> 0) / 4294967296 * 6.2831853; return Math.cos(a)*x + Math.sin(a)*y; };
+  const at = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, h = y - j, u = f*f*f*(f*(f*6-15)+10), v = h*h*h*(h*(h*6-15)+10);
+    return 1.5*((g(i,j,f,h)*(1-u) + g(i+1,j,f-1,h)*u)*(1-v) + (g(i,j+1,f,h-1)*(1-u) + g(i+1,j+1,f-1,h-1)*u)*v); };
+  return (x, y, oct = 1) => { let s = 0, a = 1, t = 0; for (let k = 0; k < oct; k++) { s += a * at(x, y); t += a; a *= .5; const q = 1.6*x - 1.2*y + 17.3; y = 1.2*x + 1.6*y - 9.1; x = q; } return s / t; };
+}
+
+/* The land a seed stands for. Rivers have already been at work: a coarse grid is lifted and cut by its own
+   drainage (stream power, solved implicitly from the coast upwards), so every world starts with valleys that
+   lead somewhere. All of it is plain JS so that one seed is the same land on every device. */
+function makeWorld(seedText, N) {
+  const seed = hashSeed(seedText), R = rng(seed), ns = noise2(seed), M = 128, D = WORLD / M, S = M * M;
+  // the sea lies towards the viewer; the coast bends, and one world in three has it at a corner
+  const ang = -Math.PI/2 + (R() - .5) * 1.1, cx = Math.cos(ang), cy = Math.sin(ang), coast = 62 + R() * 22, bend = .8 + R() * .5;
+  const h = new Float64Array(S), off = new Float64Array(S), up = new Float64Array(S);
+  for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
+    const x = (i+.5)*D, y = (j+.5)*D, k = j*M+i;
+    off[k] = ((x-128)*cx + (y-128)*cy) - coast + 26*bend*ns(x/90, y/90, 3);      // > 0 is sea
+    const far = Math.min(1, Math.max(0, -off[k]) / 150);
+    up[k] = (.12 + .88*far*far*(3-2*far)) * (.62 + .8*ns(x/70+40, y/70, 2) + .4*Math.abs(ns(x/38, y/38+9)));
+    const rim = Math.min(x, y, 256-x, 256-y); up[k] = Math.max(.04, up[k]) * (1 + 1.6*far*Math.exp(-rim*rim/500));
+    h[k] = off[k] > 0 ? SEA - Math.min(11, off[k]*.17) : SEA + .3 + ns(x/11, y/11, 3)*.25 + far*2;
+  }
+  const rec = new Int32Array(S), order = new Int32Array(S), area = new Float64Array(S), fill = new Float64Array(S), done = new Uint8Array(S);
+  const heap = new Int32Array(S+1); let hn = 0;
+  const push = k => { let i = ++hn; while (i > 1 && fill[heap[i>>1]] > fill[k]) { heap[i] = heap[i>>1]; i >>= 1; } heap[i] = k; };
+  const pop = () => { const top = heap[1], k = heap[hn--]; let i = 1; for (;;) { let c = i*2; if (c > hn) break; if (c < hn && fill[heap[c+1]] < fill[heap[c]]) c++; if (fill[heap[c]] >= fill[k]) break; heap[i] = heap[c]; i = c; } heap[i] = k; return top; };
+  const drain = () => {               // priority flood: visits from the coast up, so `order` is downstream first
+    done.fill(0); hn = 0; let n = 0;
+    for (let k = 0; k < S; k++) if (off[k] > 0) { done[k] = 1; fill[k] = h[k]; rec[k] = k; const i = k%M, j = k/M|0; if ((i&&off[k-1]<=0)||(i<M-1&&off[k+1]<=0)||(j&&off[k-M]<=0)||(j<M-1&&off[k+M]<=0)) push(k); else order[n++] = k; }
+    while (hn) {
+      const k = pop(), i = k%M, j = k/M|0; order[n++] = k;
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+        const x = i+a, y = j+b, q = y*M+x; if (x<0||y<0||x>=M||y>=M||done[q]) continue;
+        done[q] = 1; fill[q] = Math.max(h[q], fill[k] + 1e-5); rec[q] = k; push(q);
+      }
+    }
+    for (let e = 0; e < n; e++) {     // steepest way down among neighbours already drained
+      const k = order[e]; if (off[k] > 0) continue; const i = k%M, j = k/M|0; let best = 0, to = rec[k];
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const x = i+a, y = j+b, q = y*M+x; if ((!a&&!b)||x<0||y<0||x>=M||y>=M) continue; const s = (fill[k]-fill[q])/(a&&b?1.4142:1); if (s > best) { best = s; to = q; } }
+      rec[k] = to;
+    }
+    area.fill(1); for (let e = n-1; e >= 0; e--) { const k = order[e]; if (rec[k] !== k) area[rec[k]] += area[k]; }
+    return n;
+  };
+  let n = 0;
+  const tmp = new Float64Array(S);
+  for (let it = 0; it < 46; it++) {
+    n = drain();
+    for (let e = 0; e < n; e++) { const k = order[e]; if (off[k] > 0) continue; const r = rec[k], d = (Math.abs(k%M - r%M) + Math.abs((k/M|0)-(r/M|0))) > 1 ? 1.4142 : 1, F = .155*Math.pow(area[k], .46)/d; h[k] = (h[k] + up[k]*2.6 + F*Math.max(h[r], SEA-.6)) / (1+F); }
+    tmp.set(h);                       // hillslopes creep
+    for (let j = 1; j < M-1; j++) for (let i = 1; i < M-1; i++) { const k = j*M+i; if (off[k] <= 0) h[k] += .13*(tmp[k-1]+tmp[k+1]+tmp[k-M]+tmp[k+M]-4*tmp[k]); }
+  }
+  let top = 0; for (let k = 0; k < S; k++) if (off[k] <= 0) top = Math.max(top, h[k]);
+  const relief = 40 + R()*8, sc = relief/(top-SEA);
+  for (let k = 0; k < S; k++) if (off[k] <= 0) h[k] = SEA + Math.max(.1, h[k]-SEA)*sc;
+  n = drain();
+  // springs: walk up the largest river from the coast, always along the bigger branch
+  const springs = [], kids = k => { const o = [], i = k%M, j = k/M|0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const x = i+a, y = j+b, q = y*M+x; if ((a||b)&&x>=0&&y>=0&&x<M&&y<M&&rec[q]===k&&off[q]<=0) o.push(q); } return o.sort((p, q) => area[q]-area[p]); };
+  let mouth = -1; for (let k = 0; k < S; k++) if (off[k] <= 0 && off[rec[k]] > 0 && k%M > 16 && k%M < M-17 && (mouth < 0 || area[k] > area[mouth])) mouth = k;
+  const path = []; { const inn = k => k%M > 11 && (k/M|0) > 11 && k%M < M-12 && (k/M|0) < M-12; for (let k = mouth; k >= 0; ) { path.push(k); const c = kids(k).filter(q => inn(q) || !inn(k)); k = c.length ? c[0] : -1; } }
+  const place = (k, q) => springs.push({x: (k%M+.5)*D, y: ((k/M|0)+.5)*D, q});
+  const inside = k => { const i = k%M, j = k/M|0; return i > 8 && j > 8 && i < M-9 && j < M-9; };
+  let hi = Math.floor(path.length*.9); while (hi > 4 && !inside(path[hi])) hi--;
+  place(path[hi], 15);
+  let side = -1, sa = 0;              // and one on the best tributary that joins well below it
+  for (let p = Math.floor(path.length*.25); p < path.length*.62; p++) { const c = kids(path[p])[1]; if (c !== undefined && area[c] > sa) { sa = area[c]; side = c; } }
+  if (side >= 0) { const t = []; for (let k = side; k >= 0; ) { t.push(k); const c = kids(k); k = c.length ? c[0] : -1; } let q = Math.floor(t.length*.7); while (q > 1 && !inside(t[q])) q--; if (inside(t[q])) place(t[q], 8); }
+  // to the simulation's grid: Catmull-Rom, a little grain, soil that is deep where the land is flat, a plain by the coast
+  const at = (a, i, j) => a[Math.min(M-1, Math.max(0, j))*M + Math.min(M-1, Math.max(0, i))];
+  const cr = (a, b, c, d, t) => b + .5*t*(c-a + t*(2*a-5*b+4*c-d + t*(3*(b-c)+d-a)));
+  const sample = (f, x, y) => { const u = x/D-.5, v = y/D-.5, i = Math.floor(u), j = Math.floor(v), s = u-i, t = v-j, r = q => cr(at(f,i-1,j+q), at(f,i,j+q), at(f,i+1,j+q), at(f,i+2,j+q), s); return cr(r(-1), r(0), r(1), r(2), t); };
+  const rock = new Float32Array(N*N), loose = new Float32Array(N*N), strata = new Float32Array(N*N), dx = WORLD/N;
+  const dip = R()*6.28, dc = Math.cos(dip)*.07, ds = Math.sin(dip)*.07;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = (i+.5)*dx, y = (j+.5)*dx, k = j*N+i, o = sample(off, x, y); let z = sample(h, x, y);
+    const gx = sample(h, x+2, y)-sample(h, x-2, y), gy = sample(h, x, y+2)-sample(h, x, y-2), sl = Math.hypot(gx, gy)/4;
+    z += ns(x/7, y/7+70, 3)*.55*Math.min(1, .15+sl*1.6)*Math.min(1, Math.max(.1, -o/20));
+    const plain = SEA + .7 + Math.max(0, -o)*.028, w = 2.2, q = Math.max(0, w-Math.abs(plain-z))/w, lift = o < 0 ? Math.max(z, plain)+q*q*w*.25 : z;
+    let soil = .25 + 1.5*Math.exp(-sl*5) + (lift-z); if (o >= 0) soil = 1.6;
+    rock[k] = Math.max(FLOOR, lift-soil); loose[k] = Math.max(0, lift-rock[k]);
+    strata[k] = (x-128)*dc + (y-128)*ds + ns(x/120+5, y/120, 2)*7;
+  }
+  return {seed: String(seedText), N, rock, loose, strata, springs, coast: ang};
+}
+
+const GLSL = {};
+GLSL.head = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform sampler2D A,B,C,D,L; uniform int N; uniform float dx;
+#define at(T,p) texelFetch(T,clamp(p,ivec2(0),ivec2(N-1)),0)
+const float SEA=${SEA.toFixed(1)}, FLOOR=${FLOOR.toFixed(1)}, G=10., H0=4., UMAX=10.;
+float hash1(float n){ return fract(sin(n*127.1)*43758.5453); }
+float band(float m){ float i=floor(m), f=fract(m); f=smoothstep(.72,1.,f); return mix(hash1(i),hash1(i+1.),f); }
+/* 0 = soft marl, 1 = hard caprock; beds are 3 units thick */
+float hardness(float m){ return smoothstep(.35,.8,band(m/3.)); }
+vec2 vel(vec4 a){ float h=a.x; vec2 u=a.yz*2.*h/(h*h+max(h*h,1e-4)); float s=length(u); return s>UMAX?u*(UMAX/s):u; }
+`;
+GLSL.full = `#version 300 es
+void main(){ gl_Position=vec4(vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.),0.,1.); }`;
+
+/* Shallow water. Every cell sums the flux through its four faces; both neighbours compute a face from the same
+   numbers, so what leaves one cell enters the next. HLL for mass and momentum, upwind for shear and silt.
+   The bed step sits in the pressure terms after Chen & Noelle (2017), which holds a lake at rest exactly and lets
+   a thin film run down a staircase. Waves in deep water are slowed (H0) so one fixed step is stable for any depth. */
+GLSL.water = `
+layout(location=0) out vec4 oA;
+#ifdef LEDGER
+layout(location=1) out vec4 oL;
+#endif
+uniform float dt,rain,evap,open; uniform vec4 springs[${MAX_SPRINGS}]; uniform int nSprings;
+float P(float h){ return G*H0*h*h/(2.*H0+h); }
+float Pb(float a,float b){ return G*H0*(2.*H0*(a+b)+a*b)/((2.*H0+a)*(2.*H0+b)); }
+float cel(float h){ return sqrt(G*H0*h*(h+4.*H0))/(2.*H0+h); }
+/* l,r: depth, speed across the face, speed along it, silt per depth */
+vec4 face(vec4 l,float zl,vec4 r,float zr,out float pl,out float pr){
+  float wl=zl+l.x, wr=zr+r.x, z=min(max(zl,zr),min(wl,wr));
+  float a=max(0.,min(wl-z,l.x)), b=max(0.,min(wr-z,r.x));
+  pl=Pb(l.x,a)*clamp(z-zl,-2.5*dx,1e3); pr=Pb(r.x,b)*clamp(z-zr,-2.5*dx,1e3);
+  if(a<1e-6&&b<1e-6) return vec4(0.);
+  float ca=cel(a), cb=cel(b), s0=min(l.y-ca,r.y-cb), s1=max(l.y+ca,r.y+cb);
+  if(b<1e-6){ s0=l.y-ca; s1=l.y+2.*ca; } if(a<1e-6){ s0=r.y-2.*cb; s1=r.y+cb; }
+  s0=min(s0,0.); s1=max(s1,0.); float d=max(s1-s0,1e-6);
+  float m=(s1*a*l.y-s0*b*r.y+s0*s1*(b-a))/d;
+  float n=(s1*(a*l.y*l.y+P(a))-s0*(b*r.y*r.y+P(b))+s0*s1*(b*r.y-a*l.y))/d;
+  return vec4(m,n,m>0.?m*l.z:m*r.z,m>0.?m*l.w:m*r.w);
+}
+void main(){
+  ivec2 p=ivec2(gl_FragCoord.xy); vec4 a=at(A,p), b=at(B,p); float z=b.x+b.y;
+  vec2 u=vel(a); vec4 me=vec4(a.x,u,a.x>1e-6?a.w/a.x:0.), F[4]; float q[4]; float skip; const ivec2 e=ivec2(1,0);
+  vec4 n; vec2 v; vec4 t; 
+  #define NB(o) n=at(A,p+o); v=vel(n); t=at(B,p+o); 
+  #define CON (n.x>1e-6?n.w/n.x:0.)
+  if(p.x<N-1){ NB(e.xy) F[0]=face(me,z,vec4(n.x,v,CON),t.x+t.y,q[0],skip); } else F[0]=face(me,z,vec4(me.x,-u.x,u.y,me.w),z,q[0],skip);
+  if(p.x>0){ NB(-e.xy) F[1]=face(vec4(n.x,v,CON),t.x+t.y,me,z,skip,q[1]); } else F[1]=face(vec4(me.x,-u.x,u.y,me.w),z,me,z,skip,q[1]);
+  vec4 my=me.xzyw;
+  if(p.y<N-1){ NB(e.yx) F[2]=face(my,z,vec4(n.x,v.yx,CON),t.x+t.y,q[2],skip); } else F[2]=face(my,z,vec4(me.x,-u.y,u.x,me.w),z,q[2],skip);
+  if(p.y>0){ NB(-e.yx) F[3]=face(vec4(n.x,v.yx,CON),t.x+t.y,my,z,skip,q[3]); } else F[3]=face(vec4(me.x,-u.y,u.x,me.w),z,my,z,skip,q[3]);
+  float k=dt/dx, h=a.x-k*(F[0].x-F[1].x+F[2].x-F[3].x), s=a.w-k*(F[0].w-F[1].w+F[2].w-F[3].w);
+  vec2 m=u*a.x-k*vec2(F[0].y+q[0]-F[1].y-q[1]+F[2].z-F[3].z, F[2].y+q[2]-F[3].y-q[3]+F[0].z-F[1].z);
+  h=max(h,0.); s=max(s,0.);
+  float h1=h, s1=s; vec2 w=(vec2(p)+.5)*dx;
+  h+=rain*dt; for(int i=0;i<nSprings;i++){ vec2 d=w-springs[i].xy; h+=dt*springs[i].z*exp(-dot(d,d)/6.)/18.85; }
+  h-=min(h,evap*dt);
+  if(open>0.){ float edge=float(min(min(p.x,p.y),min(N-1-p.x,N-1-p.y)))*dx;   // the rim holds the sea level, or lets a river go
+    if(edge<3.){ float want=max(0.,SEA-z), g=h; h+=(want-h)*min(1.,dt*8.); if(h<g){ float f=h/g; s*=f; m*=f; } } }
+  if(h<1e-5){ m=vec2(0.); } else { vec2 c=m/h; float sp=length(c); c/=1.+dt*.03*sp/pow(max(h,.004),1.3333); sp=length(c); if(sp>UMAX) c*=UMAX/sp; m=c*h; }
+  oA=vec4(h,m,s);
+  #ifdef LEDGER
+  oL=at(L,p)+vec4(h-h1,s-s1,0.,0.);
+  #endif
+}`;
+
+/* The slow half: silt goes up and down, banks slide, soil dampens, plants grow. */
+GLSL.bed = `
+layout(location=0) out vec4 oA; layout(location=1) out vec4 oB; layout(location=2) out vec4 oC;
+uniform float dt,lapse,rain,age,creep,helix,bank;
+float slide(vec4 b,vec4 n,float dist){                 // loose ground passing from b to n (negative: the other way)
+  float d=(b.x+b.y)-(n.x+n.y), give=d>0.?b.y:n.y, wet=d>0.?b.z:n.z, root=min(1.,d>0.?b.w:n.w);
+  float over=abs(d)-(.62+.35*root-.12*wet*(1.-root))*dist; return over>0.?sign(d)*min(over*.09,give*.11):0.;
+}
+void main(){
+  ivec2 p=ivec2(gl_FragCoord.xy); vec4 a=at(A,p), b=at(B,p), c=at(C,p); float z=b.x+b.y, h=a.x;
+  vec2 u=vel(a); float sp=length(u), hard=hardness(b.x-at(D,p).x), veg=min(b.w,1.);
+  float moved=0., drop=0., near=0., wl=z+h, step_=0.;
+  for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ if(i==0&&j==0) continue; ivec2 o=p+ivec2(i,j); if(o.x<0||o.y<0||o.x>=N||o.y>=N) continue;
+    vec4 n=at(B,o); float dist=dx*(i!=0&&j!=0?1.4142:1.), nz=n.x+n.y; moved-=slide(b,n,dist);
+    drop=max(drop,(b.x-nz)/dist); near=max(near,n.z-dist*.03-.09*max(0.,z-nz));
+    vec4 na=at(A,o), nc=at(C,o); float nh=na.x; 
+    if(h>.03&&nh>.03){                                  // the wet bed: it creeps downhill, and in a bend the bottom current carries it to the inner bank
+      float e=.5*(min(h,3.)*sp*min(sp,3.)+min(nh,3.)*length(vel(na))*min(length(vel(na)),3.));
+      vec2 side=.5*(vec2(-c.y,c.x)*c.w+vec2(-nc.y,nc.x)*nc.w), dir=vec2(i,j)/length(vec2(i,j));
+      float f=lapse*(creep*(z-nz)*min(e,4.)/(dist*dist)+helix*dot(side,dir)*min(e,4.)/dist);
+      moved-=clamp(f,-n.y*.06,b.y*.06); }
+    else if((h>.12&&nh<.03&&nz>z)||(nh>.12&&h<.03&&z>nz)){ // the current gnaws at the outside of a bend: ground falls from the bank into the channel
+      bool here=h>.12; vec4 w=here?c:nc; vec2 out_=vec2(i,j)/length(vec2(i,j))*(here?1.:-1.); float us=min(length(w.xy),4.);
+      float f=lapse*bank*us*us*max(0.,dot(vec2(w.y,-w.x)*w.w,out_))*(1.-.6*min(1.,here?n.w:b.w));
+      f=min(f,(here?n.y:b.y)*.05); moved+=here?f:-f; }
+    if(nh>.05) step_=max(step_,abs(nz+nh-wl)/dist); }
+  float rock=b.x, soil=b.y, s=a.w;
+  /* silt: the current can carry cap; it takes what is missing and lets go of what is too much */
+  float fresh=smoothstep(.1,.8,z-at(D,p).z);             // earth just heaped up by hand: loose, unrooted, quick to go
+  float shear=sp*sp/pow(h+.15,.3333), hold=.55+3.2*veg*(1.-fresh), cap=h*min(.9,max(lapse,45.*fresh)*.0009*pow(max(0.,shear-hold),1.5));
+  float rate=1.-exp(-dt*(.55+1.1/(h+.25))*(1.+2.*fresh)), want=(cap-s)*rate;
+  if(h<2e-3) want=-s;
+  if(want>0.){ float lim=.05, t=min(min(want,lim),soil); soil-=t; s+=t; float r=min((min(want,lim)-t)*mix(.42,.035,hard),max(0.,rock-FLOOR)); rock-=r; s+=r; }
+  else { soil-=want; s+=want; }
+  /* rock breaks off where it stands too steep, and weathers slowly under thin soil */
+  float brk=min(max(0.,drop-mix(1.5,3.4,hard))*.02+lapse*dt*2e-6*exp(-soil*2.),max(0.,rock-FLOOR)); rock-=brk; soil+=brk;
+  soil+=moved; if(soil<0.){ rock+=soil; soil=0.; }
+  /* damp: 1 at the water, less with every step away and up from it */
+  float damp=h>.03?1.:max(near,min(.75,rain*900.)), m=b.z; m+=(damp-m)*min(1.,dt*(damp>m?.8:.05+.02*lapse));
+  /* plants: up to 1 is grass, 1 to 2 is wood */
+  float g=b.w, steep=smoothstep(1.1,.5,drop), goal=smoothstep(.3,.62,m)*(1.+smoothstep(.45,.8,m))*steep;
+  if(h>.12){ g=max(0.,g-dt*(.05+.25*sp*h)*(1.+.2*lapse)); } else g+=clamp(goal-g,-.02*age,(g<1.?.05:.018)*age);
+  float turb=smoothstep(.35,1.3,step_)*smoothstep(.02,.15,h)*min(1.,sp*.35)+smoothstep(1.1,2.,sp/sqrt(G*h+.05))*smoothstep(.05,.3,h)*.5;
+  oA=vec4(h,a.yz,s); oB=vec4(rock,soil,clamp(m,0.,1.),g);
+  vec4 cl=at(C,p-ivec2(1,0)), cr=at(C,p+ivec2(1,0)), cd=at(C,p-ivec2(0,1)), cu=at(C,p+ivec2(0,1)); float cs=length(c.xy);
+  vec2 turn=c.x*(cr.xy-cl.xy)+c.y*(cu.xy-cd.xy);       // (u.grad)u of the averaged current: its part across the flow is the bend
+  float bend=cs>.15?clamp((c.x*turn.y-c.y*turn.x)/(2.*dx*cs*cs*cs),-.1,.1)/cs:0.; bend=mix(bend,.25*(cl.w+cr.w+cd.w+cu.w),.8);
+  oC=vec4(mix(c.xy,h>.05?u:vec2(0.),min(1.,dt*.4)),max(clamp(turb,0.,1.),c.z-dt*.8),mix(c.w,bend,.2));
+}`;
+
+/* The hand. The place is read from a texel the pick pass wrote, so a stroke never waits for the graphics card. */
+GLSL.brush = `
+layout(location=0) out vec4 oA; layout(location=1) out vec4 oB; layout(location=2) out vec4 oD;
+#ifdef LEDGER
+layout(location=3) out vec4 oL;
+#endif
+uniform sampler2D pickT; uniform int op; uniform float radius,amount; uniform vec4 fixedAt; uniform float useFixed;
+void main(){
+  ivec2 p=ivec2(gl_FragCoord.xy); vec4 a=at(A,p), b=at(B,p), d=at(D,p); vec4 a0=a, b0=b; vec2 w=(vec2(p)+.5)*dx;
+  vec4 now=texelFetch(pickT,ivec2(0,0),0), was=texelFetch(pickT,ivec2(1,0),0), start=texelFetch(pickT,ivec2(2,0),0);
+  if(useFixed>.5){ now=vec4(fixedAt.xy,0.,1.); was=vec4(fixedAt.zw,0.,1.); start=vec4(0.,0.,0.,1.); }
+  if(now.w>.5){ if(was.w<.5) was=now;
+    vec2 e=now.xy-was.xy; float t=dot(e,e)>1e-6?clamp(dot(w-was.xy,e)/dot(e,e),0.,1.):1., r=length(w-was.xy-e*t)/radius, z=b.x+b.y;
+    float k=r<1.?(1.-r*r)*(1.-r*r):0.;
+    if(op==0){ float up=min(amount*k,max(0.,84.-z)); b.x+=up; d.x+=up; d.z+=up; }                       // lift rock, layers and all
+    if(op==1){ float cut=min(amount*k,max(0.,z-FLOOR)), t1=min(cut,b.y); b.y-=t1; b.x-=min(cut-t1,max(0.,b.x-FLOOR)); }
+    if(op==2){ float D1=r*radius, top=start.z+amount-max(0.,D1-radius*.28)*.6; if(top>z+.02){ d.z=min(d.z,z); b.y=top-b.x; } }   // an earth wall with a level crest
+    if(op==3){ a.x+=amount*k; }
+    if(op!=3) d.y+=b.x+b.y-z;
+    if(op!=3&&k>.02) b.w*=1.-min(1.,abs(b.x+b.y-z)*.7);
+  }
+  oA=a; oB=b; oD=d;
+  #ifdef LEDGER
+  oL=at(L,p)+vec4(a.x-a0.x,b.x+b.y-b0.x-b0.y,0.,0.);
+  #endif
+}`;
+/* where a ray from the eye meets the land as it was when the stroke began: 0 = now, 1 = the frame before, 2 = first */
+GLSL.pick = `
+layout(location=0) out vec4 o; uniform sampler2D F,pickT; uniform vec3 eye,dir; uniform int fresh; 
+float top(vec2 w){ vec2 g=w/dx-.5; ivec2 i=ivec2(floor(g)); vec2 f=fract(g); 
+  return mix(mix(at(F,i).x,at(F,i+ivec2(1,0)).x,f.x),mix(at(F,i+ivec2(0,1)).x,at(F,i+ivec2(1,1)).x,f.x),f.y); }
+void main(){ int i=int(gl_FragCoord.x);
+  if(i==1&&fresh==0){ o=texelFetch(pickT,ivec2(0,0),0); return; }
+  if(i==2&&fresh==0){ o=texelFetch(pickT,ivec2(2,0),0); if(o.w>.5) return; }
+  vec3 inv=1./(dir+vec3(equal(dir,vec3(0.)))*1e-6), t0=(vec3(0.)-eye)*inv, t1=(vec3(${WORLD}.,${WORLD}.,90.)-eye)*inv, lo=min(t0,t1), hi=max(t0,t1);
+  float a=max(max(lo.x,lo.y),max(lo.z,0.)), b=min(min(hi.x,hi.y),hi.z); o=vec4(0.); if(b<=a) return;
+  float st=(b-a)/320., t=a; bool hit=false; for(int k=0;k<=320;k++){ vec3 q=eye+dir*t; if(q.z<=top(q.xy)){ hit=true; break; } t+=st; }
+  if(!hit) return; float u=t-st, v=t; for(int k=0;k<8;k++){ float m=.5*(u+v); vec3 q=eye+dir*m; if(q.z<=top(q.xy)) v=m; else u=m; }
+  vec3 q=eye+dir*v; o=vec4(q.xy,top(q.xy),1.);
+}`;
+GLSL.freeze = `layout(location=0) out vec4 o; void main(){ ivec2 p=ivec2(gl_FragCoord.xy); vec4 b=at(B,p); o=vec4(b.x+b.y+at(A,p).x,0.,0.,0.); }`;
+/* the block in 64 x 64 for the ear and the notebook: height, depth, flow, plants / damp, silt, share under water, white water /
+   current x and y, soil, and how far water has raised or cut the ground since a hand last shaped it */
+GLSL.small = `layout(location=0) out vec4 o; layout(location=1) out vec4 o2; layout(location=2) out vec4 o3;
+void main(){ ivec2 p=ivec2(gl_FragCoord.xy); int k=N/64; vec4 s=vec4(0.), t=vec4(0.), r=vec4(0.); float tb=0.;
+  for(int j=0;j<k;j++) for(int i=0;i<k;i++){ ivec2 q=p*k+ivec2(i,j); vec4 a=at(A,q),b=at(B,q),c=at(C,q),d=at(D,q); float h=a.x, z=b.x+b.y, own=z>d.y?z-d.y:min(0.,z-min(d.y,d.z)); // heaped earth washed away again is no gorge
+    s+=vec4(z,h,length(a.yz),b.w); t+=vec4(b.z,a.w,h>.05?1.:0.,0.); r+=vec4(a.yz,b.y,own); tb=max(tb,c.z*length(a.yz)); }
+  float n=float(k*k); o=s/n; o2=t/n; o2.w=tb; o3=r/n; }`;
+
+/* The notebook's eye. It gets the 64 x 64 map and decides from the state of the water alone what is there; nothing in
+   the page tells it what the player did. `mem` keeps what one look cannot know: where water used to run, last flows. */
+const G64 = 64, CELL = WORLD / G64;
+function patches(test) {              // connected areas (4 neighbours) of cells that pass the test
+  const seen = new Uint8Array(G64*G64), out = [];
+  for (let s = 0; s < seen.length; s++) { if (seen[s] || !test(s)) continue; const q = [s]; seen[s] = 1; let edge = false;
+    for (let e = 0; e < q.length; e++) { const k = q[e], i = k%G64, j = k/G64|0; if (!i || !j || i === G64-1 || j === G64-1) edge = true;
+      for (const n of [i ? k-1 : -1, i < G64-1 ? k+1 : -1, j ? k-G64 : -1, j < G64-1 ? k+G64 : -1]) if (n >= 0 && !seen[n] && test(n)) { seen[n] = 1; q.push(n); } }
+    out.push({cells: q, edge}); }
+  return out;
+}
+function around(cells) { const s = new Set(cells), o = new Set(); for (const k of cells) { const i = k%G64, j = k/G64|0; for (const n of [i ? k-1 : -1, i < G64-1 ? k+1 : -1, j ? k-G64 : -1, j < G64-1 ? k+G64 : -1]) if (n >= 0 && !s.has(n)) o.add(n); } return [...o]; }
+function trace(m, spring) {           // follow the current from a spring: where does it end up?
+  let x = spring.x/CELL - .5, y = spring.y/CELL - .5; const pts = [], seen = new Int16Array(G64*G64).fill(-1); let vx = 0, vy = 0;
+  for (let n = 0; n < 900; n++) {
+    const i = Math.round(x), j = Math.round(y); if (i < 1 || j < 1 || i > G64-2 || j > G64-2) return {pts, end: m.a[Math.max(0, Math.min(63, j))*256 + Math.max(0, Math.min(63, i))*4] > SEA+1.5 ? 'edge' : 'sea'};
+    const k = (j*G64+i)*4; if (m.a[k] + m.a[k+1] < SEA + .35 && m.a[k+1] > .3) return {pts, end: 'sea'};
+    if (seen[k/4] >= 0 && n - seen[k/4] > 24) return {pts, end: 'lost'}; if (seen[k/4] < 0) seen[k/4] = n;
+    let qx = 0, qy = 0, best = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const q = k + (b*G64+a)*4, f = m.a[q+2], w = f*Math.exp(-((i+a-x)**2 + (j+b-y)**2)*1.4); qx += m.c[q]*w; qy += m.c[q+1]*w; best = Math.max(best, f); }
+    const l = Math.hypot(qx, qy); if (best < .06 || l < 1e-6) return {pts, end: 'lost'};
+    vx = vx*.45 + qx/l*.55; vy = vy*.45 + qy/l*.55; const s = Math.hypot(vx, vy) || 1; pts.push({x, y, k: k/4, s: m.a[k] + m.a[k+1], q: best}); x += vx/s*.5; y += vy/s*.5;
+  }
+  return {pts, end: 'lost'};
+}
+const PATIENCE = {burst: 1, oasis: 9, island: 6, oxbow: 5, meander: 4, lake: 4};     // looks in a row before a thing counts
+const watery = m => { let n = 0; for (let k = 0; k < G64*G64; k++) if (m.b[k*4+2] > .5) n++; return n; };
+function freshMemory() { return {held: {}, was: new Float32Array(G64*G64), looks: 0, flows: [], dry: null, first: null}; }
+function survey(m, springs, mem, {rain = 0} = {}) {
+  const {a, b, c} = m, S = G64*G64, found = {}, z = k => a[k*4], h = k => a[k*4+1], q = k => a[k*4+2], veg = k => a[k*4+3], wet = k => b[k*4+2], made = k => c[k*4+3], top = k => z(k)+h(k);
+  const mid = cells => { let x = 0, y = 0; for (const k of cells) { x += k%G64; y += k/G64|0; } return {x: (x/cells.length+.5)*CELL, y: (y/cells.length+.5)*CELL}; };
+  const say = (id, cells) => { if (!found[id]) found[id] = mid(cells); };
+  const sea = k => top(k) < SEA+.5 && h(k) > .05;
+  const start = !mem.first; if (start) mem.first = Float32Array.from({length: S}, (_, k) => z(k)); mem.looks++;
+  const paths = springs.map(s => trace(m, s)), line = new Set(); for (const p of paths) for (const t of p.pts) line.add(t.k);
+  // rivers: from a spring to the sea, off the edge, or into each other
+  for (const p of paths) {
+    const run = p.pts; if (run.length < 40) continue; if (p.end === 'sea') say('river', [run[run.length>>1].k]); if (p.end === 'edge') say('edge', [run[run.length-1].k]);
+    for (let i = 3; i < run.length-3; i++) if (run[i-3].s - run[i+3].s > 9 && run[i].q > .35) { say('fall', [run[i].k]); break; }
+    // bends: 90 units of river between two points far less than that apart, turning both ways, in ground the river laid itself
+    for (let i = 0; i+46 < run.length; i += 4) { const u = run[i], v = run[i+46]; if (23 / Math.hypot(u.x-v.x, u.y-v.y) < 1.45) continue;
+      let l = 0, r = 0, own = 0; for (let n = i+4; n < i+42; n++) { const t = (run[n].x-run[n-4].x)*(run[n+4].y-run[n].y) - (run[n].y-run[n-4].y)*(run[n+4].x-run[n].x); if (t > 0) l += t; else r -= t; if (Math.abs(made(run[n].k)) > .3) own++; }
+      if (l > 3 && r > 3 && own > 19) { say('meander', run.slice(i, i+46).map(t => t.k)); break; } }
+  }
+  for (let i = 0; i < paths.length; i++) for (let j = 0; j < i; j++) { const on = new Set(paths[j].pts.map(t => t.k)), hit = paths[i].pts.findIndex(t => on.has(t.k)); if (hit > 8 && !sea(paths[i].pts[hit].k) && paths[j].pts.findIndex(t => t.k === paths[i].pts[hit].k) > 8 && paths[i].pts.length > hit+8) say('confluence', [paths[i].pts[hit].k]); }
+  // still water above the sea
+  const lakes = patches(k => wet(k) > .6 && !sea(k) && h(k) > .5 && q(k)/h(k) < .5); let stored = 0;
+  for (const p of lakes) { for (const k of p.cells) stored += h(k); if (p.cells.length >= 16) say('lake', p.cells); }
+  // old channels: still water, long and thin, where a river ran and runs no more
+  for (const p of patches(k => wet(k) > .45 && !sea(k))) { const n = p.cells.length; if (n < 4 || n > 40 || p.cells.some(k => q(k) > .06 || line.has(k)) || p.cells.filter(k => mem.was[k] > .3).length < n*.6) continue; const c0 = mid(p.cells), far = Math.max(...p.cells.map(k => Math.hypot((k%G64+.5)*CELL-c0.x, ((k/G64|0)+.5)*CELL-c0.y))); if (far > CELL*.7*Math.sqrt(n)) say('oxbow', p.cells); }
+  for (const p of patches(k => wet(k) < .1 && mem.was[k] > .4 && made(k) < -1)) if (p.cells.length >= 8) say('dryvalley', p.cells);
+  for (const p of patches(k => made(k) < -5 && q(k) > .1)) if (p.cells.length >= 5) say('gorge', p.cells);
+  for (const p of patches(k => !sea(k) && z(k) > SEA-.1 && made(k) > .6 && z(k)-made(k) < SEA-.4)) if (p.cells.length >= 9 && [...p.cells, ...around(p.cells)].some(k => q(k) > .3)) say('delta', p.cells);
+  for (const p of patches(k => veg(k) > 1.35)) if (p.cells.length >= 45) say('forest', p.cells);
+  // land closed in by water that was not an island when the sheet was opened
+  const isles = patches(k => wet(k) < .5).filter(p => !p.edge && p.cells.length >= 5 && p.cells.length < 500); if (start) mem.isles = new Set(isles.flatMap(p => p.cells)); else for (const p of isles) if (!p.cells.some(k => mem.isles.has(k))) say('island', p.cells);
+  // green with water in it and desert all round
+  const level = mem.flows.length > 7 && mem.flows.every(f => Math.abs(f.wet - watery(m)) < 6);
+  if (!rain && level) for (const p of patches(k => veg(k) > .4 || wet(k) > .5)) if (!p.edge && p.cells.length >= 14 && p.cells.length < 700 && p.cells.filter(k => wet(k) > .5).length >= 3 && p.cells.filter(k => veg(k) > .5).length >= 8 && !p.cells.some(sea) && around(p.cells).every(k => veg(k) <= .4)) say('oasis', p.cells);
+  // a flood: far more water moving than a moment ago, out of a lake that is emptying
+  let peak = 0, at = 0; for (let k = 0; k < S; k++) if (!sea(k) && q(k) > peak) { peak = q(k); at = k; }
+  const calm = Math.min(...mem.flows.map(f => f.peak)), full = Math.max(...mem.flows.map(f => f.stored)); if (mem.flows.length >= 4 && peak > 6 && peak > 2*calm && full > 90 && stored < full*.75) say('burst', [at]);
+  mem.flows.push({peak, stored, wet: watery(m)}); if (mem.flows.length > 8) mem.flows.shift();
+  for (let k = 0; k < S; k++) { const now = sea(k) ? 0 : Math.min(1, q(k)); mem.was[k] = now > mem.was[k] ? mem.was[k] + (now-mem.was[k])*(start ? 1 : .03) : mem.was[k]*.9995; }     // a river has to run a while before its bed counts as one; a flood does not make one
+  const flood = peak > 1.5*calm && peak > 4, sure = {}; for (const id in found) { if (flood && id !== 'burst') { mem.held[id] = 0; continue; }       // nothing is named while it is under a flood
+     mem.held[id] = (mem.held[id] || 0) + 1; if (mem.held[id] >= (PATIENCE[id] || 2)) sure[id] = found[id]; } for (const id in mem.held) if (!found[id]) mem.held[id] = 0;
+  return {found: sure, paths, stored, peak};
+}
+
+function createSim(gl, {N = 256, ledger = false} = {}) {
+  if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('float-targets');
+  const dx = WORLD/N, DT = .025*dx, BED = 4;       // a bed step for every four of water
+  const shader = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+  const program = (fs, vs = GLSL.full) => { const p = gl.createProgram(), f = GLSL.head + fs; const src = ledger ? f.replace('#version 300 es', '#version 300 es\n#define LEDGER') : f;
+    const a = shader(gl.VERTEX_SHADER, vs), b = shader(gl.FRAGMENT_SHADER, src); gl.attachShader(p, a); gl.attachShader(p, b); gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('shader: ' + (gl.getShaderInfoLog(a) || '') + (gl.getShaderInfoLog(b) || '') + gl.getProgramInfoLog(p));
+    const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const nm = gl.getActiveUniform(p, i).name.replace('[0]', ''); u[nm] = gl.getUniformLocation(p, nm); } return {p, u}; };
+  const tex = (w, h = w, data = null) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, w, h, 0, gl.RGBA, gl.FLOAT, data);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
+  const fbo = gl.createFramebuffer(), vao = gl.createVertexArray();
+  const T = {}; for (const k of ['A', 'B', 'C', 'D', 'L']) T[k] = [tex(N), tex(N)];
+  const frozen = tex(N), pick = [tex(3, 1), tex(3, 1)], small = [tex(64), tex(64), tex(64)];
+  const prog = {}; for (const k of ['water', 'bed', 'brush', 'pick', 'freeze', 'small']) prog[k] = program(GLSL[k]);
+  const swap = k => T[k].reverse();
+  const run = (pg, outs, w, h, set, extra = {}) => {
+    gl.useProgram(pg.p); gl.bindVertexArray(vao); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, w, h);
+    gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.depthMask(false);
+    for (let i = 0; i < 4; i++) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0+i, gl.TEXTURE_2D, outs[i] || null, 0);
+    gl.drawBuffers(outs.map((_, i) => gl.COLOR_ATTACHMENT0+i));
+    let i = 0; const bind = (n, t) => { if (pg.u[n]) { gl.activeTexture(gl.TEXTURE0+i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(pg.u[n], i++); } };
+    for (const k of ['A', 'B', 'C', 'D', 'L']) bind(k, T[k][0]); for (const k in extra) bind(k, extra[k]);
+    if (pg.u.N) gl.uniform1i(pg.u.N, N); if (pg.u.dx) gl.uniform1f(pg.u.dx, dx); if (set) set(pg.u);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+  const sim = {
+    N, dx, DT, T, pick, small, springs: [], rain: 0, evap: .0006, open: 1, lapse: 1, growth: .06, creep: .0004, helix: .0012, bank: .003, steps: 0, program, tex, run, fbo, frozen,
+    ok() { run(prog.small, small, 64, 64); return gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; },
+    upload(k, data) { for (const t of T[k]) { gl.bindTexture(gl.TEXTURE_2D, t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, N, gl.RGBA, gl.FLOAT, data); } },
+    load(w) {
+      const n = N*N, a = new Float32Array(n*4), b = new Float32Array(n*4), d = new Float32Array(n*4);
+      for (let i = 0; i < n; i++) { const z = w.rock[i]+w.loose[i]; a[i*4] = w.dry ? 0 : Math.max(0, SEA-z); if (w.water) a[i*4] = w.water[i]; b[i*4] = w.rock[i]; b[i*4+1] = w.loose[i]; d[i*4] = w.strata ? w.strata[i] : 0; d[i*4+1] = z; d[i*4+2] = 1e3; }
+      sim.upload('A', a); sim.upload('B', b); sim.upload('D', d); sim.upload('C', new Float32Array(n*4)); sim.upload('L', new Float32Array(n*4)); sim.springs = (w.springs || []).map(s => ({...s})); sim.steps = 0;
+    },
+    water() { run(prog.water, ledger ? [T.A[1], T.L[1]] : [T.A[1]], N, N, u => { gl.uniform1f(u.dt, DT); gl.uniform1f(u.rain, sim.rain); gl.uniform1f(u.evap, sim.evap); gl.uniform1f(u.open, sim.open);
+      const v = new Float32Array(MAX_SPRINGS*4); sim.springs.forEach((s, i) => v.set([s.x, s.y, s.q, 0], i*4)); gl.uniform4fv(u.springs, v); gl.uniform1i(u.nSprings, sim.springs.length); }); swap('A'); if (ledger) swap('L'); },
+    bed() { run(prog.bed, [T.A[1], T.B[1], T.C[1]], N, N, u => { gl.uniform1f(u.dt, DT*BED); gl.uniform1f(u.lapse, sim.lapse); gl.uniform1f(u.creep, sim.creep); gl.uniform1f(u.helix, sim.helix); gl.uniform1f(u.bank, sim.bank); gl.uniform1f(u.rain, sim.rain); gl.uniform1f(u.age, sim.growth*DT*BED); }); swap('A'); swap('B'); swap('C'); },
+    step(n = 4) { for (let i = 0; i < n; i++) { sim.water(); if (++sim.steps % BED === 0) sim.bed(); } },
+    freeze() { run(prog.freeze, [frozen], N, N); },
+    aim(eye, dir, fresh) { run(prog.pick, [pick[1]], 3, 1, u => { gl.uniform3fv(u.eye, eye); gl.uniform3fv(u.dir, dir); gl.uniform1i(u.fresh, fresh ? 1 : 0); }, {F: frozen, pickT: pick[0]}); pick.reverse(); },
+    brush(op, radius, amount, fixed) { run(prog.brush, ledger ? [T.A[1], T.B[1], T.D[1], T.L[1]] : [T.A[1], T.B[1], T.D[1]], N, N, u => { gl.uniform1i(u.op, op); gl.uniform1f(u.radius, radius); gl.uniform1f(u.amount, amount); gl.uniform4fv(u.fixedAt, fixed || [0,0,0,0]); gl.uniform1f(u.useFixed, fixed ? 1 : 0); }, {pickT: pick[0]}); swap('A'); swap('B'); swap('D'); if (ledger) swap('L'); },
+    map() { sim.shrink(); const o = small.map(() => new Float32Array(16384)); o.forEach((d, i) => { gl.readBuffer(gl.COLOR_ATTACHMENT0+i); gl.readPixels(0, 0, 64, 64, gl.RGBA, gl.FLOAT, d); }); gl.readBuffer(gl.COLOR_ATTACHMENT0); return {a: o[0], b: o[1], c: o[2]}; },
+    shrink() { run(prog.small, small, 64, 64); },
+    read(k = 'A') { const o = new Float32Array(N*N*4); run(prog.freeze, [frozen], N, N); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, T[k][0], 0); gl.readPixels(0, 0, N, N, gl.RGBA, gl.FLOAT, o); return o; },
+    free() { for (const k in T) T[k].forEach(t => gl.deleteTexture(t)); [frozen, ...pick, ...small].forEach(t => gl.deleteTexture(t)); for (const k in prog) gl.deleteProgram(prog[k].p); gl.deleteFramebuffer(fbo); gl.deleteVertexArray(vao); },
+  };
+  return sim;
+}
+function regrid(d, n, N) {            // a field of 4 floats from an n x n grid onto an N x N one
+  if (n === N) return d; const o = new Float32Array(N*N*4), f = n/N;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = Math.max(0, Math.min(n-1.001, (i+.5)*f-.5)), y = Math.max(0, Math.min(n-1.001, (j+.5)*f-.5)), a = x|0, b = y|0, s = x-a, t = y-b, k = (b*n+a)*4, p = (j*N+i)*4;
+    for (let c = 0; c < 4; c++) o[p+c] = (d[k+c]*(1-s)+d[k+4+c]*s)*(1-t) + (d[k+n*4+c]*(1-s)+d[k+n*4+4+c]*s)*t; }
+  return o;
+}
+// END CORE
+</script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s), canvas = $('#view'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('watershed.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('watershed.' + k, JSON.stringify(v)); } catch {} } };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
+function sorry(why) { $('#why').textContent = why; $('#sorry').style.display = 'grid'; $('#veil').remove(); for (const id of ['tray', 'side', 'name', 'hint']) $('#' + id).style.display = 'none'; }
+
+/* ---------- drawing ---------- */
+const SUN = (() => { const v = [-.70, -.36, .60], l = Math.hypot(...v); return v.map(x => x / l); })(), BASE = -9;
+const V = {};
+V.shade = `layout(location=0) out vec4 o;
+const vec3 S=vec3(${SUN.map(v => v.toFixed(5))});
+float zg(ivec2 p){ vec4 b=at(B,p); return b.x+b.y; } float zc(ivec2 p){ vec4 b=at(B,p); return b.x+b.y+clamp(b.w-1.,0.,1.)*1.5; }
+void main(){ ivec2 p=ivec2(gl_FragCoord.xy); vec4 b=at(B,p); float z=b.x+b.y, dz=(zg(p+ivec2(1,0))-zg(p-ivec2(1,0)))/(2.*dx), dw=(zg(p+ivec2(0,1))-zg(p-ivec2(0,1)))/(2.*dx);
+  float lit=1., d=1.6; vec2 dir=normalize(S.xy); float rise=S.z/length(S.xy);
+  for(int i=0;i<34;i++){ vec2 q=vec2(p)+dir*d/dx; if(q.x<0.||q.y<0.||q.x>=float(N)||q.y>=float(N)) break; lit=min(lit,(z+.25+d*rise-zc(ivec2(q)))/(d*.11+.35)+.35); d*=1.115; }
+  float occ=0.; for(int a=0;a<8;a++){ float t=float(a)*.7854+.3; vec2 e=vec2(cos(t),sin(t)); float top=0.; for(int r=0;r<3;r++){ float l=r==0?2.5:r==1?7.:17.; top=max(top,(zc(p+ivec2(e*l/dx))-z)/l); } occ+=top/sqrt(1.+top*top); }
+  o=vec4(-dz,-dw,clamp(lit,0.,1.),1.-clamp(occ/8.,0.,.85)); }`;
+V.dress = `uniform float clear; layout(location=0) out vec4 oG; layout(location=1) out vec4 oF; layout(location=2) out vec4 oW;
+float surf(ivec2 p){ vec4 a=at(A,p),b=at(B,p); float z=b.x+b.y; if(a.x>.03) return z+a.x; float s=0.,n=0.;
+  for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ ivec2 q=p+ivec2(i,j); float h=at(A,q).x; if(h>.03){ vec4 c=at(B,q); s+=c.x+c.y+h; n+=1.; } } return n>0.?min(s/n,z-.12):z-.6; }
+void main(){ ivec2 p=ivec2(gl_FragCoord.xy); vec4 a=at(A,p),b=at(B,p),c=at(C,p); float z=b.x+b.y;
+  float fresh=smoothstep(.15,.9,z-at(D,p).z); oG=vec4(b.w-fresh*max(0.,1.-b.w),b.z,min(b.y,3.),b.x-at(D,p).x); oF=vec4(c.xy,c.z,a.x>.01?a.w/a.x/clear:0.);
+  oW=vec4(surf(p),z,-(surf(p+ivec2(1,0))-surf(p-ivec2(1,0)))/(2.*dx),-(surf(p+ivec2(0,1))-surf(p-ivec2(0,1)))/(2.*dx)); }`;
+V.mist = `layout(location=0) out vec4 o; uniform sampler2D s0,s1; uniform float wetAir;
+void main(){ ivec2 p=ivec2(gl_FragCoord.xy); float w=0.,low=0.,d=0.,hi=0.; for(int j=-3;j<=3;j++) for(int i=-3;i<=3;i++){ ivec2 q=clamp(p+ivec2(i,j),ivec2(0),ivec2(63)); float g=exp(-float(i*i+j*j)*.16); vec4 a=texelFetch(s0,q,0),b=texelFetch(s1,q,0);
+    w+=g; low+=g*(a.x+a.y); d+=g*b.x; hi+=g*g*(a.x+a.y); }
+  low/=w; vec4 a=texelFetch(s0,p,0); float dip=smoothstep(-1.,5.,low-a.x-a.y+1.5); float land=smoothstep(${(SEA + .5).toFixed(1)},${(SEA + 4).toFixed(1)},low);
+  o=vec4(a.x+a.y,(d/w)*(d/w)*(.06+.94*dip)*mix(.04,1.,land)*(.55+wetAir),0.,1.); }`;
+
+const LOOK = `
+uniform sampler2D TN,TG,TF,TM,noise,pickT; uniform vec3 eye; uniform float now,ring,dim; uniform vec4 springs[${MAX_SPRINGS}]; uniform int nSprings,mistSteps; uniform vec3 ringCol;
+const vec3 S=vec3(${SUN.map(v => v.toFixed(5))}), SUNC=vec3(1.62,1.40,1.08), SKY=vec3(.50,.60,.72), HAZE=vec3(.80,.82,.80);
+float ns(vec2 p){ return texture(noise,p).r; }
+vec3 stone(float m,vec2 w){ m+=(ns(w*.011)-.5)*3.; float b=band(m/3.), t=band(m/1.1+40.); vec3 c=mix(vec3(.50,.29,.17),vec3(.66,.47,.29),smoothstep(.1,.5,b)); c=mix(c,vec3(.76,.67,.51),smoothstep(.45,.8,b)); c=mix(c,vec3(.44,.39,.35),smoothstep(.86,.97,b)); return c*(.86+.24*t); }
+vec3 ground(vec2 w,float drown){                        // colour of the land at w, lit
+  vec2 uv=w/${WORLD}.; vec4 n4=texture(TN,uv), g=texture(TG,uv); float fine=ns(w*.047), grit=ns(w*.19);
+  vec3 n; float steep=length(n4.xy); vec2 down=n4.xy/max(steep,.02), side_=vec2(-down.y,down.x); vec2 rc=vec2(dot(w,side_)*.12,dot(w,down)*.022); float rill=(ns(rc)-ns(rc+vec2(.006,0.)))*4.*smoothstep(.10,.45,steep)*(1.-drown);
+  n=normalize(vec3(n4.xy+(vec2(ns(w*.13+.3),ns(w*.13+.7))-.5)*.34+side_*rill,1.));
+  vec3 soil=mix(vec3(.62,.47,.28),vec3(.72,.59,.39),fine); soil=mix(soil,vec3(.50,.37,.23),smoothstep(.55,.8,grit)*.5);
+  float bare=max(smoothstep(.35,.05,g.z),smoothstep(.62,1.05,steep+(fine-.5)*.3)); vec3 c=mix(soil,stone(g.w,w),bare);
+  float scrub=smoothstep(.70,.80,texture(noise,w*.055).b)*smoothstep(.45,.62,ns(w*.009+.4))*(1.-bare)*(1.-drown); c=mix(c,vec3(.33,.32,.16),scrub*.75); c=mix(c,vec3(.47,.37,.27),smoothstep(.70,.78,texture(noise,w*.13+.2).b)*.55*(1.-drown));
+  float grass=smoothstep(.05,.75,g.x+((fine-.5)*.6+(ns(w*.021+.6)-.5)*1.5)*min(1.,max(0.,g.x)*2.))*(1.-drown), wood=smoothstep(.95,1.6,g.x); vec3 lawn=mix(vec3(.47,.50,.19),vec3(.27,.40,.13),clamp(g.x*.8+(grit-.5)*.7,0.,1.)); c=mix(c,mix(lawn,vec3(.23,.32,.12),wood),grass*.95);
+  c=mix(c,mix(vec3(.27,.17,.10),vec3(.41,.27,.165),grit),smoothstep(0.,-.45,g.x)*.92);                       // earth heaped up by hand
+  c*=mix(1.,.58,smoothstep(.60,1.,g.y)*(1.-grass*.6)); c*=.9+.2*grit;
+  float sun=max(0.,dot(n,S))*n4.z*(1.-.72*dim); return c*(SUNC*sun+SKY*(.42+.58*n.z)*n4.w*(.78-.15*dim)+vec3(.13,.10,.07)*n4.w); }
+vec3 mark(vec3 c,vec2 w){ vec4 q=texelFetch(pickT,ivec2(0),0); if(ring>0.&&q.w>.5){ float d=abs(length(w-q.xy)-ring), a=max(fwidth(length(w-q.xy)),.05); c=mix(c,ringCol,(1.-smoothstep(a*1.,a*2.2,d))*.95); }
+  for(int i=0;i<nSprings;i++){ float d=length(w-springs[i].xy), t=fract(now*.45), r=2.+t*3.5; float a=max(fwidth(d),.05); c=mix(c,vec3(.93,.97,1.),(1.-smoothstep(a*.4,a*1.5,abs(d-r)))*(1.-t)*.6); } return c; }
+vec3 air(vec3 c,vec3 p){                                // mist that lies in damp hollows, gathered on the way to the eye
+  vec3 d=normalize(eye-p); float len=min(46.,14./max(.2,d.z)), T=0.; for(int i=0;i<mistSteps;i++){ vec3 q=p+d*len*(float(i)+.5)/float(mistSteps); if(q.x<0.||q.y<0.||q.x>${WORLD}.||q.y>${WORLD}.) break; vec4 m=texture(TM,q.xy/${WORLD}.);
+    T+=m.y*smoothstep(m.x+9.,m.x,q.z)*smoothstep(.25,.75,ns(q.xy*.006+vec2(now*.004,now*.0022))*.6+ns(q.xy*.017-now*.003)*.4); } T*=len/float(max(1,mistSteps))*.10; return mix(c,HAZE*(1.-.3*dim),1.-exp(-T)); }
+vec3 show(vec3 c){ c=max(c,0.); c*=.80; c=c*(1.+c*.10)/(1.+c*.45)*1.12; c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,1.10); return pow(c,vec3(1./2.2)); }
+`;
+const VS = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D; uniform mat4 M; uniform sampler2D TW,D,B,A,C; uniform int N; uniform float dx;
+vec2 ground2(ivec2 c){ return vec2(c.x==0?0.:c.x==N-1?${WORLD}.:(float(c.x)+.5)*dx, c.y==0?0.:c.y==N-1?${WORLD}.:(float(c.y)+.5)*dx); }
+`;
+V.landV = VS + `out vec3 p; void main(){ ivec2 c=ivec2(gl_VertexID%N,gl_VertexID/N); p=vec3(ground2(c),texelFetch(TW,c,0).y); gl_Position=M*vec4(p,1.); }`;
+V.landF = LOOK + `in vec3 p; out vec4 o; void main(){ o=vec4(show(air(mark(ground(p.xy,0.),p.xy),p)),1.); }`;
+V.waterV = VS + `out vec3 p; out vec3 q; void main(){ ivec2 c=ivec2(gl_VertexID%N,gl_VertexID/N); vec4 w=texelFetch(TW,c,0); p=vec3(ground2(c),w.x); q=vec3(w.x-w.y,w.zw); gl_Position=M*vec4(p,1.); }`;
+const WET = `
+vec3 liquid(vec3 p,float d,vec2 slope,out float a){
+  vec4 f=texture(TF,p.xy/${WORLD}.); vec2 u=f.xy; float sp=length(u), t=now*.55; vec3 V=normalize(eye-p);
+  float f0=fract(t), f1=fract(t+.5), k=abs(f0*2.-1.); vec2 w=p.xy*.085; vec2 e0=w-u*f0*.11, e1=w-u*f1*.11+.37;     // ripples ride the current: two copies, each faded out before it jumps
+  vec2 r0=vec2(texture(noise,e0).g,texture(noise,e0+.31).g)-.5, r1=vec2(texture(noise,e1).g,texture(noise,e1+.31).g)-.5; vec2 lazy=vec2(ns(p.xy*.035+now*.012),ns(p.xy*.035-now*.010+.5))-.5;
+  vec2 al=u/max(sp,.05)*.09; r0=(r0+vec2(texture(noise,e0+al).g,texture(noise,e0+al+.31).g)+vec2(texture(noise,e0-al).g,texture(noise,e0-al+.31).g)-1.)/3.; r1=(r1+vec2(texture(noise,e1+al).g,texture(noise,e1+al+.31).g)+vec2(texture(noise,e1-al).g,texture(noise,e1-al+.31).g)-1.)/3.;
+  vec2 rip=mix(r0,r1,k)*min(1.,.08+sp*.34)*.60+lazy*.06; vec3 n=normalize(vec3(clamp(slope,-1.2,1.2)*.8+rip,1.));
+  float fr=.03+.97*pow(1.-max(0.,dot(n,V)),5.); vec2 off=clamp(-V.xy/max(V.z,.35)*d*.28+n.xy*min(d,3.)*.5,-6.,6.);
+  float surge=smoothstep(2.4,5.5,sp*d)*smoothstep(.8,2.2,sp)*smoothstep(${(SEA - .5).toFixed(1)},${(SEA + 1).toFixed(1)},p.z);      // a flood tears its bed along and boils
+  float mud=1.-exp(-f.w*16.-surge*2.2), path=(d+.55*smoothstep(0.,.25,d))*(1.+.4/max(.35,V.z)); vec3 deep=mix(vec3(.030,.180,.260),vec3(.40,.29,.16),mud*.9), T=exp(-path*mix(vec3(1.05,.36,.20),vec3(1.1,.75,.80),mud));
+  float sh=texture(TN,p.xy/${WORLD}.).z*(1.-.7*dim); vec3 c=ground(clamp(p.xy+off,.5,${WORLD}.-.5),1.)*T+deep*(1.-T)*(.55+.6*sh);
+  vec3 h=normalize(S+V); vec3 sky=mix(vec3(.86,.86,.80),vec3(.46,.62,.74),clamp(reflect(-V,n).z,0.,1.)); c=mix(c,sky*(1.-.35*dim),fr*.62)+SUNC*pow(max(0.,dot(n,h)),240.)*2.2*sh;
+  float white=0.; float froth=max(f.z,surge*.62); if(froth>.03){ vec2 along=u/max(sp,.05), run=vec2(0.); float str=0., s1=0.;                       // foam is smeared along the current: the mean of a fine noise on a line that follows it
+    for(int i=0;i<7;i++){ vec2 g=p.xy+along*(float(i)-3.)*.62; str+=texture(noise,g*.27-u*f0*.2).b; s1+=texture(noise,g*.27-u*f1*.2+.5).b; } str=mix(str,s1,k)/7.; white=smoothstep(.55-.17*froth,.68-.17*froth,str)*smoothstep(.10,.5,froth); } c=mix(c,vec3(.95,.97,.96)*(.62+.42*sh),white*.92);
+  a=max(smoothstep(.0,.10,d),white*.8*smoothstep(0.,.05,d)); return c; }`;
+V.waterF = LOOK + WET + `in vec3 p; in vec3 q; out vec4 o; void main(){ if(q.x<=0.) discard; float a; vec3 c=liquid(p,q.x,q.yz,a); o=vec4(show(air(mark(c,p.xy),p)),a); }`;
+/* the four cut faces: kind 0 stone, 1 water, 2 a river going over the edge */
+V.sideV = VS + `uniform int kind; out vec3 p; out vec4 s; flat out vec3 nn; void main(){ int v=gl_VertexID, side=v/(2*N), i=(v%(2*N))/2, low=v&1; ivec2 c=side==0?ivec2(i,0):side==1?ivec2(N-1,i):side==2?ivec2(N-1-i,N-1):ivec2(0,N-1-i);
+  nn=side==0?vec3(0,-1,0):side==1?vec3(1,0,0):side==2?vec3(0,1,0):vec3(-1,0,0); vec2 g=ground2(c); vec4 w=texelFetch(TW,c,0); float top=w.y, bot=${BASE}.; vec4 b=texelFetch(B,c,0); s=vec4(b.x,texelFetch(D,c,0).x,b.w,0.);
+  if(kind==1){ top=w.x; bot=w.y; s.w=w.x-w.y; if(s.w<=0.) top=bot; }
+  if(kind==2){ ivec2 in_=c-ivec2(nn.xy)*3; vec2 q=texelFetch(A,in_,0).yz; float run=max(0.,dot(q,nn.xy)); top=w.y>${(SEA + .6).toFixed(1)}&&run>.02?w.y+.4:${BASE}.; bot=${BASE}.; s=vec4(run,top,0.,0.); g+=nn.xy*(low==1?1.6:.05); }
+  p=vec3(g,low==1?bot:top); gl_Position=M*vec4(p,1.); }`;
+V.sideF = LOOK + `uniform int kind; in vec3 p; in vec4 s; flat in vec3 nn; out vec4 o; void main(){ vec2 w=vec2(p.x+p.y,p.z); vec3 c; float a=1.; float lit=max(0.,dot(nn,S));
+  if(kind==0){ float m=p.z-s.y; c=stone(m,p.xy*1.0)*(.82+.3*ns(w*vec2(.02,.09))); float soil=smoothstep(s.x-.15,s.x+.15,p.z); c=mix(c,mix(vec3(.55,.42,.27),vec3(.68,.55,.37),ns(w*.09)),soil); c*=1.-.35*smoothstep(3.,.0,p.z+9.); c*=SUNC*lit*.9+SKY*.62+vec3(.12,.10,.07); }
+  else if(kind==1){ if(s.w<=.02) discard; float d=s.w; c=mix(vec3(.10,.36,.43),vec3(.035,.17,.25),smoothstep(0.,9.,s.w)); c*=.75+.55*lit; c+=vec3(.05,.10,.10)*ns(w*.03+now*.01); a=.94; }
+  else { float drop=max(0.,s.y-p.z), v=ns(vec2(w.x*.11,drop*.018-now*.5))*.6+ns(vec2(w.x*.31,drop*.03-now*.8))*.4; a=smoothstep(.02,.5,s.x)*smoothstep(26.,3.,drop)*smoothstep(.22,.6,v+.25*exp(-drop*.3)); if(s.y<=${BASE}.) discard; c=vec3(.86,.93,.95)*(.5+.6*lit)+.12; }
+  o=vec4(show(c),a); }`;
+V.tableV = VS + `out vec3 p; void main(){ vec2 g=vec2(gl_VertexID&1,gl_VertexID>>1)*3000.-1372.; p=vec3(g,${BASE}.); gl_Position=M*vec4(p,1.); }`;
+V.tableF = LOOK + `uniform sampler2D sheet,TW; in vec3 p; out vec4 o; void main(){ vec2 t=(p.xy+72.)/400.; vec2 e=abs(p.xy-128.)-200.; float out_=max(e.x,e.y);
+  vec3 c=vec3(.225,.150,.098)*(.90+.12*ns(p.xy*vec2(.0022,.02))); c*=1.-.30*exp(-max(0.,out_)*.22); float aa=fwidth(out_); 
+  if(out_<aa) c=mix(c,pow(texture(sheet,t).rgb,vec3(2.2))*(.985+.03*ns(p.xy*.02)),smoothstep(aa,-aa,out_));
+  float d=0., lit=1.; vec2 dir=normalize(S.xy); float rise=S.z/length(S.xy); vec2 b0=max(vec2(0.)-p.xy,p.xy-${WORLD}.); float dist=length(max(b0,0.));
+  vec2 inv=1./dir, t0=(vec2(0.)-p.xy)*inv, t1=(vec2(${WORLD}.)-p.xy)*inv; float a=max(max(min(t0.x,t1.x),min(t0.y,t1.y)),0.), b=min(max(t0.x,t1.x),max(t0.y,t1.y));
+  if(b>a){ for(int i=0;i<26;i++){ float s=mix(a,min(b,160.),(float(i)+.4)/26.); vec2 q=p.xy+dir*s; float z=texelFetch(TW,clamp(ivec2(q/dx),ivec2(0),ivec2(N-1)),0).x; lit=min(lit,clamp((${BASE}.+s*rise-z)/(s*.10+1.5)+.5,0.,1.)); } }
+  float ao=1.-.55*exp(-dist*.075); c*=SUNC*S.z*1.02*mix(.0,1.,lit)*(1.-.5*dim)+SKY*.80*ao+vec3(.10,.08,.05); float far=smoothstep(280.,1100.,length(p.xy-128.)); o=vec4(mix(show(c),show(vec3(.155,.105,.07)),far),1.); }`;
+V.treeV = VS + `uniform sampler2D TN,noise; uniform int per; uniform float dim; out vec3 col; out vec3 p; flat out float kind_;
+float h1(int n){ uint x=uint(n)*747796405u+2891336453u; x=((x>>((x>>28u)+4u))^x)*277803737u; x=(x>>22u)^x; return float(x)/4294967296.; }
+void main(){ int id=gl_InstanceID; ivec2 g=ivec2(id%per,id/per); float sp=${WORLD}./float(per); vec2 w=(vec2(g)+.15+.7*vec2(h1(id),h1(id+70001)))*sp; ivec2 c=ivec2(w/dx); vec4 b=texelFetch(B,c,0); float wet=texelFetch(A,c,0).x, grove=texture(noise,w*.011).r, big=smoothstep(0.,.7,b.w-1.-h1(id+9)*.35)*smoothstep(-.12,.10,grove-.20-h1(id+77)*.34+smoothstep(.62,1.,b.z)*.24);
+  big*=smoothstep(.16,.04,wet)*(.42+.95*pow(h1(id+31),1.6)); if(big<.05){ gl_Position=vec4(2.,2.,2.,1.); return; }
+  int v=gl_VertexID; int ringi=v/8; float an=(float(v%8)+.5*float(ringi&1))*.7854+h1(id+13)*6.; float sort=h1(id+5); bool fir=sort<.16+.8*smoothstep(20.,36.,b.x+b.y), tall=!fir&&sort>.86; float dent=1.+.16*sin(an*3.+h1(id+3)*20.);
+  float z=fir?(ringi==0?.5:ringi==1?1.0:ringi==2?2.9:5.6):tall?(ringi==0?.4:ringi==1?1.6:ringi==2?4.:6.):(ringi==0?.7:ringi==1?1.6:ringi==2?2.8:3.5), r=(fir?(ringi==0?.45:ringi==1?1.4:ringi==2?.75:.02):tall?(ringi==0?.3:ringi==1?.85:ringi==2?.75:.05):(ringi==0?.6:ringi==1?1.6:ringi==2?1.25:.15))*dent;
+  vec3 q=vec3(cos(an)*r,sin(an)*r,z)*big*.82; p=vec3(w,b.x+b.y)+q; vec3 n=normalize(vec3(cos(an),sin(an),fir?.55:(z-1.9)*.8)); vec4 l=textureLod(TN,w/${WORLD}.,0.);
+  vec3 base=fir?mix(vec3(.10,.20,.11),vec3(.16,.27,.13),h1(id+3)):mix(vec3(.20,.31,.09),vec3(.36,.40,.13),h1(id+3)); base*=.55+.45*smoothstep(.4,3.,z);
+  col=base*(vec3(1.62,1.40,1.08)*max(0.,dot(n,vec3(${SUN.map(v => v.toFixed(5))}))+.12)*(l.z*.85+.15)*(1.-.72*dim)+vec3(.50,.60,.72)*(.55+.45*n.z)*(.4+.6*l.w)*.9); gl_Position=M*vec4(p,1.); }`;
+V.treeF = LOOK + `in vec3 col; in vec3 p; out vec4 o; void main(){ o=vec4(show(air(col,p)),1.); }`;
+V.rainV = VS + `uniform float now; out float a; float h1(float n){ return fract(sin(n*12.9898)*43758.547); } void main(){ float i=float(gl_VertexID/2), e=float(gl_VertexID&1); float t=fract(h1(i+.3)+now*(1.1+.3*h1(i))); vec3 p=vec3(h1(i)*${WORLD}.,h1(i+77.)*${WORLD}.,mix(118.,16.,t)+e*5.); p.xy+=(118.-p.z)*vec2(.10,-.03); a=smoothstep(0.,.1,t)*smoothstep(1.,.85,t); gl_Position=M*vec4(p,1.); }`;
+V.rainF = `in float a; out vec4 o; uniform float dim; void main(){ o=vec4(.24,.33,.40,a*.34*dim); }`;
+
+let gl, sim, draws, targets, wedge, meshN = 0, sheetTex, noiseTex, world, place, timer = null, W = 1, H = 1;
+const small16 = {}, cam = {yaw: -.42, pitch: .60, zoom: 1, tx: 128, ty: 122, yawTo: -.42, pitchTo: .60, zoomTo: 1, eye: [0,0,0], M: new Float32Array(16)};
+function tex16(n, linear = true) { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, n, n); const f = linear ? gl.LINEAR : gl.NEAREST; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; }
+function makeNoise() {                 // three tileable fractal noises in one texture
+  const n = 256, d = new Uint8Array(n*n*4), R = rng(7);
+  for (let c = 0; c < 3; c++) { const f = new Float32Array(n*n); let amp = 1;
+    for (let cells = c === 2 ? 16 : 8; cells <= 128; cells *= 2) { const g = Float32Array.from({length: cells*cells}, () => R()), s = n/cells; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const u = x/s, v = y/s, i = u|0, j = v|0, a = u-i, b = v-j, p = a*a*(3-2*a), q = b*b*(3-2*b), i1 = (i+1)%cells, j1 = (j+1)%cells; f[y*n+x] += amp*((g[j*cells+i]*(1-p)+g[j*cells+i1]*p)*(1-q) + (g[j1*cells+i]*(1-p)+g[j1*cells+i1]*p)*q); } amp *= .55; }
+    let lo = 1e9, hi = -1e9; for (const v of f) { lo = Math.min(lo, v); hi = Math.max(hi, v); } for (let k = 0; k < n*n; k++) d[k*4+c] = clamp(((f[k]-lo)/(hi-lo)-.5)*1.35+.5, 0, 1)*255; }
+  noiseTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, noiseTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, d); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+}
+function printSheet() {                // the map sheet the block stands on: neatline, grid figures, the name of the land
+  const c = document.createElement('canvas'), n = 2048, s = n/400; c.width = c.height = n; const g = c.getContext('2d'), serif = getComputedStyle(document.body).fontFamily;
+  g.fillStyle = '#f6efdd'; g.fillRect(0, 0, n, n); const at = v => (v+72)*s, line = (w, ...p) => { g.lineWidth = w; g.beginPath(); g.moveTo(at(p[0]), n-at(p[1])); g.lineTo(at(p[2]), n-at(p[3])); g.stroke(); };
+  const ns = noise2(hashSeed(place)+5); g.strokeStyle = '#c39c6a'; g.globalAlpha = .5;          // faint contours of the land around, which nobody has surveyed
+  const q = 100, f = (x, y) => ns(x/62, y/62, 3)*46 + 40, cell = 368/q; for (let lev = 4; lev < 90; lev += 6) { g.lineWidth = lev%30 === 4 ? 3 : 1.4; g.beginPath(); for (let j = 0; j < q; j++) for (let i = 0; i < q; i++) { const x = -56+i*cell, y = -56+j*cell, v = [f(x,y), f(x+cell,y), f(x+cell,y+cell), f(x,y+cell)], e = [], P = [[x,y],[x+cell,y],[x+cell,y+cell],[x,y+cell]]; for (let k = 0; k < 4; k++) { const a = v[k], b = v[(k+1)%4]; if ((a < lev) !== (b < lev)) { const t = (lev-a)/(b-a), A = P[k], B = P[(k+1)%4]; e.push([A[0]+(B[0]-A[0])*t, A[1]+(B[1]-A[1])*t]); } } if (e.length >= 2) { g.moveTo(at(e[0][0]), n-at(e[0][1])); g.lineTo(at(e[1][0]), n-at(e[1][1])); } } g.stroke(); }
+  g.globalAlpha = 1; g.strokeStyle = '#3a3027'; g.fillStyle = '#3a3027'; for (const [d, w] of [[56, 6], [52.500, 1.800]]) { g.lineWidth = w; g.strokeRect(at(-d), at(-d), (256+2*d)*s, (256+2*d)*s); }
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${5.400*s}px ${serif}`; for (let k = 0; k <= 8; k++) { const v = k*32; line(2, v, -56, v, -50); line(2, v, 306, v, 312); line(2, -56, v, -50, v); line(2, 306, v, 312, v); if (k < 8) { const t = String(40+k); g.fillText(t, at(v+16), n-at(-63.500)); g.save(); g.translate(at(-63.500), n-at(v+16)); g.rotate(-Math.PI/2); g.fillText(t, 0, 0); g.restore(); } }
+  g.fillStyle = '#f6efdd'; const name = place.charAt(0).toUpperCase() + place.slice(1); g.font = `italic ${17*s}px ${serif}`; const wd = Math.min(g.measureText(name).width, 200*s); g.fillRect(at(128)-wd/2-14*s, n-at(-24), wd+28*s, 19*s); g.fillStyle = '#1d5f86'; g.fillText(name, at(128), n-at(-33), 200*s);
+  g.strokeStyle = '#3a3027'; g.fillStyle = '#3a3027'; g.save(); g.translate(at(284), n-at(284)); g.lineWidth = 2.500; g.beginPath(); g.moveTo(0, 12*s); g.lineTo(0, -11*s); g.stroke(); g.beginPath(); g.moveTo(0, -15*s); g.lineTo(3.200*s, -4*s); g.lineTo(0, -6.500*s); g.lineTo(-3.200*s, -4*s); g.fill(); g.restore();
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); sheetTex ||= gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, sheetTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const an = gl.getExtension('EXT_texture_filter_anisotropic'); if (an) gl.texParameteri(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+}
+function setGrid(N) {                  // everything whose size follows the grid
+  if (targets) for (const k in targets) gl.deleteTexture(targets[k]); if (draws) for (const k in draws) gl.deleteProgram(draws[k].p); if (sim) sim.free();
+  sim = createSim(gl, {N}); if (!sim.ok()) throw new Error('float-targets');
+  targets = {TN: tex16(N), TG: tex16(N), TF: tex16(N), TW: sim.tex(N), TM: tex16(64)}; const p = (f, v) => sim.program(V[f], v && V[v]);
+  draws = {shade: p('shade'), dress: p('dress'), mist: p('mist'), land: p('landF', 'landV'), water: p('waterF', 'waterV'), side: p('sideF', 'sideV'), table: p('tableF', 'tableV'), tree: p('treeF', 'treeV'), rain: p('rainF', 'rainV')};
+  if (wedge) for (const k in wedge) if (wedge[k].b) { gl.deleteBuffer(wedge[k].b); gl.deleteVertexArray(wedge[k].v); }
+  const mesh = idx => { const v = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(v); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW); gl.bindVertexArray(null); return {v, b, n: idx.length}; };
+  const f = new Uint32Array((N-1)*(N-1)*6), s = new Uint32Array(4*(N-1)*6), t = []; let k = 0; for (let j = 0; j < N-1; j++) for (let i = 0; i < N-1; i++) { const a = j*N+i; f.set((i+j)&1 ? [a, a+1, a+N, a+1, a+N+1, a+N] : [a, a+1, a+N+1, a, a+N+1, a+N], k); k += 6; }
+  k = 0; for (let q = 0; q < 4; q++) for (let i = 0; i < N-1; i++) { const a = (q*N+i)*2; s.set([a, a+1, a+2, a+1, a+3, a+2], k); k += 6; }
+  for (let r = 0; r < 3; r++) for (let i = 0; i < 8; i++) { const a = r*8+i, b = r*8+(i+1)%8; t.push(a, b, a+8, b, b+8, a+8); }
+  wedge = {field: mesh(f), sides: mesh(s), tree: mesh(new Uint32Array(t)), none: {v: gl.createVertexArray()}};
+}
+function aimCamera(aspect, w = W, h = H, tray = trayRoom) {      // fits the block to the window, then the eye and the matrix
+  const fov = .50, half = Math.tan(fov/2), wide = aspect, fit = Math.max(205/(half*Math.min(wide*1.02, 1.62)), 150/half) * (wide < .75 ? .84 : .95), dist = fit*cam.zoom, cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const f = [Math.sin(cam.yaw)*-cp, Math.cos(cam.yaw)*cp, -sp], r = [Math.cos(cam.yaw), Math.sin(cam.yaw), 0], u = [r[1]*f[2]-r[2]*f[1], r[2]*f[0]-r[0]*f[2], r[0]*f[1]-r[1]*f[0]], t = [cam.tx, cam.ty, 14], e = t.map((v, i) => v - f[i]*dist);
+  const n = Math.max(4, dist-520), z = dist+3000, sy = 1/half, sx = sy/aspect, shift = tray/h, A = (z+n)/(n-z), B = 2*z*n/(n-z), dot = a => -(a[0]*e[0]+a[1]*e[1]+a[2]*e[2]);
+  const rows = [[r[0]*sx, r[1]*sx, r[2]*sx, dot(r)*sx], [u[0]*sy, u[1]*sy, u[2]*sy, dot(u)*sy], [-A*f[0], -A*f[1], -A*f[2], -A*dot(f)+B], [f[0], f[1], f[2], dot(f)]]; for (let i = 0; i < 4; i++) rows[1][i] += rows[3][i]*shift;
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) cam.M[j*4+i] = rows[i][j]; cam.eye = e; cam.basis = {f, r, u, sx, sy, shift, dist};
+}
+function rayAt(cx, cy) { if (!cam.basis) aimCamera(innerWidth/innerHeight, innerWidth, innerHeight, 0); const {f, r, u, sx, sy, shift} = cam.basis, x = (cx/innerWidth*2-1)/sx, y = (1-cy/innerHeight*2-shift)/sy, d = f.map((v, i) => v + r[i]*x + u[i]*y), l = Math.hypot(...d); return d.map(v => v/l); }
+function project(x, y, z) { const m = cam.M, w = m[3]*x+m[7]*y+m[11]*z+m[15]; return [(m[0]*x+m[4]*y+m[8]*z+m[12])/w*.5+.5, .5-(m[1]*x+m[5]*y+m[9]*z+m[13])/w*.5]; }
+
+let dimNow = 0, clockNow = 0, quality = {trees: 108, mist: 6};
+function prepare() {
+  sim.run(draws.shade, [targets.TN], sim.N, sim.N); sim.run(draws.dress, [targets.TG, targets.TF, targets.TW], sim.N, sim.N, u => gl.uniform1f(u.clear, 1+sim.lapse*.35));
+}
+function mistPass() { sim.shrink(); sim.run(draws.mist, [targets.TM], 64, 64, u => gl.uniform1f(u.wetAir, dimNow*.9), {s0: sim.small[0], s1: sim.small[1]}); }
+function paint(w, h, ring) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.clearColor(.9, .86, .77, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  const tx = {A: sim.T.A[0], B: sim.T.B[0], C: sim.T.C[0], D: sim.T.D[0], TN: targets.TN, TG: targets.TG, TF: targets.TF, TW: targets.TW, TM: targets.TM, noise: noiseTex, pickT: sim.pick[0], sheet: sheetTex}, sp = new Float32Array(MAX_SPRINGS*4); sim.springs.forEach((s, i) => sp.set([s.x, s.y, s.q, 0], i*4));
+  const use = (g, m) => { const u = g.u; gl.useProgram(g.p); let i = 0; for (const k in tx) if (u[k]) { gl.activeTexture(gl.TEXTURE0+i); gl.bindTexture(gl.TEXTURE_2D, tx[k]); gl.uniform1i(u[k], i++); } if (u.N) gl.uniform1i(u.N, sim.N); if (u.dx) gl.uniform1f(u.dx, sim.dx); if (u.M) gl.uniformMatrix4fv(u.M, false, cam.M); if (u.eye) gl.uniform3fv(u.eye, cam.eye); if (u.now) gl.uniform1f(u.now, clockNow); if (u.dim) gl.uniform1f(u.dim, dimNow); if (u.ring) gl.uniform1f(u.ring, ring); if (u.ringCol) gl.uniform3fv(u.ringCol, tool === 'pour' || tool === 'spring' ? [.10, .34, .52] : [.70, .13, .06]); if (u.springs) gl.uniform4fv(u.springs, sp); if (u.nSprings) gl.uniform1i(u.nSprings, sim.springs.length); if (u.mistSteps) gl.uniform1i(u.mistSteps, quality.mist); if (u.per) gl.uniform1i(u.per, quality.trees); gl.bindVertexArray(m.v); return u; };
+  gl.disable(gl.BLEND); use(draws.table, wedge.none); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  gl.enable(gl.CULL_FACE); let u = use(draws.side, wedge.sides); gl.uniform1i(u.kind, 0); gl.drawElements(gl.TRIANGLES, wedge.sides.n, gl.UNSIGNED_INT, 0);
+  use(draws.land, wedge.field); gl.drawElements(gl.TRIANGLES, wedge.field.n, gl.UNSIGNED_INT, 0);
+  use(draws.tree, wedge.tree); gl.drawElementsInstanced(gl.TRIANGLES, wedge.tree.n, gl.UNSIGNED_INT, 0, quality.trees**2);
+  gl.enable(gl.BLEND); use(draws.water, wedge.field); gl.drawElements(gl.TRIANGLES, wedge.field.n, gl.UNSIGNED_INT, 0);
+  u = use(draws.side, wedge.sides); gl.uniform1i(u.kind, 1); gl.drawElements(gl.TRIANGLES, wedge.sides.n, gl.UNSIGNED_INT, 0); gl.disable(gl.CULL_FACE); gl.depthMask(false); gl.uniform1i(u.kind, 2); gl.drawElements(gl.TRIANGLES, wedge.sides.n, gl.UNSIGNED_INT, 0);
+  if (dimNow > .02) { use(draws.rain, wedge.none); gl.drawArrays(gl.LINES, 0, 1400); } gl.depthMask(true); gl.disable(gl.BLEND);
+}
+
+/* ---------- reading back, never waiting ---------- */
+const reader = {pbo: [], sync: null, last: -1e9, map: null};
+function askMap(t) {
+  if (reader.sync) { const s = gl.clientWaitSync(reader.sync, 0, 0); if (s === gl.TIMEOUT_EXPIRED) return; gl.deleteSync(reader.sync); reader.sync = null; if (s === gl.WAIT_FAILED) return;
+    const o = reader.pbo.map(b => { const d = new Float32Array(16384); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, d); return d; }); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); reader.map = {a: o[0], b: o[1], c: o[2]}; heard(reader.map); return; }
+  if (t - reader.last < 110) return; reader.last = t; if (!reader.pbo.length) reader.pbo = [0, 1, 2].map(() => gl.createBuffer());
+  mistPass(); sim.shrink(); reader.pbo.forEach((b, i) => { gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.bufferData(gl.PIXEL_PACK_BUFFER, 65536, gl.STREAM_READ); gl.readBuffer(gl.COLOR_ATTACHMENT0+i); gl.readPixels(0, 0, 64, 64, gl.RGBA, gl.FLOAT, 0); }); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.readBuffer(gl.COLOR_ATTACHMENT0);
+  reader.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+}
+function overLand(d) {                 // does this ray meet the block? answered from the last small map
+  const e = cam.eye, inv = d.map(v => 1/(v || 1e-9)), lo = [0, 1, 2].map(i => Math.min((0-e[i])*inv[i], ((i < 2 ? WORLD : 90)-e[i])*inv[i])), hi = [0, 1, 2].map(i => Math.max((0-e[i])*inv[i], ((i < 2 ? WORLD : 90)-e[i])*inv[i])), a = Math.max(...lo, 0), b = Math.min(...hi); if (b <= a) return false; const m = reader.map; if (!m) return true;
+  for (let t = a; t <= b; t += 2) { const x = clamp((e[0]+d[0]*t)/CELL|0, 0, 63), y = clamp((e[1]+d[1]*t)/CELL|0, 0, 63), k = (y*64+x)*4; if (e[2]+d[2]*t < m.a[k]+m.a[k+1]+2) return true; } return false;
+}
+
+/* ---------- the notebook ---------- */
+const FINDS = {
+  river: ['A river reaches the sea', 'It found the way by itself. From now on every grain it loosens ends up out there.'],
+  lake: ['A lake', 'Water waits behind whatever stands in its way, until it is as high as the lowest gap.'],
+  fall: ['A waterfall', 'Hard rock under the lip, soft rock below. The step slowly walks upstream.'],
+  confluence: ['Two rivers meet', 'Downstream of here the current is stronger than either was alone, and it digs deeper.'],
+  burst: ['A dam gives way', 'It began as a trickle over the crest. The trickle cut a notch, and the notch let the lake out.'],
+  gorge: ['A gorge', 'The river stayed where it was and sawed downwards. Look at the layers in the walls.'],
+  delta: ['A delta', 'Where the current dies, it drops what it carries. This land was sea.'],
+  meander: ['A meander', 'Fast water gnaws at the outer bank, slow water leaves sand on the inner one. So every bend grows.'],
+  oxbow: ['An oxbow lake', 'The river took a short cut, and an old bend stayed behind with its water.'],
+  island: ['An island', 'The water went round both sides of it, or left it there itself.'],
+  dryvalley: ['A dry valley', 'Something cut this, and it has gone elsewhere. The bed remembers.'],
+  oasis: ['An oasis', 'Water with no way out, a ring of green, and beyond it nothing.'],
+  forest: ['A wood', 'It stayed damp long enough. Roots now hold the slope that rain would have taken.'],
+  edge: ['A river leaves the map', 'Over the rim and out of our survey.'],
+};
+let book = store.get('book', {}), memory = freshMemory(), unread = 0, years = 0, lastLook = 0, seen = null;
+const when = () => years < 1.5 ? 'Day ' + (1 + Math.floor(years*365)) : 'Year ' + Math.floor(years).toLocaleString('en');
+function snap(at) { const [px, py] = project(at.x, at.y, at.z), s = Math.min(canvas.width, canvas.height)*.34, c = document.createElement('canvas'); c.width = c.height = 168; c.getContext('2d').drawImage(canvas, clamp(px*canvas.width-s/2, 0, canvas.width-s), clamp(py*canvas.height-s/2, 0, canvas.height-s), s, s, 0, 0, 168, 168); return c.toDataURL('image/jpeg', .82); }
+let wanted = [];
+function look(m) { seen = survey(m, sim.springs, memory, {rain: raining}); for (const id in seen.found) if (!book[id] && !wanted.some(w => w.id === id)) { const f = seen.found[id], k = (clamp(f.y/CELL|0, 0, 63)*64 + clamp(f.x/CELL|0, 0, 63))*4; wanted.push({id, x: f.x, y: f.y, z: m.a[k]+m.a[k+1]}); } }
+function jot() { const w = wanted.shift(); if (!w) return; const e = book[w.id] = {when: when(), land: place, pic: snap(w), n: Object.keys(book).length}; store.set('book', book); unread++; $('#count').textContent = unread; const n = $('#note'); n.querySelector('img').src = e.pic; n.querySelector('em').textContent = FINDS[w.id][0]; n.querySelector('span span').textContent = e.when + ', new in the notebook'; n.classList.add('on'); clearTimeout(jot.t); jot.t = setTimeout(() => n.classList.remove('on'), 4000); ear.pencil(); }
+function openBook() {
+  unread = 0; $('#count').textContent = ''; $('#note').classList.remove('on'); const ids = Object.keys(book).filter(id => FINDS[id]).sort((a, b) => book[b].n - book[a].n), left = Object.keys(FINDS).length - ids.length;
+  $('#bookLead').textContent = !ids.length ? 'Nothing written down yet. The first time the water makes something worth a name, it is noted here.' : left ? `First sightings. There are ${left} more things water can do here.` : 'Every first sighting there is. The water goes on regardless.';
+  $('#finds').replaceChildren(...ids.map(id => { const d = document.createElement('div'); d.className = 'find'; d.innerHTML = '<img alt=""><div><em></em><p></p><small></small></div>'; d.querySelector('img').src = book[id].pic; d.querySelector('em').textContent = FINDS[id][0]; d.querySelector('p').textContent = FINDS[id][1]; d.querySelector('small').textContent = `${book[id].when}, ${cap(book[id].land)}`; return d; })); $('#book').showModal();
+}
+
+/* ---------- sound: noise through filters, driven by the water that is really moving ---------- */
+const ear = {ctx: null, on: store.get('sound', true), aim: {low: 0, mid: 0, high: 0, pan: 0},
+  wake() { if (!this.on || this.ctx) { this.ctx?.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; const c = this.ctx = new C(), len = c.sampleRate*4, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0); let b = 0; for (let i = 0; i < len; i++) { const w = Math.random()*2-1; b = b*.97 + w*.03; d[i] = w*.35 + b*2.2; } for (let i = 0; i < 4000; i++) d[len-4000+i] = d[len-4000+i]*(1-i/4000) + d[i]*(i/4000);
+    this.out = c.createGain(); this.out.gain.value = 0; this.out.gain.linearRampToValueAtTime(.9, c.currentTime+2); const press = c.createDynamicsCompressor(); this.pan = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); this.pan.connect(this.out); this.out.connect(press).connect(c.destination);
+    this.layer = {}; for (const [k, type, f, q, rate] of [['rumble', 'lowpass', 95, .6, .55], ['low', 'bandpass', 260, .5, .8], ['mid', 'bandpass', 780, .45, 1], ['high', 'bandpass', 3100, .5, 1.13], ['rain', 'highpass', 4200, .3, .9], ['earth', 'lowpass', 210, 1.6, .45], ['sand', 'bandpass', 1700, .7, .7]]) { const s = c.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = rate; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(fl).connect(g).connect(k === 'rain' ? this.out : this.pan); s.start(0, Math.random()*3); this.layer[k] = g; } },
+  set(k, v, t = .12) { if (this.ctx) this.layer[k].gain.setTargetAtTime(v, this.ctx.currentTime, t); },
+  drip(gain, pan) { const c = this.ctx, o = c.createOscillator(), g = c.createGain(), p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(), f = 500 + Math.random()*1100, t = c.currentTime; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f*(1.5+Math.random()), t+.05); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t+.006); g.gain.exponentialRampToValueAtTime(1e-4, t+.09); if (p.pan) p.pan.value = pan; o.connect(g).connect(p).connect(this.out); o.start(t); o.stop(t+.1); },
+  pencil() { if (!this.ctx || !this.on) return; const t = this.ctx.currentTime, g = this.layer.sand.gain; for (let i = 0; i < 4; i++) { g.setTargetAtTime(.09, t+i*.13, .015); g.setTargetAtTime(0, t+i*.13+.06, .025); } },
+  mute(off) { this.on = !off; store.set('sound', this.on); if (off) this.ctx?.suspend(); else this.wake(); }};
+function heard(m) {                    // loudness from discharge and white water, nearer ones louder, left and right as on screen
+  const e = cam.eye; let run = 0, white = 0, big = 0, pan = 0, sum = 0; const near = cam.basis.dist;
+  for (let j = 0; j < 64; j += 1) for (let i = 0; i < 64; i++) { const k = (j*64+i)*4, q = m.a[k+2]; if (q < .02) continue; const x = (i+.5)*CELL, y = (j+.5)*CELL, d = Math.hypot(x-e[0], y-e[1], m.a[k]-e[2]), w = Math.min(4, (420/d)**2), t = m.b[k+3]; run += Math.min(q, 6)*w; white += Math.min(t, 8)*w; big = Math.max(big, q); const s = (project(x, y, m.a[k])[0]*2-1)*(t+q*.3)*w; pan += s; sum += (t+q*.3)*w; }
+  const moving = tempo ? 1 : 0, l = v => 1-Math.exp(-v); ear.now = {run, white, big, pan: sum ? clamp(pan/sum, -1, 1)*.7 : 0}; if (!ear.ctx) return;
+  ear.set('low', moving*.20*l(run/160)); ear.set('mid', moving*(.10*l(run/260)+.20*l(white/90))); ear.set('high', moving*(.045*l(run/300)+.17*l(white/110))); ear.set('rumble', moving*1.5*l(Math.max(0, big-3)/14)*l(run/300), .25); ear.set('rain', raining ? .085 : 0, .8); if (ear.pan.pan) ear.pan.pan.setTargetAtTime(ear.now.pan, ear.ctx.currentTime, .2);
+  if (moving && ear.on && run > 1 && Math.random() < .55*Math.exp(-white/70)) ear.drip(.022*l(run/20), ear.now.pan + Math.random()*.4-.2);
+}
+
+/* ---------- the hand ---------- */
+let tool = 'raise', handSize = 14, tempo = 1, raining = 0, held = null, hover = null, fresh = false, trayRoom = 0, strokes = 0, lapsed = false, dams = 0;
+const fingers = new Map(); let pinch = null;
+function choose(t) { tool = t; document.querySelectorAll('#tools [data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === t)); }
+function setTempo(t) { tempo = t; document.querySelectorAll('#time button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.time === t)); if (t === 2) { lapsed = true; $('[data-time="2"]').classList.remove('call'); } tell(); }
+function setRain(r) { raining = r; $('#bRain').setAttribute('aria-pressed', !!r); }
+function setSize(v) { handSize = clamp(v, 5, 34); $('#size input').value = handSize; peek = performance.now()+900; }
+let peek = 0;
+function toggleSpring(x, y) { sim.freeze(); sim.aim(cam.eye, rayAt(x, y), true); const o = new Float32Array(12); gl.readPixels(0, 0, 3, 1, gl.RGBA, gl.FLOAT, o); if (o[3] < .5) return; const near = sim.springs.findIndex(s => Math.hypot(s.x-o[0], s.y-o[1]) < 7); if (near >= 0) sim.springs.splice(near, 1); else { if (sim.springs.length >= MAX_SPRINGS) sim.springs.shift(); sim.springs.push({x: clamp(o[0], 6, 250), y: clamp(o[1], 6, 250), q: 9*(handSize/14)**1.2}); } strokes++; tell(); if (ear.ctx && ear.on) for (let i = 0; i < 4; i++) setTimeout(() => ear.drip(.06, 0), i*70); }
+canvas.addEventListener('pointerdown', e => {
+  ear.wake(); canvas.setPointerCapture?.(e.pointerId); fingers.set(e.pointerId, {x: e.clientX, y: e.clientY}); canvas.focus({preventScroll: true});
+  if (fingers.size === 2) { if (held?.kind === 'work') held = null; const [a, b] = [...fingers.values()]; pinch = {d: Math.hypot(a.x-b.x, a.y-b.y), an: Math.atan2(b.y-a.y, b.x-a.x), y: (a.y+b.y)/2, x: (a.x+b.x)/2, zoom: cam.zoomTo, yaw: cam.yawTo, pitch: cam.pitchTo}; held = {kind: 'pinch'}; return; }
+  if (fingers.size > 2) return; const turn = e.button === 2 || e.button === 1 || e.shiftKey || !overLand(rayAt(e.clientX, e.clientY));
+  if (turn) { held = {kind: 'turn', x: e.clientX, y: e.clientY}; canvas.classList.add('turning'); return; }
+  held = {kind: tool === 'spring' ? 'tap' : 'work', x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, touch: e.pointerType !== 'mouse', t: performance.now()}; fresh = true; hover = {x: e.clientX, y: e.clientY};
+});
+canvas.addEventListener('pointermove', e => {
+  const f = fingers.get(e.pointerId); if (f) { f.x = e.clientX; f.y = e.clientY; } if (!f && e.pointerType === 'mouse') { hover = {x: e.clientX, y: e.clientY}; canvas.classList.toggle('turn', !overLand(rayAt(e.clientX, e.clientY))); }
+  if (pinch && fingers.size >= 2) { const [a, b] = [...fingers.values()], d = Math.hypot(a.x-b.x, a.y-b.y), an = Math.atan2(b.y-a.y, b.x-a.x); let da = an-pinch.an; da = Math.atan2(Math.sin(da), Math.cos(da)); cam.zoomTo = clamp(pinch.zoom*pinch.d/Math.max(40, d), .28, 1.35); cam.yawTo = pinch.yaw + da - ((a.x+b.x)/2-pinch.x)*.005; cam.pitchTo = clamp(pinch.pitch + ((a.y+b.y)/2-pinch.y)*.005, .24, 1.45); return; }
+  if (!held) return; if (held.kind === 'turn') { cam.yawTo -= (e.clientX-held.x)*.006; cam.pitchTo = clamp(cam.pitchTo + (e.clientY-held.y)*.005, .24, 1.45); held.x = e.clientX; held.y = e.clientY; } else if (held.kind !== 'pinch') { held.x = e.clientX; held.y = e.clientY; hover = {x: e.clientX, y: e.clientY}; }
+});
+const letGo = e => { fingers.delete(e.pointerId); canvas.classList.remove('turning'); if (e.pointerType !== 'mouse') hover = null; if (held?.kind === 'tap' && e.type === 'pointerup' && Math.hypot(held.x-held.x0, held.y-held.y0) < 14) toggleSpring(held.x, held.y); if (held?.kind === 'work') { strokes++; if (tool === 'dam') dams++; tell(); } if (fingers.size < 2) pinch = null; if (!fingers.size || held?.kind !== 'pinch') held = null; };
+canvas.addEventListener('pointerup', letGo); canvas.addEventListener('pointercancel', letGo); canvas.addEventListener('pointerleave', () => { if (!held) hover = null; }); canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('wheel', e => { e.preventDefault(); if (e.shiftKey) setSize(handSize - Math.sign(e.deltaY || e.deltaX)*2); else cam.zoomTo = clamp(cam.zoomTo*Math.exp(e.deltaY*.0011), .28, 1.35); }, {passive: false});
+addEventListener('keydown', e => { if (document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input,select')) return; const k = e.key, t = {1: 'raise', 2: 'dig', 3: 'dam', 4: 'pour', 5: 'spring'}[k]; if (t) choose(t); else if (k === '6') setRain(raining ? 0 : 1); else if (k === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); setTempo(tempo ? 0 : 1); } else if (k === 'c' || k === 'C') setTempo(tempo === 2 ? 1 : 2); else if (k === '[') setSize(handSize-2); else if (k === ']') setSize(handSize+2); else if (k === 'ArrowLeft') cam.yawTo -= .15; else if (k === 'ArrowRight') cam.yawTo += .15; else if (k === 'ArrowUp') cam.pitchTo = clamp(cam.pitchTo+.1, .24, 1.45); else if (k === 'ArrowDown') cam.pitchTo = clamp(cam.pitchTo-.1, .24, 1.45); else if (k === '+' || k === '=') cam.zoomTo = clamp(cam.zoomTo*.88, .28, 1.35); else if (k === '-') cam.zoomTo = clamp(cam.zoomTo/.88, .28, 1.35); });
+function work(dt) {
+  if (held?.kind === 'work') {
+    if (fresh) sim.freeze(); sim.aim(cam.eye, rayAt(held.x, held.y), fresh); fresh = false; const hush = .6+handSize/34;
+    if (tool === 'raise') sim.brush(0, handSize, 24*dt*hush); else if (tool === 'dig') sim.brush(1, handSize*.85, 24*dt*hush); else if (tool === 'dam') sim.brush(2, handSize, 1.5+handSize*.1); else if (tool === 'pour') sim.brush(3, handSize, 11*dt);
+    ear.set('earth', tool === 'raise' || tool === 'dam' ? .55 : tool === 'dig' ? .2 : 0, .05); ear.set('sand', tool === 'dig' ? .22 : tool === 'dam' ? .12 : tool === 'pour' ? .1 : 0, .05); return handSize*(tool === 'dig' ? .85 : 1);
+  }
+  if (ear.ctx) { ear.set('earth', 0, .15); if (performance.now() > (jot.quiet||0)) ear.set('sand', 0, .1); }
+  if (hover && !held) { sim.freeze(); sim.aim(cam.eye, rayAt(hover.x, hover.y), true); return tool === 'spring' ? 3 : handSize*(tool === 'dig' ? .85 : 1); }
+  if (peek > performance.now()) { sim.freeze(); sim.aim(cam.eye, rayAt(innerWidth/2, innerHeight*.42), true); return handSize; } return 0;
+}
+/* three things worth trying, each said once and only until it has been done */
+function tell() { const h = $('#hint'); if (document.body.classList.contains('filming')) return; let t = '';
+  if (!store.get('told', 0)) { if (!strokes) t = matchMedia('(pointer: coarse)').matches ? 'Press the land and it rises. Beside it, you turn it.' : 'Press the land and it rises. Drag beside it to turn it.'; else if (!lapsed) t = 'Now let centuries pass.'; else if (!dams) t = 'Pull a dam across the river, fill the lake, then dig a notch in the wall.'; else store.set('told', 1); }
+  if (t === h.dataset.t) return; h.dataset.t = t; h.classList.remove('on'); clearTimeout(tell.t); if (t) tell.t = setTimeout(() => { h.textContent = t; h.classList.add('on'); $('[data-time="2"]').classList.toggle('call', /centuries/.test(t)); tell.t = setTimeout(() => h.classList.remove('on'), 11000); }, h.textContent ? 700 : 1400); }
+
+/* ---------- time ---------- */
+let last = 0, budget = {scale: 1, steps: 16, slow: 0, good: 0, wait: 0}, owed = 0; const gaps = [];
+const maxRatio = () => Math.min(devicePixelRatio || 1, 2);
+function resize() { const r = maxRatio()*budget.scale, w = Math.max(2, Math.round(innerWidth*r)), h = Math.max(2, Math.round(innerHeight*r)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } W = w; H = h; const t = $('#tray').getBoundingClientRect(); trayRoom = innerWidth <= 760 ? clamp((innerHeight-t.top)*.72, 0, innerHeight*.25)/innerHeight*h : 74/innerHeight*h; }
+function pace(gap) {                   // keep the hand quick: first fewer pixels, then fewer steps, at last a coarser grid
+  gaps.push(gap); if (gaps.length > 120) gaps.shift(); if (budget.fixed || document.hidden) return; budget.wait -= gap; if (budget.wait > 0 || gaps.length < 40) return; const s = gaps.slice(-40).sort((a, b) => a-b)[20];
+  if (s > 21) { budget.wait = 900; gaps.length = 0; budget.good = 0; if (budget.scale > .62) budget.scale = Math.max(.6, budget.scale*.84); else if (budget.steps > 6) budget.steps -= 4; else if (s > 30 && $('#detail').value === 'auto' && sim.N > 128 && !budget.dropped) { budget.dropped = true; regridTo(sim.N > 192 ? 192 : 128); budget.steps = 12; } resize(); }
+  else if (s < 17.6 && ++budget.good > 6) { budget.wait = 1500; budget.good = 0; if (budget.steps < 16) budget.steps += 2; else if (budget.scale < 1 && !budget.tried) { budget.scale = Math.min(1, budget.scale*1.12); budget.tried = budget.scale >= 1; } resize(); }
+}
+function regridTo(N) { if (N === sim.N) return; const n = sim.N, keep = {}, sp = sim.springs, st = sim.steps; for (const k of ['A', 'B', 'C', 'D']) keep[k] = regrid(sim.read(k), n, N); if (reader.sync) { gl.deleteSync(reader.sync); reader.sync = null; } setGrid(N); for (const k in keep) sim.upload(k, keep[k]); sim.springs = sp; sim.steps = st; }
+function advance(dt) {                 // the world by dt seconds; also what a test calls
+  const steps = budget.steps*(sim.N/256)*(dt*60); owed = Math.min(owed + (tempo ? steps : 0), 2*budget.steps); let n = 0; sim.lapse = tempo === 2 ? 50 : 1; sim.growth = tempo === 2 ? .5 : .06; sim.rain = raining ? .0006 : 0;
+  while (owed >= 1) { sim.step(1); owed--; n++; } years += tempo === 2 ? dt*12.5*(budget.steps/16) : tempo ? dt*.0055 : 0; return n;
+}
+let sps = 0, tq = null, tqBusy = null, gpuMs = 0;
+function frame(t) {
+  requestAnimationFrame(frame); if (!sim || !world) return;
+  if (!film && document.querySelector('dialog[open]')) { const size = W + 'x' + H; if (size === frame.size && t-frame.at < 1000) { last = 0; return; } frame.size = size; frame.at = t; } else frame.size = '';      // behind an open sheet the world stands still, so one picture a second will do
+  const gap = last ? t-last : 16.7, dt = Math.min(.05, gap/1000); last = t; if (gap < 400) pace(gap); once(dt, t);
+}
+function once(dt, t = performance.now()) {
+  clockNow = (clockNow + dt*(tempo ? 1 : .15)) % 2000; dimNow += (raining-dimNow)*Math.min(1, dt*1.6); if (film) cam.yawTo += dt*.045; const k = calm ? 1 : 1-Math.exp(-dt*11); cam.yaw += (cam.yawTo-cam.yaw)*k; cam.pitch += (cam.pitchTo-cam.pitch)*k; cam.zoom += (cam.zoomTo-cam.zoom)*k; aimCamera(W/H);
+  if (tq && !tqBusy) { tqBusy = gl.createQuery(); gl.beginQuery(tq.TIME_ELAPSED_EXT, tqBusy); tqBusy.open = true; }
+  const ring = work(dt); const n = document.querySelector('dialog[open]') ? 0 : advance(dt); sps = mix(sps, n/dt, .05); prepare(); paint(W, H, film ? 0 : ring); if (tqBusy?.open) { gl.endQuery(tq.TIME_ELAPSED_EXT); tqBusy.open = false; }
+  else if (tqBusy && gl.getQueryParameter(tqBusy, gl.QUERY_RESULT_AVAILABLE)) { if (!gl.getParameter(tq.GPU_DISJOINT_EXT)) gpuMs = gl.getQueryParameter(tqBusy, gl.QUERY_RESULT)/1e6; gl.deleteQuery(tqBusy); tqBusy = null; }
+  if (wanted.length && !film && !held && !$('#note').classList.contains('on')) jot(); document.body.classList.toggle('busy', !!held && held.kind !== 'tap'); if (film) filmFrame(); askMap(t);
+  if (reader.map && t-lastLook > 450 && tempo) { lastLook = t; look(reader.map); } const c = when(); if (c !== once.c) $('#clock').textContent = once.c = c; if (meterOn && t-meterAt > 300) { meterAt = t; meter(); }
+}
+let meterOn = false, meterAt = 0;
+function meter() { const g = [...gaps].sort((a, b) => a-b), md = g[g.length>>1] || 0, p95 = g[Math.floor(g.length*.95)] || 0, m = reader.map; let w = 0, r = 0; if (m) for (let k = 0; k < 16384; k += 4) { w += m.a[k+1]; r += m.a[k]+m.b[k+1]; }
+  const d = gl.getExtension('WEBGL_debug_renderer_info'); $('#meter').textContent = `${(1000/md || 0).toFixed(0)} frames/s   median ${md.toFixed(1)} ms, slowest 5% ${p95.toFixed(1)} ms\n${gpuMs ? 'graphics card ' + gpuMs.toFixed(1) + ' ms a frame\n' : ''}${sps.toFixed(0)} water steps/s on ${sim.N} x ${sim.N} cells\ndrawn at ${W} x ${H}\nwater ${(w*CELL*CELL/1000).toFixed(1)}   rock, soil and silt ${(r*CELL*CELL/1000).toFixed(1)}\n${String(gl.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).slice(0, 44)}`; }
+
+/* ---------- postcard and film ---------- */
+function cap(s = place) { return s.charAt(0).toUpperCase() + s.slice(1); }
+function postcard(w = 1500, h = 1000) { const sw = W, sh = H, tr = trayRoom, c = document.createElement('canvas'), m = 44, foot = 104; canvas.width = w-2*m; canvas.height = h-m-foot; aimCamera(canvas.width/canvas.height, canvas.width, canvas.height, 0); prepare(); paint(canvas.width, canvas.height, 0); c.width = w; c.height = h; const g = c.getContext('2d'), serif = getComputedStyle(document.body).fontFamily; g.fillStyle = '#f6efdd'; g.fillRect(0, 0, w, h); g.drawImage(canvas, m, m); g.strokeStyle = '#3a3027'; g.lineWidth = 3; g.strokeRect(m, m, w-2*m, h-m-foot); g.lineWidth = 1; g.strokeRect(m-9, m-9, w-2*m+18, h-m-foot+18);
+  g.textBaseline = 'middle'; g.fillStyle = '#1d5f86'; g.font = `italic 44px ${serif}`; g.fillText(cap(), m, h-foot/2+4, w*.5); g.textAlign = 'right'; g.fillStyle = '#3a3027'; g.font = `25px ${serif}`; g.fillText(`${when()} · gptgames.dev/games/watershed`, w-m, h-foot/2+6); canvas.width = sw; canvas.height = sh; trayRoom = tr; aimCamera(W/H); paint(W, H, 0); return c; }
+let cardBlob = null, film = null;
+function openCard() { const c = postcard(); $('#cardpic').src = c.toDataURL('image/jpeg', .9); c.toBlob(b => cardBlob = b, 'image/png'); $('#filmNote').hidden = true; $('#post').showModal(); }
+const fileName = x => `watershed-${place.replace(/[^\p{L}\p{N}]+/gu, '-')}-${when().toLowerCase().replace(/[^a-z0-9]+/g, '-')}.${x}`;
+function save(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); }
+const shareUrl = () => location.origin + location.pathname + '?seed=' + encodeURIComponent(place);
+async function copyLink(btn) { const old = btn.textContent; try { await navigator.clipboard.writeText(shareUrl()); btn.textContent = 'Link copied'; } catch { prompt('Link to this land', shareUrl()); } setTimeout(() => btn.textContent = old, 1800); }
+function startFilm() {
+  const kind = window.MediaRecorder && ['video/mp4;codecs=avc1.42E01F', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(k => MediaRecorder.isTypeSupported(k)), c = document.createElement('canvas'); if (!kind || !c.captureStream) { $('#filmNote').textContent = 'This browser cannot record video. The postcard still works.'; $('#filmNote').hidden = false; return; }
+  $('#post').close(); const s = innerWidth <= 760 ? 720 : 1080; c.width = c.height = s; const rec = new MediaRecorder(c.captureStream(30), {mimeType: kind, videoBitsPerSecond: 9e6}), parts = []; film = {c, g: c.getContext('2d'), rec, left: 12, until: performance.now()+12000, from: tempo, s, serif: getComputedStyle(document.body).fontFamily}; rec.ondataavailable = e => e.data.size && parts.push(e.data); rec.onstop = () => { save(new Blob(parts, {type: kind.split(';')[0]}), fileName(kind.includes('mp4') ? 'mp4' : 'webm')); }; document.body.classList.add('filming'); setTempo(2); rec.start(500);
+}
+function filmFrame() { const {g, s, serif} = film, side = Math.min(W, H*.86), x = (W-side)/2, y = clamp((H-trayRoom*1.1-side)/2, 0, H-side), m = s*.03, foot = s*.1; g.fillStyle = '#f6efdd'; g.fillRect(0, 0, s, s); const ih = s-m-foot, iw = s-2*m, sh = side*ih/iw; g.drawImage(canvas, x, y+(side-sh)/2, side, sh, m, m, iw, ih); g.strokeStyle = '#3a3027'; g.lineWidth = 2; g.strokeRect(m, m, iw, ih); g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#1d5f86'; g.font = `italic ${s*.042}px ${serif}`; g.fillText(cap(), m, s-foot/2); g.textAlign = 'right'; g.fillStyle = '#3a3027'; g.font = `${s*.034}px ${serif}`; g.fillText(when(), s-m, s-foot/2);
+  film.left = (film.until-performance.now())/1000; $('#filmLeft').textContent = Math.max(0, Math.ceil(film.left)) + ' s'; if (film.left <= 0) { const f = film; film = null; f.rec.stop(); document.body.classList.remove('filming'); setTempo(f.from); } }
+
+/* ---------- opening a land, and keeping it ---------- */
+const HEAD = 'ash,bram,cold,dun,elm,fal,glen,hazel,isen,kel,lang,mer,nor,oster,pen,quill,raven,sand,thorn,ull,var,wind,yar,alder,birk,corrie,heron,marl,otter,rush'.split(','), TAIL = 'water,beck,ford,mere,dale,holm,wick,ness,burn,mouth,fell,combe,garth,stead,moor,haven'.split(',');
+const anyName = () => HEAD[Math.random()*HEAD.length|0] + TAIL[Math.random()*TAIL.length|0], clean = s => String(s || '').trim().toLowerCase().slice(0, 40);
+function vault(mode, f) { return new Promise((ok, no) => { const r = indexedDB.open('watershed', 1); r.onupgradeneeded = () => r.result.createObjectStore('land'); r.onerror = () => no(r.error); r.onsuccess = () => { const t = r.result.transaction('land', mode), q = f(t.objectStore('land')); t.oncomplete = () => { ok(q.result); r.result.close(); }; t.onerror = () => no(t.error); }; }); }
+async function keep() { if (!sim || !world || years < .002) return; try { const d = {place, N: sim.N, years, springs: sim.springs, raining, f: ['A', 'B', 'C', 'D'].map(k => sim.read(k))}; await vault('readwrite', s => s.put(d, 'last')); } catch {} }
+async function kept(name) { try { const d = await vault('readonly', s => s.get('last')); return d && (!name || d.place === name) ? d : null; } catch { return null; } }
+function open_(name, saved) {
+  place = clean(name) || anyName(); world = makeWorld(place, sim.N); memory = freshMemory(); wanted = []; reader.map = null; owed = 0; sim.load(world); years = 0; setRain(0);
+  if (saved) { ['A', 'B', 'C', 'D'].forEach((k, i) => sim.upload(k, regrid(saved.f[i], saved.N, sim.N))); sim.springs = saved.springs; years = saved.years; setRain(saved.raining); }
+  printSheet(); $('#place').textContent = cap(); $('#seed').value = place; const u = new URL(location); u.searchParams.set('seed', place); history.replaceState(null, '', u);
+}
+function newLand(name) { const v = $('#veil'); v.style.transitionDuration = '.25s'; v.classList.remove('off'); document.querySelectorAll('dialog[open]').forEach(d => d.close()); setTimeout(() => { open_(name); setTempo(1); v.style.transitionDuration = ''; requestAnimationFrame(() => requestAnimationFrame(() => v.classList.add('off'))); }, 280); }
+function autoGrid() { const phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820; return phone ? 192 : 256; }
+async function begin() {
+  gl = canvas.getContext('webgl2', {antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: false});
+  if (!gl) return sorry('The water here is computed on your graphics card, and that needs WebGL 2. This browser does not offer it, or it is switched off. A current Chrome, Firefox, Edge or Safari with hardware acceleration turned on will do.');
+  const d = store.get('detail', 'auto'); $('#detail').value = d;
+  try { setGrid(d === 'auto' ? autoGrid() : +d); } catch (e) { console.error(e); return sorry('float-targets' === e.message ? 'Your graphics card can draw, but it cannot store water levels precisely enough to compute with them. Another device or browser may work.' : 'The simulation did not start on this graphics card. Updating the browser or the graphics driver often helps.'); }
+  tq = gl.getExtension('EXT_disjoint_timer_query_webgl2'); if (innerWidth <= 760 && innerHeight > innerWidth) { cam.pitchTo = .98; cam.yawTo = -.13; } if (innerWidth <= 760) quality = {trees: 72, mist: 4}; makeNoise(); canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); sim = null; sorry('The graphics card dropped this page, usually because it ran out of memory. Reload to carry on from where you last left.'); });
+  const asked = clean(new URLSearchParams(location.search).get('seed')), saved = await kept(asked); open_(asked || saved?.place || anyName(), saved);
+  choose('raise'); setTempo(1); setSize(14); peek = 0; resize(); aimCamera(W/H); addEventListener('resize', resize); if (!calm) { cam.yaw = -.9; cam.pitch = .85; cam.zoom = 1.25; } tell(); requestAnimationFrame(t => { frame(t); $('#veil').classList.add('off'); });
+}
+document.querySelectorAll('#tools [data-tool]').forEach(b => b.onclick = () => { ear.wake(); choose(b.dataset.tool); }); document.querySelectorAll('#time button').forEach(b => b.onclick = () => { ear.wake(); setTempo(+b.dataset.time); }); $('#bRain').onclick = () => { ear.wake(); setRain(raining ? 0 : 1); }; $('#size input').oninput = e => setSize(+e.target.value);
+$('#bBook').onclick = $('#note').onclick = openBook; $('#bCard').onclick = openCard; $('#bMore').onclick = () => $('#more').showModal(); const soundLook = () => { const b = $('#bSound'); b.setAttribute('aria-pressed', ear.on); b.querySelector('.on').style.display = ear.on ? '' : 'none'; b.querySelector('.off').style.display = ear.on ? 'none' : ''; }; $('#bSound').onclick = () => { ear.mute(ear.on); soundLook(); }; soundLook();
+document.querySelectorAll('dialog').forEach(d => { d.querySelector('.x').onclick = () => d.close(); d.addEventListener('click', e => { if (e.target === d) { const r = d.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close(); } }); });
+$('#savePic').onclick = () => cardBlob && save(cardBlob, fileName('png')); $('#sharePic').onclick = async () => { const f = cardBlob && new File([cardBlob], fileName('png'), {type: 'image/png'}), d = {title: 'Watershed: ' + cap(), url: shareUrl()}; try { if (f && navigator.canShare?.({files: [f]})) await navigator.share({...d, files: [f]}); else if (navigator.share) await navigator.share(d); else await copyLink($('#sharePic')); } catch {} }; $('#shoot').onclick = startFilm;
+$('#land').onsubmit = e => { e.preventDefault(); newLand($('#seed').value); }; $('#another').onclick = () => newLand(anyName()); $('#again').onclick = () => newLand(place); $('#link').onclick = e => copyLink(e.target); $('#detail').onchange = e => { store.set('detail', e.target.value); budget.steps = 16; budget.scale = 1; budget.dropped = false; regridTo(e.target.value === 'auto' ? autoGrid() : +e.target.value); resize(); }; $('#showMeter').onchange = e => { meterOn = e.target.checked; $('#meter').style.display = meterOn ? 'block' : 'none'; };
+addEventListener('visibilitychange', () => { if (document.hidden) { keep(); ear.ctx?.suspend(); } else { last = 0; if (ear.on) ear.ctx?.resume(); } });
+window.watershed = {get sim() { return sim; }, cam, budget, once, advance, setTempo, setRain, choose, postcard, survey, memory: () => memory, ear, get seen() { return seen; }, get book() { return book; }, reader, look, keep};
+begin();
+</script>
+<script src="../related.js" defer></script>
+</body>
+</html>
