@@ -94,6 +94,18 @@ Check these before calling a remade page done; each has now shipped broken in se
   them in or out where it can be seen: a liquid count spreads along a road while sprites keep together, and the correction
   then deletes them at the back and adds them at the front. Make and drop sprites only off screen, at a spawn point or deep
   in a crowd, let a surplus walk to a shortfall, and count the fades that remain in view with a debug counter.
+- **Controls cut off on a phone.** A page with `overflow:hidden` that is a little too tall or wide loses its last buttons, and no
+  width check sees it: on a phone held sideways Icy Tower had no start button and Hangman no letters, and Drawing for Kids could not
+  save on one held upright (26 pages). A card or menu over the page gets `overflow-y:auto` and `safe center` (plain `center` pushes the top
+  out of reach), a board gets a layout of its own, usually board left and everything else right, in `@media (max-height:520px) and
+  (min-width:560px)` (not `orientation`: an open keyboard turns an upright phone into "landscape"); rules for `max-width:820px` match
+  a sideways phone as well and may have to give way. `npm run test:reach` checks every page; it cannot see a board that merely became
+  tiny, so `npm run test:sideways` holds a table of games to a board size. Look at the end card sideways as well.
+- **Pages that freeze while they open.** Textures, terrain and samples painted in one go on load are instant on a desktop and lock a
+  phone for many seconds: nothing scrolls, no tap lands. Timberbound, Fresh Oil, 8-Ball Pool, Watershed, Lanternwind and the Audio
+  Pitch Shifter each held it for an estimated 6 to 23 s. The causes were a sine or `pow` per pixel or sample (a table or a recurrence gives the
+  same picture), noise asked for where it is multiplied by nothing or again at the same point, and a layer drawn a second time at
+  the size it already had. `node test/opening.mjs <id>` names the functions that take the time.
 - **Rounds that a reload throws away.** A phone drops a page it no longer shows, so a glance at a message ended a game of
   Minesweeper, Mastermind, Connect Four, Color Flood and Shopfloor. A round that takes longer than a minute or two, or
   waits for the player, is written to localStorage as it goes (after each move, and on `visibilitychange` and `pagehide`
@@ -201,6 +213,14 @@ own header and in `test/README.md`, add its `test:` script to `package.json`, an
 `util/<tool>/`, never edited by hand; `test/README.md` names the script for each. `util/hands_up/hands.py`
 re-makes the hands Hands Up embeds, from Microsoft's MIT-licensed Fluent Emoji 3D set. Tells
 (`games/rock_paper_scissors.html`) inlines the same set's Flat SVGs verbatim, coloured by CSS, so it needs no script.
+
+## Opening a pull request
+
+Many sessions work here at once. Before a pull request is opened its branch holds the newest main and is pushed:
+`git fetch origin main && git merge origin/main`, then the suites of the pages the merge touched. A hook
+(`.claude/hooks/pr_is_current.py`) stops the call otherwise; open the pull request in a command of its own. Another one can still be
+merged afterwards, so before you report that yours is done, and whenever you return to it, look at its `mergeable_state`
+(`gh api repos/<owner>/<repo>/pulls/<n> --jq .mergeable_state`; `unknown` means ask again in a few seconds). On `dirty` merge main and push.
 
 ## Shared services
 
