@@ -9,7 +9,8 @@
 // suite works out that scale from each page's fields and viewport tag.
 // Promises: with an iPhone's user agent no field of any page would zoom it, hidden fields and lists included; with an
 // Android phone's the viewport tag is exactly the one in the file, because maximum-scale stops pinching there.
-// Not seen: fields a page only makes later. Needs Playwright's Chromium, no server.
+// A page whose fields are only made in
+// play cannot be measured, so it has to have the limit unless it is listed in LARGE. Needs Playwright's Chromium, no server.
 import {createServer} from 'node:http';
 import {readFileSync, existsSync, statSync} from 'node:fs';
 import {join, extname} from 'node:path';
@@ -21,7 +22,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const names = process.argv.slice(2);
 const read = f => readFileSync(join(ROOT, f), 'utf8');
 const pages = ['games', 'tools'].flatMap(k => JSON.parse(read(`data/${k}.json`))).filter(e => !names.length || names.includes(e.id)).map(e => e.url)
-    .filter(u => /<(input|textarea|select)\b|contenteditable|createElement\(['"`](input|textarea|select)/i.test(read(u)));
+    .filter(u => /<(input|textarea|select)\b|contenteditable|\b(el|h|createElement)\(['"`](input|textarea|select)/i.test(read(u)));
 
 const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml'};
 const server = createServer((q, r) => {
@@ -44,9 +45,15 @@ const look = () => {
         .filter(e => !/^(range|checkbox|radio|color|file|hidden|button|submit|reset|image)$/.test(e.type) && !e.readOnly && e.contentEditable !== 'false')
         .map(e => ({name: e.id || e.name || e.className || e.tagName, px: parseFloat(getComputedStyle(e).fontSize)}));
     const small = fields.filter(f => f.px < 16);
-    return {tag, fields: fields.length, small: small.length, zooms: fixed ? [] : small.filter(f => Math.min(16 / f.px, max) > 1).map(f => `${f.name} ${f.px}px`)};
+    return {tag, capped: fixed || max === 1, fields: fields.length, small: small.length, zooms: fixed ? [] : small.filter(f => Math.min(16 / f.px, max) > 1).map(f => `${f.name} ${f.px}px`)};
 };
 
+// A text field or list written in the source, as markup or in a script; a read-only one opens no keyboard
+const LATER = /<(textarea|select)\b|<input\b(?![^>]*(type=["']?(range|checkbox|radio|color|file|hidden|button|submit)|readonly))|\b(?:el|h|createElement)\(['"`](textarea|select)['"`]/i;
+// el('input') without a type nearby is a text field, too
+const MADE = /\b(?:el|h|createElement)\(['"`]input['"`]\)(?![\s\S]{0,120}(range|checkbox|radio|color|file))/i;
+// Made in play and looked at by hand: 16px and more
+const LARGE = ['games/hummingbird.html', 'games/procession.html', 'games/word_search.html'];
 let failed = 0, withField = 0, withSmall = 0, next = 0;
 const fail = s => { failed++; console.error('FAIL ' + s); };
 const browser = await chromium.launch();
@@ -65,6 +72,7 @@ await Promise.all(Array.from({length: 4}, async () => {
                 if (phone === 'iphone') {
                     withField += seen.fields > 0; withSmall += seen.small > 0;
                     if (seen.zooms.length) fail(`${url}: an iPhone zooms in on ${seen.zooms.slice(0, 3).join(', ')} (${seen.zooms.length} in all)`);
+                    else if (!seen.fields && !LARGE.includes(url) && (LATER.test(read(url)) || MADE.test(read(url))) && !seen.capped) fail(`${url}: makes a text field later and has no limit for iPhones`);
                 } else {
                     const own = (read(url).match(/<meta\s+name=["']?viewport["']?\s+content="([^"]*)"/) || [])[1];
                     if (own !== undefined && seen.tag !== own) fail(`${url}: the viewport tag changes on Android: ${seen.tag}`);
