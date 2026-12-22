@@ -1,6 +1,9 @@
 // Homepage e2e (index.html + arcade.js). Promises:
 // - the page loads with no console.error and no uncaught exception;
 // - the search box filters the library cards (#cards a.cab) to entries matching the query;
+// - its first hits open right under it, in the order of search.js, and work from the keyboard;
+// - Play, Use a tool and the shortcuts below them set the library's filters;
+// - "Last used" is absent until a page was opened from here, then there on the next visit, and can be cleared;
 // - every card links to a page that exists (HTTP 200), one card per entry in data/*.json;
 // - the footer links statically (in the served HTML, not built by JS) to games/ and tools/,
 //   and those hub pages link to every entry, because that is the path crawlers take.
@@ -70,6 +73,63 @@ describe('Homepage', () => {
         cy.location('search').should('contain', 'kind=puzzle');
         cy.get('#filterBannerClear').click();
         cy.location('search').should('equal', '');
+    });
+
+    it('hits open under the search box and work from the keyboard', () => {
+        visitHome();
+        cy.get('#hits').should('not.be.visible');
+        cy.get('#srch').type('pdf');
+        cy.get('#hits a.hit').should('have.length.greaterThan', 3);
+        cy.request('data/games.json').then(({ body: games }) => {
+            cy.request('data/tools.json').then(({ body: tools }) => {
+                cy.window().then((win) => {
+                    const expected = win.CatalogueSearch.find([...games, ...tools], 'pdf').list.map((x) => `${x.id}.html`);
+                    cy.get('#hits a.hit:not(.all)').then(($hits) => {
+                        const shown = $hits.map((i, a) => a.getAttribute('href').split('/').pop()).get();
+                        expect(shown).to.deep.equal(expected.slice(0, shown.length));
+                    });
+                });
+            });
+        });
+        cy.get('#srch').type('{downArrow}{downArrow}').should('have.attr', 'aria-activedescendant', 'hit1');
+        cy.get('#hit1').should('have.attr', 'aria-selected', 'true');
+        cy.get('#srch').type('{esc}').should('have.value', 'pdf').and('have.attr', 'aria-expanded', 'false');
+        cy.get('#hits').should('not.be.visible');
+    });
+
+    it('the ways in set the filters', () => {
+        visitHome();
+        cy.get('.door.game').click();
+        cy.location('search').should('equal', '?type=game');
+        cy.request('data/games.json').then(({ body: games }) => {
+            cy.get('#cards a.cab').should('have.length', games.length);
+            cy.contains('.tasks a', 'Card games').click();
+            cy.location('search').should('equal', '?type=game&kind=card');
+            cy.get('#cards a.cab').should('have.length', games.filter((x) => x.categories.includes('card')).length);
+        });
+        // Every shortcut leads to something.
+        cy.get('.tasks [data-go]').each(($a) => {
+            cy.wrap($a).click();
+            cy.get('#cards a.cab').should('have.length.greaterThan', 0);
+        });
+    });
+
+    it('last used appears once something was opened, and can be cleared', () => {
+        visitHome();
+        cy.get('#recent').should('not.be.visible');
+        cy.get('#cards a.cab').first().then(($a) => {
+            // Followed by the site's own listeners only: the test stays on this page.
+            $a[0].ownerDocument.addEventListener('click', (e) => e.preventDefault());
+            const file = $a.attr('href').split('/').pop();
+            cy.wrap($a).click();
+            visitHome();
+            cy.get('#recentList a').should('be.visible').and('have.length', 1)
+                .invoke('attr', 'href').should('contain', file);
+        });
+        cy.get('#recentClear').click();
+        cy.get('#recent').should('not.be.visible');
+        visitHome();
+        cy.get('#recent').should('not.be.visible');
     });
 
     it('every card links to an existing page', () => {
