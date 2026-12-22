@@ -69,11 +69,12 @@ h2{font:600 22px/1.25 var(--read);margin:0}
 #page .on{color:var(--ink);background:var(--spot)}
 .paused #page span[data-i]{cursor:pointer}
 .paused #page span[data-i]:hover{text-decoration:underline}
-#free{position:absolute;inset:0;overflow:auto;padding:18px 22px 26px;font:400 var(--size)/1.6 var(--face)}
+#free{position:absolute;inset:14px 0 6px;overflow:auto;padding:3px 22px 0;-webkit-mask-image:linear-gradient(#000 var(--cut,100%),transparent 0);mask-image:linear-gradient(#000 var(--cut,100%),transparent 0);font:400 var(--size)/1.6 var(--face)}
 #free p{margin:0 0 .8em;overflow-wrap:break-word}
+#free .rest{height:calc(100% - 90px)}
 #freeidle{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:24px 22px;gap:8px}
 #freeidle h2{font-size:clamp(24px,5vw,34px)}#freeidle p{margin:0;max-width:52ch;color:var(--dim)}#freeidle #scale{width:100%;margin-top:26px}
-#scale .ask{border:2.5px dashed var(--ink);background:var(--screen);width:20px;height:20px;margin-left:-10px;top:35px;border-radius:50%}
+
 #count{position:absolute;inset:0;display:grid;place-items:end center;padding-bottom:9%;pointer-events:none;font-size:18px;color:var(--dim);text-align:center}
 #follow~#count{padding-bottom:9px}#follow~#count span{display:none}
 #count i{display:block;height:3px;width:min(300px,60vw);background:var(--ink);margin-top:14px;transform-origin:center}
@@ -115,8 +116,6 @@ h2{font:600 22px/1.25 var(--read);margin:0}
 #result .big+span{font-size:19px;color:var(--dim);margin-left:8px}
 #result.paced .big+span{display:block;margin:8px 0 0}
 #result h2{margin:10px 0 6px;font-size:clamp(20px,3.4vw,27px)}
-.marks{display:flex;gap:6px;margin:10px 0}
-.marks i{width:15px;height:15px;border-radius:50%;border:2.5px solid var(--ink)}.marks i.y{background:var(--ink)}
 #result p{margin:0;font-size:14px;color:var(--dim)}
 #result .steady{font-size:16px;color:var(--ink);margin:0 0 6px}#result .steady b{font-weight:600}
 #scale{position:relative;height:96px;margin:14px 0 4px}
@@ -201,7 +200,7 @@ related-pages{margin-top:34px}
 <button class="quiet" id="undoClr" type="button" hidden>Results cleared. Undo</button>
 <details class="fold"><summary>How this measures</summary>
 <p><b>Pace.</b> A word is what a reader reads: “well-known” is one, a dash is none. Sentence ends and long words stay a little longer, short ones a little less, so that 300 words per minute really is 300 words in a minute, pauses included.</p>
-<p><b>Understanding.</b> The stories are invented, so nobody knows the answers beforehand. For your own text the questions are sentences from it with a word or a figure missing, and which sentence came next. Some words can be guessed from the sentence, so take those as a quick check. A pace counts as understood from three quarters right; blind guessing gets one in four. The effective speed in the table is pace times the share of right answers.</p>
+<p><b>Understanding.</b> The stories are invented, so nobody knows the answers beforehand. For your own text the questions are sentences from it with a word or a figure missing, and which sentence came next. Some words can be guessed from the sentence, so take those as a quick check. A pace counts as understood from three quarters right; blind guessing gets one in four. A test far faster than most adults read (200 to 400) counts once a second one confirms it. The effective speed in the table is pace times the share of right answers.</p>
 <p><b>What to expect.</b> Adults read English silently at 238 words per minute in non-fiction and 260 in fiction on average (<a href="https://doi.org/10.1016/j.jml.2019.104047" rel="noopener">Brysbaert 2019</a>, 190 studies). Past a certain pace everyone trades understanding for speed, and going back over a sentence helps (<a href="https://doi.org/10.1177/1529100615623267" rel="noopener">Rayner and colleagues 2016</a>). The questions show you where that point is for you.</p>
 <p><b>Your data.</b> Texts and results are kept in this browser only.</p></details>
 <details class="fold" id="keys"><summary>Keyboard</summary><dl><dt><kbd>Space</kbd></dt><dd>start, pause, continue</dd><dt><kbd>←</kbd></dt><dd>back one sentence</dd><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>pace by 10, with <kbd>Shift</kbd> by 50</dd><dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dt><dd>test, flash, follow; in a question, pick an answer</dd><dt><kbd>R</kbd></dt><dd>start over</dd><dt><kbd>Esc</kbd></dt><dd>stop reading</dd><dt><kbd>?</kbd></dt><dd>this list</dd></dl></details>
@@ -461,7 +460,14 @@ const SRT = (() => {
     if (repeat) r.repeat = true;
     return r;
   }
-  const counts = r => understood(r.comprehension) && !r.repeat && r.wpm <= MAX && r.words >= CHECK_WORDS;
+  // Most adults read 200 to 400 words a minute (Rayner and colleagues 2016). A free test far above that, or far above the
+  // reader's own best, stays off the record until a second one comes out within a quarter of it.
+  const doubtful = (r, runs) => {
+    if (r.mode !== 'free' || !understood(r.comprehension)) return false;
+    const b = best(runs); if (r.wpm <= 450 && !(b && r.wpm > b * 1.5)) return false;
+    return !runs.some(x => x.mode === 'free' && !x.repeat && understood(x.comprehension) && x.wpm <= MAX && x.wpm >= r.wpm * 0.8 && x.wpm <= r.wpm * 1.25);
+  };
+  const counts = r => understood(r.comprehension) && !r.repeat && !r.unsure && r.wpm <= MAX && r.words >= CHECK_WORDS;
   const best = runs => runs.reduce((m, r) => counts(r) && r.wpm > m ? r.wpm : m, 0);
 
   // Saved runs of both older versions of the page.
@@ -504,7 +510,7 @@ const SRT = (() => {
     return out;
   }
 
-  return {MIN, MAX, CHECK_WORDS, PASS, KEEP, SENT, CLAUSE, PARA, GLUE, paragraphs, parse, groupEnd, covered, join, sentenceStart, back, focus, rng, shuffle, questions, authored, clampPace, understood, advice, speed, result, counts, best, readHistory, duration, plainMarkdown, unzip};
+  return {MIN, MAX, CHECK_WORDS, PASS, KEEP, SENT, CLAUSE, PARA, GLUE, paragraphs, parse, groupEnd, covered, join, sentenceStart, back, focus, rng, shuffle, questions, authored, clampPace, understood, advice, speed, result, counts, doubtful, best, readHistory, duration, plainMarkdown, unzip};
 })();
 if (typeof module !== 'undefined') module.exports = SRT;
 </script>
@@ -514,15 +520,15 @@ const PASSAGES = [
 
 The rain had stopped, but the steps to the harbour were slick. Halfway down she saw a boy sitting on a suitcase that was nearly as big as he was. He was not crying. He was counting the lamps along the pier.
 
-"Are you waiting for the ferry?" she asked.
+“Are you waiting for the ferry?” she asked.
 
-"For my grandfather," he said. "He drives it."
+“For my grandfather,” he said. “He drives it.”
 
 Marta looked at the water. The ferry was already turning, its green light swinging towards the open bay. She had missed it by the length of a football pitch.
 
 Then the engine changed its note. The boat slowed, hung in the current and came back, stern first, until it bumped against the tyres on the wall. An old man leaned out of the wheelhouse. He did not look at Marta at all.
 
-"You forgot your suitcase, Tom," he called. "And I forgot you."
+“You forgot your suitcase, Tom,” he called. “And I forgot you.”
 
 The boy climbed aboard with great dignity. Marta followed him, and because nobody asked for a ticket, she broke the loaf into three. The old man took the end piece. He said it was the only part of the bread worth turning a boat around for.`,
 q:[['What was the boy counting when Marta met him?',['The lamps on the pier','The boats in the bay','The steps to the harbour','The coins in his hand']],
@@ -536,11 +542,11 @@ The bird was grey and its name was Colonel. It sat on the back of the second cha
 
 On the eighth day a man in a yellow scarf came in, ate two plates of eggs and walked towards the door without paying.
 
-"The bill, please," said Colonel, very clearly.
+“The bill, please,” said Colonel, very clearly.
 
 The man stopped. Everybody turned around. He went red, felt in his pockets and put a note on the counter. It was more than the eggs had cost, but he did not wait for the change.
 
-After that, the owner wrote a new line on the rules by the door. It said: no dogs, no smoking, one parrot. Lena brought the bird a dish of sunflower seeds every morning, and she wrote it on nobody's bill.
+After that, the owner wrote a new line on the rules by the door. It said: no dogs, no smoking, one parrot. Lena brought the bird a dish of sunflower seeds every morning, and she wrote it on nobody’s bill.
 
 Mr Osei never told her the truth. Colonel knew only that one sentence. He had learned it in the restaurant where the two of them used to live upstairs, and he said it whenever he saw the colour yellow.`,
 q:[['Why did Mr Osei bring a parrot to the café?',['Dogs were not allowed there','The waiter had asked for one','He wanted to sell it','It was his first day at work']],
@@ -560,7 +566,7 @@ The fifth passenger was an old man who said nothing and won every game.
 
 When the second bus arrived, it was almost four. Nobody stood up at once. The old man shook hands with all of them, gave the nurse her cup and put the drawn queen in his pocket.
 
-"I collect them," he said. It was the only thing they ever heard him say.`,
+“I collect them,” he said. It was the only thing they ever heard him say.`,
 q:[['Where did the bus break down?',['On a bridge','In a tunnel','Outside a hospital','At the last stop']],
 ['Why had the nurse not eaten her soup?',['She had been too busy for a break','It was still too hot','She had forgotten it on the bus','She had no cup']],
 ['What was wrong with the pack of cards?',['One queen was missing','It was wet from the snow','It had two old jokers','The numbers were gone']],
@@ -572,7 +578,7 @@ The first pages were ordinary. She recorded fourteen chairs, a brass telescope w
 
 The harbour office, expecting a single sheet, received a parcel of two hundred and twelve pages. A clerk named Devlin was told to shorten it. He read it over one weekend instead, and on Monday he wrote to say that the inventory could not be shortened, because nothing in it was repeated.
 
-The furniture was auctioned in the autumn for rather less than the cost of transporting it. The inventory was not sold. It lies in a glass case in the town library, open at page ninety-four, where Agnes had written only one line: "Silence after the lamp motor stops; cannot be moved, please leave with the building."`,
+The furniture was auctioned in the autumn for rather less than the cost of transporting it. The inventory was not sold. It lies in a glass case in the town library, open at page ninety-four, where Agnes had written only one line: “Silence after the lamp motor stops; cannot be moved, please leave with the building.”`,
 q:[['Why was the inventory requested?',['The contents were going to be sold','A storm had damaged the tower','The library wanted to exhibit it','A new keeper was moving in']],
 ['What was special about the forty-first step?',['Visitors tripped on it','It whistled in the wind','Swallows nested under it','It was made of brass']],
 ['What did Devlin do with the document?',['He read it all and refused to cut it','He reduced it to one sheet','He sold it at the auction','He sent it back to Agnes']],
@@ -582,7 +588,7 @@ q:[['Why was the inventory requested?',['The contents were going to be sold','A 
 
 The orchard between the two farms belonged to neither of them. An aunt had left it to both, on the condition that they picked it together, and so for thirty years the apples had simply fallen. Wasps did well there. So did a badger, who grew remarkably fat.
 
-It was the badger that ended the matter. One October evening it dug its way under the old stone shed in the middle of the orchard, and by morning a corner of the shed had collapsed. Joan Pike came from one side to look at the damage, and Edmund Lavell came from the other. Between them, among the fallen stones, lay a wooden ladder with nine rungs, grey with age. The letters burned into its side were neither a P nor an L. They were the aunt's initials.
+It was the badger that ended the matter. One October evening it dug its way under the old stone shed in the middle of the orchard, and by morning a corner of the shed had collapsed. Joan Pike came from one side to look at the damage, and Edmund Lavell came from the other. Between them, among the fallen stones, lay a wooden ladder with nine rungs, grey with age. The letters burned into its side were neither a P nor an L. They were the aunt’s initials.
 
 Neither of them said anything for some time. Then Edmund remarked that it looked sound enough to hold a person, provided that somebody held the bottom.
 
@@ -596,19 +602,19 @@ q:[['What did both families agree the quarrel was about?',['A ladder','A badger'
 
 The instrument was a plain upright with a cigarette burn beside the highest key. On his first Friday, Samir found that it hardly needed him. On the second he found the same thing. By the fifth he had begun to resent it, and he asked the caretaker who used the room.
 
-"Nobody does," said the caretaker. "It's too close to the boilers. You can't hear yourself think."
+“Nobody does,” said the caretaker. “It’s too close to the boilers. You can’t hear yourself think.”
 
 Samir took this as permission to skip a week. The following Monday there was a note on the piano, in pencil, asking politely whether he was ill.
 
 He came back that night and waited in the corridor. At half past nine a woman in overalls came up from the boiler room, wiped her hands and closed the door behind her. She played for exactly twenty minutes, without music, and she played extremely well.
 
-Samir did not knock. He went home and copied out the schedule, because the old one was falling apart. In the line for room four he wrote "every Friday", underlined it, and signed it with an initial that might have been anything.`,
+Samir did not knock. He went home and copied out the schedule, because the old one was falling apart. In the line for room four he wrote “every Friday”, underlined it, and signed it with an initial that might have been anything.`,
 q:[['What was unusual about the piano in room four?',['It was tuned every week','It was the newest one','It was never locked','It had no highest key']],
 ['Why was the room thought to be unused?',['Noise from the boilers','A broken window','It was always cold','The key had been lost']],
 ['What happened after Samir skipped a week?',['He found a polite note','He was called to the office','The piano was removed','The caretaker complained']],
 ['Who played the piano?',['A woman who worked in the boiler room','The caretaker','A famous former student','The person who had Samir’s job before']],
 ['What did Samir finally do?',['He kept the arrangement and its secret','He reported the player','He moved the piano upstairs','He changed the schedule to twice a year']]]},
-{id:'cartographer',title:'The Honest Map',level:'Harder',text:`The survey that Ilse Brandt submitted in the spring was, by every technical measure, the most accurate map of the delta ever drawn, and the ministry rejected it within a fortnight. The objection was not to the measurements, which three independent engineers had confirmed, but to a sentence printed in the lower margin, where convention reserved a space for the date. Instead of a date, Brandt had written: "Correct on the morning of the ninth of March."
+{id:'cartographer',title:'The Honest Map',level:'Harder',text:`The survey that Ilse Brandt submitted in the spring was, by every technical measure, the most accurate map of the delta ever drawn, and the ministry rejected it within a fortnight. The objection was not to the measurements, which three independent engineers had confirmed, but to a sentence printed in the lower margin, where convention reserved a space for the date. Instead of a date, Brandt had written: “Correct on the morning of the ninth of March.”
 
 Her superiors argued that the wording undermined public confidence. A map, they maintained, was an instrument of administration; farmers would dispute their boundaries, and insurers their liabilities, if the state itself conceded that its rivers were provisional. Brandt replied that the farmers had never supposed otherwise. In the eleven months of her survey the main channel had shifted by sixty metres, two islands had merged, and a chapel recorded on the eastern bank had come, without moving, to stand on the western one.
 
@@ -620,11 +626,11 @@ q:[['Why did the ministry reject the map?',['Because of a sentence in the margin
 ['What do the later surveyors add?',['A small chapel','Her original sentence','The time of day','A list of islands']]]},
 {id:'translator',title:'A Word Without a Neighbour',level:'Harder',text:`For most of her career Noor Haddad translated contracts, a discipline in which ambiguity is a defect and elegance a form of negligence. It was therefore a surprise, not least to her, when a small press asked her to translate the diary of a shepherd, and a greater one when she accepted.
 
-The difficulty lay in a single word. The shepherd used it on nearly every page, for the moment at dusk when the flock, having been scattered all day, begins to drift together before anyone has called it. The language of the diary had a verb for this. Hers did not. Haddad tried "gathering", but gathering implies a gatherer; she tried "convergence", which smelled of geometry. For seven weeks she left a blank wherever the word appeared, and the manuscript acquired the look of something eaten by moths.
+The difficulty lay in a single word. The shepherd used it on nearly every page, for the moment at dusk when the flock, having been scattered all day, begins to drift together before anyone has called it. The language of the diary had a verb for this. Hers did not. Haddad tried “gathering”, but gathering implies a gatherer; she tried “convergence”, which smelled of geometry. For seven weeks she left a blank wherever the word appeared, and the manuscript acquired the look of something eaten by moths.
 
 Her editor, reading this draft without having been warned, assumed that the gaps were intentional. He wrote that he had been puzzled at first, but that by the fortieth page he had begun to supply something of his own in each of the spaces, and that he now caught himself noticing it in crowds, on platforms, and among his children shortly before supper.
 
-Haddad considered explaining. In the end she altered only the preface, to which she added one sentence, drafted with a contract lawyer's care: "Where the text falls silent, the reader is requested to perform the verb."`,
+Haddad considered explaining. In the end she altered only the preface, to which she added one sentence, drafted with a contract lawyer’s care: “Where the text falls silent, the reader is requested to perform the verb.”`,
 q:[['What did Haddad usually translate?',['Contracts','Diaries','Poetry','Geometry textbooks']],
 ['What does the difficult word describe?',['Sheep drawing together unprompted','A shepherd calling his flock','The colour of the sky at dusk','Animals scattering at dawn']],
 ['What was wrong with “gathering”?',['It suggests that someone does it','It sounded too scientific','It was already used elsewhere','It was too old-fashioned']],
@@ -802,13 +808,28 @@ function show() {
 function fillFree() {
   const d = cur.doc; free.replaceChildren();
   for (let a = run.i; a < run.to;) { let e = a; while (e < run.to && !(d.flags[e++] & S.PARA)); free.append(el('p', {dir: 'auto', textContent: S.join(d, a, e)})); a = e; }
-  free.scrollTop = 0;
+  free.append(el('div', {className: 'rest'})); free.scrollTop = 0;       // room to turn the last page fully
 }
 // The clock can only be stopped with the last line in view: an end nobody saw was not read.
-const atEnd = () => free.scrollTop + free.clientHeight >= free.scrollHeight - 30;
-const label = () => { const t = atEnd() ? 'I’ve finished' : 'Next page'; if ($('go').textContent !== t) $('go').textContent = t; };
-free.addEventListener('scroll', () => { if (state === 'running' && cfg.mode === 'free') label(); }, {passive: true});
-const turn = () => free.scrollBy({top: free.clientHeight - cfg.size * 3, behavior: calm.matches ? 'auto' : 'smooth'});
+// Pages of whole lines: the first line that does not fit is hidden, and begins the next page.
+function fold() {
+  const low = free.getBoundingClientRect().bottom, range = document.createRange();
+  for (const p of free.querySelectorAll('p')) {
+    if (p.getBoundingClientRect().bottom <= low) continue;
+    range.selectNodeContents(p); for (const q of range.getClientRects()) if (q.bottom > low) return q.top;
+  }
+  return null;
+}
+let below = null;
+function label() {
+  if (state !== 'running' || cfg.mode !== 'free' || !free.isConnected) return;
+  below = fold(); const cut = below === null ? '100%' : (below - free.getBoundingClientRect().top - 2).toFixed(1) + 'px';
+  if (free.dataset.cut !== cut) { free.dataset.cut = cut; free.style.setProperty('--cut', cut); }
+  const t = below === null ? 'I’ve finished' : 'Next page'; if ($('go').textContent !== t) $('go').textContent = t;
+}
+const atEnd = () => fold() === null;
+free.addEventListener('scroll', label, {passive: true});
+function turn() { const y = fold(); if (y !== null) free.scrollBy({top: Math.max(40, y - free.getBoundingClientRect().top - 3), behavior: 'auto'}); }
 async function awake(on) { try { if (on) lock = await navigator.wakeLock.request('screen'); else if (lock) { lock.release(); lock = null; } } catch (e) {} }
 
 function start() {
@@ -834,7 +855,7 @@ function tick(now) {
     dt = -lead; state = 'running'; draw();
   }
   run.ms += dt; run.blockMs += dt;
-  if (cfg.mode === 'free') return label();
+  if (cfg.mode === 'free') return;
   const cum = cur.doc.cum, was = run.i;
   run.u += dt * cfg.wpm / 60000;
   while (run.i < run.to && run.u >= cum[run.e]) { run.shown.fill(1, run.i, run.e); run.i = run.e; if (run.i < run.to) run.e = S.groupEnd(cur.doc, run.i, size()); }
@@ -911,29 +932,32 @@ function end(answers) {
   const r = S.result({words: run.words, ms: run.ms, right, total, mode: cfg.mode, title: cur.id === 'own' ? 'Own text' : cur.title, repeat});
   if (cfg.mode !== 'free' && !run.changed && Math.abs(r.wpm - cfg.wpm) <= cfg.wpm * 0.01) { r.wpm = cfg.wpm; if (total) r.eWPM = Math.round(r.wpm * r.comprehension); } // a pause repeats a word; that is no other pace
   const short = r.words < S.CHECK_WORDS, wild = r.wpm > S.MAX, ok = S.understood(r.comprehension);
+  const unsure = !short && !wild && !repeat && S.doubtful(r, runs); if (unsure) r.unsure = true;
   if (!short) { runs.push(r); keepRuns(); }
   const whole = cur.pos === 0; if (run.words > cur.doc.n / 2 && !short) { cfg.seen[cur.key] = r.date; const k = Object.keys(cfg.seen); if (k.length > 60) k.sort((a, b) => Date.parse(cfg.seen[a]) - Date.parse(cfg.seen[b])).slice(0, k.length - 60).forEach(x => delete cfg.seen[x]); keep(); }
-  const next = total ? S.advice(wild ? cfg.wpm : r.wpm, right, total) : cfg.mode === 'free' && !wild ? S.clampPace(r.wpm) : cfg.wpm, diff = next - S.clampPace(r.wpm);
+  const again = cfg.mode !== 'free' && !run.changed && r.wpm < cfg.wpm;       // went back, so the text took longer than the pace set
+  const next = again ? (total && !ok ? S.advice(cfg.wpm, right, total) : cfg.wpm) : total ? S.advice(wild ? cfg.wpm : r.wpm, right, total) : cfg.mode === 'free' && !wild ? S.clampPace(r.wpm) : cfg.wpm, diff = next - (again ? cfg.wpm : S.clampPace(r.wpm));
   state = 'result'; draw(); app.classList.toggle('short', short);
 
   const paced = cfg.mode !== 'free' && total, half = r.comprehension >= .5;
   const verdict = short ? `${plural(r.words, 'word')} in ${S.duration(r.timeMs / 1000)}.` : !total ? 'Understanding not tested.'
     : paced ? (ok ? 'You kept up at this pace.' : half ? 'Not quite yet. Try this pace again.' : 'Too fast for now.')
     : (ok ? 'Understood' : half ? 'Only partly understood' : 'Not understood') + `, with ${right} of ${total} answers right.`;
-  const need = Math.ceil(total * S.PASS), notes = [`${plural(r.words, 'word')} in ${S.duration(r.timeMs / 1000)}, ${HOW[cfg.mode]}` + (run.changed ? ' You changed it on the way, so this is the average.' : '') + (total ? ` It counts as understood from ${need} of ${total} right.` : '')];
+  const head = unsure ? `Unusually fast, with ${right} of ${total} right. A second text will tell.` : verdict;
+  const need = Math.ceil(total * S.PASS), notes = [`${plural(r.words, 'word')} in ${S.duration(r.timeMs / 1000)}, ${again ? `at ${cfg.wpm} with going back, which makes ${r.wpm} over all.` : HOW[cfg.mode]}` + (run.changed ? ' You changed it on the way, so this is the average.' : '') + (total ? ` It counts as understood from ${need} of ${total} right.` : '')];
   let steady = '';
   if (cfg.mode === 'free' && !short && !wild) {
     const f = runs.filter(x => x.mode === 'free' && !x.repeat && x.wpm <= S.MAX).slice(-5), w = f.reduce((s, x) => s + x.words, 0), m = f.reduce((s, x) => s + x.timeMs, 0);
     if (f.length > 1) steady = `Your speed over the last ${f.length} tests: ${S.speed(w, m)}`; else notes.push('One text is a sample; a second or third gives a steadier figure.');
   }
+  if (unsure) notes.push('Most adults read 200 to 400. This counts once another test comes out close to it.');
   if (short) notes.splice(0, 1, `Too short to measure a reading speed. That takes at least ${S.CHECK_WORDS} words.`);
   else if (wild) notes.push('Nobody reads every word this fast, so it does not count as a best.');
   else if (repeat) notes.push('You have read this text before, so it does not count as a best.');
-  else if (S.counts(r) && before && r.wpm > before) notes.push('Your fastest understood pace so far.' + (paced ? ' A second text will show whether it holds.' : ''));
+  else if (S.counts(r) && before && r.wpm > before) notes.push(paced ? 'Your fastest understood pace so far. A second text will show whether it holds.' : 'Your fastest understood pace so far.');
   const box = el('div', {id: 'result'},
-    el('div', {hidden: short}, el('span', {className: 'big', textContent: paced ? `${right} of ${total}` : r.wpm.toLocaleString('en')}), el('span', {textContent: paced ? `right at ${r.wpm.toLocaleString('en')} words per minute` : 'words per minute'})), el('h2', {textContent: verdict, tabIndex: -1}));
+    el('div', {hidden: short}, el('span', {className: 'big', textContent: paced ? `${right} of ${total}` : r.wpm.toLocaleString('en')}), el('span', {textContent: paced ? `right at ${r.wpm.toLocaleString('en')} words per minute` : 'words per minute'})), el('h2', {textContent: head, tabIndex: -1}));
   box.querySelector('h2').style.outline = 'none'; if (paced) box.classList.add('paced');
-  if (total && !paced) { const m = el('div', {className: 'marks'}); m.setAttribute('aria-hidden', 'true'); all.slice().sort((a, b) => (b.pick === b.answer) - (a.pick === a.answer)).forEach(a => m.append(el('i', {className: a.pick === a.answer ? 'y' : ''}))); box.append(m); }
   if (steady) { const p = el('p', {}, el('b', {textContent: steady})); p.className = 'steady'; box.append(p); }
   notes.forEach(t => box.append(el('p', {textContent: t})));
   if (!short) box.append(scale(r.wpm, before));
@@ -947,22 +971,29 @@ function end(answers) {
   if (!short) { const c = el('button', {type: 'button', className: 'quiet', textContent: 'Copy result'}); c.onclick = () => copy(`${r.wpm} words per minute${total ? `, ${right} of ${total} answers right` : ', understanding not tested'} (${plural(r.words, 'word')} in ${S.duration(r.timeMs / 1000)}) – Speed Reading Trainer, gptgames.dev`, c); links.append(c); }
   stage.replaceChildren(box); if (box.querySelector('#scale')) box.querySelector('#scale').settle();
   const step = diff && total ? ` (${diff > 0 ? '+' : '−'}${Math.abs(diff)})` : '', isOwn = cur.id === 'own';
-  const train = cfg.mode === 'free' && !isOwn && !wild;            // a test is where training starts
-  $('go').replaceChildren(train ? 'Train at ' + next : (isOwn ? whole ? 'Read again' : 'Continue' : 'Next story') + (cfg.mode === 'free' ? '' : ' at ' + next), el('small', {textContent: step}));
+  const train = cfg.mode === 'free' && !isOwn && !wild && !unsure;            // a test is where training starts
+  $('go').replaceChildren(train ? (cfg.way === 'follow' ? 'Follow along at ' : 'Flash words at ') + next : (isOwn ? whole ? 'Read again' : 'Continue' : 'Next story') + (cfg.mode === 'free' ? '' : ' at ' + next), el('small', {textContent: step}));
   $('go').hidden = false; $('b2').hidden = true; $('b3').hidden = false; $('b3').textContent = isOwn && whole ? 'New text' : cfg.mode === 'free' ? (isOwn ? 'Stop here' : 'Test again') : 'Change pace';
-  after = to => { run = null; if (train && to === 'start') { cfg.mode = cfg.way; spans = []; } pace(next); if (!isOwn) load(nextStory(cur.id)); state = 'idle'; spans = []; draw(); drawRuns(); scrollTo({top: 0}); if (to === 'start' && cfg.mode !== 'free') start(); else if (isOwn && whole) openDlg(); else $('wpm').focus({preventScroll: true}); };
+  if (unsure && !isOwn) { $('go').textContent = 'Test again'; $('b3').textContent = 'Change mode'; }
+  if (short && isOwn && whole) { $('go').textContent = 'New text'; $('b3').textContent = 'Read again'; }
+  const swap = short && isOwn && whole;                                       // too short: a new text is the way on, reading again the other
+  after = by => { const to = by === 'main' ? (swap ? 'other' : 'start') : by === 'other' && swap ? 'start' : by; run = null; if (train && to === 'start') { cfg.mode = cfg.way; spans = []; } pace(next); if (!isOwn) load(nextStory(cur.id)); state = 'idle'; spans = []; draw(); drawRuns(); scrollTo({top: 0}); if (to === 'start' && (cfg.mode !== 'free' || short)) start(); else if (to === 'other' && isOwn && whole) openDlg(); else $('wpm').focus({preventScroll: true}); };
   box.querySelector('h2').focus({preventScroll: true}); scrollTo({top: 0}); drawRuns();
-  say(short ? verdict : `${r.wpm} words per minute. ${verdict}`);
+  say(short ? verdict : `${r.wpm} words per minute. ${head}`);
 }
 let after = null;
 function scale(now, before) {
-  const vals = [238, 260, now || before || 330, before || now || 200], lo = Math.min(...vals) - 60, hi = Math.max(...vals) + 60, x = v => (v - lo) / (hi - lo) * 100;
+  const lo = 100, hi = Math.max(now || 0, before || 0) > 680 ? 1000 : 700, x = v => Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
   const s = el('div', {id: 'scale'}), put = (c, v, w) => { const n = el('div', {className: c}); n.style.left = x(v) + '%'; if (w) n.style.width = w + '%'; s.append(n); return n; };
   const labs = [], lab = (t, v, top, c) => { const n = el('span', {textContent: t, className: c || ''}); n.style.top = top + 'px'; labs.push([n, x(v)]); s.append(n); };
-  s.settle = () => labs.forEach(([n, p]) => { const W = s.clientWidth, w = n.offsetWidth; n.style.left = Math.max(0, Math.min(W - w, W * p / 100 - w / 2)) + 'px'; }); // under its mark, inside the card
-  put('ax', lo).style.left = 0; put('av', 238, x(260) - x(238)); lab('average adult 238–260 (Brysbaert 2019)', 249, 10);
+  s.settle = () => labs.forEach(([n, p]) => {
+    const W = s.clientWidth, w = n.offsetWidth, b = W * x(before || 0) / 100; let l = W * p / 100 - w / 2;
+    if (before && n.className === 't') l = now < before ? Math.min(l, b - 6 - w) : Math.max(l, b + 6);   // clear of the line down from the best before
+    n.style.left = Math.max(0, Math.min(W - w, l)) + 'px';
+  }); // under its mark, inside the card
+  put('ax', lo).style.left = 0; lab(String(lo), lo, 24); lab(String(hi), hi, 24); put('av', 238, x(260) - x(238)); lab('average adult 238–260 (Brysbaert 2019)', 249, 4);
   if (before) { const u = put('up', before); u.style.top = '55px'; u.style.height = '22px'; put('pb', before); lab((now ? 'your best before ' : 'your best ') + before, before, 78); }
-  if (!now) { if (!before) { put('ask', 330); lab('you?', 330, 58, 't'); } s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'Average adult 238 to 260' + (before ? ', your best ' + before : '')); return s; }
+  if (!now) { s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'Average adult 238 to 260' + (before ? ', your best ' + before : '')); return s; }
   const dot = put('now', before && !calm.matches ? before : now); lab('now ' + now.toLocaleString('en'), now, 58, 't');
   if (before && !calm.matches) requestAnimationFrame(() => requestAnimationFrame(() => { dot.style.transition = 'left .7s cubic-bezier(.3,.7,.2,1)'; dot.style.left = x(now) + '%'; }));
   s.setAttribute('role', 'img'); s.setAttribute('aria-label', `Now ${now}${before ? ', your best before ' + before : ''}, average adult 238 to 260`);
@@ -1015,13 +1046,13 @@ function mode(m) { if (state === 'running' || state === 'lead' || state === 'ask
 function main() {
   if (state === 'idle') start();
   else if (state === 'paused') go(600);
-  else if (state === 'result') after('start');
+  else if (state === 'result') after('main');
   else if (cfg.mode === 'free') atEnd() ? finish() : turn();
   else pause();
 }
 $('go').onclick = main;
 $('b2').onclick = () => cfg.mode === 'free' ? pause() : jump(S.back(cur.doc, run.i));
-$('b3').onclick = () => { if (state === 'result') after(); else if (state === 'idle') restart(); else { finish(); } };
+$('b3').onclick = () => { if (state === 'result') after('other'); else if (state === 'idle') restart(); else { finish(); } };
 $('own').onclick = () => state === 'paused' ? restart() : openDlg();
 $('modes').onclick = e => { const b = e.target.closest('button'); if (b) mode(b.dataset.m); };
 $('modes').onkeydown = e => { const d = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[e.key]; if (!d) return; e.preventDefault(); e.stopPropagation(); const all = [...$('modes').children], n = all[(all.findIndex(b => b.tabIndex === 0) + d + 3) % 3]; mode(n.dataset.m); n.focus(); };
@@ -1049,13 +1080,13 @@ const themeName = () => { $('theme').textContent = document.documentElement.data
 $('theme').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; set('reader-theme', t); themeName(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
 addEventListener('pagehide', () => { if (run && (state === 'running' || state === 'paused')) { cur.pos = run.i; keepPlace(); } });
-let rs = 0; addEventListener('resize', () => { cancelAnimationFrame(rs); rs = requestAnimationFrame(() => { spans = []; if (state !== 'asking' && state !== 'result') draw(); const s = $('scale'); if (s) s.settle(); drawRuns(); }); });
+let rs = 0; addEventListener('resize', () => { cancelAnimationFrame(rs); rs = requestAnimationFrame(() => { spans = []; if (state !== 'asking' && state !== 'result') draw(); label(); const s = $('scale'); if (s) s.settle(); drawRuns(); }); });
 
 document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || dlg.open) return;
   const t = e.target, typing = /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName), press = typing || /^(BUTTON|A|SUMMARY)$/.test(t.tagName);
   const busy = state === 'running' || state === 'lead';
-  if (e.key === 'Escape') { if (state === 'asking') askQuit(); else if (busy || state === 'paused') stop(); else if (state === 'result') after(); return; }
+  if (e.key === 'Escape') { if (state === 'asking') askQuit(); else if (busy || state === 'paused') stop(); else if (state === 'result') after('idle'); return; }
   if (typing && t.type !== 'range') return;
   if (e.key === ' ' && !press && state !== 'asking') { if (cfg.mode === 'free' && busy) return; e.preventDefault(); if (!e.repeat) main(); return; }
   if (state === 'asking') { if (/^[1-4]$/.test(e.key)) askKey(+e.key - 1); return; }
@@ -1087,7 +1118,7 @@ function use(id) { run = null; load(id); state = 'idle'; spans = []; dlg.close()
 $('txt').oninput = () => { $('undo').hidden = true; changed(); };
 $('wipe').onclick = () => { replace(''); $('txt').focus(); };
 $('undo').onclick = () => { $('txt').value = prev; prev = null; $('undo').hidden = true; changed(true); };
-$('txtGo').onclick = () => { changed(true); if (!S.parse(own.text).n) { slot('There are no words to read. Paste some text above or pick a story below.', true); $('txt').focus(); return; } use('own'); };
+$('txtGo').onclick = () => { changed(true); if (!S.parse(own.text).n) { slot('There are no words to read. Paste some text above or pick a story below.', true); $('txt').focus(); return; } if (cfg.mode === 'free' && cur.id !== 'own') cfg.mode = cfg.way; use('own'); };   // the dialog named a time at a pace, so the pace is what comes next
 dlg.addEventListener('close', () => { if (cur.id === 'own' && cur.key !== hash(own.text)) { run = null; load('own'); state = 'idle'; spans = []; draw(); } });
 $('open').onclick = () => $('file').click();
 $('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) file(f); };

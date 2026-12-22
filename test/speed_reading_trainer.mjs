@@ -118,6 +118,9 @@ if (on('results')) {
   const r = S.result({words: 246, ms: 47400, right: 4, total: 5, mode: 'flash', title: 'x', date: '2026-12-22T10:00:00.000Z'});
   eq(r, {date: '2026-12-22T10:00:00.000Z', wpm: 311, eWPM: 249, comprehension: 0.8, words: 246, timeMs: 47400, mode: 'flash', title: 'x', right: 4, total: 5}, 'a saved result keeps the old fields');
   eq(S.best([{wpm: 300, comprehension: .8, words: 200}, {wpm: 500, comprehension: .6, words: 200}, {wpm: 400, comprehension: null, words: 200}, {wpm: 450, comprehension: 1, words: 200, repeat: true}, {wpm: 4000, comprehension: 1, words: 200}, {wpm: 480, comprehension: 1, words: 20}]), 300, 'a best is understood, new, long enough and possible');
+  const free = (wpm, x) => ({mode: 'free', wpm, comprehension: 1, words: 200, ...x});
+  eq([S.doubtful(free(300), []), S.doubtful(free(600), []), S.doubtful(free(440), [free(280)]), S.doubtful(free(600), [free(560, {unsure: true})]), S.doubtful(free(600, {mode: 'flash'}), []), S.doubtful(free(600, {comprehension: .4}), [])], [false, true, true, false, false, false], 'a surprising test waits for a second one');
+  eq(S.best([free(280), free(600, {unsure: true})]), 280, 'and is no best before');
   const u = new Uint8Array(1000); u.fill(1, 304, 310); u.fill(1, 55, 65); eq(S.covered(u), {words: 16, from: 55, to: 65}, 'going far back counts no word that was not shown'); eq(S.covered(new Uint8Array(5)), {words: 0, from: 0, to: 0}, 'nothing shown');
   eq([0.2, 1, 44.4, 89.6, 150, 599.7, 3599, 5400].map(S.duration), ['under a second', '1 second', '44 seconds', '1 min 30 s', '2 min 30 s', '10 min', '1 h', '1 h 30 min'], 'durations');
 }
@@ -195,19 +198,20 @@ if (on('page')) {
       await p.click('#own'); await p.fill('#txt', '  \n '); await p.click('#txtGo'); check(/no words to read/.test(await text(p, '#slotT')), 'nothing to read is said');
       await p.keyboard.press('Escape');
       for (const t of ['Hello', '<img src=x onerror=alert(1)> & "q"', '読むことは大切です。毎日練習しましょう。', 'x'.repeat(5000), 'https://example.com/' + 'a/'.repeat(80), 'مرحبا بالعالم اليوم']) {
-        await own(p, t); await pace(p, 1000); await p.click('#go'); await until(p, '#result'); check(/Too short/.test(await text(p, '#result')), 'short: ' + t.slice(0, 12)); await p.keyboard.press('Escape');
+        await own(p, t); await pace(p, 1000); await p.click('#go'); await until(p, '#result'); check(/Too short/.test(await text(p, '#result')), 'short: ' + t.slice(0, 12)); await p.keyboard.press('Escape'); check(await text(p, '#go') === 'Start' && !await p.locator('dialog[open]').count(), 'Esc on a result starts nothing: ' + t.slice(0, 12));
         check(await p.evaluate(() => { const f = document.getElementById('frame').getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(document.getElementById('word')); const w = r.getBoundingClientRect(); return document.documentElement.scrollWidth <= innerWidth && (w.width === 0 || w.left >= f.left - 1); }), 'no overflow: ' + t.slice(0, 12));
       }
+      await own(p, 'Hello'); await p.click('#go'); await until(p, '#result'); await p.click('#b3'); await until(p, '#result'); await p.click('#go'); check(await p.locator('dialog[open]').count() === 1, 'a short text can be read again or changed');
       eq(await ls(p, 'reader-history-v2'), null, 'short texts are not saved as results'); return p;
     },
     async 'back before the start, then finish'() {
       const p = await open({'speed-reading-text': JSON.stringify({text: LONG, pos: 303}), 'speed-reading-settings': '{"cur":"own","wpm":600,"mode":"follow"}'});
       check(/^from word 304 of/.test(await text(p, '#meta')), 'resumes'); await p.click('#go'); await p.waitForTimeout(1500);
       for (let k = 0; k < 12; k++) await p.click('#b2'); await p.waitForTimeout(8000); await p.click('#b3'); if (await p.locator('#ask').count()) await p.keyboard.press('Escape'); await until(p, '#result');
-      const r = JSON.parse(await ls(p, 'reader-history-v2') || '[]')[0]; check(r && r.wpm <= 606 && r.wpm > 400, 'the pace is never above the one set', JSON.stringify(r)); return p;
+      const r = JSON.parse(await ls(p, 'reader-history-v2') || '[]')[0]; check(r && r.wpm <= 606 && r.wpm > 400, 'the pace is never above the one set', JSON.stringify(r)); check(/at 600 with going back, which makes \d+ over all/.test(await text(p, '#result')) && /at 600$/.test((await text(p, '#go')).trim()), 'going back is explained and the pace set is kept', await text(p, '#go')); return p;
     },
     async 'a newcomer'() {
-      const p = await open({}); check(/How fast do you read/.test(await text(p, '#stage')) && await p.locator('[data-m=free][aria-checked=true]').count() === 1 && !await p.locator('#pace').isVisible(), 'starts with the test'); return p;
+      const p = await open({}); check(/How fast do you read/.test(await text(p, '#stage')) && await p.locator('[data-m=free][aria-checked=true]').count() === 1 && !await p.locator('#pace').isVisible(), 'starts with the test'); await own(p, LONG); check(await p.locator('#pace').isVisible(), 'own text opens with a pace to set'); return p;
     },
     async 'files, undo'() {
       const p = await open(); await p.click('#own'); await p.fill('#txt', 'mine'); const put = (name, buffer) => p.setInputFiles('#file', {name, mimeType: 'application/octet-stream', buffer}), val = () => p.inputValue('#txt');
@@ -228,7 +232,7 @@ if (on('page')) {
       await p.keyboard.press('Escape'); await p.keyboard.press('1'); check(!/Marta/.test(await text(p, '#stage')), 'the text stays hidden until the clock runs'); await p.click('#go'); await p.waitForTimeout(1000); check(/Marta/.test(await text(p, '#free')), 'and then it is there');
       eq(await text(p, '#go'), 'Next page', 'the clock cannot be stopped before the end was seen'); await p.click('#go'); await p.waitForTimeout(600); const top = () => p.evaluate(() => document.getElementById('free').scrollTop), was = await top(); await p.click('#b2'); await p.click('#go'); eq(await top(), was, 'a pause keeps the page');
       await p.waitForTimeout(13500); for (let k = 0; k < 9 && await text(p, '#go') === 'Next page'; k++) { await p.click('#go'); await p.waitForTimeout(600); } await p.click('#go');
-      await until(p, '#ask'); await answer(p, 4); check(/Train at /.test(await text(p, '#go')), 'a test leads into training'); check(/timed from the first word/.test(await text(p, '#result')), 'timed, not set'); await p.keyboard.press('Escape'); eq(await text(p, '#go'), 'Start', 'the next one waits for Start');
+      await until(p, '#ask'); await answer(p, 4); check(/Unusually fast/.test(await text(p, '#result h2')) && await text(p, '#go') === 'Test again' && !/Fastest/.test(await text(p, '#prog h2')), 'a surprising speed asks for a second text'); check(/timed from the first word/.test(await text(p, '#result')), 'timed, not set'); await p.keyboard.press('Escape'); eq(await text(p, '#go'), 'Start', 'the next one waits for Start');
       check(await p.locator('[data-m=free][aria-checked=true]').count() === 1, 'still the test');
       const [d] = await Promise.all([p.waitForEvent('download'), p.evaluate(() => document.getElementById('exp').click())]); eq(d.suggestedFilename(), 'reader-history.json', 'export');
       await p.evaluate(() => document.getElementById('clr').click()); eq(await ls(p, 'reader-history-v2'), '[]', 'cleared'); await p.click('#undoClr'); check(JSON.parse(await ls(p, 'reader-history-v2')).length === 2, 'and undone'); return p;
