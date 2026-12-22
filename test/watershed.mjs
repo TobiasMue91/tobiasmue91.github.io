@@ -8,7 +8,8 @@
 //   storm     the same under blows no hand would deal, with nothing infinite, negative or faster than the limit
 //   rest      a sea nobody touches lies still
 //   breach    an earth wall holds until it is overtopped, then lets go within seconds and with a multiple of the river
-//   page      the address carries the land, a press raises the ground under the finger in the same frame, a press beside the
+//   falls     a spring on a mountain stays a waterfall: days leave the rock alone, centuries wear it back but not away
+//   page      what is drawn on the water travels with the current, never against it; the address carries the land, a press raises the ground under the finger in the same frame, a press beside the
 //             block does not, springs come and go, land survives a reload, and without WebGL 2 there are words, not black
 // The simulation is GLSL, so its parts run the shaders the page ships, cut from between BEGIN CORE and END CORE.
 import {readFileSync} from 'node:fs';
@@ -70,6 +71,14 @@ const parts = {
       const s = make({N, rock, loose, springs: [{x: 238, y: 128, q: 15}]}); s.step(1200); s.brush(2, 14, 33, [140, 100, 140, 156]); const out = []; for (let t = 0; t < 32; t++) { s.step(480); const m = s.map(); let q = 0; for (let j = 20; j < 44; j++) q += m.a[(j*64+26)*4+2]*4; out.push(q); } return out; });
     const peak = Math.max(...flows), at = flows.indexOf(peak), first = flows.findIndex((q, i) => i > 3 && q > 3); assert.ok(first > 10, 'the wall leaks'); assert.ok(peak > 60, `the flood is only ${peak}`); assert.ok(at-first <= 6, `it takes ${at-first} s to let go`); assert.ok(flows.at(-1) < peak*.4); return `held ${first} s, then ${peak.toFixed(0)} against a river of 15, ${at-first} s after the first trickle`;
   },
+  async falls() {
+    const r = await lab(() => { const out = {}; for (const [name, lapse, steps] of [['days', 1, 7200], ['centuries', 50, 4800]]) {
+      const s = make(makeWorld('delta', 128), {lapse}), X = 110, Y = 130; for (let i = 0; i < 26; i++) s.brush(0, 26, 1, [X+18, Y+6, X-18, Y+6]); for (let i = 0; i < 8; i++) s.brush(1, 9, .6, [X-3, Y+2, X, Y-14]); s.springs = [{x: X, y: Y+4, q: 12}];
+      const look = () => { const A = s.read('A'), B = s.read('B'), N = s.N; let top = 0, drop = 0; for (let j = 40; j < 90; j++) for (let i = 30; i < 80; i++) { const k = (j*N+i)*4, z = B[k]+B[k+1]; top = Math.max(top, z); if (A[k] > .02) for (const d of [2, -2, 2*N, -2*N]) { const e = k+d*4; if (A[e] > .02) drop = Math.max(drop, z-B[e]-B[e+1]); } } return {top, drop}; };
+      const before = look(); s.step(steps); out[name] = {before, after: look()}; } return out; });
+    assert.ok(r.days.after.top > r.days.before.top*.92, `days took the summit from ${r.days.before.top} to ${r.days.after.top}`); for (const k of ['days', 'centuries']) assert.ok(r[k].after.drop > 6, `${k}: the fall is only ${r[k].after.drop} high within 4 units`);
+    return `summit ${r.days.before.top.toFixed(0)} -> ${r.days.after.top.toFixed(0)}, falls ${r.days.after.drop.toFixed(0)} by the day, ${r.centuries.after.drop.toFixed(0)} after centuries`;
+  },
   async page() {
     const types = {html: 'text/html', js: 'text/javascript', json: 'application/json', svg: 'image/svg+xml'}, server = createServer((q, r) => { try { const p = decodeURIComponent(q.url.split('?')[0]).slice(1); r.writeHead(200, {'content-type': types[p.split('.').pop()] || 'application/octet-stream'}); r.end(readFileSync(new URL(p, root))); } catch { r.writeHead(404); r.end(); } }); await new Promise(ok => server.listen(0, ok)); const url = `http://localhost:${server.address().port}/games/watershed.html`;
     const context = await browser.newContext({viewport: {width: 640, height: 480}}), errors = []; await context.addInitScript(() => { window.requestAnimationFrame = () => 1; if (window.name === 'none') HTMLCanvasElement.prototype.getContext = () => null; localStorage.setItem('watershed.detail', '"128"'); });
@@ -80,6 +89,9 @@ const parts = {
     g = after; await page.mouse.move(12, 300); await page.mouse.down(); await frame(); await page.mouse.move(60, 300); await frame(); await page.mouse.up(); after = await ground(); assert.ok(Math.abs(after-g) < 1, 'a press beside the block shapes it');
     await page.click('[data-tool=spring]'); const count = () => page.evaluate(() => watershed.sim.springs.length), n = await count(); await page.evaluate(() => watershed.once(.016)); await page.mouse.click(320, 220); assert.equal(await count(), n+1); await page.mouse.click(320, 220); assert.equal(await count(), n);
     await page.evaluate(async () => { watershed.setTempo(2); for (let i = 0; i < 12; i++) watershed.advance(.05); await watershed.keep(); }); const clock = await page.evaluate(() => { watershed.once(.001); return document.querySelector('#clock').textContent; }); await page.reload(); await ready(); await frame(); assert.equal(await page.textContent('#clock'), clock); await page.goto(url + '?seed=other'); await ready(); await frame(); assert.equal(await page.textContent('#clock'), 'Day 1');
+    const drift = await page.evaluate(() => { const W = watershed, s = W.sim, N = s.N; W.setTempo(2); for (let i = 0; i < 60; i++) { W.advance(.05); W.carry(.05); } const gl = document.querySelector('canvas').getContext('webgl2'), f = gl.createFramebuffer(), T = new Float32Array(N*N*4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, W.targets.TX, 0); gl.readPixels(0, 0, N, N, gl.RGBA, gl.FLOAT, T); gl.deleteFramebuffer(f); const C = s.read('C'), A = s.read('A'); let down = 0, up = 0;
+      for (let k = 0; k < N*N*4; k += 4) if (A[k] > .1 && Math.hypot(C[k], C[k+1]) > .5) (T[k]*C[k]+T[k+1]*C[k+1] > 0 ? down++ : up++); W.setTempo(1); return {down, up}; }); assert.ok(drift.down > 50 && drift.up < drift.down*.02, `the pattern runs ${drift.down} down, ${drift.up} up`);
     await page.evaluate(() => { window.name = 'none'; }); await page.reload(); await page.waitForSelector('#sorry', {state: 'visible'}); assert.match(await page.textContent('#why'), /WebGL 2/); assert.deepEqual(errors, []); server.close(); server.closeAllConnections?.(); await context.close(); return 'press, turn, spring, reload, no WebGL';
   },
 };
