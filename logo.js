@@ -31,6 +31,7 @@ window.addEventListener('load', function () {
     }
     const i = document.createElement('img');
     i.src = '../img/logo.svg';
+    i.alt = 'gptgames.dev';
     i.style.width = '100%';
     i.style.height = '100%';
     l.appendChild(i);
