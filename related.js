@@ -48,6 +48,10 @@ small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overf
 @media (max-height:760px){:host([compact]) nav{min-height:68px}:host([compact]) img{display:none}
   :host([compact]) .head{font-size:12px;line-height:1.2;margin:0 0 4px}:host([compact]) .head a{padding:2px 0}
   :host([compact]) li a{grid-template-columns:1fr!important;align-content:center;justify-items:center;text-align:center;min-height:46px;padding:5px 3px}}
+/* a phone on its side: one row of names, nothing else but the way back to the dailies */
+@media (max-height:430px){:host([compact]){margin-top:6px}:host([compact]) nav{min-height:32px;display:flex;align-items:center;gap:8px}
+  :host([compact]) .head{display:none}:host([compact]) nav.daily .head{display:block;margin:0}:host([compact]) nav.daily .head b{display:none}
+  :host([compact]) ul{flex:1}:host([compact]) li a{min-height:32px;padding:3px 4px;font-size:12px}}
 @media (hover:hover){li a:hover{border-color:currentColor}.head a:hover{text-decoration-color:currentColor}}
 a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){nav{transition:none}}`;
@@ -97,6 +101,7 @@ a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
                 a.append(img, text); li.append(a); list.append(li);
             }
             this.nav.setAttribute('aria-label', label);
+            this.nav.classList.toggle('daily', daily);
             this.nav.replaceChildren(head, list);
             requestAnimationFrame(() => this.nav.classList.add('on'));
             // An end screen often comes up under a finger that is still playing: links wake a moment later.

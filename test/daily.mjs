@@ -3,6 +3,7 @@
 // puzzle once; broken saves read as nothing; the page's list matches daily.js and the catalogue; and, in Chromium,
 // every game opened with a sample of its own save accepts it, still shows the result where it has a place for it (SEES),
 // and daily.js reads the same result back afterwards. That last part is what fails when a game changes its save.
+// STARTS: the links open the day's round, not a menu; and every daily game links back to /daily/.
 // Run: npm run test:daily (about half a minute; `node test/daily.mjs rules` skips the browser)
 import {readFileSync, existsSync, statSync} from 'node:fs';
 import {createServer} from 'node:http';
@@ -48,6 +49,8 @@ const SAMPLE = {
     death_by_ai: [{'deathByAI.v2': {v: 2, best: 0, shows: 1, ovations: 0, streak: 1, lastDaily: T, daily: {day: T, grid: [1, 1, 1, 0], won: false}, sound: true, seen: true, earlier: 0}}, '3/7 survived'],
     yahtzee: [{'yacht.v1': {sound: true, best: 214, played: 1, daily: {date: T, game: '@yacht', done: true, score: 214}, free: null, streak: {last: T, n: 1}, learned: {}, skip: {}}}, '214 points'],
     nine_holes: [{'nineholes.v2': {rounds: 1, best: {['day-' + T]: {total: 31, par: 27, scores: [3, 3, 3, 4, 4, 3, 4, 3, 4]}}, bestAny: 31}}, '31 strokes, par 27'],
+    aye_or_nay: [{['ayeOrNay.best.' + num]: 4}, '4 of 5 ayes'],
+    curling: [{bonspiel: {won: 0, rink: 0, mute: 0, seen: {}, days: {[T]: {tries: [1, 2, 0], par: 3}}, match: null}}, '2 of 3 with one stone'],
     freecell: [{'gptgames.freecell.v2': {sound: true, played: 1, won: 1, best: 301, streak: 1, longest: 1, lastDaily: T, cur: null, seen: true, doneDays: {[T]: 301}}}, '5:01'],
     bingo: [{['eyesdown-daily-' + num]: 1450}, '1,450 points'],
     sunset_hoops: [{['hoops3.Daily' + U]: 37}, '37 points'],
@@ -94,7 +97,32 @@ const SEES = {
     asteroids_3d: [[], 'Tonight: 4,310'],
     chain_reaction: [[], 'level 6'],
     lights_out: [['#bStreet'], 'Asleep in 17 moves'],
-    glyphgate: [['#gates'], 'Daily · ' + U + '13']
+    glyphgate: [['#gates'], 'Daily · ' + U + '13'],
+    curling: [[], '2Your best']
+};
+// What the link on the daily page opens for someone who has not played yet: the day's round itself, or a start
+// screen on which it is the thing the main button starts. An expression for the page, true when that is so.
+const STARTS = {
+    wordle: "__proof.state().mode === 'daily'",
+    hangman: "document.querySelector('[data-mode=daily]').getAttribute('aria-selected') === 'true'",
+    word_search: "document.title.includes('Daily')",
+    mastermind: "document.getElementById('mDaily').getAttribute('aria-pressed') === 'true'",
+    nonogram: "!!JSON.parse(localStorage['tesserae.v1']).today && document.getElementById('wall').inert",
+    number_guess: "!!__tumbler.s && __tumbler.s.seed === 'daily:" + T + "'",
+    glyphgate: "document.querySelector('.info small').textContent === '" + U + "'",
+    escape_the_maze: "__maze.kind === 'daily' && /today/i.test(document.getElementById('playBtn').textContent)",
+    who_wants_to_be_a_millionaire: "!!__hot.S && __hot.S.daily === '" + T + "'",
+    two_truths_one_lie: "/case 1 of 10/i.test(document.body.innerText)",
+    family_feud: "!!__feud.S && __feud.S.daily === '" + T + "'",
+    nine_holes: "document.getElementById('tWhich').textContent.startsWith('Today')",
+    yahtzee: "document.getElementById('modeText').textContent.startsWith('Daily')",
+    freecell: "__fc.G.daily === true",
+    bingo: "document.getElementById('startSub').textContent.startsWith('Daily')",
+    curling: "bonspiel.s.mode === 'daily'",
+    blockdrop: "__bw.G.timeLimit === 120000",
+    flappy_bird: "__fugue.mode === 'daily'",
+    duck_hunt: "!!__flyway.game && __flyway.game.daily === true",
+    simon_says: "document.querySelector('[data-m=daily]').getAttribute('aria-pressed') === 'true'"
 };
 const pageOf = id => read(`games/${id}.html`);
 const asStore = save => Object.fromEntries(Object.entries(save).map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)]));
@@ -147,6 +175,7 @@ const asStore = save => Object.fromEntries(Object.entries(save).map(([k, v]) => 
     }
     for (const m of html.matchAll(/(\d+) (?:in all|games has)/g)) eq(+m[1], ids.length, 'the count in the text');
     eq(Object.keys(SAMPLE).sort(), [...ids].sort(), 'every game has a sample save here');
+    for (const id of ids) ok(/href="\.\.\/daily\/"|<related-pages compact.{0,60}daily/.test(pageOf(id)) || /toggleAttribute\('daily'/.test(pageOf(id)), `${id}: a way back to the daily page`);
 }
 
 /* ---------- each game with its own save ---------- */
@@ -189,6 +218,20 @@ if (process.argv[2] !== 'rules') {
             const got = await p.evaluate(i => { const r = Daily.state(localStorage).results[i]; return r && r.text; }, id);
             eq(got, want, `${id}: read back after the game has had the save`);
             eq(errs, [], `${id}: no errors`);
+            await c.close();
+        }
+    }));
+
+    /* ---------- what the links open on a first visit, and the way back ---------- */
+    const starts = Object.entries(STARTS);
+    await Promise.all(Array.from({length: 4}, async () => {
+        for (let s; (s = starts.shift());) {
+            const [id, good] = s, c = await context({}), p = await c.newPage(), errs = [];
+            p.on('pageerror', e => errs.push(e.message));
+            await p.goto(base + D.href(D.byId[id]), {waitUntil: 'load'});
+            const there = await p.waitForFunction(good, null, {timeout: 6000}).then(() => true, () => false);
+            ok(there, `${id}: the link from the daily page opens today's round`);
+            eq(errs, [], `${id}: no errors on a first visit`);
             await c.close();
         }
     }));
