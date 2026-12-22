@@ -4473,6 +4473,8 @@
         // so a forest opened back up through LOOK gets its contact shadows back with its
         // light.
         function treeShadowsVisible(b){return canopyShade(b)>.34}
+        // sizes are doubles on purpose: a leaf of exactly 1 is where faces start to be folded away
+        const CROWN_CELLS=new Float64Array(1<<20),CROWN_STEPS=[16384,-16384,64,-64,1,-1];   // +x -x +y -y +z -z
         function createTree(group,b,bi,x,z,rarityRoll,densityRank=0,{understorey=false,broaden=0}={}){
             const L=lookFor(b);   // this forest's LOOK, with any per-forest override merged in
             const rare=rarityRoll<.035,giant=!rare&&rarityRoll<.035+GIANT_CHANCE,tree=new THREE.Group(),rand=seeded(Math.floor((x+130)*917+(z+130)*613+bi*11939));tree.position.set(x,terrainTopLocal(bi,x,z),z);group.add(tree);
@@ -4691,8 +4693,8 @@
                         }
                     }
                 }}
-            const crownTop=leaves.length?Math.max(...leaves.map(p=>p.ly+p.size*.5)):trunkBlocks;
-            let crownCells=null,crownKey=null;
+            let crownTop=leaves.length?-Infinity:trunkBlocks;for(const p of leaves)crownTop=Math.max(crownTop,p.ly+p.size*.5);
+            const filled=[];   // the cells of CROWN_CELLS this crown writes, to be emptied again below
             // HOLLOW THE CROWN. Leaves sit on an integer lattice at size 1.05-1.08, so a cube
             // with all six neighbours present is sealed inside the crown and cannot be seen
             // from anywhere, ever. Wide crowns are mostly interior -- a radius-3 row is 49
@@ -4705,13 +4707,15 @@
                 // six more per lookup -- 1.6 million string allocations across a world, which cost
                 // about as much boot time as the whole rest of the tree build. The lattice is
                 // small and bounded, so one number packs it: |lx|,|lz| < 32 and |ly| < 128.
-                const key=(lx,ly,lz)=>((lx+32)<<14)|((ly+128)<<6)|(lz+32);
-                const at=new Set(leaves.map(p=>key(p.lx,p.ly,p.lz)));
-                crownCells=new Map(leaves.map(p=>[key(p.lx,p.ly,p.lz),p.size]));crownKey=key;
-                const shell=leaves.filter(p=>!(at.has(key(p.lx+1,p.ly,p.lz))&&at.has(key(p.lx-1,p.ly,p.lz))
-                    &&at.has(key(p.lx,p.ly+1,p.lz))&&at.has(key(p.lx,p.ly-1,p.lz))
-                    &&at.has(key(p.lx,p.ly,p.lz+1))&&at.has(key(p.lx,p.ly,p.lz-1))));
-                leaves.length=0;leaves.push(...shell);
+                //
+                // And no Set or Map either: hashing two million leaves held a phone for many
+                // seconds before the first frame. The packed number indexes one shared array of
+                // leaf sizes, 0 where there is no leaf; a neighbour is a fixed step away.
+                for(const p of leaves){p.key=((p.lx+32)<<14)|((p.ly+128)<<6)|(p.lz+32);CROWN_CELLS[p.key]=p.size;filled.push(p.key)}
+                let kept=0;
+                for(const p of leaves){const k=p.key;
+                    if(!(CROWN_CELLS[k+16384]&&CROWN_CELLS[k-16384]&&CROWN_CELLS[k+64]&&CROWN_CELLS[k-64]&&CROWN_CELLS[k+1]&&CROWN_CELLS[k-1]))leaves[kept++]=p}
+                leaves.length=kept;
             }
             // How far the crown actually reaches, and where it starts. Nothing in the game
             // could answer either question without walking every leaf's instance matrix, which
@@ -4730,20 +4734,22 @@
             // rasteriser. Only faces where BOTH cubes are at least a full cell wide are folded --
             // the spire and cone crowns use smaller cubes that do not quite touch, and their
             // seams stay drawn.
-            if(crownCells){
+            const tint=new Uint8Array(leaves.length*4);
+            {
                 const trand=seeded((Math.floor((x+130)*331+(z+130)*977+bi*7919)^0x5bd1e995)>>>0);   // its own stream: the tree's other rolls stay put
-                const span=Math.max(.5,crownTop-crownBase),DIRS=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
-                for(const p of leaves){
+                const span=Math.max(.5,crownTop-crownBase);
+                leaves.forEach((p,i)=>{
                     let mask=0,open=0;
-                    for(let f=0;f<6;f++){const d=DIRS[f],ns=crownCells.get(crownKey(p.lx+d[0],p.ly+d[1],p.lz+d[2]));if(ns===undefined){if(f!==2&&f!==3)open++;continue}if(ns>=1&&p.size>=1)mask|=1<<f}
-                    const up=!crownCells.has(crownKey(p.lx,p.ly+1,p.lz)),down=!crownCells.has(crownKey(p.lx,p.ly-1,p.lz));
+                    for(let f=0;f<6;f++){const ns=CROWN_CELLS[p.key+CROWN_STEPS[f]];if(!ns){if(f!==2&&f!==3)open++;continue}if(ns>=1&&p.size>=1)mask|=1<<f}
+                    const up=!CROWN_CELLS[p.key+64],down=!CROWN_CELLS[p.key-64];
                     const h=clamp((p.ly-crownBase)/span,0,1);
                     let v=.70+.34*h+(up?.09:0)-(down?.07:0)+open*.012;
                     v*=1+(trand()-.5)*.13;
-                    const hue=(trand()-.5)*.09;
-                    p.tint=[v*(1+hue),v*(1+Math.abs(hue)*.25),v*(1-hue)];p.mask=mask;
-                }
+                    const hue=(trand()-.5)*.09,byte=t=>clamp(Math.round(t/LEAF_TINT_RANGE*255),0,255);
+                    tint[i*4]=byte(v*(1+hue));tint[i*4+1]=byte(v*(1+Math.abs(hue)*.25));tint[i*4+2]=byte(v*(1-hue));tint[i*4+3]=mask;
+                });
             }
+            for(const k of filled)CROWN_CELLS[k]=0;
             // The crown rides the same curve the trunk does.
             for(const p of leaves){const b2=p.ly*p.ly;p.lx+=leanX*b2;p.lz+=leanZ*b2}
             const leafMesh=new THREE.InstancedMesh(treeBoxGeometry(),leafMat,leaves.length);
@@ -4754,9 +4760,9 @@
             // took fifteen geometry assertions down with it. Not worth a bypass of the only
             // path the tests can see. The boot cost is real and the fix for it is dormant
             // trees -- see HANDOFF -- not shaving the matrix write.
-            leafMesh.userData.windPhase=rand()*Math.PI*2;leaves.forEach((p,i)=>{dummy.position.set(p.lx,p.ly,p.lz);dummy.scale.set(p.size,p.size,p.size);dummy.rotation.set(0,0,0);dummy.updateMatrix();leafMesh.setMatrixAt(i,dummy.matrix)});leafMesh.instanceMatrix.needsUpdate=true;
-            {const tint=new Uint8Array(leaves.length*4);leaves.forEach((p,i)=>{const t=p.tint||[1,1,1];for(let c=0;c<3;c++)tint[i*4+c]=clamp(Math.round(t[c]/LEAF_TINT_RANGE*255),0,255);tint[i*4+3]=p.mask||0});
-             leafMesh.geometry=leafGeometryFor(leafMesh.geometry,tint);leafMesh.customDepthMaterial=crownDepthMaterial()}
+            leafMesh.userData.windPhase=rand()*Math.PI*2;{const m=dummy.matrix.identity(),e=m.elements;leaves.forEach((p,i)=>{e[0]=e[5]=e[10]=p.size;e[12]=p.lx;e[13]=p.ly;e[14]=p.lz;leafMesh.setMatrixAt(i,m)})}   // a leaf never turns, so its matrix needs no angles
+            leafMesh.instanceMatrix.needsUpdate=true;
+            {leafMesh.geometry=leafGeometryFor(leafMesh.geometry,tint);leafMesh.customDepthMaterial=crownDepthMaterial()}
             // Turn the crown. Leaves sit on an integer lattice, so without this every crown
             // in a forest presents the same flat faces on the same two axes -- fine when you
             // could see three of them, a warehouse rack when you are looking through six.
