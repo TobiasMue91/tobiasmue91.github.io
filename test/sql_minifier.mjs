@@ -173,6 +173,7 @@ const KEEP = [
     ["COPY t (a) FROM stdin;\n1\tone  two\n\\.\n\\connect other\nselect 1", ['\n1\tone  two\n\\.\n', '\n\\connect other\n']],
     ["select 'a'\n'b', count (*), 1e-5, .5, 0xFF, 1.5E+3, x[1:2], a:b.c, a - -1, 'root'@'localhost'", ["count (*)", '1e-5', '.5', '0xFF', '1.5E+3', 'x[1:2]', 'a:b.c', 'a - -1', "'root'@'localhost'"]],
     ["select 5--1 from t\n, b where x=:'v' and y=:\"w\" and z=:id", ['5--1 from t\n', ":'v'", ':"w"', ':id']],
+    ['select * from @ns.%tab/path/to/f.json.gz where a=@b/2', ['@ns.%tab/path/to/f.json.gz', '@b/2']],
     ['/*!40101 SET NAMES utf8 */; select /* a /* b */ c */ 1', ['/*!40101 SET NAMES utf8 */']],
     ["select 1 from t where x = '-- no  comment' and y = '/* none  */'", ["'-- no  comment'", "'/* none  */'"]],
 ];
