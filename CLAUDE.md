@@ -175,7 +175,7 @@ own header and in `test/README.md`, add its `test:` script to `package.json`, an
 
 `util/` is the site-maintenance toolkit - mostly Python, and nothing in it is a test; its scripts need `pillow`,
 `selenium`, `beautifulsoup4` and `requests`. Data files some tools load (`data/describing_words*.txt`,
-`data/opposites*.json`, `data/word_explainer/`, `data/names.txt`, the Daily Quote bank) are built by scripts in
+`data/opposites*.json`, `data/synonyms*.txt`, `data/word_explainer/`, `data/names.txt`, the Daily Quote bank) are built by scripts in
 `util/<tool>/`, never edited by hand; `test/README.md` names the script for each. `util/hands_up/hands.py`
 re-makes the hands Hands Up embeds, from Microsoft's MIT-licensed Fluent Emoji 3D set. Tells
 (`games/rock_paper_scissors.html`) inlines the same set's Flat SVGs verbatim, coloured by CSS, so it needs no script.
