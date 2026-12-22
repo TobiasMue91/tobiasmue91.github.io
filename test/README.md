@@ -4094,6 +4094,20 @@ repeat faster than 110 ms, holds end after they start), that every chart note is
 insane chord partner) so a hit always plays the song, that every style composes inside its tempo
 range and length, and that judging windows and the 1,000,000-point score behave at their edges.
 
+## password_generator.mjs
+
+```sh
+npm run test:pwgenerator                  # or: node test/password_generator.mjs
+node test/password_generator.mjs parse    # named suites only
+```
+
+Runs the DOM-free `<script id="core">` of `tools/password_generator.html` in Node: the random source draws without bias, the
+number of possible passwords and PINs (which the strength line is computed from) matches brute force on small cases, no
+allowed password is favoured when every kind must appear, the word list is EFF's published one byte for byte and no word begins
+another, pasted symbol lists ("!, @ and #") and lengths ("8-16") are read as meant, and saved settings are checked field by
+field. The `page` suite drives the page in Chromium (skipped without `playwright`; it starts its own server): the copy is exact,
+the slider never moves, a bad entry keeps the last password, nothing is stored or requested, and its policy blocks connections.
+
 ## password_strength_checker.mjs
 
 ```sh
@@ -4517,3 +4531,17 @@ energy in a knock, nobody can knock a stone out before the fourth throw, and the
 follow the rules. Twelve daily boards must be led by yellow, reach their stated best and not be solved by most shots.
 Bots then play the ladder: the first rink has to be welcoming, the last hard but beatable, and throwing every stone at
 the button must not climb it. `window.bonspiel` steps the page itself by hand for filmstrips.
+
+## Expense Splitter
+
+```sh
+npx http-server -p 8099                  # only the `page` suite needs it, and Chromium
+npm run test:expense-splitter            # or: node test/expense_splitter.mjs
+node test/expense_splitter.mjs settle paste   # named suites only
+```
+
+`expense_splitter.mjs` evaluates the `<script id="core">` block of `tools/expense_splitter.html`. It promises that shares
+always add up to the total and nobody is a whole cent off (4,000 random lists against a second, naive calculation), that the
+payments settle everybody and cannot be fewer (3,000 balance sets against an exhaustive search over groupings), that amounts
+are read with either decimal separator, that a pasted chat or table is read right or listed as left out, never guessed at
+silently, and that a link survives the round trip and hostile content. `page` drives the real page at phone size.
