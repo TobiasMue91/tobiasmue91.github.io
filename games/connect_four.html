@@ -67,6 +67,17 @@
     .win::after{animation:pulse 1.5s infinite;}
     @keyframes drop{0%{transform:translateY(-500%)} 70%{transform:translateY(10%)} 85%{transform:translateY(-5%)} 100%{transform:translateY(0)}}
     @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,255,255,0.5)} 70%{box-shadow:0 0 0 10px rgba(255,255,255,0)} 100%{box-shadow:0 0 0 0 rgba(255,255,255,0)}}
+    /* narrow screens: scores, turn and board first, the settings under them */
+    @media (max-width:768px){
+      .container{gap:0.75rem;padding:1rem;}
+      header{margin-bottom:0;} h1{font-size:2rem;} header p{margin-bottom:0;font-size:0.9375rem;}
+      .game-area{gap:0.75rem;}
+      .controls{display:contents;}
+      .controls>*{order:1;} .controls .player-info,.controls .status{order:-1;}
+      .player-info,.status,.control-group,button:not(:last-child){margin-bottom:0;}
+      .player{padding:0.5rem;} .player-score{margin-top:0;}
+      .status{padding:0.5rem;}
+    }
     .modal{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background-color:rgba(0,0,0,0.5);z-index:100;align-items:center;justify-content:center;}
     .modal.active{display:flex;}
     .modal-content{background-color:white;border-radius:var(--radius-lg);padding:2rem;width:90%;max-width:400px;text-align:center;animation:modal-in 0.3s;}
@@ -180,7 +191,44 @@
   function initGame() {
     createBoard();
     attachEventListeners();
+    if (!resumeGame()) updateUI();
+  }
+
+  // The game under way is kept in the browser: a phone drops a page it no longer shows.
+  const SAVE_KEY = 'connectFour.game';
+  function keepGame() {
+    try {
+      if (!game.moveHistory.length || game.gameOver) localStorage.removeItem(SAVE_KEY);
+      else localStorage.setItem(SAVE_KEY, JSON.stringify({
+        moves: game.moveHistory.map(m => m.col), scores: game.scores,
+        opponent: elements.opponent.value, difficulty: elements.difficulty.value
+      }));
+    } catch (e) { /* no storage: play on without */ }
+  }
+
+  function resumeGame() {
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { /* no storage, or not ours */ }
+    if (!s || !Array.isArray(s.moves) || !s.moves.length) return false;
+    const has = (select, v) => [...select.options].some(o => o.value === v);
+    if (!has(elements.opponent, s.opponent) || !has(elements.difficulty, s.difficulty)) return false;
+    for (const col of s.moves) {
+      const row = Number.isInteger(col) && col >= 0 && col < 7 ? findAvailableRow(col) : -1;
+      if (row === -1) { resetGame(); return false; }
+      const player = game.currentPlayer;
+      game.board[row][col] = player;
+      game.moveHistory.push({row, col, player});
+      if (checkWin(row, col) || checkDraw()) { resetGame(); return false; }
+      document.querySelector(`.cell[data-row="${row}"][data-col="${col}"]`).classList.add(player);
+      game.currentPlayer = player === 'red' ? 'yellow' : 'red';
+    }
+    for (const p of ['red', 'yellow']) game.scores[p] = Math.max(0, Math.floor(Number(s.scores && s.scores[p])) || 0);
+    elements.opponent.value = s.opponent;
+    elements.difficulty.value = s.difficulty;
+    elements.difficultyContainer.style.display = s.opponent === 'ai' ? '' : 'none';
     updateUI();
+    answerIfAI();
+    return true;
   }
 
   // Create game board
@@ -213,7 +261,7 @@
     elements.resetBtn.addEventListener('click', resetGame);
     elements.undoBtn.addEventListener('click', undoMove);
     elements.opponent.addEventListener('change', handleOpponentChange);
-    elements.difficulty.addEventListener('change', () => updateUI());
+    elements.difficulty.addEventListener('change', () => { updateUI(); keepGame(); });
     elements.newGameBtn.addEventListener('click', () => {
       resetGame();
       elements.winModal.classList.remove('active');
@@ -275,7 +323,7 @@
   // Handle opponent change
   function handleOpponentChange() {
     elements.difficultyContainer.style.display =
-            elements.opponent.value === 'ai' ? 'block' : 'none';
+            elements.opponent.value === 'ai' ? '' : 'none';
     resetGame();
   }
 
@@ -302,6 +350,7 @@
       highlightWinningCells();
       setTimeout(showWinModal, 500);
       updateUI();
+      keepGame();
       return;
     }
 
@@ -310,14 +359,18 @@
       game.gameOver = true;
       setTimeout(showDrawModal, 500);
       updateUI();
+      keepGame();
       return;
     }
 
     // Switch player
     game.currentPlayer = game.currentPlayer === 'red' ? 'yellow' : 'red';
     updateUI();
+    keepGame();
+    answerIfAI();
+  }
 
-    // AI move
+  function answerIfAI() {
     if (elements.opponent.value === 'ai' && game.currentPlayer === 'yellow' && !game.gameOver) {
       game.aiThinking = true;
       updateUI();
@@ -691,6 +744,7 @@
     });
 
     updateUI();
+    keepGame();
   }
 
   // Reset game
@@ -711,6 +765,7 @@
     });
 
     updateUI();
+    keepGame();
   }
 
   // Update UI

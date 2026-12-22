@@ -73,6 +73,10 @@ Check these before calling a remade page done; each has now shipped broken in se
   steps come from `setTimeout` falls apart on a slow device, under a speed-up, or paused: cards before the judges
   arrive, a fold that starts before its parts exist. Anything that follows the game's own motion waits on game time
   (a small queue drained by the frame's `dt`); keep `setTimeout` for things that are truly about real time.
+- **Sound that plays on in a hidden tab.** Frames stop when the tab is hidden or the phone locked, the audio clock does not:
+  a game that only pauses left its music, wind or engine on at the last frame's level (twelve games did). A game with
+  music or any endless sound loads `<script src="../quiet.js"></script>` right after its viewport tag, or suspends its
+  own AudioContext; `npm run test:quiet` listens to every game. A suite with its own server has to serve that file too.
 - **Canvas text in the wrong face.** `ctx.font = '700 20px Caveat'` draws in the browser's default serif until the web
   font has loaded, and a sprite or backdrop cached in that moment keeps the serif for good. Give every canvas font a
   generic fallback (`'700 20px Caveat, cursive'`, `'400 12px Bungee, sans-serif'`) and clear cached drawings when
@@ -90,6 +94,11 @@ Check these before calling a remade page done; each has now shipped broken in se
   them in or out where it can be seen: a liquid count spreads along a road while sprites keep together, and the correction
   then deletes them at the back and adds them at the front. Make and drop sprites only off screen, at a spawn point or deep
   in a crowd, let a surplus walk to a shortfall, and count the fades that remain in view with a debug counter.
+- **Rounds that a reload throws away.** A phone drops a page it no longer shows, so a glance at a message ended a game of
+  Minesweeper, Mastermind, Connect Four, Color Flood and Shopfloor. A round that takes longer than a minute or two, or
+  waits for the player, is written to localStorage as it goes (after each move, and on `visibilitychange` and `pagehide`
+  where a clock runs) and is there on return, in sight on the first screen. It goes once it is over or given up, a damaged save
+  starts afresh, and there must be a button to give a round up: a reload no longer does it. `test/half_played.mjs` shows how to check it.
 
 ## Search is part of every page
 
