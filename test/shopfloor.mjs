@@ -6,7 +6,7 @@
    flow    rates, bridges, splitters, merging, flush machines, jams and sweeping; nothing on a belt is lost, doubled or overlaps
    draw    what a stroke of the belt tool builds, taking it back, money that always adds up
    floors  a number always gives the same floor, with room to build; old ?seed= links lead to one floor
-   save    a floor comes back as it was, damaged ones are refused
+   save    a floor comes back as it was, goods on the belts included; damaged ones are refused
    bot     factories built at random with the player's own stroke ship every order, on floor 1 and random others, inside the budget
    page    first line by hand on a phone and a desktop, reload, undo, the last card, no errors in the console */
 import fs from 'node:fs';
@@ -84,6 +84,11 @@ const suites = {
   save() {
     const g = Core.create(7); g.order = 2; g.clock = 99.5; g.splits = [40, 80]; g.done = { plate: 5, rod: 0 }; Core.put(g, 'furnace', 5, 0, 1); draw(g, [0, 7], [4, 7]);
     const s = JSON.parse(JSON.stringify(Core.save(g))), b = Core.load(s); ok(b && JSON.stringify(Core.save(b)) === JSON.stringify(s), 'a floor comes back as it was');
+    { const g = Core.create(1); Core.put(g, 'furnace', 3, 3, 0); draw(g, [0, 3], [2, 3]); draw(g, [5, 3], [11, 3]); for (let i = 0; i < 400; i++) Core.step(g);
+      const t = JSON.parse(JSON.stringify(Core.save(g))), b = Core.load(t), goods = f => Core.pieces(f).reduce((n, p) => n + (p.items || []).length, 0);
+      ok(goods(g) > 5 && JSON.stringify(Core.save(b).layout) === JSON.stringify(t.layout), 'the goods on the belts and the work in the machines come back too');
+      for (let i = 0; i < 600; i++) { Core.step(g); Core.step(b); } ok(Math.abs(g.done.ingot - b.done.ingot) <= 1 && b.done.ingot > 5, 'and the line runs on from there');
+      for (const bad of [7, [], [[[['gold', 2, -1, .5]]], 0], [[[['ore', 9, -1, .5]]], 0], [[[['ore', 2, -1, 'x']]], 0], [7, 0], [[7], 0], [[99], 9, 9, 9], [null]]) { const f = Core.load({ ...t, layout: t.layout.map(r => [...r.slice(0, 4), bad]) }); ok(f && goods(f) === 0 && Core.pieces(f).length === Core.pieces(g).length, 'goods that cannot be are left out: ' + JSON.stringify(bad)); for (let i = 0; i < 60; i++) Core.step(f); } }
     for (const [what, x] of [['no layout', { ...s, layout: null }], ['a floor that is no number', { ...s, floor: 'x' }], ['an order that is not there', { ...s, order: 9 }], ['no clock', { ...s, clock: null }], ['nothing', null], ['more than the money buys', { ...s, order: 0, layout: Array.from({ length: 5 }, (_, i) => ['furnace', i * 2, 2, 0]) }]]) { const l = Core.load(x); ok(l === null || Core.money(l) >= 0 && what !== 'nothing', 'a save with ' + what + ' does no harm'); }
     const odd = Core.load({ ...s, layout: [['furnace', 11, 7, 0], ['belt', 0, 0, 9], ['toString', 1, 1, 0], ['belt', 1, 1, 0], ['belt', 1, 1, 2]] }); ok(odd && Core.pieces(odd).length === 1, 'pieces that cannot stand there are left out');
   },

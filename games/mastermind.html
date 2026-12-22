@@ -121,6 +121,7 @@ body.nosym .peg i{display:none}
 @media (pointer:coarse){.pal .k{display:none}}
 .actions{display:flex;gap:10px}
 .btn{height:48px;border-radius:14px;font:700 15px var(--sans);letter-spacing:.04em;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .12s,background .25s,color .25s,opacity .25s}
+.opt[hidden]{display:none}#bNew{flex:none;height:40px;padding:0 16px;color:var(--ivory)}
 .btn:active{transform:scale(.97)}
 .btn.ghost{flex:0 0 64px;background:#ffffff0d;color:var(--ivory2)}
 .btn.main{flex:1;background:#ffffff12;color:var(--ivory2)}
@@ -209,7 +210,8 @@ body.nosym .peg i{display:none}
 <section class="sheet" id="sStats" aria-labelledby="stT"><div class="grab"></div><h2 id="stT">Statistics</h2><div id="statBody"></div>
   <div class="row2"><button class="btn line" data-close>Close</button></div></section>
 <section class="sheet" id="sSet" aria-labelledby="setT"><div class="grab"></div><h2 id="setT">Settings</h2>
-  <p class="sub">The daily code is always 4 holes, 6 colours, repeats allowed. These apply to free play and start a new game.</p>
+  <p class="sub">The daily code is always 4 holes, 6 colours, repeats allowed. These apply to free play, from the next code on.</p>
+  <div class="opt" id="oNew" hidden><div>This code<small>Give it up and set a new one</small></div><button class="btn ghost" id="bNew">New code</button></div>
   <div class="opt"><div>Holes</div><div class="seg" data-k="slots"><button data-v="4">4</button><button data-v="5">5</button></div></div>
   <div class="opt"><div>Colours</div><div class="seg" data-k="colors"><button data-v="6">6</button><button data-v="8">8</button></div></div>
   <div class="opt"><div>Repeated colours<small>A colour may appear twice in the code</small></div><div class="seg" data-k="repeats"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
@@ -220,7 +222,7 @@ body.nosym .peg i{display:none}
 <div class="toast" id="toast"></div>
 
 <script id="core">
-// DOM-free rules: scoring and the count of codes still possible. Tested by test/mastermind.test.mjs.
+// DOM-free rules: scoring and the count of codes still possible. Tested by test/mastermind.mjs.
 const MM = {
   score(code, guess){
     let b=0,w=0;const cc={},gc={};
@@ -295,12 +297,26 @@ requestAnimationFrame(frame);
 
 /* ---------- building ---------- */
 function pegEl(ci,anim){const p=document.createElement('div');const C=COLORS[ci];p.className='peg'+(anim?' in':'');p.style.setProperty('--c',C.c);p.style.setProperty('--d',C.d);if(C.ink)p.style.setProperty('--ink',C.ink);p.innerHTML='<i>'+C.s+'</i>';return p}
-function newGame(mode){
-  const daily=mode==='daily';
+// The free game under way: kept from row to row, because a phone drops a page it no longer shows. null: none.
+function freeLeft(){
+  const s=LS.get('mm.free',null),peg=c=>Number.isInteger(c)&&c>=0&&c<s.colors;
+  if(!s||![4,5].includes(s.slots)||![6,8].includes(s.colors)||![s.code,s.rows,s.cur].every(Array.isArray))return null;
+  if(s.code.length!==s.slots||!s.code.every(peg)||!s.rows.length||s.rows.length>=ROWS||s.cur.length>s.slots||!s.cur.every(c=>c==null||peg(c)))return null;
+  return s.rows.every(r=>Array.isArray(r)&&r.length===s.slots&&r.every(peg)&&r.join()!==s.code.join())?s:null;
+}
+function keepFree(){if(G.mode==='free')LS.set('mm.free',G.rows.length&&!G.over?{slots:G.slots,colors:G.colors,repeats:G.repeats,code:G.code,rows:G.rows.map(r=>r.guess),cur:G.cur,on:today}:null)}
+function newGame(mode,resume){
+  if(G&&G.busy)return; // the key pegs of the last row are still going in
+  const daily=mode==='daily',left=freeLeft();
+  if(left&&(daily||!resume))LS.set('mm.free',daily?{...left,on:''}:null);
   const cfg=daily?{slots:4,colors:6,repeats:1}:{slots:+settings.slots,colors:+settings.colors,repeats:+settings.repeats};
   const seed=daily?'mm-daily-'+today:'mm-'+Date.now()+'-'+Math.random();
   G={mode,...cfg,code:MM.makeCode(cfg.slots,cfg.colors,cfg.repeats,MM.rng(seed)),rows:[],cur:[],cursor:0,over:false,won:false,busy:false};
   if(daily){const sv=LS.get('mm.daily',null);if(sv&&sv.date===today){G.rows=sv.rows;G.over=sv.over;G.won=sv.won}}
+  else if(resume&&left){
+    Object.assign(G,{slots:left.slots,colors:left.colors,repeats:left.repeats,code:left.code,cur:left.cur,rows:left.rows.map(g=>({guess:g,fb:MM.score(left.code,g)}))});
+    G.cursor=nextCursor();keepFree();
+  }
   build();
 }
 function build(){
@@ -320,6 +336,7 @@ function build(){
     for(let i=0;i<G.slots;i++){const k=document.createElement('div');k.className='kh';ks.appendChild(k)}
     const done=G.rows[r];
     if(done){row.classList.add('done');done.guess.forEach((c,i)=>sl.children[i].appendChild(pegEl(c)));fillKeys(ks,done.fb,false)}
+    if(r===G.rows.length&&!G.over)G.cur.forEach((c,i)=>{if(c!=null)sl.children[i].appendChild(pegEl(c))});
     R.appendChild(row);
   }
   const P=$('palette');P.innerHTML='';P.style.setProperty('--cols',G.colors);
@@ -360,12 +377,12 @@ function pick(c){
   s.querySelector('.peg')?.remove();
   G.cur[G.cursor]=c;s.appendChild(pegEl(c,true));sfx.place();
   if(navigator.vibrate)navigator.vibrate(6);
-  G.cursor=nextCursor();refresh();
+  G.cursor=nextCursor();refresh();keepFree();
 }
 function tapSlot(r,i){
   if(G.over||G.busy||r!==G.rows.length)return;
   const s=rowEl(r).querySelectorAll('.slots .slot')[i];
-  if(G.cur[i]!=null&&G.cursor===i){liftPeg(s);G.cur[i]=null;sfx.remove()}
+  if(G.cur[i]!=null&&G.cursor===i){liftPeg(s);G.cur[i]=null;sfx.remove();keepFree()}
   G.cursor=i;refresh();
 }
 function liftPeg(s){const p=s.querySelector('.peg');if(!p)return;p.classList.remove('in');p.classList.add('out');later(180,()=>p.remove())}
@@ -374,7 +391,7 @@ function del(){
   let i=-1;for(let j=G.slots-1;j>=0;j--)if(G.cur[j]!=null&&(i<0)){i=j}
   if(G.cur[G.cursor]!=null)i=G.cursor; else {for(let j=G.cursor-1;j>=0;j--)if(G.cur[j]!=null){i=j;break}}
   if(i<0)return;
-  liftPeg(rowEl(G.rows.length).querySelectorAll('.slots .slot')[i]);G.cur[i]=null;G.cursor=i;sfx.remove();refresh();
+  liftPeg(rowEl(G.rows.length).querySelectorAll('.slots .slot')[i]);G.cur[i]=null;G.cursor=i;sfx.remove();refresh();keepFree();
 }
 function check(){
   if(G.over){newGame(G.mode==='daily'?'free':'free');return}
@@ -408,7 +425,7 @@ function finish(){
   refresh();
   later(2200,()=>showEnd(true));
 }
-function save(){if(G.mode==='daily')LS.set('mm.daily',{date:today,rows:G.rows,over:G.over,won:G.won})}
+function save(){if(G.mode==='daily')LS.set('mm.daily',{date:today,rows:G.rows,over:G.over,won:G.won});else keepFree()}
 
 /* ---------- sheets ---------- */
 let openSheet=null;
@@ -450,7 +467,8 @@ $('bAgain').onclick=()=>{closeSheet();newGame('free')};
 $('bShare').onclick=async()=>{const txt=`Mastermind daily ${today} — ${G.won?G.rows.length:'X'}/${ROWS}\n`+G.rows.map(r=>'⚫'.repeat(r.fb[0])+'⚪'.repeat(r.fb[1])+'➖'.repeat(G.slots-r.fb[0]-r.fb[1])).join('\n')+'\nhttps://www.gptgames.dev/games/mastermind.html';
   try{if(navigator.share&&matchMedia('(pointer:coarse)').matches)await navigator.share({text:txt});else{await navigator.clipboard.writeText(txt);toast('Result copied')}}catch(e){}};
 $('bStats').onclick=()=>{$('statBody').innerHTML='<p class="sub" style="margin:8px 0 0">Daily code</p>'+statHTML(stats.daily,true)+distHTML(stats.daily)+'<p class="sub" style="margin:0">Free play</p>'+statHTML(stats.free,false);show('sStats')};
-$('bSet').onclick=()=>{syncSeg();show('sSet')};
+$('bSet').onclick=()=>{syncSeg();$('oNew').hidden=!(G.mode==='free'&&!G.over&&G.rows.length);show('sSet')};
+$('bNew').onclick=()=>{settingsDirty=false;closeSheet();newGame('free')};
 function syncSeg(){document.querySelectorAll('.seg').forEach(s=>s.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(settings[s.dataset.k])===b.dataset.v)))}
 document.querySelectorAll('.seg').forEach(s=>s.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=s.dataset.k;settings[k]=+b.dataset.v;LS.set('mm.settings',settings);syncSeg();
   if(k==='sym')document.body.classList.toggle('nosym',!settings.sym);
@@ -458,10 +476,10 @@ document.querySelectorAll('.seg').forEach(s=>s.addEventListener('click',e=>{cons
   else if(k!=='sound')settingsDirty=true; if(k==='sound'&&settings.sound)sfx.place()}));
 let settingsDirty=false;
 const _close=closeSheet;
-closeSheet=function(){const was=openSheet;_close();if(was===$('sSet')&&settingsDirty){settingsDirty=false;if(G.mode==='free'&&!G.over&&G.rows.length)toast('New settings apply to your next game');else newGame('free')}};
+closeSheet=function(){const was=openSheet;_close();if(was===$('sSet')&&settingsDirty){settingsDirty=false;if(G.mode==='free'&&!G.over&&G.rows.length)toast('New settings apply to your next game');else if(G.mode==='daily'&&freeLeft()){newGame('free',true);toast('New settings apply to your next game')}else newGame('free')}};
 $('veil').onclick=closeSheet;document.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeSheet);
 $('mDaily').onclick=()=>{if(G.mode!=='daily')newGame('daily')};
-$('mFree').onclick=()=>{if(G.mode!=='free')newGame('free')};
+$('mFree').onclick=()=>{if(G.mode!=='free')newGame('free',true)};
 $('bDel').onclick=del;$('bCheck').onclick=check;
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){closeSheet();return}
@@ -489,7 +507,8 @@ function fit(){
 addEventListener('resize',fit);
 
 /* ---------- start ---------- */
-{const sv=LS.get('mm.daily',null);newGame(sv&&sv.date===today&&sv.over&&!new URLSearchParams(location.search).has('daily')?'free':'daily')}
+{const sv=LS.get('mm.daily',null),left=freeLeft();// back to the free game left on screen today; a new day opens on its daily code, with the free game behind Free
+  newGame((left&&left.on===today||sv&&sv.date===today&&sv.over)&&!new URLSearchParams(location.search).has('daily')?'free':'daily',true)}
 </script>
 <script src="../related.js" defer></script>
 </body>

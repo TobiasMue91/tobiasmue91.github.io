@@ -94,6 +94,11 @@ Check these before calling a remade page done; each has now shipped broken in se
   them in or out where it can be seen: a liquid count spreads along a road while sprites keep together, and the correction
   then deletes them at the back and adds them at the front. Make and drop sprites only off screen, at a spawn point or deep
   in a crowd, let a surplus walk to a shortfall, and count the fades that remain in view with a debug counter.
+- **Rounds that a reload throws away.** A phone drops a page it no longer shows, so a glance at a message ended a game of
+  Minesweeper, Mastermind, Connect Four, Color Flood and Shopfloor. A round that takes longer than a minute or two, or
+  waits for the player, is written to localStorage as it goes (after each move, and on `visibilitychange` and `pagehide`
+  where a clock runs) and is there on return, in sight on the first screen. It goes once it is over or given up, a damaged save
+  starts afresh, and there must be a button to give a round up: a reload no longer does it. `test/half_played.mjs` shows how to check it.
 
 ## Search is part of every page
 
@@ -169,6 +174,7 @@ python util/new_entry.py    # register a newly added page
 python util/timeline.py     # rebuild timeline_data.json and timeline_pages.json: the days and page versions time travel offers
 node util/trailer/render.mjs # the site's trailer, filmed from its own history - four steps, see util/trailer/README.md
 node util/dot/render.mjs     # the 28-second trailer, one dot through thirteen pages - three steps, see util/dot/README.md
+node util/quick/render.mjs   # the 74-second trailer, one evening in too many tabs - four steps, see util/quick/README.md
 python util/claim.py        # claim a game (--tools: a tool) before reworking it, so two sessions never take the same one; --seo exports/ ranks by search impressions; --topic <name> claims work that is not one existing page
 python util/seo_report.py exports/  # Search Console / Bing CSV exports -> title rewrites, near-page-one pages, unanswered queries (exports/ is gitignored: search data never goes in the repo)
 python util/check_site.py   # do catalogue, sitemap, sidebar, canonicals, og images and lists agree? --fix adds missing og: tags and sets the sitemap dates from `updated`

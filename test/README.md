@@ -7,6 +7,7 @@ Tests for individual pages. Distinct from `util/`, which is the site-maintenance
 - `npm run test:related` checks the suggestions (`related.js`, `data/related.json`): the file is current, every entry suggests two or three others and is suggested somewhere, and in Chromium that every page with `<related-pages>` shows them only after a round is over or under the tool, inside the window, on top of nothing. Tools are found by the element, so a new one needs no entry; a full run takes several minutes, named pages run on their own. `node test/related.mjs rules` needs no browser; `node test/related.mjs wordle --shots=out/` saves the end screens. A page that gains `<related-pages>` on an end screen gets a way there in `ENDS` (one of the game's own functions, called in its own scope) or, where a round has to be played, in `GAMES`; a page without one fails.
 - `npm run test:speedreading` checks the Speed Reading Trainer: that N words per minute are N words in a minute with every pause included, what counts as a word (dashes, line ends of a PDF, forwarded mail, Japanese), whole characters as focus letters, that questions made from any text have one right answer among four that would fit (numbers, days, colours …) and never set a best, that a measured speed and a pace set are never one figure, advice and bests, results saved by both older versions, and in Chromium a whole story, a reload in the middle, files, undo, keyboard and that no request carries the text. `node test/speed_reading_trainer.mjs words pace` runs suites by name; only `page` needs the browser.
 - `npm run test:fieldzoom` opens every page that can take text in Chromium, as an iPhone and as an Android phone: a field under 16px never makes an iPhone zoom in, and nothing is taken from Android, where the same setting would stop pinching. Chromium does not zoom itself, so it checks what WebKit decides by (font size, viewport tag); `node test/field_zoom.mjs strata url_encoder` checks named pages.
+- `npm run test:halfplayed` plays part of a round of Minesweeper, Mastermind, Connect Four, Color Flood and Shopfloor in Chromium, reloads and wants it back as it was left: board, clock, score, whose turn. Also that a finished or abandoned round stays gone, that a damaged save starts afresh, and that the games play without storage. Run it after changing how one of them saves or starts; `node test/half_played.mjs minesweeper` checks one game, `--site=/path` another copy of the site.
 - `npm run test:quiet` checks that a game falls silent once nobody looks at it (background tab, locked phone): it starts every game with sound in Chromium, hides the page and listens for two seconds (about 80 seconds in all; `node test/quiet.mjs jump` for named games, with levels). Every game with a looping sound needs `quiet.js` or its own `ctx.suspend()`, and with `quiet.js` its sound is back on return. Hiding is simulated.
 - `npm run test:converters` drives the Unit, File Size, Time Zone and Number to Words converters in Chromium: what people type, published values, links, saves of older versions, daylight saving against the browser's own clock. `node test/converters.mjs zone` runs one of `unit`, `size`, `zone`, `words`.
 - `npm run test:daily` checks the daily page (`daily/index.html`) and `daily.js`: the rota, the streak, broken saves, and in Chromium that every game with a daily round still accepts a sample of its own save and shows it, that the link on the daily page opens the day's round rather than a menu, and that every daily game links back to `/daily/`. Run it after changing how any of those games saves; `node test/daily.mjs rules` skips the browser.
@@ -444,6 +445,20 @@ high-pass Q read as decibels and the missing gate (both in the page this replace
 and 9 checks), a clamp in place of the limiter (25), a ramp that starts from unity at the top
 of the file (11), a make-up loop that chases an unreachable target (1), surrounds weighted like
 fronts (2), and in-between peaks attributed three samples early (1) or late (10).
+
+## SQL Minifier & Formatter
+
+```sh
+npm run test:sql                         # or: node test/sql_minifier.mjs
+node test/sql_minifier.mjs exact tokens  # one or more named suites
+npm i --no-save libpg-query && node test/sql_minifier.mjs pg --corpus=<folder of .sql files>
+```
+
+`tools/sql_minifier.html` never asks which database a script is for: its `<script id="core">` may only
+change white space and the case of keywords, reads its own result back, and returns the script untouched
+if anything else moved. The suites check layouts written out exactly, the operators, parameters, quoting
+and comments of nine databases (`tokens`), the table count (`about`), the page in Chromium (`page`) and,
+with `libpg-query` installed, that PostgreSQL's own parser sees the same tree before and after (`pg`).
 
 ## The Crusher and HTML Minify
 
@@ -4702,7 +4717,7 @@ its own server; about half a minute). `node test/shopfloor.mjs flow draw` runs s
 | `flow` | machine rates, bridges, splitters, merges, flush machines, jams and sweeping; goods on a belt never overlap |
 | `draw` | what a stroke of the belt tool builds and takes back, and that money is always the budget less what stands there |
 | `floors` | a floor number always gives the same floor with its doors free; an old `?seed=` link leads to one floor |
-| `save` | a floor comes back as it was, a damaged save does no harm |
+| `save` | a floor comes back as it was, goods on the belts included; a damaged save does no harm |
 | `bot` | factories built at random with the player's own stroke ship all six orders inside the budget, on five floors |
 | `page` | the first line by hand on a phone, a small phone, a phone on its side and a desktop; undo, reload, the last card, next floor |
 
