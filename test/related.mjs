@@ -150,6 +150,7 @@ const ENDS = {
     chess: ['resign', '', "finish({over: true, result: '0-1', reason: 'resign', winner: G.you ^ 1})"],
     duck_hunt: ['overCard', 'start(false)', 'overCard({hits: 3, quota: 6, stop: 0})'],
     mystery_ai: ['ending', 'brief(1234)', 'ending(false)'],
+    fresh_oil: ['finish', '#go', 'G.players.forEach(p => p.rolls = Array(20).fill(4)); finish()'],
     curling: ['result', "enter('match'); newMatch(0)", 'setTimeout(() => { M.score = [2, 5]; M.ends = [[2, 5]]; result(); }, 1500)'],
     death_by_ai: ['setAfter', 'startShow(null)', 'setTimeout(() => setAfter(false), 4000)'],
     alphabet: ['showSheet', '', "'abcdefghijklmnopqrstuvwxyz'.split('').forEach((c, i) => setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keydown', {key: c, code: 'Key' + c.toUpperCase(), bubbles: true})), i * 60))"],

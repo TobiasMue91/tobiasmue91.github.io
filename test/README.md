@@ -4543,6 +4543,19 @@ that figures are cut to 0.01 s (20 000 of them against ISO time of day), that th
 total on 500 random runs, that the same presses read as laps or as finishing times, that every press can be undone, and that the copied text, the copied table and the CSV (also
 where decimals take a comma) carry what is on screen.
 
+## Fresh Oil (Bowling)
+
+```sh
+npm run test:fresh_oil                   # or: node test/fresh_oil.mjs - no browser, no server, about 50 s
+node test/fresh_oil.mjs lane             # score|lane|pins|pacing: one part alone
+```
+
+`fresh_oil.mjs` evaluates the `<script id="core">` block of `games/fresh_oil.html`: ten-pin scoring with the tenth frame and
+its marks, rivals who bowl legal games and average what their night says, a ball that turns where the oil ends and wears it
+off its own track only, controls that move the ball steadily and without jumps, a pocket that strikes far more often than a
+light or a high hit, pins that are never flung or sunk, and bots that show what following the lane is worth over standing
+still. `games/fresh_oil.html#dev` exposes `window.K` (`K.manual = true`, then `K.tick(dt)`) to step the page for filmstrips.
+
 ## Bonspiel (Curling)
 
 ```sh

@@ -304,6 +304,12 @@ looked at was a ninth of its real brightness — I retuned the lighting three ti
 reading the framebuffer with `readPixels` and finding the render had been correct all along. **When
 a picture and an instrument disagree, believe the instrument, and find out what is between them.**
 
+**Remade, and the state of the rules became the picture.** The first page hid its opponent, the oil, in a side panel and
+explained it in a page of text above the start button. The remake shows no panel: oil is where the lane mirrors the room and
+worn oil is bare wood, so reading the lane is looking at it, and the rivals' balls are seen taking it away. Two smaller things:
+a reflection in the mural's own warm colours could not be told from bare maple until it was mapped to cool ones only, and
+drawing the lane at three quarters of its length made the pins big enough for a phone without touching the physics.
+
 Filled since: **a racing game**, by `games/blind_crest.html` — the largest genre hole in the
 catalogue (97 games and not one with steering, a track or a lap; the backlog had listed it unbuilt
 for years). It is a rally stage in failing light with a co-driver reading pacenotes aloud, and five
