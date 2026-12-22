@@ -4543,3 +4543,18 @@ always add up to the total and nobody is a whole cent off (4,000 random lists ag
 payments settle everybody and cannot be fewer (3,000 balance sets against an exhaustive search over groupings), that amounts
 are read with either decimal separator, that a pasted chat or table is read right or listed as left out, never guessed at
 silently, and that a link survives the round trip and hostile content. `page` drives the real page at phone size.
+
+## Morse Code Translator
+
+```sh
+npx http-server -p 8099                  # only the `page` suite needs it, and Chromium
+npm run test:morse                       # or: node test/morse_code_translator.mjs
+node test/morse_code_translator.mjs table decode   # named suites only
+```
+
+`morse_code_translator.mjs` evaluates the `<script id="core">` block of `tools/morse_code_translator.html`. It promises
+that every sign is the one printed in Recommendation ITU-R M.1677-1 (typed into the test, not read from the page), that
+Morse pasted with other dots, dashes and separators is read, that whatever cannot be sent or read is named and never
+dropped silently, that PARIS is 50 units and the slower gaps follow the ARRL's Farnsworth formula, that the WAV has a tone
+exactly where a sign is, and that a million characters or a hostile paste stay quick. `page` drives the real page at phone
+size. The page's seven-glyph font for dots and dashes is built by `util/morse_font.py`.
