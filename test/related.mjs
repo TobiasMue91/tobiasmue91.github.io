@@ -175,7 +175,33 @@ const ENDS = {
     alphabet: ['showSheet', '', "'abcdefghijklmnopqrstuvwxyz'.split('').forEach((c, i) => setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keydown', {key: c, code: 'Key' + c.toUpperCase(), bubbles: true})), i * 60))"],
     shopfloor: ['showEnd', '', 'g.clock = 400; g.splits = [40, 90, 150, 220, 300, 400]; g.order = 5; g.over = true; showEnd()'],
     yahtzee: ['showEnd', "document.getElementById('mFree').click()", 'showEnd()'],
-    worms: ['endCard', '#startBtn', "S.worms.forEach(w => { if (w.t) { w.hp = 0; w.alive = false; } }); S.phase = 'settle'; S.ph = 0"]
+    worms: ['endCard', '#startBtn', "S.worms.forEach(w => { if (w.t) { w.hp = 0; w.alive = false; } }); S.phase = 'settle'; S.ph = 0"],
+    alibi: ['flyToMeter', '', "G = {st: A.start(1234, ['Ada', 'Bo'])}; while (!A.done(G.st)) G.st = A.answer(G.st, 0, 1).state; verdict(true)"],
+    blackjack: ['broke', '', 'broke()'],
+    blind_crest: ['showResult', 'startRace(0)', 'showResult(1, 60000, false, false)'],
+    breakout: ['gameOver', 'newGame(0)', 'gameOver()'],
+    chain_reaction: ['finishLevel', "startRun('free')", 'setTimeout(() => { G.sim.caught = 0; G.run.lights = 1; finishLevel(); }, 500)'],
+    crazy_eights: ['handOver', '', 'M.h.over = true; M.h.out = 0; M.over = true; M.winners = [0]; M.scores = [20, 104, 60, 40]; M.h.penalties = [0, 30, 12, 9]; handOver(++GEN)'],
+    downhill_dreamer: ['endGame', '#startBtn', 'endGame()'],
+    emoji_match_three: ['lost', 'begin(3)', 'lost()'],
+    escape_the_maze: ['showResults', "startMaze('level', 1)", 'S.finalTime = 40; showResults()'],
+    freecell: ['win', '', 'win()'],
+    getting_up_here: ['startFromTitle', "startFromTitle('new')", "summit(); summitT = 7"],
+    glyphgate: ['result', '', 'run.guess = run.law; run.won = true; result()'],
+    hummingbird: ['finish', 'start()', 'finish()'],
+    lights_out: ['win', "startLevel('tonight', {})", 'win()'],
+    nonogram: ['confetti', '', 'S.cracks = 0; solve()'],
+    peggle: ['levelOver', '#startBtn', 'levelOver(false)'],
+    procession: ['endView', "newRun('test')", "run.phase = 'lost'; run.fight = 2; endView()"],
+    qix: ['finishRun', 'newRun()', 'finishRun()'],
+    redshift: ['panel', 'start(true)', 'state.time = 60; state.index = 30; panel(true)'],
+    rock_paper_scissors: ['showCard', '', "state.phase = 'card'; showCard({score: [2, 5], winner: 'them'}, false, false)"],
+    // two phones and a server are needed for a real match; the sheet is opened as render() opens it
+    rock_paper_scissors_mp: ['setSay', "show('game')", "$('rTitle').textContent = 'You win!'; $('sheet').classList.add('on')"],
+    solitaire: ['win', '', 'S.found = [0, 1, 2, 3].map(i => Array.from({length: 13}, (_, k) => i * 13 + k)); win()'],
+    sunset_hoops: ['finish', '', 'finish()'],
+    typing_game: ['finish', '', "race.start = performance.now() - 30000; __regatta.type([...race.text].join('')); if (!res) finish(performance.now())"],
+    word_search: ['finishPuzzle', '', 'finishPuzzle(true)']
 };
 for (const [id, [, start, end]] of Object.entries(ENDS)) GAMES[id] = async p => {
     const run = code => p.evaluate(s => { (window.__in || (0, eval))(s); }, code);
@@ -247,6 +273,12 @@ async function pages() {
                     // a card that is only faded out: its links must not catch the taps of the next round
                     await p.evaluate(() => window.__in('press()')); await p.waitForTimeout(1200);
                     ok(await p.evaluate(() => !document.querySelector('related-pages').shadowRoot.querySelector('nav').classList.contains('ready')), what + ': the links sleep in the next round');
+                    await GAMES[id](p); await p.waitForTimeout(1300);
+                }
+                if (id === 'nonogram' && view === 'phone') {
+                    // the next picture, the first one big enough for the close-up and its message: tools and clock are back, the links gone
+                    await p.evaluate(() => window.__in('openPuzzle(PI.reduce((a, b) => b.w > a.w ? b : a))')); await p.waitForTimeout(1500);
+                    ok(await p.evaluate(() => !document.getElementById('dock').classList.contains('won') && document.getElementById('onward').hidden && !document.getElementById('tm').textContent.endsWith('00:00')), what + ': the next picture has its tools and a running clock');
                     await GAMES[id](p); await p.waitForTimeout(1300);
                 }
                 const last = el.locator('li a').last();
