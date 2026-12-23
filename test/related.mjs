@@ -44,6 +44,11 @@ const until = (p, f, arg) => p.waitForFunction(f, arg, {timeout: 25000});
 const GAMES = {
     // the page of the exercises, there once the day's three sheets are done
     brain_training: async p => { await until(p, () => window.brain && brain.Paper.Q); await p.evaluate(() => { brain.S.days[brain.day] = {age: 34, parts: []}; brain.home(false); }); },
+    spider_solitaire: async p => {
+        await until(p, () => window.__spider && !__spider.busy);
+        await p.evaluate(async () => { const X = __spider; X.start(1, 4); while (X.busy) await new Promise(q => setTimeout(q, 30)); for (const m of X.K.search(X.S, {width: 14}).line) { while (X.busy) await new Promise(q => setTimeout(q, 15)); X.doMove(m); } });
+        await until(p, () => document.querySelector('#veil.on'));
+    },
     mahjong_solitaire: async p => {
         await until(p, () => window.__mahjong);
         await p.evaluate(() => { for (const m of Core.wayFrom(__mahjong.L, __mahjong.on, 3000)) __mahjong.take(...m); });

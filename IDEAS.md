@@ -238,6 +238,12 @@ itself 95 of 750 repeated deals came out different from the first, while Node sh
 menu's thumbnail, and only a critic who had not drawn it saw that. **Soft light and shadow are cheap when painted small**: shadow and light
 maps a tenth of the size, stretched over the canvas, are both softer and faster than blurs, and work where `ctx.filter` does not.
 
+Filled since: **spider solitaire**, by `games/spider_solitaire.html`, asked for by name in the catalogue search with nothing exact to show.
+Two things generalise. **Rank a beam search within groups that cannot be compared**: dealing a row makes any Spider table worse for a while, so
+one common ranking throws every dealt state away; keeping the best few *for each number of rows left* solved all 400 one-suit shuffles tried, 431 of 480 with
+two suits and 352 of 800 with four, and a mutable cache on columns that are never changed made it five times faster. **Fill a picture from the side the
+board leaves free**: the web behind the cards was first spun from the top, where the columns hid it until the game was over.
+
 Filled since: **an online video editor**, by `tools/online_video_editor.html`, without ffmpeg.wasm: WebCodecs decodes and
 encodes, the page reads and writes the containers itself. Three things generalise. Put the whole timeline on frames of the
 project and sample a source in the *middle* of a frame, and no picture is doubled or skipped at a cut. Test with clips that
