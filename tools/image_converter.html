@@ -3,14 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Image Converter — Convert & Compress to WEBP, JPG, PNG</title>
+    <script src="../heic.js" defer></script>
+    <title>Image Converter — Convert & Compress HEIC, WEBP, JPG, PNG</title>
 <link rel="canonical" href="https://www.gptgames.dev/tools/image_converter.html">
-<meta property="og:title" content="Image Converter — Convert &amp; Compress to WEBP, JPG, PNG">
-<meta property="og:description" content="Free browser-based image converter. Convert and compress images to WEBP, JPEG, PNG with target file size mode. No uploads — 100% client-side processing.">
+<meta property="og:title" content="Image Converter — Convert &amp; Compress HEIC, WEBP, JPG, PNG">
+<meta property="og:description" content="Free browser-based image converter. Convert HEIC to JPG, and compress images to WEBP, JPEG, PNG with target file size mode. No uploads — 100% client-side processing.">
 <meta property="og:image" content="https://www.gptgames.dev/screenshots/screenshot_130.webp">
 <meta property="og:url" content="https://www.gptgames.dev/tools/image_converter.html">
     <meta name="description"
-          content="Free browser-based image converter. Convert and compress images to WEBP, JPEG, PNG with target file size mode. No uploads — 100% client-side processing.">
+          content="Free browser-based image converter. Convert HEIC to JPG, and compress images to WEBP, JPEG, PNG with target file size mode. No uploads — 100% client-side processing.">
     <meta name="author" content="Claude Sonnet 4.5 and Opus 4.6 prompted by Tobias Müller">
     <link rel="icon"
           href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📷</text></svg>">
@@ -955,7 +956,7 @@
                 <path d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
             </svg>
             <p class="drop-zone-text">Drag & drop images here or <span>browse files</span></p>
-            <p class="drop-zone-hint">Supports JPG, PNG, WEBP, GIF, BMP, SVG (max 10 MB) · or paste from clipboard
+            <p class="drop-zone-hint">Supports HEIC, JPG, PNG, WEBP, GIF, BMP, SVG (max 10 MB) · or paste from clipboard
                 (Ctrl+V)</p>
         </div>
         <div id="fileActions" class="file-actions hidden">
@@ -1084,6 +1085,7 @@
         targetKB: 200,
         resizeLongest: 0,   // 0 = original
         isConverting: false,
+        rejected: [],       // { file, reason }
         blobUrls: []
     };
 
@@ -1171,7 +1173,10 @@
     // --- Format ---
     formatPills.addEventListener('click', e => {
         const pill = e.target.closest('.format-pill');
-        if (pill) selectFormat(pill.dataset.format);
+        if (pill) {
+            state.formatChosen = true;
+            selectFormat(pill.dataset.format);
+        }
     });
 
     function selectFormat(fmt) {
@@ -1268,24 +1273,32 @@
     downloadAllBtn.addEventListener('click', downloadAll);
 
     // --- File Handling ---
-    function addFiles(newFiles) {
+    function canShow(file) {
+        const url = URL.createObjectURL(file);
+        return loadImage(url).then(() => true, () => false).finally(() => URL.revokeObjectURL(url));
+    }
+
+    async function addFiles(newFiles) {
         const validExts = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/bmp', 'image/svg+xml'];
         for (const file of newFiles) {
-            if (!file.type.startsWith('image/') && !validExts.includes(file.type)) {
+            const isHeic = /\.(heic|heif)$/i.test(file.name) || /^image\/hei[cf]/.test(file.type);
+            if (!isHeic && !file.type.startsWith('image/') && !validExts.includes(file.type)) {
                 addRejectedFile(file, 'Not a supported image format');
                 continue;
             }
-            if (file.size > 10 * 1024 * 1024) {
+            const heic = window.heicSize && heicSize(file);   // an iPhone photo that heic.js turned into a JPEG
+            if ((heic || file.size) > 10 * 1024 * 1024) {
                 addRejectedFile(file, 'Exceeds 10 MB limit');
                 continue;
             }
-            // Check for HEIC
-            if (file.name.toLowerCase().endsWith('.heic') || file.name.toLowerCase().endsWith('.heif') || file.type === 'image/heic' || file.type === 'image/heif') {
-                addRejectedFile(file, "HEIC files aren't supported in most browsers — convert to JPEG first using your phone's share menu");
+            // Still HEIC: Safari shows it, elsewhere heic.js could not turn it
+            if (isHeic && !await canShow(file)) {
+                addRejectedFile(file, "This HEIC photo could not be opened. It may be damaged, or the page is offline: opening HEIC needs a connection once");
                 continue;
             }
             const isDuplicate = state.files.some(f => f.file.name === file.name && f.file.size === file.size);
             if (!isDuplicate) {
+                if ((heic || isHeic) && !state.formatChosen && state.files.length === 0) selectFormat('image/jpeg');   // HEIC to JPG is what people come for
                 const url = URL.createObjectURL(file);
                 state.blobUrls.push(url);
                 state.files.push({file, objectUrl: url, analysis: null});
@@ -1299,6 +1312,10 @@
     }
 
     function addRejectedFile(file, reason) {
+        state.rejected.push({file, reason});
+    }
+
+    function renderRejected({file, reason}) {
         // Render inline with error
         const card = document.createElement('div');
         card.className = 'file-preview-card';
@@ -1313,7 +1330,6 @@
         </div>
     `;
         filePreviews.appendChild(card);
-        showFileActions();
     }
 
     function removeFile(index) {
@@ -1337,6 +1353,7 @@
             URL.revokeObjectURL(f.objectUrl);
         }
         state.files = [];
+        state.rejected = [];
         convertBtn.disabled = true;
         suggestionEl.classList.remove('visible');
         resizeOutput.textContent = '';
@@ -1345,7 +1362,7 @@
 
     function renderFilePreviews() {
         filePreviews.innerHTML = '';
-        if (state.files.length === 0) {
+        if (state.files.length + state.rejected.length === 0) {
             fileActions.classList.add('hidden');
             return;
         }
@@ -1367,7 +1384,7 @@
             info.className = 'file-preview-info';
             info.innerHTML = `
             <div class="file-preview-name">${escapeHTML(entry.file.name)}</div>
-            <div class="file-preview-size">${formatFileSize(entry.file.size)}</div>
+            <div class="file-preview-size">${window.heicSize && heicSize(entry.file) ? `HEIC, ${formatFileSize(heicSize(entry.file))}` : formatFileSize(entry.file.size)}</div>
         `;
 
             card.appendChild(removeBtn);
@@ -1375,6 +1392,7 @@
             card.appendChild(info);
             filePreviews.appendChild(card);
         });
+        state.rejected.forEach(renderRejected);
     }
 
     function showFileActions() {
@@ -1508,6 +1526,7 @@
 
     async function convertSingleImage(entry) {
         const {file, objectUrl, analysis} = entry;
+        const originalSize = window.heicSize && heicSize(file) || file.size;   // what the visitor's own file weighs
         const ext = getExtension(state.format);
         const baseName = file.name.replace(/\.[^.]+$/, '');
         const fileName = `${baseName}.${ext}`;
@@ -1549,16 +1568,16 @@
             }
 
             if (!convertedBlob) {
-                return {fileName, error: 'Conversion failed — try a different format', originalSize: file.size};
+                return {fileName, error: 'Conversion failed — try a different format', originalSize};
             }
 
             const convertedUrl = URL.createObjectURL(convertedBlob);
             state.blobUrls.push(convertedUrl);
 
-            const reduction = Math.round((1 - convertedBlob.size / file.size) * 100);
+            const reduction = Math.round((1 - convertedBlob.size / originalSize) * 100);
             return {
                 fileName,
-                originalSize: file.size,
+                originalSize,
                 newSize: convertedBlob.size,
                 reduction,
                 originalUrl: objectUrl,
@@ -1567,7 +1586,7 @@
                 achievedQuality
             };
         } catch (e) {
-            return {fileName, error: `Conversion failed: ${e.message || 'unknown error'}`, originalSize: file.size};
+            return {fileName, error: `Conversion failed: ${e.message || 'unknown error'}`, originalSize};
         }
     }
 
@@ -1783,6 +1802,7 @@
         state.results = [];
         // Reset options
         selectFormat('image/webp');
+        state.formatChosen = false;
         state.mode = 'quality';
         for (const b of modeToggle.querySelectorAll('.mode-btn')) {
             b.classList.toggle('selected', b.dataset.mode === 'quality');
