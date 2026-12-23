@@ -5,6 +5,7 @@
           href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📊</text></svg>">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="../keep.js"></script>
     <title>HTML Table Generator</title>
 <link rel="canonical" href="https://www.gptgames.dev/tools/html_table_generator.html">
 <meta property="og:title" content="HTML Table Generator">
@@ -178,6 +179,7 @@
             </button>
         </div>
     </header>
+    <kept-work what="table" style="margin-bottom:16px"></kept-work>
 
     <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
         <!-- Left panel: Configuration -->
@@ -1033,6 +1035,7 @@
         setupEventListeners();
         initializeApp();
         setupKeyboardShortcuts();
+        keepForm();
     });
 
     // DOM Elements
@@ -2061,47 +2064,29 @@
         };
     }
 
-    // Auto-save form state
-    function saveFormState() {
-        const formData = getFormValues();
-        try {
-            localStorage.setItem('tableGenerator-state', JSON.stringify(formData));
-        } catch (e) {
-            console.warn('Failed to save form state to localStorage', e);
-        }
-    }
-
-    // Load form state
-    function loadFormState() {
-        try {
-            const savedState = localStorage.getItem('tableGenerator-state');
-            if (savedState) {
-                const formData = JSON.parse(savedState);
-
-                // Apply saved values
-                Object.keys(formData).forEach(key => {
-                    const element = getElement(key);
-                    if (!element) return;
-
-                    if (element.type === 'checkbox') {
-                        element.checked = formData[key];
-                    } else if (element.type === 'color' || element.type === 'text' || element.type === 'number' || element.tagName === 'SELECT') {
-                        element.value = formData[key];
-
-                        // Update color text inputs if needed
-                        if (element.type === 'color') {
-                            const textInput = getElement(`${key}-text`);
-                            if (textInput) textInput.value = formData[key];
-                        }
-                    }
-                });
-
-                // Update conditional displays
-                setupConditionalDisplays();
-            }
-        } catch (e) {
-            console.warn('Failed to load form state from localStorage', e);
-        }
+    // Every field of the form is kept as it is changed (keep.js), pasted data included, and the table is built from it again.
+    function keepForm() {
+        if (!window.Keep) return;
+        const form = Keep.fields(Array.from(getElements('#table-form input[id], #table-form select[id], #table-form textarea[id]')).map(e => e.id), () => {
+            setupConditionalDisplays();
+            generateTableAndUpdate();
+        });
+        Keep.work({
+            key: 'html_table_generator',
+            read: form.read,
+            write: form.write,
+            // Until December 2026 the settings were stored under names of their own, and most never found their field again.
+            old: {key: 'tableGenerator-state', work: text => {
+                const was = JSON.parse(text), now = form.read();
+                for (const name in was) {
+                    const id = name === 'cols' ? 'columns' : name.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
+                    if (!(id in now)) continue;
+                    now[id] = typeof now[id] === 'boolean' ? was[name] === true : String(was[name]);
+                    if (id + '-text' in now && typeof was[name] === 'string') now[id + '-text'] = was[name];
+                }
+                return now;
+            }}
+        });
     }
 
     // Event Delegation helper - for handling events at a higher level
@@ -2118,17 +2103,6 @@
         });
     }
 
-    // Auto-save form state on changes
-    getElement('table-form').addEventListener('change', debounce(saveFormState, 500));
-
-    // Load saved state on startup
-    window.addEventListener('load', function () {
-        try {
-            loadFormState();
-        } catch (e) {
-            console.warn('Error loading saved state:', e);
-        }
-    });
 </script>
 <script src="../logo.js"></script>
 <script src="../related.js" defer></script>
