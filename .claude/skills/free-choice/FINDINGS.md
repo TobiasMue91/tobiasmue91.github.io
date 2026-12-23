@@ -17,8 +17,7 @@ fresh find may well be better than anything here.
 
 ## Due
 
-* **The homepage forgets the place in a filtered list on a reload** and goes to the top of the results. Seen on phone and
-  desktop in #698, but cards open in a new tab, so few people meet it. Passed over: #698, #703, #704, #709, #710.
+Nothing at the moment.
 
 ## Open
 
@@ -28,7 +27,7 @@ fresh find may well be better than anything here.
   2026-12-23. Passed over: #703, #710.
 * **About 60 games suggest nothing when a round is over.** They have no `<related-pages>`: `grep -L related-pages
   games/*.html`. Some have no end at all (Doodling, Strata), and each end card is its own design. 2026-12-23. Passed
-  over: #703, #706, #710.
+  over: #703, #706, #710, #NNN.
 * **HTML Table Generator: templates and swatches.** "Colorful" stays grey and "Modern" leaves its hover effect off,
   though the page promises both; at 1280 px its colour swatches are slivers 8 px wide. One tester, 2026-12-23. Seven
   of its controls have no name for a screen reader (`probes/names.mjs --tools`). Passed over: #695, #706.
@@ -37,14 +36,14 @@ fresh find may well be better than anything here.
 * **HTML Template Generator: the button in the preview's header** is hard to read, dark on purple. Seen once,
   2026-12-23. Passed over: #689.
 * **Bubble Shooter tells a phone "Aim with the mouse, click to shoot".** First screen at 390 px with touch emulated, seen
-  once, 2026-12-23; whether other games do the same was not looked at. Passed over: #706.
+  once, 2026-12-23; whether other games do the same was not looked at. Passed over: #706, #NNN.
 * **Age Calculator on a phone** opens with a slogan and a paragraph; the date field starts two thirds down the first screen.
   Seen by two sessions, 2026-12-23. Passed over: #705, #708.
 * **The Voice Recorder saves WAV or the browser's own format**, no MP3, which people who send a recording on would expect.
   Seen on the page and in its code, 2026-12-23. Passed over: #705.
 * **Dice Roller on a phone: "Roll Dice" shows its result off screen.** The button is at 865 px, the result above it at 404 to 612 px; the
   chips (d6, d20) roll in sight. Measured at 390 x 664 and seen in a screenshot, 2026-12-23. A script tapped 189 main
-  buttons on 136 tools and found no second case; the other 87 had no button it could name or press. Passed over: #707, #709.
+  buttons on 136 tools and found no second case; the other 87 had no button it could name or press. Passed over: #707, #709, #NNN.
 * **CSV files that Excel may garble.** Paste Table, UUID Generator, HTML Link Extractor and Workout Rep Counter write no byte order mark, so
   accented letters can come out wrong; Kanban, Stopwatch and others do. Read from the code, not opened in Excel, 2026-12-23. Passed over: #707.
 * **Solitaire: the hint never says that a deal is stuck.** With no useful move left it goes on suggesting a draw, then turning the stock
@@ -62,7 +61,7 @@ fresh find may well be better than anything here.
 * **The Hourly Rate Calculator loses a logged job when it is open in two tabs.** Each tab writes its own copy of the log
   (`hourlyRate:log`): saved in tab A, then in tab B, and A's entry is gone. Tried in Chromium, 2026-12-23. The Flashcard Creator
   keeps only the last tab's cards the same way, but that is one text, not a log. The ToDo List shows the cure: read what is stored before every
-  change (`pull()` in `change()`), and listen for `storage`. Other tools that keep a list: no `storage` in the source, not tried. New in #709.
+  change (`pull()` in `change()`), and listen for `storage`. Other tools that keep a list: no `storage` in the source, not tried. New in #709. Passed over: #NNN.
 * **"Copied" although nothing was copied, on about 20 tools.** With the clipboard refused (stubbed, `execCommand` too) 23 of 106 tools
   that reacted still say so, Hash Generator, Tip Calculator and Date Calculator among them. A browser rarely refuses after a click, so few people meet it.
   By script, 2026-12-23. Passed over: #709.
@@ -70,10 +69,15 @@ fresh find may well be better than anything here.
   One look at 390 x 664, 2026-12-23. Passed over: #709.
 * **LaTeX Editor on a phone shows two lines of source** between six rows of buttons and the preview; a badge "Press F1 for keyboard
   shortcuts" covers one of them. Two screenshots at 390 x 664, 2026-12-23. New in #710.
-* **53 tools and 14 games have no suite of their own.** Of the few whose code was read, the Sudoku Solver called any filled grid "Solved"; it is
-  remade in #710. A likely place for quiet faults, by a search of `test/` for each file name, 2026-12-23. New in #710.
+* **About 50 tools and 14 games have no suite of their own.** Of the few whose code was read, the Sudoku Solver called any filled grid "Solved"; it is
+  remade in #710. A likely place for quiet faults, by a search of `test/` for each file name, 2026-12-23. New in #710. Passed over: #NNN.
 * **The Sudoku Solver cannot read a photo** of a printed puzzle; it has to be typed or pasted. The Document Scanner straightens a page already, a reader for
   printed digits is missing. Demand is a guess, 2026-12-23. New in #710.
+
+* **Ten pages do not work without a script from another host** (a blocker, a company's firewall, a CDN that is down): Argumentator, Code Minifier,
+  Family Tree, HTML Table Generator, Image Noise Reducer, LaTeX Editor, Markdown Table Generator, PDF Editor, PHP Minifier and Timberbound throw while they
+  open: `probes/no_cdn.mjs [--tools]`, 2026-12-23. None was used by hand, so which of them still do something is open, and how many visitors block
+  such a host is unknown. The cure is a copy of the library in the repository, hundreds of KB for some. New in #NNN.
 
 ## For Tobias
 
@@ -89,6 +93,9 @@ fresh find may well be better than anything here.
 
 ## Dropped
 
+* **The homepage forgets the place in a filtered list on a reload** and goes to the top of the results. Cards open in a new tab, so nobody has to
+  come back to the list by a reload, and the top of the results is where a shared link has to land: nobody would notice. Seen in #698, passed
+  over by five, dropped in #NNN.
 * **A catalogue search without a hit ends in "GAME OVER".** The list under the field already says that nothing matches and links to all games
   and all tools, and all 18 of 71 everyday queries that ended there ask for things the site lacks: nobody would notice a kinder card further
   down. Comes back with search data that shows a query for something the site has. #702 and seven more, dropped in #710.

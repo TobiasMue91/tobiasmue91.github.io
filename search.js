@@ -72,7 +72,7 @@
         clock: 'alarm clock, world time, what time is it', code_case_converter: 'camel case, snake case',
         code_diff: 'compare two texts, text compare, compare, diff, diff checker, compare files, compare word documents, compare contracts', code_minifier: 'javascript minifier, css minifier',
         color_blindness_simulator: 'colorblind', color_picker: 'what colour is this, color code, html color',
-        cps_test: 'click speed test, clicks per second, how fast can i click', cron_expression_builder: 'crontab, cron job, crontab generator, cron parser, quartz cron, cron schedule',
+        cps_test: 'click speed test, clicks per second, how fast can i click, click test, spacebar test, spacebar counter, right click test, jitter click, butterfly click, tap speed', cron_expression_builder: 'crontab, cron job, crontab generator, cron parser, quartz cron, cron schedule',
         daily_quote_generator: 'inspirational quotes, quote of the day, motivational quotes, famous quotes',
         date_calculator: 'day counter, days until, how many days',
         decision_wheel: 'wheel of names, spin the wheel, random name picker, wheel of fortune, raffle',
