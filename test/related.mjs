@@ -131,7 +131,7 @@ const ENDS = {
     jigsaw: ['checkWin', "document.getElementById('go').click()", 'setTimeout(checkWin, 2500)'],
     jump: ['showResults', 'startRun()', 'showResults(false)'],
     kurve: ['endRound', "['human', 'bot'].forEach((k, i) => joined.set(i, k)); go()", 'players[0].score = target + 2; players[1].score = 0; endRound()'],
-    liquid_war: ['finish', "turnDismissed = true; checkOrientation(); document.getElementById('playSkirmish').click()", 'finish(0)'],
+    liquid_war: ['finish', "document.getElementById('bPlay').click(); liquidWar.begin()", 'liquidWar.end(0)'],
     living_rps: ['finish', "choose(0)", 'finish(0)'],
     ludo: ['finish', '#newBtn', 'g.winner = 0; g.places = [0, 1, 2, 3].filter(s => g.seats[s]); finish()'],
     mastermind: ['showEnd', '', 'showEnd()'],
