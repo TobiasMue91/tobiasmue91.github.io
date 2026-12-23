@@ -47,4 +47,4 @@ node util/quick/render.mjs --plan reddit    # -> build/reddit.mp4
 ```
 
 In `shots.mjs`, `rev` films a page as it was at a commit, and `box` a game inside Contents May Vary. In a plan, `date` puts a
-month in the corner, `host` another address in the bar, `from` starts a shot later than its first frame.
+month in the corner, `host` another address in the bar, `{games}` and `{tools}` at the end are rounded down to tens, `from` starts a shot later than its first frame.
