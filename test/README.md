@@ -193,12 +193,14 @@ The page's "No guessing" box promises that every board can be cleared by deducti
 first click. A board that secretly needs a coin flip looks exactly like one that does not, so
 the promise cannot be checked by playing. The page keeps its board, game rules, solver and
 generator in a `<script id="core">` block with no DOM; the suite runs that block alone in
-Node's `vm`.
+Node's `vm`. The page around them is checked in Chromium.
 
 | suite | what it checks |
 | --- | --- |
 | `solver` | on 4,500 random boards the solver never opens a mine or flags a safe cell; it reports a real 50/50 as needing a guess; the subset rule and the mine count each clear a board nothing else would |
 | `generate` | exact mine counts, the first click and its neighbours never mined (with and without no-guess), every no-guess board cleared by the solver, a board too dense for no-guess giving up inside its time budget; prints tries and milliseconds per level |
+| `deduce` | the cell the page calls certainly safe after a loss never holds a mine, the numbers it rings touch the cells they prove, and on a no-guess board there is always one |
+| `page` | in Chromium (skipped without Playwright): a game won by keyboard alone, holding to flag, best times that last, older settings, the proof shown after a loss |
 | `game` | the first click never loses, re-clicking an open number changes nothing, flags block opening and do not count toward the win, chording opens the right cells and loses on a wrong flag, and solver-played no-guess games are won exactly when the last safe cell opens |
 
 Each check has been seen failing: a solver that settles a subset difference as mines too
@@ -1638,7 +1640,7 @@ npm run test:qrreader       # QR Code Reader suite (plain Node; `decode` needs n
 npm run test:pingu          # Pingu Throw suite (plain Node, no server or browser)
 npm run test:moorhuhn       # Moor Chicken suite (plain Node, no server or browser)
 npm run test:flyway         # Flyway (Duck Hunt) suite (plain Node, no server or browser)
-npm run test:minesweeper    # Minesweeper suite (plain Node, no server or browser)
+npm run test:minesweeper    # Minesweeper suite (plain Node, one part in Chromium, no server)
 npm run test:connect4       # Connect Four AI suite (plain Node, no server or browser)
 npm run test:readingtime    # Reading Time Estimator suite (plain Node, no server or browser)
 npm run test:urlencoder     # URL Encoder / Decoder suite (plain Node, no server or browser)
