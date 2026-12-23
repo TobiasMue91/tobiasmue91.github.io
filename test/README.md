@@ -4682,6 +4682,20 @@ payments settle everybody and cannot be fewer (3,000 balance sets against an exh
 are read with either decimal separator, that a pasted chat or table is read right or listed as left out, never guessed at
 silently, and that a link survives the round trip and hostile content. `page` drives the real page at phone size.
 
+## Loan and Mortgage Calculator
+
+```sh
+npx http-server -p 8099                  # only the `page` suite needs it, and Chromium
+npm run test:loan                        # or: node test/loan_calculator.mjs
+node test/loan_calculator.mjs known typed     # named suites only
+```
+
+`loan_calculator.mjs` evaluates the `<script id="core">` block of `tools/loan_calculator.html`. It promises that payments
+agree with published figures (a US Closing Disclosure sample, a Canadian mortgage table, the usual textbook loans) and, for 1,500 random
+loans, with exact fractions to the cent; that every line of 4,000 random schedules adds up and nothing is owed at the end, with and
+without extra payments; that rate, time and amount each lead back to the payment; and that amounts, rates and times are
+read with either decimal separator or refused, never misread silently. `page` drives the real page at phone size in American, German and Japanese browsers.
+
 ## Online Video Editor
 
 ```sh
