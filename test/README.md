@@ -4794,6 +4794,17 @@ survives a reload with a shell in the air, the buttons on small phones, and matc
 stands idle, few shots hurt the shooter's own side, and hard beats easy. After changing a weapon or the computer, look at
 the table `node test/worms.mjs --bots` prints.
 
+## QR Code Generator
+
+```sh
+npm i --no-save zxing-wasm@3.1.6    # `page` is skipped without it; add qrcode@1.4.4 jsqr@1.4.0 to run offline
+npm run test:qr_generator           # or: node test/qr_generator.mjs core
+```
+
+`qr_generator.mjs` checks what goes into a code (`core`, plain Node: every printable character in a Wi-Fi name and password, links,
+numbers, vCards, mail) with the parser of the QR Code Reader page, and the PNG and SVG the page saves (`page`, Chromium, own server)
+with ZXing. It holds the badge to that: it may say "scannable" only where ZXing reads the same text. A test logo must not contain a QR
+code itself, as a screenshot of this page does: the reader finds that one instead.
 ## Liquid War
 
 `npm run test:liquidwar` runs the rules out of `games/liquid_war.html` in Node, then plays the page in Chromium (it starts its own

@@ -122,7 +122,7 @@
         pixelate: 'blur face, censor image, blur picture', planet_size_comparison: 'solar system, planets, how big is jupiter compared to earth',
         pomodoro_timer: 'study timer, focus timer',
         prompt_injection_sanitizer: 'scanner checker jailbreak invisible zero width characters ascii smuggling',
-        qr_generator: 'qr code maker, create qr code, qr code, qr', radial_spectrum_visualizer: 'audio visualizer, music visualizer',
+        qr_generator: 'qr code maker, create qr code, qr code, qr, wifi qr code, vcard qr code, contact qr code', radial_spectrum_visualizer: 'audio visualizer, music visualizer',
         random_number_generator: 'lottery numbers, rng', reaction_time_trainer: 'reaction time test, reflex test',
         reading_time_estimator: 'how long does my speech take, speech length', recipe_converter: 'cooking converter, cups to grams', regex_tester: 'regexp',
         regexpress: 'regex generator, text to regex', running_pace_calculator: 'marathon time',
