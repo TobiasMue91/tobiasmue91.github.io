@@ -4772,6 +4772,19 @@ its own server; about half a minute). `node test/shopfloor.mjs flow draw` runs s
 Medal times (`GOLD`, `SILVER` in the page) come from the bot's runs: one plain line per order takes about 7:06 in all, its best layouts
 about 4:30. After changing a rate, an order or a price, look at the seconds the `bot` suite prints.
 
+## JWT Decoder
+
+```sh
+npm run test:jwt_decoder
+node test/jwt_decoder.mjs find verify   # named suites; only `page` needs Chromium (own server)
+```
+
+`jwt_decoder.mjs` runs the inline core of `tools/jwt_decoder.html` in Node. It finds one token in twenty kinds of pasted text (curl, log,
+JSON, wrapped lines), shows JSON exactly as it was written, draws the line at `exp` and `nbf` to the second, and checks signatures of every
+algorithm against Node's own crypto and the vectors in `jwt_decoder.vectors.json`: the worked examples of RFC 7515, 7520 and 8037, public
+keys only, and a certificate made with openssl. `contract` holds what the page before the remake could do. The `page` suite goes through it at
+phone size and watches that no token reaches a server, the address or, unasked, localStorage.
+
 ## Compost Mortem (Worms)
 
 `npm run test:worms` plays `games/worms.html` in Chromium with its clock turned by hand and its dice loaded (its own server,
