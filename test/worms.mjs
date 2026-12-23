@@ -1,6 +1,7 @@
 // Compost Mortem (Worms): the rules a change to the look can break without anyone noticing, and a match that outlives a reload.
 //   node test/worms.mjs                    # everything, about 30 s
 //   node test/worms.mjs --core             # only the rules, in Node, no browser
+//   node test/worms.mjs --page             # only the page, in Chromium
 //   node test/worms.mjs --bots             # only the computer matches, with a table by weapon
 //   node test/worms.mjs --site=/path/to/copy
 //
@@ -11,7 +12,7 @@
 // always grows the same garden; the computer seldom hurts its own side, never stands idle and brings a match to an end, and
 // hard beats easy; a match comes back exactly as it was, even with a grenade in the air, also one left open in the page of
 // September 2026 (test/fixtures/worms_first_save.json); a damaged save starts afresh; it plays without storage; the end card
-// says who won and leads on; every button is on the screen of a small phone.
+// says who won and leads on; a shared garden code grows the garden that was typed; a scarce weapon beats the free ones; every button is on the screen of a small phone.
 // The rules are read out of the page between its two ==== lines. The page part needs Playwright's Chromium, no server.
 import {createServer} from 'node:http';
 import {readFileSync, existsSync, statSync} from 'node:fs';
@@ -20,7 +21,7 @@ import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
 import {Worker, isMainThread, parentPort, workerData} from 'node:worker_threads';
 
-const args = process.argv.slice(2), site = args.find(a => a.startsWith('--site=')), botsOnly = args.includes('--bots'), coreOnly = args.includes('--core');
+const args = process.argv.slice(2), site = args.find(a => a.startsWith('--site=')), botsOnly = args.includes('--bots'), coreOnly = args.includes('--core'), pageOnly = args.includes('--page');
 const ROOT = site ? resolve(site.slice(7)) : fileURLToPath(new URL('..', import.meta.url));
 const core = more => new Function(readFileSync(join(ROOT, 'games/worms.html'), 'utf8').match(/\/\/ ==== core[^\n]*\n([\s\S]*?)\/\/ ==== end of core/)[1] + `
 const run = (n, until) => { let i = 0; while (i < n && !(until && until())) { tick(); i++; } return i; };
@@ -50,6 +51,8 @@ if (!isMainThread) {            // one computer against another, on a thread of 
             o.strike = [-1, 0, 1].flatMap(w => [500, 1700].map(x => { flat('airstrike'); S.wind = w; markAt(x, 500); const hits = []; run(900, () => { for (const e of ev) if (e[0] === 'boom') hits.push(e[1]); ev = []; return S.phase === 'ready'; }); return hits.length === 5 ? Math.round(hits.reduce((a, b) => a + b) / 5 - x) : 999; }));
             flat('fire_punch'); S.worms[2].x = me().x + 22; press(); run(60); o.punch = S.worms[2].dmg;
             flat('shotgun'); me().aim = 0; S.worms[2].x = me().x + 120; press(); o.second = S.phase === 'aim'; run(30); S.worms[2].x = me().x + 120; S.worms[2].y = 500; press(); o.gun = S.worms[2].dmg; o.over = S.phase === 'retreat';
+            o.blow = {}; for (const k of ['bazooka', 'grenade', 'cluster', 'mortar', 'chilli', 'pumpkin', 'dynamite']) { let sum = 0; for (let i = 0; i < 7; i++) { flat(); S.rng = i * 999; S.worms[2].x = 1600; S.worms[2].hp = 999; const e = launch(ARMS[k].shot || k, 1582 + i * 6, 480, 0, 1); e.t = 20; if (!SHOTS[e.k].hit) e.fuse = 40; S.phase = 'retreat'; S.left = 1e9; run(500); sum += S.worms[2].dmg; } o.blow[k] = Math.round(sum / 7); }
+            o.thrown = 0; for (let i = 0; i < 8; i++) { flat('airstrike'); S.rng = i * 99; S.worms[2].x = 1300; S.worms[0].x = 100; markAt(1260 + i * 10, 500); let far = 0; run(500, () => { far = Math.max(far, Math.abs(S.worms[2].x - 1300)); }); o.thrown = Math.max(o.thrown, far); }
             flat('homing'); press(); o.homing = S.phase === 'aim' && S.charge < 0;
             // nothing turns the aim once the button is down
             flat(); me().aim = -.6; press(); act0.u = act0.r = 1; const x0 = me().x; for (let i = 0; i < 30; i++) { tick(); aimAt(me().x - 300, 100); jump(); } o.kept = me().aim === -.6 && me().f === 1 && me().x === x0 && S.charge > .3; release(); { const e = S.ents[0]; o.along = Math.abs(Math.atan2(e.vy, e.vx) + .6); } o.memory = team().last.aim === -.6;
@@ -66,7 +69,7 @@ if (!isMainThread) {            // one computer against another, on a thread of 
         check(r.dynamite > 290 && r.dynamite < 310, 'dynamite burns for five seconds', r.dynamite); check(r.grenade > 170 && r.grenade < 190, 'a grenade burns for its three', r.grenade);
         check(r.mineWaits && r.mine > 40 && r.mine < 80 && r.hurt > 20, 'a mine waits, then goes off', JSON.stringify([r.mineWaits, r.mine, r.hurt]));
         check(r.rocket > 80, 'wind bends a rocket', r.rocket.toFixed()); check(r.toss < 1, 'and leaves a grenade alone', r.toss); check(r.step8 && !r.step12, 'a worm climbs 8 px and not 12');
-        check(r.strike.every(d => Math.abs(d) < 25), 'an air strike lands on its mark in any wind', r.strike.join(' ')); check(r.punch === 30, 'a fire punch takes 30', r.punch); check(r.second && r.gun === 50 && r.over, 'a shotgun has two barrels', JSON.stringify([r.second, r.gun, r.over])); check(r.homing, 'a homing missile wants a target first');
+        check(r.strike.every(d => Math.abs(d) < 25), 'an air strike lands on its mark in any wind', r.strike.join(' ')); check(r.punch === 30, 'a fire punch takes 30', r.punch); check(r.second && r.gun === 50 && r.over, 'a shotgun has two barrels', JSON.stringify([r.second, r.gun, r.over])); check(['chilli', 'pumpkin', 'dynamite'].every(k => r.blow[k] > Math.max(r.blow.bazooka, r.blow.grenade) * 1.3), 'the one of a kind hit harder than what never runs out', JSON.stringify(r.blow)); check(r.blow.cluster < 100 && r.blow.mortar < 100, 'and small bombs fly apart instead of all bursting in whoever was hit'); check(r.thrown < 700, 'the blasts of an air strike do not add up to a flight across the garden', r.thrown.toFixed()); check(r.homing, 'a homing missile wants a target first');
         check(r.kept, 'neither keys nor pointer nor a jump move the aim while the power grows'); check(r.along < .02, 'and the shot leaves along it', r.along); check(r.memory, 'the last aim is remembered'); check(r.full, 'full power fires by itself'); check(r.cancel, 'a shot can be called off');
         check(r.hook && r.swing[0] > 40 && r.swing[1] <= 502 && r.landed, 'twine hooks, swings and lets go', JSON.stringify([r.hook, r.swing, r.landed])); check(r.jet[0] > 60 && r.jet[1] > 100, 'the jet pack flies', r.jet.join(' ')); check(r.port === 1600 && r.inSoil, 'teleport goes to the mark, never into the ground'); check(r.girder, 'a girder is solid and does not end the turn');
         check(r.same && r.other, 'a seed grows one garden, another seed another'); check(!/sort\(\s*\(\)\s*=>/.test(readFileSync(join(ROOT, 'games/worms.html'), 'utf8')), 'nothing is shuffled with sort(random), which the engine may answer differently once it has optimised the page'); check(!r.sky, 'nothing touches the top of the sky', r.sky); check(r.spare === 24, 'four teams of six all start on dry, level ground', r.spare);
@@ -113,10 +116,18 @@ if (!isMainThread) {            // one computer against another, on a thread of 
                 await p.evaluate(() => { save.off = true; localStorage.setItem('worms:match', '{"v":3,"seed":"x"'); }); await p.go(''); check(!await p.isVisible('[data-a=continue]') && await p.isVisible('#startBtn'), 'a damaged save starts afresh'); await p.context().close();
                 const q = await open({}, () => Object.defineProperty(window, 'localStorage', {get() { throw new Error('no'); }})); await q.go(''); await q.click('#startBtn'); await ready(q); check(true, 'it plays without storage'); await q.context().close();
             },
+            async codes() {
+                const p = await open(), dug = () => p.evaluate(() => { let h = 7; for (let i = 0; i < mask.length; i += 7) h = Math.imul(h ^ (mask[i] > 0), 16777619); return h; });
+                await p.go('?seed=one'); await p.fill('#seedIn', 'Käse & Brot!'); await p.click('#startBtn'); await ready(p); const was = await dug(); await p.goto(p.url(), {waitUntil: 'load'}); await p.waitForSelector('#startBtn'); check(await dug() === was, 'the link of a garden grows the garden that was typed, accents included', p.url());
+                await p.click('#startBtn'); await ready(p); const z = await p.evaluate(() => ui.zoom); await p.keyboard.press('+'); const near = await p.evaluate(() => ui.zoom); await p.keyboard.press('-'); await p.keyboard.press('-'); check(near > z && await p.evaluate(() => ui.zoom) < z, 'plus and minus zoom');
+                await p.go('?seed=elsewhere'); check(await p.isVisible('[data-a=continue]') && await p.inputValue('#seedIn') === 'elsewhere', 'an address with another code opens that garden and still offers the match'); await p.click('[data-a=continue]'); check(await p.evaluate(() => seedText.startsWith('Käse')), 'and the match goes on from there');
+                await p.evaluate(() => { newMatch({teams: [{cpu: true, level: 'normal'}, {cpu: false, level: 'normal'}], worms: 2, time: 45}, 'think'); let n = 0; while (!(S.phase === 'aim' && brain?.list?.length) && n++ < 2000) tick(); save(); }); await p.go(''); await p.click('[data-a=continue]'); check(await p.evaluate(() => { let n = 0; while (S.phase !== 'retreat' && n++ < 3000) tick(); return S.cur === 0 && S.phase === 'retreat'; }), 'the computer still shoots when the page went while it was thinking');
+                await p.evaluate(() => { S.worms.forEach(w => { if (w.t) w.hp = 0; }); S.phase = 'settle'; S.ph = 0; }); await p.waitForSelector('.endc', {timeout: 30000}); await p.click('[data-a=again]'); await p.waitForFunction(() => ui.screen === 'play' && S.phase === 'ready'); check(await p.evaluate(() => S.worms.every(w => w.hp === 100)), 'a rematch starts at once'); await p.context().close();
+            },
             async phone() {
                 await Promise.all([[390, 844], [320, 568], [844, 390], [667, 375]].map(async ([width, height]) => { const p = await open({viewport: {width, height}, hasTouch: true, isMobile: true}), at = `${width}x${height}`; await p.go('?seed=ph'); await p.waitForTimeout(400);
                     const cut = sel => p.evaluate(sel => [...document.querySelectorAll(sel)].filter(e => e.checkVisibility({visibilityProperty: true})).filter(e => { const r = e.getBoundingClientRect(); return r.left < -.5 || r.top < -.5 || r.right > innerWidth + .5 || r.bottom > innerHeight + .5; }).map(e => e.id || e.textContent.trim()).join(), sel);
-                    check(!await cut('#startBtn, .row button'), `Play is on the first screen at ${at}`, await cut('#startBtn, .row button')); await p.tap('#startBtn'); await ready(p); await p.evaluate(() => { choose('grenade'); hud(true); }); await p.waitForTimeout(350); check(!await cut('#hud button, #top > *'), `every button is on the screen at ${at}`, await cut('#hud button, #top > *'));
+                    check(!await cut('#startBtn, .row button'), `Play is on the first screen at ${at}`, await cut('#startBtn, .row button')); await p.tap('#startBtn'); await ready(p); await p.evaluate(() => { choose('grenade'); hud(true); }); await p.waitForTimeout(350); await p.waitForFunction(() => document.getAnimations().every(a => !(a instanceof CSSTransition) || a.playState === 'finished')); check(!await cut('#hud button, #top > *'), `every button is on the screen at ${at}`, await cut('#hud button, #top > *'));
                     check(await p.evaluate(() => { const l = [...document.querySelectorAll('#deck button')].filter(e => e.checkVisibility({visibilityProperty: true})).map(e => e.getBoundingClientRect()); return l.every((a, i) => l.every((b, j) => i === j || a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1)); }), `and none lies on another at ${at}`);
                     await p.tap('#pack'); await p.evaluate(() => document.querySelector('.seed:last-child').scrollIntoView({block: 'end'})); await p.waitForTimeout(350); check(!await cut('.seed:last-child'), `the last weapon can be reached at ${at}`); await p.context().close(); }));
             }
@@ -124,8 +135,8 @@ if (!isMainThread) {            // one computer against another, on a thread of 
         await Promise.all(Object.entries(jobs).map(([n, f]) => f().catch(fail(n)))); await browser.close(); server.close();
     }
 
-    if (!botsOnly) try { rules(); } catch (e) { fail('rules')(e); }
+    if (!botsOnly && !pageOnly) try { rules(); } catch (e) { fail('rules')(e); }
     if (!botsOnly && !coreOnly) await pages().catch(fail('pages'));
-    await bots().catch(fail('bots'));
+    if (!pageOnly && !coreOnly) await bots().catch(fail('bots'));
     console.log(`${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
 }

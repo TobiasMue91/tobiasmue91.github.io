@@ -301,12 +301,12 @@ const ARMS = {
     bazooka: {n: 'Bazooka', a: -1, charge: 1, shot: 'rocket', say: 'Bends in the wind, bursts where it lands'},
     grenade: {n: 'Grenade', a: -1, charge: 1, fuse: 1, shot: 'grenade', say: 'Bounces, waits for its fuse, ignores the wind'},
     cluster: {n: 'Cluster Bomb', a: 5, charge: 1, fuse: 1, shot: 'cluster', say: 'Splits into five small ones'},
-    chilli: {n: 'Chilli Bomb', a: 1, charge: 1, shot: 'chilli', say: 'Bursts into fire that runs downhill'},
+    chilli: {n: 'Chilli Bomb', a: 1, charge: 1, fuse: 1, shot: 'chilli', say: 'Bursts into five more, all of them hot'},
     pumpkin: {n: 'Prize Pumpkin', a: 1, charge: 1, fuse: 1, shot: 'pumpkin', say: 'First prize for size. Stand well back'},
     mortar: {n: 'Mortar', a: 3, charge: 1, shot: 'shell', say: 'Bursts, then rains on whoever is below'},
     homing: {n: 'Homing Missile', a: 1, charge: 1, mark: 1, shot: 'homing', say: 'Tap its target, then fire it high'},
     shotgun: {n: 'Shotgun', a: -1, say: 'Two shots, dead straight, any distance'},
-    uzi: {n: 'Uzi', a: 2, say: 'Sweeps while you hold on'},
+    uzi: {n: 'Uzi', a: 2, say: 'Twelve quick rounds in a narrow sweep'},
     fire_punch: {n: 'Fire Punch', a: 2, say: 'Straight up, through whatever is there'},
     dynamite: {n: 'Dynamite', a: 1, say: 'Drop it, five seconds, run'},
     mine: {n: 'Mine', a: 2, say: 'Lies there until somebody comes near'},
@@ -321,7 +321,7 @@ const ARMS = {
 // r: crater, d: damage at its heart, k: push, hit: bursts on touch, b: what a bounce keeps
 const SHOTS = {
     rocket: {r: 45, d: 50, k: 7, hit: 1, wind: 1}, grenade: {r: 45, d: 50, k: 7, b: .46}, cluster: {r: 27, d: 24, k: 5, b: .44, bits: 5}, bit: {r: 27, d: 22, k: 5, hit: 1},
-    chilli: {r: 18, d: 12, k: 3, hit: 1, fire: 16}, pumpkin: {r: 98, d: 80, k: 11, b: .5}, shell: {r: 30, d: 26, k: 5, hit: 1, wind: 1, bits: 5}, homing: {r: 42, d: 48, k: 7, hit: 1, wind: 1},
+    chilli: {r: 62, d: 75, k: 9, b: .56, bits: 5, into: 'hot', fire: 6}, hot: {r: 46, d: 55, k: 7, hit: 1}, pumpkin: {r: 98, d: 80, k: 11, b: .5}, shell: {r: 30, d: 26, k: 5, hit: 1, wind: 1, bits: 5}, homing: {r: 42, d: 48, k: 7, hit: 1, wind: 1},
     seedbomb: {r: 34, d: 30, k: 6, hit: 1}, dynamite: {r: 84, d: 75, k: 10.5, b: .12}, mine: {r: 44, d: 44, k: 8, b: .3}
 };
 let S = null, ev = [], act0 = {l: 0, r: 0, u: 0, d: 0};
@@ -358,7 +358,8 @@ function explode(x, y, r, d, k, by, vx = 0) {
     const R = r * 1.42 + 8;
     for (const w of S.worms) if (w.alive) {
         const dx = w.x - x, dy = w.y - 13 - y, q = Math.max(0, Math.hypot(dx, dy) - 9); if (q >= R) continue;
-        const f = 1 - q / R, a = Math.atan2(dy - 10, dx || .01); hurt(w, Math.max(1, Math.round(d * Math.min(1, f * 1.18))), by); toss(w, Math.cos(a) * k * (.35 + f * .65) + clamp(vx * .4, -3.4, 3.4) * f, Math.min(Math.sin(a), -.45) * k * .8 * (.35 + f * .65) - 1);      // always off the ground
+        const f = 1 - q / R, a = Math.atan2(dy - 10, dx || .01), was = Math.hypot(w.vx, w.vy); hurt(w, Math.max(1, Math.round(d * Math.min(1, f * 1.18))), by); toss(w, Math.cos(a) * k * (.35 + f * .65) + clamp(vx * .4, -3.4, 3.4) * f, Math.min(Math.sin(a), -.45) * k * .8 * (.35 + f * .65) - 1);      // always off the ground
+        const now = Math.hypot(w.vx, w.vy), top = Math.max(was, k + 1); if (now > top) { w.vx *= top / now; w.vy *= top / now; }      // five small blasts do not add up to a trip across the garden
     }
     for (const e of S.ents) if ((e.k === 'mine' || e.k === 'dynamite') && Math.hypot(e.x - x, e.y - y) < R) { const a = Math.atan2(e.y - y - 6, e.x - x); e.vx += Math.cos(a) * 4; e.vy += Math.sin(a) * 4; e.rest = false; if (e.k === 'mine' && !e.lit) e.lit = 40; }
     for (const c of S.crates) if (!c.gone && Math.hypot(c.x - x, c.y - 12 - y) < r + 10) { c.gone = true; S.ents.push({k: 'pop', x: c.x, y: c.y - 10, px: c.x, py: c.y - 10, t: 9, by, trap: c.k === 'trap'}); }
@@ -376,7 +377,7 @@ function fly(e, free) {
             const x = e.x + e.vx / n, y = e.y + e.vy / n;
             if (s.hit) {
                 if (solid(x, y)) return 1;
-                if (!free) for (const w of S.worms) if (w.alive && (e.t > 12 || S.worms.indexOf(w) !== e.from) && Math.abs(w.x - x) < 11 && y > w.y - TALL - 13 && y < w.y + 2) { e.x = lerp(x, w.x, .5); e.y = Math.max(y, w.y - 9); return 1; }      // it bursts in the worm, not on the hat
+                if (!free) for (const w of S.worms) if (w.alive && (e.t > 12 || e.from !== -2 && S.worms.indexOf(w) !== e.from) && Math.abs(w.x - x) < 11 && y > w.y - TALL - 13 && y < w.y + 2) { e.x = lerp(x, w.x, .5); e.y = Math.max(y, w.y - 9); return 1; }      // it bursts in the worm, not on the hat
             } else if (solid(x, y) || solid(x, y + 5) || solid(x + 4, y) || solid(x - 4, y) || solid(x, y - 5)) {
                 let nx = 0, ny = 0; for (let k = 0; k < 16; k++) { const a = k / 16 * TAU, c = Math.cos(a), q = Math.sin(a); if (solid(x + c * 7, y + q * 7)) { nx -= c; ny -= q; } }
                 const l = Math.hypot(nx, ny); if (l < .01) { nx = 0; ny = -1; } else { nx /= l; ny /= l; }
@@ -397,7 +398,7 @@ function fly(e, free) {
 function launch(k, x, y, vx, vy, more) { const e = {k, x, y, px: x, py: y, vx, vy, t: 0, by: S.cur, from: S.act, ...more}; S.ents.push(e); return e; }
 function burst(e) {
     const s = SHOTS[e.k]; explode(e.x, e.y, s.r, s.d, s.k, e.by, s.hit ? e.vx : 0); if (e.k === 'pumpkin') tell('big', e.x, e.y);
-    for (let i = 0; i < (s.bits || 0); i++) launch('bit', e.x, e.y - 6, (i - 2) * 1.15 + (rand() - .5) * .8, -4.4 - rand() * 1.6, {by: e.by, from: -1});
+    for (let i = 0; i < (s.bits || 0); i++) launch(s.into || 'bit', e.x, e.y - 6, (i - 2) * (s.into ? 1.5 : 1.15) + (rand() - .5) * .8, -4.4 - rand() * 1.6, {by: e.by, from: -2});      // -2: flies clear first, or all of them burst in whoever was hit
     for (let i = 0; i < (s.fire || 0); i++) S.ents.push({k: 'flame', x: e.x, y: e.y - 5, px: e.x, py: e.y - 5, vx: (rand() - .5) * 6.4, vy: -1.2 - rand() * 3.4, t: 0, end: 170 + rand() * 130 | 0, by: e.by, id: rand()});
 }
 const muzzle = (w, d = 20) => [w.x + Math.cos(w.aim) * w.f * d, w.y - 13 + Math.sin(w.aim) * d];
@@ -636,7 +637,7 @@ function think() {
             const [arm, x, f, p, fuse, mark] = B.list.pop(); let v = -9, q = null;
             if (arm === 'shotgun') { const was = [w.aim, w.f]; w.aim = x; w.f = f; const o = ray(w)[2]; [w.aim, w.f] = was; v = o ? (o.t === S.cur ? -40 : Math.min(42, o.hp + 6) + (o.y > S.water - 60 ? 10 : 0)) : -9; q = {arm, aim: x, f}; }
             else if (arm === 'airstrike') { v = 0; for (let i = -2; i < 3; i++) v += Math.max(-60, worth(x + i * 30, Math.min(WH, topAt(clamp(x + i * 30, 0, WW - 1))), 'seedbomb')) * .7; v = Math.min(v, 95) - 26; q = {arm, mark: [x, f]}; }
-            else { v = trial(arm, x, f, p, fuse, mark)[0]; if (arm === 'pumpkin') v -= 22; if (arm === 'homing') v -= 12; q = {arm, aim: x, f, p, fuse, mark}; }
+            else { v = trial(arm, x, f, p, fuse, mark)[0]; if (arm === 'pumpkin') v -= 22; if (arm === 'chilli') v -= 16; if (arm === 'homing') v -= 12; q = {arm, aim: x, f, p, fuse, mark}; }
             if (!B.best || v > B.best.v) B.best = {v, ...q};
         }
         if (B.list.length) return;
@@ -1410,10 +1411,10 @@ function draw(dt, al) {
         const x = ix(e), y = iy(e), a = Math.atan2(e.vy, e.vx);
         if (e.k === 'plane') { const top = Vw()[1] + 118 / cam.z; spr('airstrike', x, Math.max(y, top) + Math.sin(clock * 4) * 4, 2.6 * e.f, 2.6, Math.sin(clock * 5) * .05); continue; } if (e.k === 'pop') continue;     // the plane is always in view: it announces what is coming
         if (e.k === 'flame') { const s = .7 + Math.sin(clock * 14 + e.id * 20) * .16, f = Math.min(1, (e.end - e.t) / 30); spr('flame', x, y + 5, s * f, s * f * 1.15); if (Math.random() < dt * 1.2) bit({n: 'puff', x, y: y - 10, vy: -40, vx: S.wind * 30, T: .8, s: .12, s1: .4, a: .6, c: tint('#8c7884')}); continue; }
-        const lit = e.k === 'mine' && e.lit && (e.lit >> 2 & 1), n = {bit: 'bit', shell: 'shell', pumpkin: 'pumpkinBomb'}[e.k] || e.k, turn = SHOTS[e.k].hit && e.k !== 'bit' && e.k !== 'shell' && e.k !== 'chilli';
+        const lit = e.k === 'mine' && e.lit && (e.lit >> 2 & 1), n = {bit: 'bit', shell: 'shell', pumpkin: 'pumpkinBomb', hot: 'chilli'}[e.k] || e.k, turn = SHOTS[e.k].hit && e.k !== 'bit' && e.k !== 'shell' && e.k !== 'hot';
         e.a = turn ? a : e.rest || e.k === 'mine' || e.k === 'dynamite' ? 0 : (e.a || 0) + e.vx * dt * 60 * .06;
         spr(n, x, e.k === 'mine' ? y + 1 : e.k === 'dynamite' ? y - 5 : e.k === 'pumpkin' ? y + 6 : y, e.k === 'rocket' || e.k === 'homing' ? .85 : e.k === 'pumpkin' ? 1 : .8, undefined, e.a); if (lit) spr('glow', x, y - 2, .5, .5, 0, tint('#ff4a3a'), 5);
-        if (turn || e.k === 'chilli' || e.k === 'shell') { e.puff = (e.puff || 0) + dt; if (e.puff > .022) { e.puff = 0; bit({n: 'puff', x: x - Math.cos(a) * 12, y: y - Math.sin(a) * 12, vx: R_(-8, 8), vy: R_(-14, 4), T: .75, s: .3, s1: .1, r: R_(0, 6), c: tint('#fff3dd'), a: .95}); } if (e.k === 'rocket' || e.k === 'homing') spr('flame', x - Math.cos(a) * 13, y - Math.sin(a) * 13, .5, .6 + Math.random() * .3, a - Math.PI / 2); }
+        if (turn || e.k === 'hot' || e.k === 'shell') { e.puff = (e.puff || 0) + dt; if (e.puff > .022) { e.puff = 0; bit({n: 'puff', x: x - Math.cos(a) * 12, y: y - Math.sin(a) * 12, vx: R_(-8, 8), vy: R_(-14, 4), T: .75, s: .3, s1: .1, r: R_(0, 6), c: tint('#fff3dd'), a: .95}); } if (e.k === 'rocket' || e.k === 'homing') spr('flame', x - Math.cos(a) * 13, y - Math.sin(a) * 13, .5, .6 + Math.random() * .3, a - Math.PI / 2); }
         if (e.k === 'dynamite' && Math.random() < dt * 30) bit({n: 'spark', x: x + 3, y: y - 17, vx: R_(-60, 60), vy: R_(-90, 0), g: 200, T: .25, s: .4, s1: .2, c: tint('#ffe08a'), r: R_(0, 6)});
         if (e.fuse > 0 && (e.k !== 'pumpkin' || e.t > 20)) { const s = words('fuse' + (e.id ??= Math.random()), '#ffffff' + Math.ceil(e.fuse / 60), shout); wordQuad(s, x, y - 12, .42 / cam.z); }
     }
@@ -1531,19 +1532,21 @@ ${row('mode', [['cpu', 'Computer'], ['two', 'Two players'], ['more', 'More teams
 ${m === 'cpu' ? row('level', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']], setup.teams[1].level) : ''}
 ${m === 'more' ? `<div class="crew">${[0, 1, 2, 3].map(i => { const t = setup.teams[i]; return `<button data-team="${i}" class="${t ? '' : 'nobody'}" aria-label="${TEAM[i].name}: ${t ? t.cpu ? 'computer, ' + t.level : 'player' : 'nobody'}. Change"><canvas width="132" height="132"></canvas><b>${t ? t.cpu ? 'CPU ' + t.level : 'Player' : 'Add'}</b></button>`; }).join('')}</div><label class="lab">Worms in each team${row('worms', [1, 2, 3, 4, 5, 6].map(n => [n, n]), setup.worms)}</label><label class="lab">Seconds for a turn${row('time', [20, 30, 45, 60, 90].map(n => [n, n]), setup.time)}</label>` : ''}
 <button class="${saved ? 'second' : 'big'}" data-a="start" id="startBtn">${saved ? 'New match' : 'Play'}</button>
-<div class="lnk"><label>Garden code <input id="seedIn" value="${seedText.replace(/[^\w -]/g, '')}" maxlength="32" spellcheck="false" autocomplete="off" autocapitalize="off"></label><button class="txt" data-a="reseed">Another one</button></div></div></main><a class="home" href="../">gptgames.dev</a>`);
+<div class="lnk"><label>Garden code <input id="seedIn" value="${tidy(seedText)}" maxlength="60" spellcheck="false" autocomplete="off" autocapitalize="off"></label><button class="txt" data-a="reseed">Another one</button></div></div></main><a class="home" href="../">gptgames.dev</a>`);
     cover(veil.querySelector('.cover canvas')); veil.querySelectorAll('.crew canvas').forEach((c, i) => { if (setup.teams[i]) portrait(c, i); });
 }
+// one spelling of a code everywhere, or a shared link grows another garden than the box did
+const tidy = s => String(s || '').replace(/[^\p{L}\p{M}\p{N}_ -]/gu, '').trim().slice(0, 60);
 function garden(seed) { seedText = seed; newMatch({teams: [{cpu: true, level: 'easy'}, {cpu: true, level: 'easy'}], worms: 3, time: 45}, seed); ev = []; POSE.length = bits.length = talk.length = pops.length = 0; dress(); compose(seed); }
 function startMatch(seed) {
-    seed = (seed || $('#seedIn')?.value.trim() || seedText || freshSeed()).slice(0, 32); seedText = seed; keep('worms:setup', setup); ui.saved = false;
+    seed = tidy(seed) || tidy($('#seedIn')?.value) || seedText || freshSeed(); seedText = seed; keep('worms:setup', setup); ui.saved = false;
     newMatch(JSON.parse(JSON.stringify(setup)), seed); dress(); compose(seed); enter(); history.replaceState(null, '', '?seed=' + encodeURIComponent(seed));
 }
 function enter() { POSE.length = bits.length = talk.length = pops.length = 0; ui.screen = 'play'; ui.paused = false; ui.free = false; ui.focus = null; ui.pic = ''; ui.zoom = 1; closeCard(); $('#hud').classList.remove('off'); ui.wasCharge = 0; tomato($('#fire canvas'), 0); teamsUp(); hud(true); }
 function pause(on = true) {
     if (ui.screen !== 'play' || S.phase === 'over') return; if (!on) { ui.paused = false; closeCard(); return; } cancel(); hands(); ui.paused = true; ui.card = 'pause'; save(); const phone = /iPhone|iPod/.test(navigator.userAgent);
     card(`<section class="packet slip" role="dialog" aria-label="Paused"><div class="set"><h2>Paused</h2><button class="big" data-a="resume">Continue</button><div class="row"><button data-a="sound" aria-pressed="${prefs.sound}">Sound ${prefs.sound ? 'on' : 'off'}</button><button data-a="music" aria-pressed="${prefs.music}">Music ${prefs.music ? 'on' : 'off'}</button></div>${phone ? '<p class="tip">Nothing to hear? The silent switch on the side of an iPhone mutes games too.</p>' : ''}
-<dl>${(TOUCH ? [['Aim', 'drag from your worm, or ▲ ▼'], ['Shoot', 'hold Fire, let go. Slide off to cancel'], ['Jump', 'twice quickly for a high flip backwards'], ['Look', 'drag anywhere else, pinch to zoom']] : [['← →', 'walk'], ['↑ ↓', 'aim, or drag from your worm'], ['Space', 'hold for power. Esc cancels'], ['Enter', 'jump'], ['Backspace', 'high flip backwards'], ['1 to 5', 'seconds on a fuse'], ['Tab, right-click', 'weapons'], ['M', 'sound on or off'], ['Drag, wheel', 'look around, zoom']]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><button class="txt" data-a="quit">Give up this match</button></div></section>`, true);
+<dl>${(TOUCH ? [['Aim', 'drag from your worm, or ▲ ▼'], ['Shoot', 'hold Fire, let go. Slide off to cancel'], ['Jump', 'twice quickly for a high flip backwards'], ['Look', 'drag anywhere else, pinch to zoom']] : [['← →', 'walk'], ['↑ ↓', 'aim, or drag from your worm'], ['Space', 'hold for power. Esc cancels'], ['Enter', 'jump'], ['Backspace', 'high flip backwards'], ['1 to 5', 'seconds on a fuse'], ['Tab, right-click', 'weapons'], ['M', 'sound on or off'], ['Drag, wheel', 'look around, zoom (or + and −)']]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><button class="txt" data-a="quit">Give up this match</button></div></section>`, true);
 }
 function shed(open = true) {    // the packets
     if (!open) { closeCard(); return; } if (!canAct() || !human() || locked() || S.rope || S.jet || S.shots) return; hands(); ui.card = 'shed'; const t = team(); play('pick');
@@ -1585,7 +1588,7 @@ addEventListener('keydown', e => {
     if (ui.card === 'shed') { if (e.key === 'Escape' || e.key === 'Tab' || e.code === 'KeyQ') { e.preventDefault(); shed(false); } else if (e.key.startsWith('Arrow')) { e.preventDefault(); const l = [...veil.querySelectorAll('.seed:not(:disabled)')], i = l.indexOf(document.activeElement), c = getComputedStyle($('.rack')).gridTemplateColumns.split(' ').length; l[clamp(i + {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -c, ArrowDown: c}[e.key], 0, l.length - 1)]?.focus(); } return; }
     if (ui.screen !== 'play') return; if (e.key === 'Escape') { e.preventDefault(); if (S.charge >= 0 && human()) cancel(); else pause(!ui.paused); return; } if (ui.paused) return;
     const k = KEYS[e.code]; if (k) { e.preventDefault(); if (!hold[k]) { hold[k] = 1; if (mineNow()) ui.free = false; push(); } return; }
-    if (['Space', 'Enter', 'NumpadEnter', 'Backspace', 'Tab'].includes(e.code)) e.preventDefault(); if (e.repeat || !mineNow()) return;
+    if (['Space', 'Enter', 'NumpadEnter', 'Backspace', 'Tab'].includes(e.code)) e.preventDefault(); if (ui.card) return; if ('+=-'.includes(e.key)) { ui.zoom = clamp(ui.zoom * (e.key === '-' ? 1 / 1.2 : 1.2), .5, 2); return; } if (e.repeat || !mineNow()) return;
     if (e.code === 'Space') trigger(true); else if (e.code === 'Enter' || e.code === 'NumpadEnter') leap(); else if (e.code === 'Backspace') jump(true); else if (e.code === 'Tab' || e.code === 'KeyQ') shed(); else if (e.code === 'KeyM') sounding(); else if (/^Digit[1-5]$/.test(e.code)) { setFuse(+e.code[5]); play('pick'); hud(true); }
 });
 addEventListener('keyup', e => { const k = KEYS[e.code]; if (k) { hold[k] = 0; push(); } if (e.code === 'Space' && human()) trigger(false); }); addEventListener('blur', () => { cancel(); hands(); });
@@ -1621,7 +1624,7 @@ veil.addEventListener('click', e => {
     else if (a === 'music') { prefs.music = !prefs.music; keep('worms:prefs', prefs); if (AC) mus.gain.value = prefs.music ? .5 : 0; TUNE.at = 0; pause(); } else if (a === 'quit') { drop_(); garden(seedText); title(); }
     else if (a === 'next') { save.off = false; startMatch(freshSeed()); } else if (a === 'again') { save.off = false; startMatch(seedText); } else if (a === 'title') { save.off = false; garden(freshSeed()); title(); }
 });
-veil.addEventListener('change', e => { if (e.target.id === 'seedIn' && e.target.value.trim()) garden(e.target.value.trim()); }); for (const t of ['pointerover', 'focusin']) veil.addEventListener(t, e => { const b = e.target.closest?.('.seed'); if ($('#say') && S && !TOUCH) $('#say').textContent = ARMS[b ? b.dataset.arm : team().arm].say; });
+veil.addEventListener('change', e => { if (e.target.id === 'seedIn' && tidy(e.target.value)) garden(e.target.value = tidy(e.target.value)); }); for (const t of ['pointerover', 'focusin']) veil.addEventListener(t, e => { const b = e.target.closest?.('.seed'); if ($('#say') && S && !TOUCH) $('#say').textContent = ARMS[b ? b.dataset.arm : team().arm].say; });
 addEventListener('resize', () => { resize(); bound(); });
 let gone = false; cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gone = true; }); cv.addEventListener('webglcontextrestored', () => { slots.clear(); initGL(); dress(); gone = false; });
 
@@ -1629,7 +1632,7 @@ setInterval(() => { if (ui.endAt && clock > ui.endAt) endCard(); }, 200);
 if (!gl) card('<main class="packet"><div class="set"><h1>Compost Mortem: Worms</h1><p>This game draws with WebGL 2, and this browser has it switched off. Turning on hardware acceleration in its settings usually brings it back.</p></div></main>');
 else {
     { const i = gl.getExtension('WEBGL_debug_renderer_info'), n = i ? gl.getParameter(i.UNMASKED_RENDERER_WEBGL) : ''; if (/swiftshader|llvmpipe|softpipe|basic render|software/i.test(n)) { lite = true; Q = Math.min(Q, 1); } }
-    initGL(); resize(); const q = (new URLSearchParams(location.search).get('seed') || '').replace(/[^\w -]/g, '').slice(0, 32); try { ui.saved = localStorage.getItem('worms:match'); } catch (e) {}
+    initGL(); resize(); const q = tidy(new URLSearchParams(location.search).get('seed')); try { ui.saved = localStorage.getItem('worms:match'); } catch (e) {}
     if (ui.saved && !unpack(ui.saved)) drop_(); const own = ui.saved && S.seed; garden(q || own || freshSeed()); title(); cam.x = WW / 2; cam.y = 520; cam.z = baseZ(); requestAnimationFrame(t => { last = t; frame(t); });
     document.fonts?.load('400 30px Caprasimo').then(() => Promise.all(['600', '700'].map(w => document.fonts.load(w + ' 20px "Asap Condensed"')))).then(() => { slots.clear(); const c = veil.querySelector('.cover canvas'); if (c && ui.screen === 'title') cover(c); }).catch(() => {});
 }
