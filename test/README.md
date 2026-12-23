@@ -4836,3 +4836,16 @@ server; about half a minute). `node test/liquid_war.mjs rules` needs no browser,
 battle end: more mass wins, attacking beats sitting still, an army hit from all sides falls several times as fast as from the front.
 It broke once with every other test green, because two fronts traded fighters for ever. The page part keeps old ladder counts, old
 links, the daily result in the format `daily.js` reads, and a battle through a reload.
+
+## Text Compare & Code Diff Tool
+
+```sh
+npm run test:code_diff
+node test/code_diff.mjs fuzz cases   # named suites; `patch` needs git, `page` Chromium (own server)
+```
+
+`code_diff.mjs` runs the inline core of `tools/code_diff.html` in Node. For 5,000 random pairs under every option the rows must add up to
+both texts, and "no differences" must be said exactly when it is true; the patch must make git turn the old text into the new one. `cases`
+holds how a difference reads (which line stands beside which, whole numbers, look-alike letters, text wrapped elsewhere), `files` Word
+files and encodings, `speed` 100,000 lines. `page` goes through it in Chromium and watches that no text reaches a request, the address or
+localStorage (both texts are kept in sessionStorage, for a reload).
