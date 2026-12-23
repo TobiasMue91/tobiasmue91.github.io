@@ -158,7 +158,7 @@ await Promise.all([1, 2, 3].map(async () => {
                 await o.drag(2, 2, [fits], ['dragEnter', 'dragOver']);      // a hand comes in over the edge, not out of nowhere
                 await o.drag(x, y, [fits], ['dragOver', 'dragOver', 'dragOver', 'drop']);
                 if (o.left.length > n) bad.push(`${x},${y}`);
-                else if (!await o.p.evaluate(() => __got.length || __read)) deaf.push(`${x},${y}`);
+                else if (!await o.p.waitForFunction(() => __got.length || __read, null, {timeout: 1500}).catch(() => 0)) deaf.push(`${x},${y}`);
             }
             const n = o.left.length;
             await o.drag(...SPOTS[0], [alien]);
