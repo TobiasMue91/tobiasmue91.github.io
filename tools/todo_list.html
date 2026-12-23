@@ -102,6 +102,12 @@
 
         html {
             -webkit-text-size-adjust: 100%;
+            scrollbar-gutter: stable;
+            scroll-padding: 12px 0 130px; /* the bar at the bottom covers that much */
+        }
+
+        html.shut {
+            overflow: hidden; /* a swipe in the panel must not move the list behind it */
         }
 
         body {
@@ -621,7 +627,7 @@
             opacity: 0.35;
         }
 
-        .ghost {
+        .ghost.ghost { /* twice: it must win over the card's own rules, wherever they stand */
             position: fixed;
             left: 0;
             top: 0;
@@ -703,6 +709,11 @@
         .checkbox-wrap input:checked + .checkbox-visual svg {
             opacity: 1;
             transform: scale(1);
+        }
+
+        .checkbox-wrap input:focus-visible + .checkbox-visual {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
         }
 
         .checkbox-wrap:hover .checkbox-visual {
@@ -855,14 +866,18 @@
         }
 
         @media (hover: none) {
+            .keys {
+                display: none;
+            }
+
             .task-actions {
                 opacity: 1;
             }
 
             .task-action-btn {
-                width: 34px;
-                height: 34px;
-                margin: -4px 0;
+                width: 32px;
+                height: 36px;
+                margin: -5px 0;
             }
         }
 
@@ -1429,8 +1444,8 @@
         }
 
         .subtask-delete {
-            width: 22px;
-            height: 22px;
+            width: 36px;
+            height: 32px;
             background: transparent;
             border: none;
             color: var(--text-tertiary);
@@ -1438,12 +1453,7 @@
             cursor: pointer;
             display: grid;
             place-items: center;
-            opacity: 0;
             transition: all var(--transition-fast);
-        }
-
-        .subtask-row:hover .subtask-delete {
-            opacity: 1;
         }
 
         .subtask-delete:hover {
@@ -1707,12 +1717,18 @@
             font: inherit;
             font-size: 13px;
             font-weight: 650;
-            color: var(--accent);
+            color: #c9bcff;
+            padding: 10px 14px;
+            margin: -10px -14px -10px -6px;
             background: none;
             border: none;
             cursor: pointer;
             text-decoration: underline;
             text-underline-offset: 2px;
+        }
+
+        [data-theme="dark"] .toast-undo {
+            color: #5636cf;
         }
 
         @keyframes toastIn {
@@ -1855,10 +1871,10 @@
         }
 
         .about a {
-            color: var(--accent);
+            color: var(--text-primary);
         }
 
-        .detail-panel:focus {
+        .detail-panel:focus, .shortcuts-content:focus {
             outline: none;
         }
 
@@ -1964,6 +1980,19 @@
                 flex: none;
             }
 
+            .stat-mini.none {
+                display: none;
+            }
+
+            .app-title {
+                white-space: nowrap;
+            }
+
+            .task-actions {
+                gap: 0;
+                margin-right: -6px;
+            }
+
             .view-toggle {
                 flex: 1;
             }
@@ -1974,6 +2003,10 @@
         }
 
         @media (max-width: 420px) {
+            #shortcutsBtn { /* a phone has no such keys */
+                display: none;
+            }
+
             .stat-divider, .stat:nth-child(n+4) {
                 display: none;
             }
@@ -2150,7 +2183,7 @@
 
 <!-- KEYBOARD SHORTCUTS MODAL -->
 <div class="shortcuts-modal" id="shortcutsModal">
-    <div class="shortcuts-content">
+    <div class="shortcuts-content" role="dialog" aria-label="Keyboard shortcuts" tabindex="-1">
         <h2 class="shortcuts-title">Keyboard Shortcuts</h2>
         <div class="shortcut-group">
             <div class="shortcut-group-title">General</div>
@@ -2729,7 +2762,7 @@
             setTimeout(() => {
                 toast.classList.add('leaving');
                 setTimeout(() => toast.remove(), 300);
-            }, entry || msg.length > 40 ? 7000 : 3000);
+            }, /completed|reopened/.test(msg) ? 4000 : entry || msg.length > 30 ? 7000 : 3000);
         }
 
         // ─── Theme ───
@@ -2765,8 +2798,16 @@
         const chooseView = v => { setView(v); savePrefs(); };
 
         // ─── Shortcuts modal ───
+        // What is behind an open panel or window is out of reach for the keyboard, too.
+        const behind = shut => { document.documentElement.classList.toggle('shut', shut); $('app').inert = shut; document.querySelector('.add-bar').inert = shut; };
+        let before = null;
+
         function toggleShortcuts() {
-            $('shortcutsModal').classList.toggle('open');
+            const open = $('shortcutsModal').classList.toggle('open');
+            if (open) before = document.activeElement;
+            behind(open);
+            if (open) document.querySelector('.shortcuts-content').focus({preventScroll: true});
+            else before?.focus({preventScroll: true});
         }
 
         // ─── Detail panel ───
@@ -2777,17 +2818,26 @@
             $('overlay').classList.add('open');
             $('detailPanel').classList.add('open');
             $('detailPanel').inert = false;
+            behind(true);
             $('detailPanel').focus({preventScroll: true});
         }
 
         function closeDetail() {
             const id = state.detailTaskId;
             if (!id) return;
+            const blank = s => !s.text.trim();
+            if (taskOf(id)?.subtasks.some(blank)) { // empty lines go when the panel closes; no step of their own to undo
+                pull();
+                const t = taskOf(id);
+                if (t) { t.subtasks = t.subtasks.filter(s => !blank(s)); saveTasks(); late ||= setTimeout(renderContent, 0); }
+            }
             if ($('detailPanel').contains(document.activeElement)) document.activeElement.blur();
             state.detailTaskId = null;
             $('overlay').classList.remove('open');
             $('detailPanel').classList.remove('open');
             $('detailPanel').inert = true;
+            behind(false);
+            if (late) renderContent();
             document.querySelector(`[data-task-id="${id}"] [data-act="open"]`)?.focus({preventScroll: true});
         }
 
@@ -2922,7 +2972,7 @@
                 list = C.readBackup(await file.text());
             } catch {
                 importField.value = '';
-                return ask('That is not a backup of this list', `${file.name} holds no tasks this page can read. Your list is unchanged.`, [['OK', () => {}]]);
+                return showToast(`${file.name} is not a backup of this list. Nothing was changed.`);
             }
             importField.value = '';
             pull();
@@ -2983,8 +3033,11 @@
             const roll = () => { // near the edge of the screen the page moves along
                 if (!drag || !drag.ghost) return;
                 const low = innerHeight - document.querySelector('.add-bar').offsetHeight;
+                // but no further than the tasks go
+                const all = area.getBoundingClientRect(), up = Math.min(0, all.top - 90), down = Math.max(0, all.bottom - low + 20);
                 const by = drag.y < 70 ? drag.y - 70 : drag.y > low - 50 ? drag.y - low + 50 : 0;
-                if (by) { scrollBy(0, Math.max(-14, Math.min(14, by / 4))); follow(); }
+                const step = Math.max(up, Math.min(down, Math.max(-7, Math.min(7, by / 6))));
+                if (Math.abs(step) >= 1) { scrollBy(0, step); follow(); }
                 requestAnimationFrame(roll);
             };
             requestAnimationFrame(roll);
@@ -3002,11 +3055,14 @@
             line.remove();
             drag.to = null;
             if (!box) return;
-            const others = [...box.querySelectorAll('[data-task-id]')].filter(t => t !== el);
+            // In the list finished tasks stay below the others, so a task finds its place among its own kind.
+            const kind = box === el.parentNode && el.classList.contains('done');
+            const others = [...box.querySelectorAll('[data-task-id]')].filter(t => t !== el && (box !== el.parentNode || t.classList.contains('done') === kind));
             const next = others.find(t => { const r = t.getBoundingClientRect(); return y < r.top + r.height / 2; });
             drag.to = {status: box.dataset.status, target: (next || others[others.length - 1])?.dataset.taskId, after: !next};
             // Into another column the card goes where the chosen order puts it; a line would promise a place it does not get.
-            if (box === el.parentNode || state.sort === 'mine') box.insertBefore(line, next || null);
+            if (box !== el.parentNode && state.sort !== 'mine') return;
+            if (next) next.before(line); else if (others.length) others[others.length - 1].after(line); else if (box !== el.parentNode) box.append(line);
         }
 
         function letGo(drop) {
@@ -3046,7 +3102,7 @@
             if (!moved) return render();
             const entry = change(() => C.move(state.tasks, was, id, target, after), {sort: 'mine'});
             render();
-            if (was !== 'mine') showToast('Now in your own order', entry);
+            if (was !== 'mine') showToast('This is your own order from now on', entry);
         }
 
         addEventListener('pointerup', e => { if (drag && e.pointerId === drag.pointer) letGo(true); });
@@ -3061,13 +3117,21 @@
                 const status = C.STATUS[C.STATUS.indexOf(t.status) + side];
                 if (!status) return;
                 setStatus(id, status);
+                keepInSight(id);
                 return announce(`Moved to ${{todo: 'To Do', progress: 'In Progress', done: 'Done'}[status]}`);
             }
             const row = [...el.parentNode.querySelectorAll('[data-task-id]')], to = row[row.indexOf(el) + step];
             if (!to) return;
             place(id, to.dataset.taskId, step > 0);
+            keepInSight(id);
             const now = [...area.querySelector(`[data-task-id="${id}"]`).parentNode.querySelectorAll('[data-task-id]')];
             announce(`${now.findIndex(x => x.dataset.taskId === id) + 1} of ${now.length}`);
+        }
+
+        function keepInSight(id) {
+            const el = area.querySelector(`[data-task-id="${id}"]`);
+            el?.getAnimations().forEach(a => a.cancel()); // measured where it stands, not where it glides from
+            el?.scrollIntoView({block: 'nearest'});
         }
 
         const announce = text => { $('live').textContent = text; };
@@ -3105,13 +3169,13 @@
                 </div>
                 <div>
                     <div class="stat-value">${done}<span style="font-size:12px;color:var(--text-tertiary);font-weight:400">/${total}</span></div>
-                    <div class="stat-label">Completed</div>
+                    <div class="stat-label">Done</div>
                 </div>
             </div>
             <div class="stat-divider"></div>
             <div class="stat-mini"><div class="stat-dot" style="background:var(--sky)"></div>${active} active</div>
-            <div class="stat-mini"><div class="stat-dot" style="background:var(--rose)"></div>${overdue} overdue</div>
-            ${done > 0 ? `<div style="margin-left:auto"><button class="chip" onclick="App.clearCompleted()" style="font-size:11px">Clear done</button></div>` : ''}
+            <div class="stat-mini${overdue ? '' : ' none'}"><div class="stat-dot" style="background:var(--rose)"></div>${overdue} overdue</div>
+            ${done > 0 ? `<div style="margin-left:auto"><button class="chip" onclick="App.clearCompleted()" style="font-size:11px;padding-inline:8px">Clear done</button></div>` : ''}
         `;
         }
 
@@ -3132,14 +3196,18 @@
                 {key: 'overdue', label: 'Overdue'},
                 {key: 'urgent', label: 'Priority'}
             ];
-            document.getElementById('filterChips').innerHTML = filters.map(f =>
+            const chips = $('filterChips'), held = [...chips.children].indexOf(document.activeElement);
+            chips.innerHTML = filters.map(f =>
                 `<button class="chip${state.filter === f.key ? ' active' : ''}" aria-pressed="${state.filter === f.key}" onclick="App.setFilter('${f.key}')">${f.label}<span class="chip-count">${counts[f.key]}</span></button>`
             ).join('');
+            chips.children[held]?.focus({preventScroll: true});
         }
 
         let present = null; // the tasks on screen after the last drawing, so that only a new one slides in
 
         function renderContent() {
+            clearTimeout(late);
+            if (drag && drag.ghost) return;
             // Where everything was, and what had the focus, so that a task glides to its new place and keeps it.
             const was = new Map([...area.querySelectorAll('[data-task-id]')].map(el => [el.dataset.taskId, el.getBoundingClientRect()]));
             const at = area.contains(document.activeElement) && document.activeElement.closest('[data-task-id]')?.dataset.taskId, act = at && document.activeElement.dataset.act;
@@ -3170,7 +3238,7 @@
                 <div class="empty-state">
                     <div class="empty-icon">📝</div>
                     <div class="empty-title">No tasks yet</div>
-                    <div class="empty-subtitle">Add your first task below, or press <span class="kbd" style="display:inline-flex">N</span> to get started.</div>
+                    <div class="empty-subtitle">Add your first task below<span class="keys">, or press <span class="kbd" style="display:inline-flex">N</span></span> to get started.</div>
                 </div>`;
                 return;
             }
@@ -3196,8 +3264,9 @@
             const isDone = task.status === 'done';
             const dueClass = task.dueDate ? dueDateClass(task.dueDate) : '';
             const dueStr = formatDate(task.dueDate);
-            const stDone = task.subtasks.filter(s => s.done).length;
-            const stTotal = task.subtasks.length;
+            const named = task.subtasks.filter(s => s.text.trim()); // a line nobody wrote on yet is not a subtask
+            const stDone = named.filter(s => s.done).length;
+            const stTotal = named.length;
             const stPct = stTotal ? (stDone / stTotal) * 100 : 0;
 
             const title = escHTML(task.title.trim() || 'Untitled'), name = escAttr(task.title.trim() || 'Untitled');
@@ -3205,7 +3274,9 @@
                 <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="9" cy="5" r="1.8"/><circle cx="15" cy="5" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="9" cy="19" r="1.8"/><circle cx="15" cy="19" r="1.8"/></svg>
             </button>`;
 
+            const words = [task.priority === 'urgent' ? 'Urgent' : task.priority === 'high' ? 'High' : '', !isBoard && task.status === 'progress' ? 'In progress' : ''];
             const metaHTML = `
+            ${words.map((w, i) => w ? `<span class="task-due ${i ? '' : task.priority === 'urgent' ? 'overdue' : 'today'}">${w}</span>` : '').join('')}
             ${task.tags.map(tag => {
                 const c = tagColor(tag);
                 return `<span class="task-tag" style="background:${c.bg};color:${c.color};border:1px solid ${c.border}">${escHTML(tag)}</span>`;
@@ -3227,7 +3298,7 @@
                     <div class="priority-bar p-${task.priority}"></div>
                     <div class="task-body" data-act="open" role="button" tabindex="0">
                         <div class="task-title">${title}</div>
-                        ${(task.tags.length || task.dueDate || stTotal) ? `<div class="task-meta">${metaHTML}</div>` : ''}
+                        ${(words.some(Boolean) || task.tags.length || task.dueDate || stTotal) ? `<div class="task-meta">${metaHTML}</div>` : ''}
                     </div>
                     ${grip}
                 </div>`;
@@ -3244,7 +3315,7 @@
                 </label>
                 <div class="task-body" data-act="open" role="button" tabindex="0">
                     <div class="task-title">${title}</div>
-                    ${(task.tags.length || task.dueDate || stTotal) ? `<div class="task-meta">${metaHTML}</div>` : ''}
+                    ${(words.some(Boolean) || task.tags.length || task.dueDate || stTotal) ? `<div class="task-meta">${metaHTML}</div>` : ''}
                 </div>
                 <div class="task-actions">
                     <button class="task-action-btn" data-act="focus" title="Focus on this" aria-label="Start the timer for ${name}">
@@ -3327,7 +3398,13 @@
             showTime();
         }
 
+        function tagChip(tag, i) {
+            const c = tagColor(tag);
+            return `<span class="tag-chip" style="background:${c.bg};color:${c.color}">${escHTML(tag)}<button class="tag-remove" onclick="App.removeTag(${i})" aria-label="Remove tag ${escAttr(tag)}">×</button></span>`;
+        }
+
         function renderDetail() {
+            const fields = () => [...$('detailPanel').querySelectorAll('button, input, textarea')], held = fields().indexOf(document.activeElement);
             const panel = document.getElementById('detailPanel');
             const task = state.tasks.find(t => t.id === state.detailTaskId);
             if (!task) {
@@ -3335,8 +3412,9 @@
                 return;
             }
 
-            const stDone = task.subtasks.filter(s => s.done).length;
-            const stTotal = task.subtasks.length;
+            const named = task.subtasks.filter(s => s.text.trim()); // a line nobody wrote on yet is not a subtask
+            const stDone = named.filter(s => s.done).length;
+            const stTotal = named.length;
 
             panel.innerHTML = `
             <div class="detail-header">
@@ -3377,10 +3455,7 @@
                 <div class="detail-field">
                     <label class="detail-label" for="tagInput">Tags (press Enter after each)</label>
                     <div class="tags-field" id="tagsField">
-                        ${task.tags.map((tag, i) => {
-                const c = tagColor(tag);
-                return `<span class="tag-chip" style="background:${c.bg};color:${c.color}">${escHTML(tag)}<button class="tag-remove" onclick="App.removeTag(${i})" aria-label="Remove tag ${escAttr(tag)}">×</button></span>`;
-            }).join('')}
+                        ${task.tags.map(tagChip).join('')}
                         <input class="tag-add-input" placeholder="+ Tag" id="tagInput" enterkeyhint="done"
                             onkeydown="if(event.key==='Enter'){event.preventDefault();App.addTag(this.value)}" onchange="App.addTag(this.value)">
                     </div>
@@ -3414,17 +3489,23 @@
                 </div>
             </div>
         `;
+            if (held >= 0) fields()[held]?.focus({preventScroll: true});
         }
 
         // ─── Detail fields: saved with every letter; a run of typing in one field is one undo step ───
+        let late = 0;
+
         function edit(fn, key) {
             const id = state.detailTaskId;
             const entry = change(() => { const t = taskOf(id); if (t) fn(t); }, {key: key && id + key});
             if (!taskOf(id)) return closeDetail();
             if (!entry) return;
+            clearTimeout(late);
+            if (key) { late = setTimeout(renderContent, 300); return entry; } // not the whole list for every letter
             renderStats();
             renderFilters();
             renderContent();
+            return entry;
         }
 
         function updateTaskField(field, value) {
@@ -3434,22 +3515,27 @@
             if (field === 'status' && value !== was) { if (value === 'done') Sound.complete(); else if (was === 'done') Sound.uncomplete(); }
             if (field === 'status' || field === 'priority') {
                 renderDetail();
-                [...$('detailPanel').querySelectorAll('.priority-option.selected')][field === 'status' ? 0 : 1]?.focus({preventScroll: true});
             }
         }
 
         function addTag(tag) {
             tag = tag.trim();
             if (!tag) return;
-            edit(t => { if (!t.tags.includes(tag)) t.tags.push(tag); });
-            const on = document.activeElement === $('tagInput');
-            renderDetail();
-            if (on) $('tagInput').focus({preventScroll: true});
+            // The chip goes in beside the field and nothing is redrawn: leaving the field with a click adds the tag too,
+            // and the button that was clicked must still be there when the finger comes up.
+            const field = $('tagInput');
+            edit(t => {
+                if (t.tags.includes(tag)) return;
+                t.tags.push(tag);
+                field.insertAdjacentHTML('beforebegin', tagChip(tag, t.tags.length - 1));
+            });
+            field.value = '';
         }
 
         function removeTag(idx) {
-            edit(t => t.tags.splice(idx, 1));
+            const entry = edit(t => t.tags.splice(idx, 1));
             renderDetail();
+            if (entry) showToast('Tag removed', entry);
         }
 
         function addSubtask() {
@@ -3469,8 +3555,10 @@
         }
 
         function removeSubtask(idx) {
-            edit(t => t.subtasks.splice(idx, 1));
+            const blank = !taskOf(state.detailTaskId)?.subtasks[idx]?.text.trim();
+            const entry = edit(t => t.subtasks.splice(idx, 1));
             renderDetail();
+            if (entry && !blank) showToast('Subtask deleted', entry);
         }
 
         function setFilter(f) {
@@ -3487,6 +3575,14 @@
             return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         }
 
+        // A ticked or deleted task leaves its place: the keyboard stays there, on the task that moves up.
+        function onward(id, act, go) {
+            const items = () => [...area.querySelectorAll('[data-task-id]')], i = items().findIndex(el => el.dataset.taskId === id);
+            go();
+            const next = items()[i] || items()[i - 1];
+            next?.querySelector(`[data-act="${act}"]`)?.focus({preventScroll: true});
+        }
+
         // ─── Init ───
         function init() {
             load();
@@ -3497,6 +3593,8 @@
             setView(state.view);
             tick();
             followTimer();
+
+            if (matchMedia('(hover: none)').matches) for (const f of [$('addInput'), $('searchInput')]) f.placeholder = f.placeholder.replace(/ \(.\)$/, '');
 
             // Add task
             const addInput = $('addInput'), addPriority = $('addPriority'), addDate = $('addDate');
@@ -3516,10 +3614,11 @@
                 if (!id) return;
                 if (act === 'open') openDetail(id);
                 if (act === 'focus') startTimerFor(id);
-                if (act === 'delete') deleteTask(id);
+                if (act === 'delete') onward(id, 'open', () => deleteTask(id));
             });
             area.addEventListener('change', e => {
-                if (e.target.dataset.act === 'tick') toggleTask(e.target.closest('[data-task-id]').dataset.taskId);
+                const id = e.target.closest('[data-task-id]')?.dataset.taskId;
+                if (e.target.dataset.act === 'tick') onward(id, 'tick', () => toggleTask(id));
             });
             area.addEventListener('keydown', e => {
                 if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -3581,6 +3680,8 @@
                     return undo();
                 }
                 if (e.ctrlKey || e.metaKey || e.altKey) return;
+                if ($('shortcutsModal').classList.contains('open') && e.key !== '?') return;
+                if (state.detailTaskId && e.key === '?') return;
                 const focus = id => { e.preventDefault(); closeDetail(); $(id).focus(); };
                 const filter = f => setFilter(f);
                 ({

@@ -139,6 +139,11 @@ suites.undo = async () => {
     let t = (await saved(p)).find(x => x.title.startsWith('one'));
     eq([t.title, t.notes, t.tags, t.subtasks.map(s => s.text), t.priority, t.status], ['one and more', 'a note', ['<b>x'], ['first', 'second'], 'urgent', 'progress'], 'the panel saves as one types');
     eq(await p.locator('.task-tag').innerText(), '<b>x', 'a tag is shown as text');
+    // a tag typed and not confirmed: the next click adds it and still does its own work
+    await p.fill('#tagInput', 'later'); await p.click('.priority-option:has-text("low")');
+    t = (await saved(p)).find(x => x.id === t.id);
+    eq([t.tags, t.priority], [['<b>x', 'later'], 'low'], 'the click that leaves the tag field counts');
+    await undoKey(p); await undoKey(p);
     await p.keyboard.press('Escape');
     await p.locator('#overlay').waitFor({state: 'hidden'});
     await row(p, 'one').locator('[data-act=tick]').click();
@@ -181,8 +186,20 @@ suites.order = async () => {
     eq(await shown(p), ['three', 'HIGH', 'one', 'two', 'four'], 'a drag can be undone');
     await row(p, 'one').locator('.grip').focus(); await p.keyboard.press('ArrowUp'); await p.keyboard.press('ArrowUp');
     eq(await shown(p), ['one', 'three', 'HIGH', 'two', 'four'], 'arrow keys move it, and the handle keeps the focus');
+    await p.locator('.checkbox-wrap input').first().focus(); await p.keyboard.press('Space');
+    eq([await shown(p), await p.evaluate(() => document.activeElement.closest('[data-task-id]').innerText.trim())], [['three', 'HIGH', 'two', 'four', 'one'], 'three'], 'ticked by keyboard: the focus stays in its place');
+    await drag(p, 'three', 'one', true);
+    eq(await shown(p), ['HIGH', 'two', 'four', 'three', 'one'], 'dropped below a finished task: last of the open ones');
+    await undoKey(p); await undoKey(p);
     await p.selectOption('#sortBy', 'priority');
     eq((await shown(p))[0], 'HIGH', 'back to priority');
+    for (let i = 0; i < 20; i++) await add(p, 'filler ' + i, 'low');
+    await row(p, 'HIGH').locator('.grip').focus();
+    for (let i = 0; i < 16; i++) await p.keyboard.press('ArrowDown');
+    ok(await p.evaluate(() => { const r = document.activeElement.getBoundingClientRect(); return document.activeElement.dataset.act === 'move' && r.top > 0 && r.bottom < document.querySelector('.add-bar').getBoundingClientRect().top; }), 'moved far by arrow keys, still in sight');
+    await p.evaluate(() => { const l = JSON.parse(localStorage.todo_v2_tasks).filter(t => !t.title.startsWith('filler')); localStorage.todo_v2_tasks = JSON.stringify(l); });
+    await p.reload();
+    await p.selectOption('#sortBy', 'priority');
     // board
     await p.click('#viewBoard');
     await still(p);
@@ -218,6 +235,33 @@ suites.touch = async () => {
     await pull(row(p, 'two').locator('.grip'), 200, col.y + 40);
     eq((await saved(p)).find(t => t.title === 'two').status, 'progress', 'a finger moves a card to the next column');
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing wider than the phone');
+    // held at the lower edge the page moves along, but not past the board, and the card can be brought back
+    for (let i = 0; i < 4; i++) await add(p, 'more ' + i);
+    await p.evaluate(() => scrollTo(0, 0)); await still(p);
+    const g = await row(p, 'one').locator('.grip').boundingBox();
+    await touch('touchStart', g.x + 10, g.y + 10); await touch('touchMove', g.x, g.y + 40); await touch('touchMove', 200, 545);
+    await p.waitForTimeout(3500);
+    const end = await p.evaluate(() => [document.querySelector('.col-done').getBoundingClientRect().bottom, document.querySelector('.add-bar').getBoundingClientRect().top]);
+    ok(end[0] > 300 && end[0] <= end[1], `the page stops at the end of the board (${end})`);
+    const mid = await p.locator('.col-progress').boundingBox();
+    await touch('touchMove', 200, mid.y + 60);
+    await p.waitForTimeout(100);
+    const card = await p.locator('.ghost').boundingBox();
+    ok(card.y < mid.y + 60 && card.y + card.height > mid.y + 60, `the card is under the finger (${[card.y, card.height, mid.y + 60]})`);
+    await touch('touchEnd'); await still(p);
+    eq((await saved(p)).find(t => t.title === 'one').status, 'progress', 'and lands in the column');
+    // the panel: a subtask's delete button can be seen, says what it did, and gives it back
+    await row(p, 'one').locator('[data-act=open]').tap();
+    await p.tap('.subtask-add'); await p.keyboard.type('milk'); await p.keyboard.press('Enter'); await p.keyboard.type('coffee'); await p.keyboard.press('Enter');
+    eq(await p.locator('.subtask-delete').first().evaluate(e => getComputedStyle(e).opacity), '1', 'the delete button shows');
+    await p.locator('.subtask-delete').first().tap();
+    await p.locator('.toast', {hasText: 'Subtask deleted'}).locator('.toast-undo').tap();
+    const y = await p.evaluate(() => scrollY);
+    await p.evaluate(() => { document.querySelector('.detail-body').scrollTop = 9999; });
+    await cdp.send('Input.synthesizeScrollGesture', {x: 200, y: 400, yDistance: -300, gestureSourceType: 'touch'});
+    eq(await p.evaluate(() => scrollY), y, 'a swipe in the panel does not move the list behind it');
+    await p.locator('#detailPanel .btn-icon').tap(); await still(p);
+    eq((await saved(p)).find(t => t.title === 'one').subtasks.map(s => s.text), ['milk', 'coffee'], 'undone, and the empty line is gone');
     await c.close();
 };
 
@@ -254,7 +298,7 @@ suites.files = async () => {
     eq(JSON.parse(back), await saved(p), 'the backup is the list');
     ok(/^tasks-\d{4}-\d\d-\d\d\.json$/.test(dl.suggestedFilename()), 'its name has the day');
     await p.setInputFiles('#importField', file('bad.json', '{"a":1}'));
-    await p.click('#fileButtons button');
+    ok(!await p.locator('dialog[open]').count(), 'said in a line, not in a window that stops the next file');
     eq(await shown(p), ['mine'], 'a file that is no backup changes nothing');
     await p.setInputFiles('#importField', file('more.json', JSON.stringify([...JSON.parse(back), {title: 'theirs'}])));
     await p.click('#fileButtons button:has-text("Add")');
