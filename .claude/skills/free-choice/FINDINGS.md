@@ -20,10 +20,10 @@ fresh find may well be better than anything here.
 * **Text too faint to read.** The same probe: 215 texts under 3:1 on 37 first screens, most on Rack (42, the 9 px marks of
   the bonus squares), Contrast Checker (samples, on purpose), Monkeytype (18), CSS Border Radius (14), Family Tree and the
   HTML Template Generator (its 10.5 px hints). 2048's "Score" and "Best" are at 1.7:1. Not looked at by hand,
-  2026-12-23. Passed over: #703, #710, #NNN.
+  2026-12-23. Passed over: #703, #710, #714.
 * **About 60 games suggest nothing when a round is over.** They have no `<related-pages>`: `grep -L related-pages
   games/*.html`. Some have no end at all (Doodling, Strata), and each end card is its own design. 2026-12-23. Passed
-  over: #703, #706, #710, #712, #NNN.
+  over: #703, #706, #710, #712, #714.
 
 ## Open
 
@@ -31,7 +31,7 @@ fresh find may well be better than anything here.
   though the page promises both; at 1280 px its colour swatches are slivers 8 px wide. One tester, 2026-12-23. Seven
   of its controls have no name for a screen reader (`probes/names.mjs --tools`). Passed over: #695, #706.
 * **Subtitle Timing Shifter reads UTF-8 and Windows-1252 only**, so older Cyrillic or Greek subtitles would be garbled.
-  Read from the code, not tried, 2026-12-23. Passed over: #693, #NNN.
+  Read from the code, not tried, 2026-12-23. Passed over: #693, #714.
 * **HTML Template Generator: the button in the preview's header** is hard to read, dark on purple. Seen once,
   2026-12-23. Passed over: #689.
 * **Bubble Shooter tells a phone "Aim with the mouse, click to shoot".** First screen at 390 px with touch emulated, seen
@@ -53,14 +53,14 @@ fresh find may well be better than anything here.
   before the chapter's text is there. In a container with 4 cores, 2026-12-23. New in #708.
 * **A double tap may zoom the page on an iPhone in 35 games** whose first-screen buttons have no `touch-action` (Connect Four, Bingo,
   Mahjong Solitaire, Backgammon among them): `node .claude/skills/free-choice/probes/double_tap.mjs`, 2026-12-23. The zoom itself cannot be
-  seen in headless Chromium. Passed over: #708, #NNN.
+  seen in headless Chromium. Passed over: #708, #714.
 * **E-Number Converter answers `1,5e3` with dashes** and does not say why. Typed by hand, 2026-12-23. Passed over: #708.
 * **Connect Four looks like a form** beside the other board games; it plays to the end without a fault. One round on a phone,
   2026-12-23. Passed over: #708.
 * **The Hourly Rate Calculator loses a logged job when it is open in two tabs.** Each tab writes its own copy of the log
   (`hourlyRate:log`): saved in tab A, then in tab B, and A's entry is gone. Tried in Chromium, 2026-12-23. The Flashcard Creator
   keeps only the last tab's cards the same way, but that is one text, not a log. The ToDo List shows the cure: read what is stored before every
-  change (`pull()` in `change()`), and listen for `storage`. Other tools that keep a list: no `storage` in the source, not tried. New in #709. Passed over: #712, #NNN.
+  change (`pull()` in `change()`), and listen for `storage`. Other tools that keep a list: no `storage` in the source, not tried. New in #709. Passed over: #712, #714.
 * **"Copied" although nothing was copied, on about 20 tools.** With the clipboard refused (stubbed, `execCommand` too) 23 of 106 tools
   that reacted still say so, Hash Generator, Tip Calculator and Date Calculator among them. A browser rarely refuses after a click, so few people meet it.
   By script, 2026-12-23. Passed over: #709.
@@ -69,12 +69,12 @@ fresh find may well be better than anything here.
 * **LaTeX Editor on a phone shows two lines of source** between six rows of buttons and the preview; a badge "Press F1 for keyboard
   shortcuts" covers one of them. Two screenshots at 390 x 664, 2026-12-23. New in #710.
 * **About 50 tools and 14 games have no suite of their own.** Of the few whose code was read, the Sudoku Solver called any filled grid "Solved" (remade in
-  #710), the EXIF Viewer called iPhone photos with a GPS position clean (#NNN), and the Markdown Table Generator is below. A likely place for quiet faults, by a search of `test/` for each file name, 2026-12-23. New in #710. Passed over: #712.
+  #710), the EXIF Viewer called iPhone photos with a GPS position clean (#714), and the Markdown Table Generator is below. A likely place for quiet faults, by a search of `test/` for each file name, 2026-12-23. New in #710. Passed over: #712.
 * **The Sudoku Solver cannot read a photo** of a printed puzzle; it has to be typed or pasted. The Document Scanner straightens a page already, a reader for
   printed digits is missing. Demand is a guess, 2026-12-23. New in #710.
 * **Markdown Table Generator: four faults.** "Include header row" changes nothing in the Markdown. An Excel cell with a line break is split into two rows,
   though Excel quotes it. European CSV (`1,50;3`) is split at the decimal comma. On a phone the Markdown starts at 1,409 px of a 664 px screen, and every
-  cell opens with "Cell 2-1" that has to be deleted by hand. All tried in Chromium, 2026-12-23. New in #NNN.
+  cell opens with "Cell 2-1" that has to be deleted by hand. All tried in Chromium, 2026-12-23. New in #714.
 
 * **Ten pages do not work without a script from another host** (a blocker, a company's firewall, a CDN that is down): Argumentator, Code Minifier,
   Family Tree, HTML Table Generator, Image Noise Reducer, LaTeX Editor, Markdown Table Generator, PDF Editor, PHP Minifier and Timberbound throw while they
