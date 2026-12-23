@@ -165,6 +165,7 @@ const ENDS = {
     alphabet: ['showSheet', '', "'abcdefghijklmnopqrstuvwxyz'.split('').forEach((c, i) => setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keydown', {key: c, code: 'Key' + c.toUpperCase(), bubbles: true})), i * 60))"],
     shopfloor: ['showEnd', '', 'g.clock = 400; g.splits = [40, 90, 150, 220, 300, 400]; g.order = 5; g.over = true; showEnd()'],
     yahtzee: ['showEnd', "document.getElementById('mFree').click()", 'showEnd()'],
+    worms: ['checkTeams', '#startBtn', "worms.forEach(w => { if (w.team) w.alive = false; }); checkTeams()"]
 };
 for (const [id, [, start, end]] of Object.entries(ENDS)) GAMES[id] = async p => {
     const run = code => p.evaluate(s => { (window.__in || (0, eval))(s); }, code);

@@ -4771,3 +4771,11 @@ its own server; about half a minute). `node test/shopfloor.mjs flow draw` runs s
 
 Medal times (`GOLD`, `SILVER` in the page) come from the bot's runs: one plain line per order takes about 7:06 in all, its best layouts
 about 4:30. After changing a rate, an order or a price, look at the seconds the `bot` suite prints.
+
+## Compost Mortem (Worms)
+
+`npm run test:worms` plays `games/worms.html` in Chromium with its clock turned by hand and its dice loaded (its own server,
+about half a minute). It covers fuses, wind, climbing, taps on 1x to 3x screens, the shape of the ground, a match that
+survives a reload with a shell in the air, the buttons on small phones, and matches between computers: they end, nobody
+stands idle, few shots hurt the shooter's own side, and hard beats easy. After changing a weapon or the computer, look at
+the table `node test/worms.mjs --bots` prints.

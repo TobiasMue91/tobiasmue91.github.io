@@ -486,6 +486,9 @@ land were all below the threshold, so the whole system looked fine and was dead.
 measured 2 px of spread and looked like a broken constant; the shot was hitting a cliff face, and the constant was
 right. **Both were instrument failures, not game failures, and both read as the opposite.** A physics value is only
 measured when the measurement runs somewhere the value is the thing deciding the outcome.
+Rebuilt since as **Compost Mortem**, a garden of its own (look, names, hats, maps, the chilli and the pumpkin), on the same
+physics. What the first version's tests had missed: its dynamite went off after 8 frames instead of five seconds, taps
+landed beside the target on phones with a 3x screen, and the computer hurt its own side with every third bazooka shot.
 
 Filled since: **fonts**, by `tools/sorts.html` — the structural gap in the tool catalogue: 215 tools, a great
 deal of text and typography work among them, and not one that opened a font file. `file_type_identifier` sniffed
