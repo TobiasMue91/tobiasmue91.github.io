@@ -17,8 +17,6 @@ fresh find may well be better than anything here.
 
 ## Due
 
-* **Age Calculator on a phone** opens with a slogan and a paragraph; the date field starts at 736 px,
-  below the first screen of a phone 664 px high. Seen by four sessions, 2026-12-23. Passed over: #705, #708, #718, #720, #721, #722.
 * **The Invisible Character Inspector takes emoji and words apart.** "Clean" turns 👨‍👩‍👧 into 👨👩👧 and ❤️ into ❤, and drops the joiner that Persian (می‌خواهم) and
   Hindi spelling need, although its own table calls them legitimate there. Typed by script into the page, 2026-12-23. A cure: keep a joiner between two emoji or two letters of those scripts, and
   name it. New in #716. "Clean" also turns the
@@ -85,6 +83,11 @@ fresh find may well be better than anything here.
 * **Tools that go on showing the last answer when the field is emptied or cannot be read.** `probes/stale_answer.mjs` lists the fields (its header
   says what it cannot tell apart). Most hold the last good number on purpose (colours, CSS sliders); File Size Converter, Unit Converter, Recipe Converter and Running Pace keep a whole
   result under an empty field. None was used by hand, 2026-12-23. New in #719, measured in #721. Date Calculator, CSV to JSON and Sober Time Tracker were tried in #722: they say so or grey the old answer out.
+* **The Word Counter counts a sentence in Chinese, Japanese or Thai as one word**, because it splits at spaces, and says so. Read from its code and its suite (`猫!` is one
+  word), 2026-12-23. `Intl.Segmenter` with `granularity: 'word'` would count them; it changes what the suite promises, and a word limit then means something else. New in #NEW.
+* **Emoji Finder finds nothing for "usa", "holland", "dutch", ":joy:", "1f600"** or a typing slip ("chrismas"); about 90 other everyday words out of 100 were answered well. Typed by script, 2026-12-23.
+  The cure is a few keywords, the short codes and the code point in its index. New in #NEW.
+* **The homepage finds nothing for "whiteboard", "secret santa" or "darts"**, which the site lacks (40 everyday queries, 2026-12-23; the others led somewhere sensible). That people look for them here is a guess. New in #NEW.
 * **A family tree too large for one sheet prints small.** The Family Tree Builder fits everybody on one page; from about 40 people on the dates are
   hard to read on A4. A print over several sheets is missing. Seen in the PDF, 2026-12-23. New in #721.
 
