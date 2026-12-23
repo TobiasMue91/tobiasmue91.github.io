@@ -356,7 +356,7 @@ const S = {
     if (!chromium) { console.log('  skipped: Playwright is not installed'); return; }
     const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
     // served over http from a throwaway local server: localStorage on file:// is shared across processes with a lag that makes reload tests flaky
-    const server = http.createServer((q, s) => { const own = q.url === '/related.js' || q.url === '/quiet.js'; s.setHeader('content-type', own ? 'text/javascript' : q.url.endsWith('.json') ? 'application/json' : 'text/html; charset=utf-8'); s.end(own ? readFileSync(join(HERE, '..', q.url.slice(1))) : q.url.endsWith('.json') ? '{}' : html); }); await new Promise(r => server.listen(0, '127.0.0.1', r));
+    const server = http.createServer((q, s) => { const own = q.url === '/related.js' || ['/quiet.js', '/onetab.js'].includes(q.url); s.setHeader('content-type', own ? 'text/javascript' : q.url.endsWith('.json') ? 'application/json' : 'text/html; charset=utf-8'); s.end(own ? readFileSync(join(HERE, '..', q.url.slice(1))) : q.url.endsWith('.json') ? '{}' : html); }); await new Promise(r => server.listen(0, '127.0.0.1', r));
     const url = `http://127.0.0.1:${server.address().port}/`, errors = [];
     const open = async (save, o = {}) => {
       const ctx = await browser.newContext({ viewport: o.phone ? { width: 390, height: 844 } : { width: 1280, height: 720 }, hasTouch: !!o.phone, isMobile: !!o.phone, reducedMotion: o.reduced ? 'reduce' : 'no-preference' });

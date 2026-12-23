@@ -1,5 +1,6 @@
 // npm run test:word_counter — Node 20+, no browser or server.
 // Whitespace tokens, JS string lengths, X weighted ranges and GSM 03.38 units.
+// Title and sentence case in every alphabet, not only a to z.
 // See docs.x.com/fundamentals/counting-characters and twilio.com/docs/glossary/what-sms-character-limit.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -36,6 +37,19 @@ assert.equal(transforms.upper('weiß'),'WEISS');
 assert.equal(transforms.lower('É'),'é');
 assert.equal(transforms.title('the SKY'),'The Sky');
 assert.equal(transforms.sentence(' i AM! ARE you?'),' I am! Are you?');
+for(const [text,title,sentence] of [
+  ['ÉRIC naïve ÜBER straße','Éric Naïve Über Straße','Éric naïve über straße'],
+  ['über uns. élan? ça va','Über Uns. Élan? Ça Va','Über uns. Élan? Ça va'],
+  ['привет мир. как дела','Привет Мир. Как Дела','Привет мир. Как дела'],
+  ['καλημέρα κόσμε','Καλημέρα Κόσμε','Καλημέρα κόσμε'],
+  ["don’t (e\u0301cole) well-known","Don’t (E\u0301cole) Well-known","Don’t (e\u0301cole) well-known"],
+  ['“wait,” said léa. “why?” «non.» ¿qué?','“Wait,” Said Léa. “Why?” «Non.» ¿Qué?','“Wait,” said léa. “Why?” «Non.» ¿Qué?'],
+  ['at 3.5 km. 3 cats','At 3.5 Km. 3 Cats','At 3.5 km. 3 cats'],
+  ['გამარჯობა 👩‍💻 猫','გამარჯობა 👩‍💻 猫','გამარჯობა 👩‍💻 猫']
+]){
+  assert.equal(transforms.title(text),title);
+  assert.equal(transforms.sentence(text),sentence);
+}
 assert.equal(transforms.spaces('  a \n b   c '),'a\nb c');
 assert.equal(transforms.breaks('a\n\n b'),'a b');
 assert.equal('a.b A.B'.replace(searchFor('a.b'),'[$&]'),'[a.b] [A.B]');
