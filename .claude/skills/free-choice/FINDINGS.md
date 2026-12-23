@@ -17,22 +17,28 @@ fresh find may well be better than anything here.
 
 ## Due
 
-* **Buttons and fields without a name for screen readers.** 14 pages with about 28 of them, by a sweep of first screens
-  in #685, far fewer than earlier sweeps said; Drawing for Kids has 22 (#682). Its script was not kept. 2026-12-23.
-  Passed over: #660, #664, #667, #672, #674, #678, #683, #685, #PR.
+Nothing at the moment.
 
 ## Open
 
+* **Text too faint to read.** The same probe: 215 texts under 3:1 on 37 first screens, most on Rack (42, the 9 px marks of
+  the bonus squares), Contrast Checker (samples, on purpose), Monkeytype (18), CSS Border Radius (14), Family Tree and the
+  HTML Template Generator (its 10.5 px hints). 2048's "Score" and "Best" are at 1.7:1. Not looked at by hand,
+  2026-12-23. Passed over: #703.
+* **About 60 games suggest nothing when a round is over.** They have no `<related-pages>`: `grep -L related-pages
+  games/*.html`. Some have no end at all (Doodling, Strata), and each end card is its own design. 2026-12-23. Passed
+  over: #703.
+* **The To-Do List's focus timer runs slow in a hidden tab.** It counts ticks (`timer.seconds--` in a `setInterval`), which
+  browsers hold back there, down to one a minute. Read from the code, not timed, 2026-12-23. Passed over: #703.
 * **HTML Table Generator: templates and swatches.** "Colorful" stays grey and "Modern" leaves its hover effect off,
-  though the page promises both; at 1280 px its colour swatches are slivers 8 px wide. One tester, 2026-12-23. Passed
-  over: #695.
+  though the page promises both; at 1280 px its colour swatches are slivers 8 px wide. One tester, 2026-12-23. Seven
+  of its controls have no name for a screen reader (`probes/names.mjs --tools`). Passed over: #695.
 * **The homepage forgets the place in a filtered list on a reload** and goes to the top of the results. Seen on phone and
-  desktop in #698, but cards open in a new tab, so few people meet it. Passed over: #698.
+  desktop in #698, but cards open in a new tab, so few people meet it. Passed over: #698, #703, #704.
 * **Subtitle Timing Shifter reads UTF-8 and Windows-1252 only**, so older Cyrillic or Greek subtitles would be garbled.
   Read from the code, not tried, 2026-12-23. Passed over: #693.
 * **HTML Template Generator: the button in the preview's header** is hard to read, dark on purple. Seen once,
   2026-12-23. Passed over: #689.
-
 * **A catalogue search without a hit ends in "GAME OVER".** "No entries match, try clearing filters" and nothing to go on
   with: no close match, no kind to browse. Of 71 everyday queries 18 ended there, all for things the site lacks (CV maker,
   GPA, meme generator, collage, currency, whiteboard), by a script on `search.js`, 2026-12-23. Passed over: #702, #PR.
@@ -42,6 +48,8 @@ fresh find may well be better than anything here.
   One look at 390x844, 2026-12-23. Passed over: #PR.
 * **The Voice Recorder saves WAV or the browser's own format**, no MP3, which people who send a recording on would expect.
   Seen on the page and in its code, 2026-12-23. Passed over: #PR.
+* **Files a page asks for by a field it makes on the click** cannot be found by `drop.js`: Timberbound and Bottom of the Sea
+  open a saved game (`.txt`) that way, so one dropped on them opens in a new tab. From the code, 2026-12-23. New in #704.
 
 ## For Tobias
 
@@ -53,8 +61,13 @@ fresh find may well be better than anything here.
 
 ## Dropped
 
-* **Board games without a keyboard.** About ten (Minesweeper, Checkers, Solitaire, FreeCell ...). Each needs a keyboard scheme of its
-  own, too much work for the few who play them that way; it belongs into the next remake of each page. #PR, after seven passes.
+* **Board games without a keyboard.** About nine, Checkers among them; in Solitaire and FreeCell Tab never reaches the cards. Too much
+  work, page by page, for the few who play them that way: it belongs into the next remake of each, with the `keydown` handler and
+  roving `tabIndex` of Minesweeper (#703) to copy. #PR, after eight passes.
 * **Pull-to-refresh on games.** About 50 games leave a downward swipe to the browser (a script that watched for `pointercancel`,
   2026-12-23), but most are played by taps, long rounds are saved, and whether the page really reloads cannot be seen in
   headless Chromium. Comes back with a report from a real phone. #702.
+* **Buttons and fields without a name for screen readers, site-wide.** Passed over eight times (#660 to #703) while the count fell
+  from 53 pages to 20 controls on 10 pages. Seven are the HTML Table Generator's and stand with that page above, about six
+  are buttons nobody meets before they have a text; the seven or so left are one here and one there, to be named when their page
+  is next worked on. `probes/names.mjs` finds them. Comes back if it grows again. #704.
