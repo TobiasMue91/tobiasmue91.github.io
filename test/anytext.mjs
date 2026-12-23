@@ -7,7 +7,8 @@
 // lists of names, in an English browser; the few that only a browser in the file's own language gets right are in HOME; (2) UTF-8, also with
 // damaged bytes, and what is not text come out as they did without it, and a file that says how it is written is believed; (3) Blobs,
 // fetch() and a readAsText() that names its encoding are left alone, onload and onerror still come; (4) every page in PAGES shows "Müller"
-// from a Windows-1252 file; (5) a page that calls readAsText() or .text() on a file loads anytext.js or is in OWN with a reason;
+// from a Windows-1252 file; (5) a page that calls readAsText() or .text() on a file loads anytext.js or is in OWN with a reason
+// (one that decodes the bytes itself is only seen by .claude/skills/free-choice/probes/old_encoding.mjs);
 // (6) a CSV these pages save starts with the mark that Excel needs.
 // Not promised: a lone word in a rare language, DOS files other than Russian. Needs Playwright's Chromium. No server, no network.
 import {createServer} from 'node:http';
@@ -99,6 +100,7 @@ const PAGES = {
     gptranslator: field('input[type=file]', 'brief.txt'),
     html_link_extractor: field('input[type=file]', 'seite.html', HTML),
     javascript_obfuscator: field('input[type=file]', 'a.js', CODE),
+    json_formatter: field('#pick', 'a.json', '[{"name":"Müller","stadt":"Köln"}]'),
     latex_editor: field('#tex-file', 'a.tex', '\\section{Müller}'),
     letter_frequency_counter: field('input[type=file]', 'a.txt'),
     markdown_converter: field('input[type=file]', 'a.md', '# Müller\n\nKöln\n'),

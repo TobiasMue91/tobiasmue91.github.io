@@ -23,10 +23,6 @@ fresh find may well be better than anything here.
 
 ## Open
 
-* **Text files from an older Windows lose their accents in 14 tools**: "Müller" becomes "M�ller", for good, in CSV to JSON, Flashcard Creator, Text to Speech, Sensitive Data Redactor, Text Case
-  Converter, Letter Frequency Counter, Markdown Converter, Reading Time Estimator, JSON Formatter, HTML Link Extractor, Paste to Text, JavaScript Obfuscator, PHP Minifier and AI Code Explainer. Excel's plain "CSV" is such a
-  file on a European Windows. `probes/old_encoding.mjs`, 2026-12-23; Paste to Text also skips a UTF-16 file as "binary". The cure is a few lines in each, already in nine other tools
-  (the probe's header names one). How often such a file is opened is a guess. New in #724.
 * **Emoji Search knows English only**: "lachen" and "corazon" find nothing. Typed, 2026-12-23; the page promises no other language, and the names would be a large file. New in #724.
 * **Number to Words refuses "$5", "1/2" and Arabic digits** with "Please enter a valid number". Typed, 2026-12-23. New in #724.
 * **Space Invaders on an upright phone** plays in under a third of the screen, the rest is black. Played for half a minute, 2026-12-23. New in #724.
