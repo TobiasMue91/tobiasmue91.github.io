@@ -61,12 +61,12 @@ const PAGES = {
     },
     markdown_table_generator: {
         async make(p) {
-            await p.click('#add-row'); await p.click('#add-col');
-            await p.fill('[data-row="0"][data-col="0"]', 'Fruit'); await p.fill('[data-row="3"][data-col="3"]', 'a | b');
-            await p.selectOption('#col-select', '1'); await p.selectOption('#alignment', 'right'); await p.click('#apply-align');
+            await p.click('[data-row="3"][data-col="2"]'); await p.keyboard.press('Enter'); await p.click('summary'); await p.click('[data-do="col+"]');
+            await p.fill('[data-row="0"][data-col="0"]', 'Fruit'); await p.fill('[data-row="4"][data-col="3"]', 'a | b');
+            await p.click('[data-al="right"]');
         },
-        see: () => [document.getElementById('markdown-output').value, [...document.querySelectorAll('#table-editor input')].map(e => e.value)],
-        has: s => s[0].includes('Fruit') && s[0].includes('a \\| b') && s[0].includes('---:'),
+        see: () => [document.getElementById('md').value, [...document.querySelectorAll('#grid textarea')].map(e => e.value)],
+        has: s => s[0].includes('Fruit') && s[0].includes('a \\| b') && s[1].length === 20,
         damaged: {rows: [['a'], ['b', 'c']], aligned: ['left']}
     },
     html_table_generator: {

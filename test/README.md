@@ -21,6 +21,9 @@ Tests for individual pages. Distinct from `util/`, which is the site-maintenance
 - `npm run test:shortcuts` presses the browser's shortcuts (Back, reload, find, bookmark, print, copy, save, zoom) on every page that listens to keys, in games also behind the start button, and wants that no page takes them, goes fullscreen or writes to the clipboard (about a minute; `node test/shortcuts.mjs snake` for named pages, `SITE=<another checkout>` asks an older version). A page that means it, such as Ctrl+S in an editor, stands in `OWN` with the reason. Blockdrop and Kurve, which steer with Ctrl and Alt, are held to still doing so.
 - `npm run test:reach` opens every page on a small phone, upright and turned on its side (and on a long phone), in games also behind the start button: every visible control is on the screen or can be scrolled to with a finger (about two minutes; `--part 1/2` and `--part 2/2` side by side halve that, `node test/reach.mjs hangman` for named pages). It works out what a finger can scroll, so `overflow:hidden` pages, which look fine to a width check, are covered.
 - `npm run test:opening` opens every page at phone size and adds up the JavaScript that runs before a visitor can scroll or tap (about 90 seconds; `node test/opening.mjs 8-ball` for named pages, with the functions that take the time). Over 1.5 s here is about six seconds of a frozen page on a phone. Waiting for the graphics card is not counted, and a page over the limit is measured again on its own.
+- `npm run test:cps` checks the CPS Test: a score is presses by seconds, the fastest second and the longest pause against a slow count, saves of the first version; in Chromium that two overlapping thumbs are all counted, that hammering on after the end keeps the result, a swipe that scrolls, right click, keys, undo of Clear (12 seconds; `node test/cps_test.mjs --core` without a browser).
+- `npm run test:mdtable` checks the Markdown Table Generator: what people paste (Excel cells with line breaks, CSV with decimal commas, psql output, Markdown in a longer text), 500 random tables written and read back, the preview against the GFM specification's examples, and the page itself in Chromium.
+- `npm run test:subtitles` checks the Subtitle Timing Shifter: files in 25 languages and code pages read in their own alphabet (`test/subtitles.fixtures.json`, bytes made by Python's codecs), SRT without blank lines or numbers, unmoved files written as they came, moves below zero and back, stretching between two lines, conversions; in Chromium opening, undo, a wrong file, paste, a film, 4000 lines (about 5 seconds). `node test/subtitles.mjs letters` runs one part.
 - `npm run test:cron` checks the Cron Expression Builder: 600 random crontabs minute by minute against a second cron written in the test from cronie's rules, the sentences, everything people paste (crontab lines, YAML, `@Scheduled`, `cron(...)`, a whole crontab), refusals and their repairs, Quartz, Spring and AWS and converting between them, daylight saving, and in Chromium the builder, copy, link and reload (about 20 seconds). `node test/cron_expression_builder.mjs brute words` runs suites by name; only `page` needs the browser.
 - `npm run test:converters` drives the Unit, File Size, Time Zone and Number to Words converters in Chromium: what people type, published values, links, saves of older versions, daylight saving against the browser's own clock. `node test/converters.mjs zone` runs one of `unit`, `size`, `zone`, `words`.
 - `npm run test:daily` checks the daily page (`daily/index.html`) and `daily.js`: the rota, the streak, broken saves, and in Chromium that every game with a daily round still accepts a sample of its own save and shows it, that the link on the daily page opens the day's round rather than a menu, and that every daily game links back to `/daily/`. Run it after changing how any of those games saves; `node test/daily.mjs rules` skips the browser.
@@ -4939,3 +4942,16 @@ only one, that every step follows from what is there, that the wrong digit is am
 missing is common to all solutions. Counts are held against a second solver in the suite that shares no code with the page; steps, marks and
 common digits against some 200 puzzles made from a seed and the hardest ones published. The grids that take a plain solver minutes are held to
 a number of tried positions, not to a time. `page` types, solves, steps, undoes, pastes, links and reloads on a phone.
+
+## Image EXIF Data Viewer
+
+```sh
+npm run test:exifviewer
+node test/exif_viewer.mjs core   # Node only; `page` needs Chromium (no server)
+```
+
+`exif_viewer.mjs` holds the page to one promise above all: "no metadata" is said only of a file that was searched to its end. The page used
+to say it of every iPhone photo, because it could not read HEIC. `core` runs `<script id="core">` on small files made by Pillow and libheif
+(`exif_viewer.fixtures.json` says what is in them), on the same files cut off at 64 places and on 2,000 damaged ones. The part of that block between the
+two "shared" lines is the code of `tools/metadata_cleaner.html`; the suite fails when the two differ, so a change is made there and copied. `page` reads what
+the visitor is told, saves clean copies, a photo of several MB among them, and checks that they stand the way the original did.
