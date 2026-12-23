@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="../drop.js" defer></script>
     <title>ToDo List Online – Free Task Manager with Kanban Board &amp; Pomodoro Timer</title>
     <meta name="description"
           content="A free online todo list: add tasks with priority and due date, break them into subtasks, drag them across a Kanban board and work through them with a Pomodoro timer. No sign-up; your tasks stay in your browser.">
@@ -1864,6 +1865,7 @@
     </style>
 </head>
 <body>
+<input type="file" id="importField" accept=".json,application/json" hidden>
 <canvas id="particle-canvas"></canvas>
 
 <div class="app" id="app">
@@ -2349,6 +2351,9 @@
                 case 'clear':
                     state.tasks.push(...entry.data.tasks);
                     break;
+                case 'replace':
+                    state.tasks = entry.data.tasks;
+                    break;
             }
             save();
             render();
@@ -2627,27 +2632,27 @@
             showToast('Tasks exported');
         }
 
-        function importTasks() {
-            const input = document.createElement('input');
-            input.type = 'file';
-            input.accept = '.json';
-            input.onchange = async (e) => {
-                try {
-                    const text = await e.target.files[0].text();
-                    const imported = JSON.parse(text);
-                    if (Array.isArray(imported)) {
-                        pushUndo('clear', {tasks: [...state.tasks]});
-                        state.tasks = imported;
-                        save();
-                        render();
-                        showToast(`Imported ${imported.length} tasks`);
-                    }
-                } catch {
-                    showToast('Invalid file');
-                }
-            };
-            input.click();
-        }
+        const importField = document.getElementById('importField');
+        function importTasks() { importField.click(); }
+        importField.onchange = async () => {
+            const file = importField.files[0];
+            if (!file) return;
+            try {
+                const list = JSON.parse(await file.text());
+                // Only a list of tasks may replace the one here; anything else would be saved and break the page.
+                if (!Array.isArray(list) || !list.length || !list.every(t => t && typeof t.title === 'string' && t.id)) throw 0;
+                const imported = list.map((t, i) => ({notes: '', priority: 'medium', status: 'todo', dueDate: null, createdAt: new Date().toISOString(), order: i, ...t,
+                    tags: Array.isArray(t.tags) ? t.tags : [], subtasks: Array.isArray(t.subtasks) ? t.subtasks : []}));
+                pushUndo('replace', {tasks: [...state.tasks]});
+                state.tasks = imported;
+                save();
+                render();
+                showToast(`Imported ${imported.length} task${imported.length > 1 ? 's' : ''}`, true);
+            } catch {
+                showToast('Invalid file');
+            }
+            importField.value = '';
+        };
 
         // ─── Drag & Drop (List) ───
         let dragId = null;

@@ -1,25 +1,22 @@
-// Buttons, links and fields that a screen reader can only call "button" or "edit text": no text, label, title or
-// placeholder, or nothing but a symbol. Looks at the first screen of every page, dialogs that are closed included.
-//   node .claude/skills/free-choice/probes/names.mjs [--tools] [id ...]
+// Which buttons, fields, links and pictures have no name a screen reader could say, and which text is too faint to read?
+//   AXE=/path/to/axe-core/axe.min.js node .claude/skills/free-choice/probes/names.mjs [--tools] [--json=out.json] [id ...]
+// First screens only, about a minute for each kind. npm i --no-save axe-core provides the file; Chromium only, no server.
+import {readFileSync, writeFileSync} from 'node:fs';
 import {pages, each} from './site.mjs';
 
-const found = [];
+const axe = readFileSync(process.env.AXE || 'node_modules/axe-core/axe.min.js', 'utf8');
+const NAMES = ['button-name', 'label', 'select-name', 'input-button-name', 'link-name', 'image-alt', 'aria-input-field-name', 'aria-toggle-field-name', 'aria-command-name'];
+const out = {};
 await each(pages(), async (page, id) => {
-    const bad = await page.evaluate(() => {
-        const text = e => (e.getAttribute('aria-labelledby') || '').split(/\s+/).map(i => i && document.getElementById(i)?.textContent || '').join(' ').trim()
-            || e.getAttribute('aria-label') || [...(e.labels || [])].map(l => l.textContent).join(' ').trim() || e.getAttribute('title') || e.getAttribute('placeholder') || '';
-        const inner = e => [...e.childNodes].map(n => n.nodeType === 3 ? n.data : n.nodeType !== 1 || n.getAttribute('aria-hidden') === 'true' ? '' : n.getAttribute('aria-label') || n.getAttribute('alt') || (n.tagName === 'svg' ? n.querySelector('title')?.textContent || '' : inner(n))).join('');
-        const word = /[\p{L}\p{N}]/u, out = [];
-        for (const e of document.querySelectorAll('button,a[href],input:not([type=hidden]),select,textarea,[role=button],[role=slider],[contenteditable=true]')) {
-            if (e.closest('[aria-hidden=true],[inert],.logo') || e.hidden || e.type === 'file' && getComputedStyle(e).display === 'none') continue;
-            const field = /^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) && !/^(button|submit|reset)$/.test(e.type);
-            const name = text(e) || (field ? '' : e.value || inner(e));
-            if (!word.test(name)) out.push(`${e.tagName.toLowerCase()}${e.type ? ':' + e.type : ''}${e.id ? '#' + e.id : e.className && typeof e.className === 'string' ? '.' + e.className.split(' ')[0] : ''} ${JSON.stringify(name.trim().slice(0, 8))}`);
-        }
-        return out;
-    });
-    if (bad.length) found.push([id, bad]);
+    await page.evaluate(axe);
+    const found = await page.evaluate(names => axe.run(document, {runOnly: {type: 'rule', values: [...names, 'color-contrast']}, resultTypes: ['violations']})
+        .then(r => r.violations.flatMap(v => v.nodes.map(n => ({rule: v.id, at: n.target.join(' '), html: n.html.slice(0, 140), ratio: n.any[0]?.data?.contrastRatio, px: n.any[0]?.data?.fontSize})))), NAMES);
+    if (found.length) out[id] = found;
 });
-found.sort((a, b) => b[1].length - a[1].length);
-for (const [id, bad] of found) console.log(`${id} (${bad.length}): ${bad.slice(0, 40).join(', ').slice(0, 900)}`);
-console.log(`${found.length} pages, ${found.reduce((n, f) => n + f[1].length, 0)} controls`);
+const json = process.argv.find(a => a.startsWith('--json='));
+if (json) writeFileSync(json.slice(7), JSON.stringify(out, null, 1));
+const count = (list, f) => list.filter(f).length;
+for (const [title, f] of [['without a name', v => v.rule !== 'color-contrast'], ['text under 3:1', v => v.ratio < 3]]) {
+    const hit = Object.entries(out).map(([id, l]) => [id, count(l, f)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+    console.log(`${title}: ${hit.reduce((s, x) => s + x[1], 0)} on ${hit.length} pages: ${hit.map(x => x.join(' ')).join(', ')}`);
+}

@@ -36,6 +36,10 @@ iPhones save photos as HEIC, which only Safari can read. `heic.js` (its header s
 with a field for photos loads `<script src="../heic.js" defer></script>` after its viewport tag and needs no HEIC code or
 message of its own; the field must be in the document. `npm run test:heic` checks every page.
 
+A file let go beside a page's drop box is opened by the browser, in a tab of its own. A page with an `<input type="file">` that does not take a
+dropped file anywhere itself loads `<script src="../drop.js" defer></script>` (its header says how) after its viewport tag; the field must be in the document.
+As a missed drop now opens the file, a page whose file replaces typed or edited work needs a way back (undo, or a question). `npm run test:drop` checks every page.
+
 Safari, and so every browser on an iPhone, cannot write WebP: `canvas.toBlob(cb, 'image/webp')` hands back a PNG without a word. A page that
 offers WebP to save loads `<script src="../webp.js"></script>` (its header says how) after its viewport tag, uses `toBlob` and not `toDataURL` for it, and puts
 `self.webpWorker || ''` in front of the source of a worker that calls `convertToBlob`. `npm run test:webp` checks every page.

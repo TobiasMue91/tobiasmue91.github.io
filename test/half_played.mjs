@@ -40,11 +40,11 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 const GAMES = {
     async minesweeper(p, {check, open, reload, damaged}) {
-        const look = () => p.evaluate(() => ({cells: [...document.querySelectorAll('#minesweeper td')].map(t => t.className + t.textContent).join(), left: document.getElementById('mines-left').textContent, preset: document.getElementById('preset').value, noGuess: document.getElementById('noguess').checked}));
+        const look = () => p.evaluate(() => ({cells: [...document.querySelectorAll('#minesweeper td')].map(t => t.className + t.textContent).join(), left: document.getElementById('mines-left').textContent, preset: document.querySelector('#levels [aria-pressed=true]').dataset.level, noGuess: document.getElementById('noguess').checked}));
         const clock = () => p.evaluate(() => +document.getElementById('timer').textContent);
         const cell = i => p.locator(`td[data-i="${i}"]`);
         await open();
-        await p.selectOption('#preset', 'intermediate'); await p.check('#noguess'); await p.click('text=New Game');
+        await p.click('[data-level=intermediate]'); await p.check('#noguess'); await p.click('text=New Game');
         await cell(120).click();
         const mines = await p.evaluate(() => [...game.mine].map((m, i) => m ? i : -1).filter(i => i >= 0));
         await cell(mines[0]).click({button: 'right'}); await cell(mines[1]).click({button: 'right'});
