@@ -1746,6 +1746,7 @@ npm run test:pdftoimage     # PDF to Image Converter suite (core in Node; browse
 npm run test:pdfsplitter    # PDF Splitter suite (plain Node; its inspect and split suites need pdf-lib installed)
 npm run test:pdf_page_rotator # Rotate PDF Pages suite (plain Node; write suites need pdf-lib and pdfjs-dist, poppler and pypdf optional)
 npm run test:pdfsign        # Sign PDF suite (core in Node; geometry/write need pdf-lib, pdfjs-dist and poppler; browser needs Chromium)
+npm run test:pdfeditor      # PDF Editor suite (needs Chromium, pdfjs-dist, fabric, pdf-lib and qpdf-wasm, poppler and pypdf)
 npm run test:cropper        # Image Cropper suite (plain Node, no server or browser)
 npm run test:wordexplainer  # Word Explainer suite (plain Node, no server or browser)
 npm run test:names          # Baby Name Generator suite (plain Node, no server or browser)
@@ -2565,6 +2566,14 @@ headless Chromium with the CDNs answered from node_modules (`npm i --no-save pdf
 drawing, dragging and resizing, text, dates, ticks, undo/redo, a two-page download checked with poppler, a reload that keeps the
 work, a remembered signature, password-locked and change-locked files (made with `pypdf`, skipped without it), the phone layout,
 and that no request but the libraries' and Google Fonts' leaves the page. Run it after touching the page.
+
+`test/pdf_editor.mjs` drives `tools/pdf_editor.html` (PDF Editor), whose promise is that the saved file is what was on the screen.
+It places things on the real page, saves, and measures with poppler where each colour of ink ended up, in points, against the
+canvas: new words over a white cover, pages with /Rotate or an offset CropBox, work on several pages with zooming in between,
+turned, stretched and non-Latin text, things moved together. pypdf then reads the file: filled answers are in the form's own
+fields, bookmarks survive, a deleted page leaves nothing behind. Locked files, a reload, and scrolling and dragging by finger
+follow. Install once with `npm i --no-save --ignore-scripts pdf-lib@1.17.1 pdfjs-dist@3.11.174 fabric@5.3.0
+@jspawn/qpdf-wasm@0.0.2` (cdnjs calls the same fabric build 5.3.1); `PDF_EDITOR_PAGE` runs the suite on another copy of the page.
 
 `test/pdf_page_rotator.mjs` runs the DOM-free `<script id="core">` block of `tools/pdf_page_rotator.html` (Rotate PDF Pages),
 whose promise is that the file it hands back opens with every page turned the way its thumbnail showed and is otherwise the same
