@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="../anytext.js"></script>
     <script src="../drop.js" defer></script>
     <title>Paste (Files) to Text - Combine Multiple Files</title>
     <meta name="description"
@@ -612,7 +613,7 @@
         } else showToast('Files already added');
     }
 
-    // Decode as UTF-8 text, or report the file as binary rather than pasting mojibake.
+    // Decode as text, or report the file as binary rather than pasting mojibake.
     async function readFile(file) {
         let buffer;
         try {
@@ -621,17 +622,12 @@
             return {content: '[Error reading file]'};
         }
         const bytes = new Uint8Array(buffer);
-        if (bytes.subarray(0, 8000).includes(0)) return {skipped: 'binary', content: ''};
-        try {
-            return {content: new TextDecoder('utf-8', {fatal: true}).decode(bytes)};
-        } catch {
-            // Not valid UTF-8. A few bad bytes means legacy-encoded text worth keeping;
-            // mostly bad bytes means a binary format that happens to contain no NULs.
-            const lossy = new TextDecoder().decode(bytes);
-            const junk = (lossy.match(/[�\x00-\x08\x0b\x0c\x0e-\x1f]/g) || []).length;
-            if (junk > lossy.length / 4) return {skipped: 'binary', content: ''};
-            return {content: lossy};
-        }
+        // UTF-8, UTF-16 or the code page of an older program (anytext.js).
+        const content = new TextDecoder(anytext(bytes)).decode(bytes);
+        // A PDF, zeros, or a quarter of the text unreadable: a binary format.
+        const junk = (content.match(/[�\x00-\x08\x0b\x0c\x0e-\x1f]/g) || []).length;
+        if (content.startsWith('%PDF-') || content.slice(0, 8000).includes('\0') || junk > content.length / 4) return {skipped: 'binary', content: ''};
+        return {content};
     }
 
     copyBtn.addEventListener('click', async () => {
