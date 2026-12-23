@@ -9,6 +9,7 @@ Tests for individual pages. Distinct from `util/`, which is the site-maintenance
 - `npm run test:fieldzoom` opens every page that can take text in Chromium, as an iPhone and as an Android phone: a field under 16px never makes an iPhone zoom in, and nothing is taken from Android, where the same setting would stop pinching. Chromium does not zoom itself, so it checks what WebKit decides by (font size, viewport tag); `node test/field_zoom.mjs strata url_encoder` checks named pages.
 - `npm run test:sideways` opens the games in its table in Chromium on a phone held sideways (740x340, 667x320) and in a low laptop window (1093x500), starts them and wants the board and every control of a turn in the window, uncovered and large enough to tap, without scrolling. `node test/sideways.mjs hangman` checks named games; `SITE=<another checkout>` asks an older version the same.
 - `npm run test:halfplayed` plays part of a round of Minesweeper, Mastermind, Connect Four, Color Flood and Shopfloor in Chromium, reloads and wants it back as it was left: board, clock, score, whose turn. Also that a finished or abandoned round stays gone, that a damaged save starts afresh, and that the games play without storage. Run it after changing how one of them saves or starts; `node test/half_played.mjs minesweeper` checks one game, `--site=/path` another copy of the site.
+- `npm run test:kept` makes something on each tool that uses `keep.js` (a table, a drawing, a LaTeX document, a letter, a pattern …) in Chromium, reloads and wants it back with its preview or output; also that an untouched visit stores nothing, that "Start over" and its "Undo" work, that a damaged save, a full storage or a missing `keep.js` leave a working page, and that what older versions stored is taken over (about 30 seconds). Run it after changing how one of these pages holds its state; `node test/kept_work.mjs latex_editor` checks one page. A page that loads `keep.js` without an entry there fails.
 - `npm run test:quiet` checks that a game falls silent once nobody looks at it (background tab, locked phone): it starts every game with sound in Chromium, hides the page and listens for two seconds (about 80 seconds in all; `node test/quiet.mjs jump` for named games, with levels). Every game with a looping sound needs `quiet.js` or its own `ctx.suspend()`, and with `quiet.js` its sound is back on return. Hiding is simulated.
 - `npm run test:titles` checks that every page's `<title>` is more than its name, that it has an `og:title` and a description, and that no script swaps the title on a first visit (Google indexes the page after its scripts ran; Hangman and Word Search had lost their own names that way). About 45 seconds; `node test/titles.mjs hangman` for named pages.
 - `npm run test:heic` checks that an iPhone photo (HEIC) opens on every page that takes pictures, through `heic.js`: chosen, dropped and pasted it arrives as an upright JPEG with its colour profile, a damaged photo or a missing decoder leaves the page the original, and browsers that read HEIC are left alone (about 20 seconds; `node test/heic.mjs pixelate` for one page). Needs the decoder from jsDelivr; offline, put `heic-to@1.6.7` into `node_modules`, without letting npm install another Playwright beside it.
@@ -4838,6 +4839,19 @@ server; about half a minute). `node test/liquid_war.mjs rules` needs no browser,
 battle end: more mass wins, attacking beats sitting still, an army hit from all sides falls several times as fast as from the front.
 It broke once with every other test green, because two fronts traded fighters for ever. The page part keeps old ladder counts, old
 links, the daily result in the format `daily.js` reads, and a battle through a reload.
+
+## Video Cutter
+
+```sh
+npm run test:videocutter                   # or: node test/video_cutter.mjs
+node test/video_cutter.mjs pure copy       # named suites only
+```
+
+`video_cutter.mjs` evaluates the `<script id="core">` block of `tools/video_cutter.html` together with `tools/mediabunny.js`. `pure`
+needs only Node, `copy` needs ffmpeg, `exact` and `page` need Chromium and a server on :8099 too. `FFMPEG_CORE=<dist/umd of @ffmpeg/core@0.12.10>`
+adds the exact cut in a browser without WebCodecs. The clips carry their frame number in
+the picture and a beep in every second, so a cut is judged by what ffmpeg reads out of the saved file: which frames, how far apart,
+where the sound sits. `tools/mediabunny.js` is a build of the library's parts the page uses; `util/video_cutter/entry.js` says how to make it.
 
 ## Text Compare & Code Diff Tool
 

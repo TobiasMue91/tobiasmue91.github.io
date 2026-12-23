@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+    <script src="../keep.js"></script>
     <title>Drawing for Kids — Free Online Drawing &amp; Coloring App</title>
     <meta name="description" content="A fun, free drawing app for kids with pencil, brush, fill bucket, emoji stamps, coloring templates, sound effects, and more. No ads, no sign-up, works in any browser.">
     <meta name="keywords" content="drawing app for kids, kids painting tool, free online drawing, coloring pages, emoji stamps, browser drawing app">
@@ -172,7 +173,7 @@
             font-size:16px;font-weight:800;z-index:110;opacity:0;pointer-events:none;
             transition:opacity 0.15s,transform 0.15s;white-space:nowrap;
         }
-        #confirm-toast.show{opacity:1;transform:translateX(-50%) translateY(-12px);pointer-events:auto}
+        #confirm-toast.show{opacity:1;transform:translateX(-50%) translateY(-12px)}
 
         /* ===== MIRROR LINE ===== */
         #mirror-line{
@@ -2581,7 +2582,10 @@
     // =====================================================================
     // UNDO
     // =====================================================================
+    // A picture from the last visit came back as one piece. Undo stops there; only the bin throws it away.
+    const undoFloor = () => S.history.length && S.history[0] === shownAs ? 0 : -1;
     function doUndo() {
+        if (S.historyIndex <= undoFloor()) return;
         if (S.historyIndex <= 0) {
             if (S.historyIndex === 0) {
                 S.historyIndex = -1;
@@ -2602,7 +2606,7 @@
     function startUndoHold() {
         undoHoldTimer = setTimeout(() => {
             undoRapidInterval = setInterval(() => {
-                if (S.historyIndex <= 0) { if (S.historyIndex === 0) doUndo(); stopUndoHold(); return; }
+                if (S.historyIndex <= Math.max(0, undoFloor())) { if (S.historyIndex === 0) doUndo(); stopUndoHold(); return; }
                 doUndo();
             }, 300);
         }, 400);
@@ -2612,10 +2616,11 @@
     function updateUndoBtn() {
         const btn = document.getElementById('btn-undo');
         if (!btn) return;
-        btn.classList.toggle('disabled', S.historyIndex < 0);
+        const steps = S.historyIndex - undoFloor();
+        btn.classList.toggle('disabled', steps <= 0);
         let badge = btn.querySelector('.undo-badge');
         if (!badge) { badge = document.createElement('div'); badge.className = 'undo-badge'; btn.appendChild(badge); }
-        if (S.historyIndex >= 0) { badge.textContent = S.historyIndex + 1; badge.classList.add('show'); }
+        if (steps > 0) { badge.textContent = steps; badge.classList.add('show'); }
         else { badge.classList.remove('show'); }
     }
 
@@ -2970,9 +2975,43 @@
     // RESIZE & PREVENT NAVIGATION
     // =====================================================================
     window.addEventListener('resize', resizeCanvas);
+    // The picture is kept (keep.js), so leaving needs no question, unless this browser had no room for it.
+    let kept = false, keeper = null;
     window.addEventListener('beforeunload', e => {
-        if (S.hasDrawn && S.historyIndex >= 0) { e.preventDefault(); e.returnValue = ''; }
+        if (keeper) keeper.save();
+        if (!kept && S.hasDrawn && S.historyIndex >= 0) { e.preventDefault(); e.returnValue = ''; }
     });
+
+    // The bin and undo are how a child starts afresh; both empty the history and with it what is kept. A big screen's
+    // picture is kept smaller: five megabytes are all that this and every other page of the site have together.
+    let smallOf = null, small = null, cameBack = null, shownAs = null;
+    function pictureToKeep() {
+        const now = S.historyIndex >= 0 ? S.history[S.historyIndex] : null;
+        if (now && now === shownAs) return cameBack;   // unchanged: fitting it to the screen again and again would shrink it
+        if (!now || now.length < 1.2e6) return now;
+        if (smallOf !== now) {
+            const k = Math.min(1, 1400 / Math.max(canvas.width, canvas.height)), c = document.createElement('canvas');
+            c.width = Math.round(canvas.width * k); c.height = Math.round(canvas.height * k);
+            c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height);
+            small = c.toDataURL('image/jpeg', .85); smallOf = now;
+        }
+        return small;
+    }
+    function putPicture(url) {
+        if (url === null) return;   // the untouched page
+        if (!/^data:image\/(png|jpeg);base64,/.test(url)) throw new TypeError('not a picture');
+        cameBack = shownAs = url; S.history = [url]; S.historyIndex = 0; S.hasDrawn = true; updateUndoBtn();
+        const img = new Image();
+        img.onload = () => {
+            // Whole and unstretched, on a screen that may be held the other way round now.
+            const { w, h } = getContainerSize(), k = Math.min(w / img.width, h / img.height);
+            ctx.fillStyle = S.bgColor; ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, (w - img.width * k) / 2, (h - img.height * k) / 2, img.width * k, img.height * k);
+            if (S.history.length === 1) S.history[0] = shownAs = canvas.toDataURL('image/png');
+        };
+        img.onerror = () => { S.history = []; S.historyIndex = -1; S.hasDrawn = false; updateUndoBtn(); };
+        img.src = url;
+    }
 
     // =====================================================================
     // INIT
@@ -2986,6 +3025,10 @@
         resizeCanvas();
         updateSelections();
         initOnboarding();
+        if (window.Keep) {
+            keeper = Keep.work({ key: 'drawing_for_kids', read: pictureToKeep, write: putPicture, told: ok => { kept = ok; } });
+            kept = S.hasDrawn;
+        }
     }
     init();
 </script>

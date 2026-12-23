@@ -119,6 +119,8 @@ Check these before calling a remade page done; each has now shipped broken in se
   waits for the player, is written to localStorage as it goes (after each move, and on `visibilitychange` and `pagehide`
   where a clock runs) and is there on return, in sight on the first screen. It goes once it is over or given up, a damaged save
   starts afresh, and there must be a button to give a round up: a reload no longer does it. `test/half_played.mjs` shows how to check it.
+  The same goes for what is made by hand on a tool (a table, a drawing, a document): `keep.js` keeps it with a few lines, its header says how,
+  and the page gets an entry in `test/kept_work.mjs`. Not for signatures, passwords or text that only passes through.
 - **AI answers in the wrong language.** "Do not translate to English" got English motions answered in Italian (Argumentator),
   and a language rule in the middle of a list was ignored: German topics got English quotes (Quotosaurus). Name no other language
   in the prompt; let the reply's JSON name the language first, or say the rule again at the very end. Such a prompt is measured,
