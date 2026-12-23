@@ -19,13 +19,10 @@ const look = (url, more = {}) => ({url, len: 24, warm: 30, zoom: 1.5, ptr: false
 
 const LIVE = 1750, HAND = readFileSync(fileURLToPath(new URL('hand.js', import.meta.url)), 'utf8');
 
-// a box of Contents May Vary, so many minutes into the game of its own bot
-const box = (world, at, more = {}) => ({url: 'games/contents_may_vary.html', hash: `?world=${world}&seed=1&at=${at}`, inner: 1, half: 1, settle: 15000, len: 44, warm: 4, zoom: 1.5, ptr: false, ...more});
-
 export default {
     // 21:04
     file: {url: 'tools/everything_converter.html', zoom: 1.75, len: 404, from: [1000, 60],
-        start: async p => { },
+        start: async p => { await p.evaluate(() => scrollTo({top: 150, behavior: 'instant'})); },
         act: async (n, m) => {
             await m.go(n, 20, 75, [548, 235]);
             if (n === 84) { await m.page.setInputFiles('#fileInput', holiday()); await m.page.waitForTimeout(500); }
@@ -126,15 +123,4 @@ export default {
     kit: {url: 'games/bubble_break.html', len: 480, warm: 5, start: nomusic,
         bot: "if(n===-5)BBUI.startRun();if(n>=0&&n%60===0)[()=>BBUI.SND.pop(0,1.2),()=>BBUI.SND.pop(0,.7),()=>BBUI.SND.crinkle(1),()=>BBUI.SND.clink(),()=>BBUI.SND.glint(),()=>BBUI.SND.sheet(),()=>BBUI.SND.sticker(),()=>BBUI.SND.giant()][n/60]()"},
     end: {url: 'index.html', len: 210, zoom: 1.5, ptr: false},
-    // reddit.json: one page as it was, by commit. The addresses in its history: util/trailer has more of them
-    bo23: {url: 'games/breakout.html', rev: '9902f2ca4d44a23ca1e0cdb3cdc92409ecd999eb', zoom: 2.4, settle: 60, len: 210, from: [250, 330],
-        act: async (n, m) => { const x = await m.js(() => ballLeft + 10 + 8); await m.move(m.at.x + (x + 22 * Math.sin(n / 19) - m.at.x) * .2, 318 + 4 * Math.sin(n / 13)); }},
-    bo25: {url: 'games/breakout.html', rev: 'f89c14eb1e3f3ad05007bf4143dddd742f7918ba', zoom: 1.05, css: 'body{position:relative;top:-100px}', len: 210, warm: 150, from: [640, 560],
-        start: async p => { await p.click('#start-btn'); await p.waitForTimeout(900); },
-        act: async (n, m) => {
-            const q = await m.js(() => { const r = elements.gameBoard.getBoundingClientRect(), b = [ball, ...state.balls].filter(b => b.launched !== false).sort((a, b) => b.y - a.y)[0] || ball; return [r.left + b.x, r.top + r.height * .86]; });
-            await m.move(m.at.x + (q[0] + 30 * Math.sin(n / 17) - m.at.x) * .4, q[1]); if (n === -140) await m.js(() => launchBall());
-        }},
-    bo26: again('breakout', 210, {zoom: 1.2, warm: 900}),
-    guests: box('guests', 20), starter: box('starter', 30), warren: box('warren', 30), panes: box('panes', 15), lawn: box('lawn', 31), offer: box('offer', 15),
 };

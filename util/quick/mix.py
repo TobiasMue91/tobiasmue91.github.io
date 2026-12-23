@@ -1,10 +1,9 @@
 """Step 3: puts the music, the pages' own sounds and the clicks together -> build/soundtrack.wav
 
-    python util/quick/mix.py           # python util/quick/mix.py reddit: reddit.json -> build/reddit.wav
+    python util/quick/mix.py
 
 How loud each page is, is in GAIN; clicks, keys and tabs are Bubble Break's sounds from the shot "kit"."""
 import json
-import sys
 from pathlib import Path
 import numpy as np
 from scipy.io import wavfile
@@ -13,8 +12,7 @@ HERE = Path(__file__).parent
 BUILD = HERE / 'build'
 RATE = 48000
 GAIN = {'bubbles': 1.0, 'bubbles2': .8, 'dig': .8, 'curl': .9, 'cat': 1.8, 'timber': 2.2, 'fugue': 1.4, 'planet': 1.0, 'redshift': .5}
-NAME = sys.argv[1] if len(sys.argv) > 1 else 'plan'
-plan = json.loads((HERE / f'{NAME}.json').read_text())
+plan = json.loads((HERE / 'plan.json').read_text())
 starts, t = [], 0
 for cut in plan['cuts']:
     starts.append(t)
@@ -58,15 +56,14 @@ CLICK, KEY, TAB = pick(1), pick(2, .2), pick(4, .5)
 
 for cut, at in zip(plan['cuts'], starts):
     folder = BUILD / 'shots' / cut['shot']
-    skip = cut.get('from', 0)
-    snd = read(folder / 'sound.wav')[skip * RATE // 60:]
+    snd = read(folder / 'sound.wav')
     # a page may ring on a little after it has gone
     snd = faded(snd[:int((cut['secs'] + .12) * RATE)], .004, .12)
     put(snd, at, GAIN.get(cut['shot'], .7))
     if at:
         put(TAB, at, .5 if cut['secs'] > 1 else .35)
     if cut.get('ptr') != 0 and np.abs(snd).max() < .001:
-        mouse = json.loads((folder / 'shot.json').read_text())['mouse'][skip:]
+        mouse = json.loads((folder / 'shot.json').read_text())['mouse']
         for n in range(1, len(mouse)):
             if mouse[n][2] and not mouse[n - 1][2]:
                 put(CLICK, at + n / 60, .8)
@@ -83,7 +80,7 @@ rms = np.sqrt((mix ** 2).mean())
 drive = .15 / rms
 mix = np.tanh(mix * drive * 1.1) / 1.1
 mix *= min(1, .89 / np.abs(mix).max())
-wavfile.write(BUILD / ('soundtrack.wav' if NAME == 'plan' else NAME + '.wav'), RATE, (mix * 32767).astype(np.int16))
+wavfile.write(BUILD / 'soundtrack.wav', RATE, (mix * 32767).astype(np.int16))
 print(f'{len(mix) / RATE:.1f} s, peak before {peak:.2f}, drive {drive:.2f}')
 for i in range(0, int(t), 4):
     w = mix[i * RATE:(i + 4) * RATE]

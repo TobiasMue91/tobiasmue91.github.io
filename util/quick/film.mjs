@@ -16,12 +16,6 @@ export const BUILD = join(HERE, 'build'), W = 1920, H = 968, MS = 1000 / 60;
 const TYPES = {html: 'text/html', js: 'text/javascript', json: 'application/json', svg: 'image/svg+xml', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', css: 'text/css', woff2: 'font/woff2'};
 const CLOCK = 'window.__OfflineAudioContext=window.OfflineAudioContext;' + readFileSync(join(REPO, 'util/dot/clock.js'), 'utf8') + ';\n' + readFileSync(join(HERE, 'audio.js'), 'utf8');
 
-// the film that is made: node ... --plan reddit reads reddit.json in place of plan.json
-const p = process.argv.indexOf('--plan');
-export const PLAN = p > 0 ? process.argv.splice(p, 2)[1] : 'plan';
-// a file as it was at a commit (needs the history: a full clone, or git fetch --depth=1 origin <commit>)
-const then = (rev, path) => execFileSync('git', ['show', `${rev}:${path}`], {cwd: REPO, maxBuffer: 1 << 27, stdio: ['ignore', 'pipe', 'ignore']});
-
 export function wav(b64) {
     const d = Buffer.from(b64, 'base64'), h = Buffer.alloc(44);
     h.write('RIFF', 0); h.writeUInt32LE(36 + d.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(2, 22);
@@ -36,7 +30,7 @@ export async function open(browser, name, shot, zoom = 1) {
     await page.route('http://site.test/**', route => {
         let path = decodeURIComponent(new URL(route.request().url()).pathname.slice(1)); if (path === '' || path.endsWith('/')) path += 'index.html';
         try {
-            let body = shot.rev ? then(shot.rev, path) : readFileSync(join(REPO, path));
+            let body = readFileSync(join(REPO, path));
             if (path === shot.url) {
                 body = body.toString().replace(/\r\n/g, '\n');
                 for (const [a, b] of shot.swap || []) { if (!body.includes(a)) throw new Error(`${name}: "${a}" is not in the page any more`); body = body.replace(a, () => b); }
@@ -79,10 +73,6 @@ async function film(browser, name, check) {
         async mid(sel) { const r = await page.locator(sel).first().boundingBox(); if (!r) throw new Error('nowhere: ' + sel); return [r.x + r.width / 2, r.y + r.height / 2]; },
     };
     if (shot.start) await shot.start(page, m);
-    // a box of Contents May Vary lives in a frame of its own, with a clock of its own
-    const inner = shot.inner && page.frames().find(f => f.url() === 'about:srcdoc'), box = inner || page;
-    if (shot.inner && !inner) throw new Error('no box in the page');
-    if (inner) await inner.evaluate(() => { __hold(); window.T = 0; });
     await page.evaluate(() => { __hold(); window.__blind = true; window.T = 0; });
     let waited = 0;
     if (shot.wait) while (!await page.evaluate(w => (0, eval)(w), shot.wait)) { if (shot.bot) await page.evaluate(b => (0, eval)(`(n=>{${b}})(-9999)`), shot.bot); await page.evaluate(ms => __frame(ms), MS); if (++waited > 4000) throw new Error(name + ' never got ready'); }
@@ -92,14 +82,14 @@ async function film(browser, name, check) {
         if (n === 0) await page.evaluate(() => { window.__blind = false; });
         const skip = shot.half && n >= 0 && n % 2; // a heavy page is drawn 30 times a second
         if (shot.half) await page.evaluate(b => { window.__blind = b; }, n < 0 || !!skip);
-        for (let k = 0; k < (shot.speed || 1); k++) { if (shot.act && k === 0) await shot.act(n, m); if (shot.bot) await page.evaluate(([b, n]) => (0, eval)(`(n=>{${b}})(${n})`), [shot.bot, n]); await page.evaluate(ms => __frame(ms), MS); if (inner) await inner.evaluate(ms => __frame(ms), MS); }
+        for (let k = 0; k < (shot.speed || 1); k++) { if (shot.act && k === 0) await shot.act(n, m); if (shot.bot) await page.evaluate(([b, n]) => (0, eval)(`(n=>{${b}})(${n})`), [shot.bot, n]); await page.evaluate(ms => __frame(ms), MS); }
         if (n < 0) continue;
         mouse.push([Math.round(at.x * Z), Math.round(at.y * Z), at.down]);
         if (skip && !check) copyFileSync(join(dir, String(n - 1).padStart(4, '0') + '.jpg'), join(dir, String(n).padStart(4, '0') + '.jpg'));
         else if (!check) await page.screenshot({path: join(dir, String(n).padStart(4, '0') + '.jpg'), type: 'jpeg', quality: 93, scale: 'device'});
         else if (n % every === 0) tiles.push([n, at.x * Z, at.y * Z, (await page.screenshot({type: 'jpeg', quality: 80})).toString('base64')]);
     }
-    const S = shot.speed || 1, [snd, peak, ctxs] = await box.evaluate(([a, b, ms]) => __sound(a, b, ms), [waited + warm * S, waited + (warm + len) * S, MS]);
+    const S = shot.speed || 1, [snd, peak, ctxs] = await page.evaluate(([a, b, ms]) => __sound(a, b, ms), [waited + warm * S, waited + (warm + len) * S, MS]);
     if (check) {
         const sheet = await browser.newPage({viewport: {width: 1920, height: Math.ceil(tiles.length / 3) * 323}});
         await sheet.setContent('<body style="margin:0;display:grid;grid-template-columns:repeat(3,640px)">' + tiles.map(([n, x, y, b]) => `<svg viewBox="0 0 ${W} ${H}" width=640 height=323><image href="data:image/jpeg;base64,${b}" width=${W} height=${H} /><circle cx=${x} cy=${y} r=14 fill=none stroke=#f0f stroke-width=7 /><text x=20 y=60 font-size=50 fill=#f0f>${n}</text></svg>`).join(''));
