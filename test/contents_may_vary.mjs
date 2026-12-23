@@ -14,7 +14,7 @@
 //   node test/contents_may_vary.mjs browser                 # needs Playwright's Chromium
 //   node test/contents_may_vary.mjs --page=old.html
 //
-// Suites: registry, budget, contract, saves, pacing, starter, lawn, clew, flurry, warren, guests, jetty, browser, perf.
+// Suites: registry, budget, contract, saves, pacing, starter, lawn, clew, flurry, warren, guests, jetty, panes, offer, browser, perf.
 
 import {readFileSync, existsSync} from 'fs';
 import {fileURLToPath} from 'url';
@@ -28,7 +28,7 @@ const opt = k => { const a = args.find(x => x.startsWith('--' + k + '=')); retur
 const PAGE = opt('page') || join(ROOT, 'games', 'contents_may_vary.html');
 const ONLY = opt('world');
 const REPORT = args.includes('--report');
-const ALL = ['registry', 'budget', 'contract', 'saves', 'pacing', 'starter', 'lawn', 'clew', 'flurry', 'warren', 'guests', 'jetty'];
+const ALL = ['registry', 'budget', 'contract', 'saves', 'pacing', 'starter', 'lawn', 'clew', 'flurry', 'warren', 'guests', 'jetty', 'panes', 'offer'];
 const picked = args.filter(a => !a.startsWith('--'));
 const suites = picked.length ? picked : ALL;
 
@@ -37,7 +37,7 @@ const suites = picked.length ? picked : ALL;
    (Once, on 2026-11-06, the owner had the shipped boxes reordered, Tilt first; it was
    starter, lawn, clew, flurry, warren, guests, jetty. The 'browser' suite plays a save from before it. And once more, on
    2026-11-13, Here Be Rabbits went from third to last.) */
-const SHIPPED = ['clew', 'flurry', 'jetty', 'guests', 'starter', 'lawn', 'warren'];
+const SHIPPED = ['clew', 'flurry', 'jetty', 'guests', 'starter', 'lawn', 'warren', 'panes', 'offer'];
 // the budget: what one box and the shell may weigh, unminified, in bytes
 const BOX_MAX = 130 * 1024, BOX_AIM = 100 * 1024, SHELL_MAX = 96 * 1024;
 // boxes the owner gave more room, by name (CONTENTS_MAY_VARY.md, rule 2); Infinity: no limit at all
@@ -1479,7 +1479,7 @@ if (suites.includes('browser')) {
    Still Water: the fight must stay a fight for every kind, met with the tackle of its time (the owner found the line could
    not snap after the first few upgrades), and every kind's own way of fighting must do what its hint says. The measure of
    people in the rules is util/jetty/naive.mjs; here a short version of it holds the line. */
-const jetty = worlds.find(w => w.id === 'jetty');
+const jetty = worlds.find(w => w.id === 'jetty'), offer = worlds.find(w => w.id === 'offer');
 if (suites.includes('jetty') && jetty) {
   section('jetty');
   const { CORE } = load(jetty);
@@ -1550,7 +1550,105 @@ if (suites.includes('jetty') && jetty) {
     check(met, 'jetty: and the Old One takes the bait in the deep again');
   }
 }
+/* ---------------- offer ----------------
+   But Wait, There's More: the cutting itself (a plane divides a piece's sample points and nothing is lost or added), what a
+   piece pays, the even cut, tough things, the demonstration and its dotted line, the microphone, a caller's vase, BUT WAIT,
+   the replay, the end; and that aimed strokes earn more than waving the knife about. */
+if (suites.includes('offer') && offer) {
+  section('offer');
+  const { CORE } = load(offer);
+  const cut = (S, x, y, a, l = 2) => { const c = Math.cos(a), s = Math.sin(a); CORE.act(S, 'down', x - c * l, y - s * l); for (const k of [-.35, .35, 1]) CORE.act(S, 'move', x + c * l * k, y + s * l * k); CORE.act(S, 'up'); };
+  // a stage with one thing hanging still in the air
+  const stage = (k, own = [], seed = 1) => { const S = CORE.init(seed); S.taught = 1; S.own = own.slice(); CORE.act(S, 'air'); S.pc = []; S.it = {}; S.next = 1e9; S.callT = 1e9; S.micT = 1e9; S.ev = []; if (k) hang(S, k); return S; };
+  const hang = (S, k, o = {}) => { S.hw = 3; S.it[++S.id] = { k, n: 1, gold: 0, vase: 0, even: 0, best: 1, left: 1, ...o }; const i = S.id; const N = CORE.P.N, a = CORE.pts(k); let c = [0, 0, 0], r = 0; for (let j = 0; j < N; j++) for (let q = 0; q < 3; q++) c[q] += a[j * 3 + q] / N; for (let j = 0; j < N; j++) r = Math.max(r, Math.hypot(a[j * 3] - c[0], a[j * 3 + 1] - c[1], a[j * 3 + 2] - c[2]));
+    S.pc.push({ u: ++S.id, i, s: Array.from({ length: N }, (_, j) => j), pl: [], x: 0, y: 4, vx: 0, vy: 0, q: [0, 0, 0, 1], w: [0, 0, 0], cd: 0, d: 0, c, r }); return i; };
+  const got = (S, k) => S.ev.filter(e => e.k === k);
+  const hardest = Object.keys(CORE.KIND).sort((a, b) => CORE.KIND[b].h - CORE.KIND[a].h);
+  { // a cut divides: every sample point is in exactly one piece, on its own side of the plane
+    const S = stage('tomato', ['hone', 'price', 'fine']); for (let k = 0; k < 6; k++) { for (const p of S.pc) p.cd = 0; cut(S, S.pc[0].x, S.pc[0].y, k * 1.1); }
+    const pts = S.pc.flatMap(p => p.s); check(S.pc.length > 4 && pts.length === CORE.P.N && new Set(pts).size === CORE.P.N, `offer: six strokes make ${S.pc.length} pieces, and no point of the tomato is lost or doubled`);
+    const a = CORE.pts('tomato'); check(S.pc.every(p => p.s.every(i => p.pl.every(n => a[i * 3] * n[0] + a[i * 3 + 1] * n[1] + a[i * 3 + 2] * n[2] <= n[3] + 2e-3))), 'offer: what is drawn (the planes) and what is counted (the points) agree on every piece');
+  }
+  { // money: each piece the full price, a whole thing nothing, an even first cut double
+    const take = (n, x) => { const S = stage('tomato'); for (let k = 0; k < n; k++) { for (const p of S.pc) p.cd = 0; cut(S, S.pc[0].x + x, S.pc[0].y, Math.PI / 2 + k * 1.3); } const m = S.pc.length, u = CORE.unit(S, 'tomato'); CORE.step(S, 3); return [m, S.$ / u, got(S, 'share')[0]]; };
+    const [, none] = take(0, 0), [m1, one, sh] = take(1, 0), [m2, off, sh2] = take(1, .45);
+    check(none === 0, 'offer: a thing nobody cuts sells for nothing');
+    check(m1 === 2 && sh && sh.ok && Math.abs(one - 4) < 1e-6, `offer: cut down the middle, two halves pay double (${one.toFixed(2)} prices)`);
+    check(m2 === 2 && sh2 && !sh2.ok && Math.abs(off - 2) < 1e-6, `offer: cut off centre, each piece pays the full price (${off.toFixed(2)} prices)`);
+  }
+  { // something hard takes several strokes, and a sharper knife fewer
+    const k = Object.keys(CORE.KIND).filter(q => CORE.KIND[q].h >= 2.5 && CORE.KIND[q].v)[0], n = own => { const S = stage(k, own); let c = 0; while (S.it[S.pc[0].i].n === 1 && c < 60) { S.pc[0].cd = 0; cut(S, S.pc[0].x, S.pc[0].y, .4); c++; } return c; };
+    const a = n([]), b = n(['hone', 'hone2', 'hone3']); check(a >= 3 && b < a, `offer: a ${k} takes ${a} strokes with the first knife and ${b} with a sharper one`);
+  }
+  { // the demonstration keeps its damage from show to show, and the dotted line counts three times
+    const S = stage(); S.left = .01; CORE.step(S, .1); check(S.phase === 'demo', 'offer: when the clock runs out, the demonstration object is wheeled in'); CORE.step(S, .6);
+    const D = CORE.DEMO, l = S.line; cut(S, D.x - Math.sin(l.a) * l.o, D.y + Math.cos(l.a) * l.o, l.a, 3); const on = S.hurt; CORE.step(S, .3);
+    const h = S.hurt; cut(S, D.x, D.y, S.line.a + Math.PI / 2, 3); const off = S.hurt - h; check(on > 0 && Math.abs(on / off - 3) < .01, `offer: a stroke along the dotted line does three times the damage (${(on / off).toFixed(2)})`);
+    const kept = S.hurt; CORE.step(S, 30); check(S.phase === 'shop' && S.hurt === kept, 'offer: what the knife has done to the tin can is still there after the show');
+    CORE.act(S, 'air'); S.taught = 1; S.left = .01; CORE.step(S, .1); CORE.step(S, .6); S.hurt = CORE.CH[0].hp - .001; S.take = 5000; const $ = S.$; cut(S, D.x, D.y, S.line.a, 3);
+    check(S.phase === 'broke' && S.$ - $ >= 5000 - 1e-6, 'offer: the show in which it gives way pays the evening again'); CORE.step(S, 8); check(S.phase === 'shop' && S.ch === 1 && S.hurt === 0, 'offer: and the next channel calls');
+  }
+  { // the microphone costs two seconds, once a stroke
+    const S = stage(); S.shows = 5; S.mic = { x: 0, t: 1.5 }; const m = CORE.micAt(S), t = S.left; cut(S, m.x, m.y, 0); check(Math.abs(t - S.left - 2) < 1e-6 && got(S, 'boom').length === 1, 'offer: hitting the microphone costs two seconds');
+  }
+  { // a caller's vase
+    const v = hit => { const S = stage(null, ['call']); const i = hang(S, 'tomato', { vase: 1 }); S.call = { k: 'vase', who: 0, n: 1, t: 7, i }; if (hit) cut(S, 0, 4, 0); CORE.step(S, 3); return S; };
+    const a = v(0), b = v(1); check(a.pleased === 1 && a.$ > 0, 'offer: a vase left whole pleases its owner'); check(b.pleased === 0 && b.$ === 0 && got(b, 'cross').length === 1, 'offer: a vase that was cut does not');
+  }
+  { // BUT WAIT stops the clock; the replay cuts again
+    const S = stage(null, ['wait']); check(!CORE.act(S, 'wait'), 'offer: BUT WAIT needs a full meter'); S.wow = 1; const t = S.left; check(CORE.act(S, 'wait') && S.pc.length === 3, 'offer: said with a full meter, things fall from above'); CORE.step(S, 3.9); check(S.left === t && S.id > 13 && S.rain === 0, 'offer: seven of them, one after the other, while the clock stands still'); CORE.step(S, 1); check(S.left < t, 'offer: until it is over');
+    const R = stage(null, ['echo']); R.hw = 3; cut(R, 0, 4, 0); hang(R, 'tomato'); R.pc[0].y = 4.9; CORE.step(R, .46); check(got(R, 'cut').length > 0, 'offer: the instant replay cuts what has come into the way since');
+  }
+  { // aiming beats waving
+    const run = aim => { let sum = 0; for (let seed = 1; seed <= 6; seed++) { const S = CORE.init(seed); S.taught = 1; S.own = ['hone', 'spot', 'toss', 'price']; S.shows = 3; const m = { seed }; CORE.act(S, 'air'); let k = 0; while (S.phase === 'air') { if (aim) CORE.bots.eager(S, m, .05); else { if (!S.stroke) CORE.act(S, 'down', -2, 3.6); k++; if (k % 4 === 0) CORE.act(S, 'move', k % 8 ? 2 : -2, 3.6 + Math.sin(k * .7) * 1.6); /* five passes a second */ } CORE.step(S, .05); S.ev.length = 0; } sum += S.take; } return sum; };
+    const a = run(1), b = run(0); check(a > b, `offer: aimed strokes earn more than waving the knife across the stage (${(b / a * 100).toFixed(0)}% of it)`);
+  }
+  { // the end, and going back
+    const E = KITrun(CORE); check(E.box === 2 && CORE.done(E) && CORE.act(E, 'tape') === false, 'offer: the tape is cut once and the box is open');
+    const R = CORE.revisit(E); check(!CORE.done(R) && CORE.act(R, 'air') && R.phase === 'air' && R.own.length > 40, 'offer: revisit goes back on air with everything bought'); for (let k = 0; k < 900; k++) CORE.step(R, .1); check(R.phase === 'shop' && R.ch === CORE.CH.length - 1, 'offer: and the Moon is whole again');
+  }
+}
 function KITrun(CORE) { const S = CORE.init(2), m = { seed: 2 }; let t = 0; while (!CORE.done(S) && t < 7200) { CORE.bots.eager(S, m, .1); CORE.step(S, .1); t += .1; S.ev.length = 0; } return S; }
+
+/* ---------------- panes ----------------
+   Not Responding is one gesture, so what the gesture is worth has to stay as told: a held window eats only while it moves
+   and every copy costs memory, a thrown one is free, a read-only file minds the throw and not the hand, the scanner's beam
+   shuts what it meets, and a thumb that never aims gets through more slowly than one that does. */
+const panes = worlds.find(w => w.id === 'panes');
+if (suites.includes('panes') && panes) {
+  section('panes');
+  const { CORE, KIT } = load(panes);
+  const desk = (pc = 0, up = {}) => { const S = CORE.init(5); S.pc = pc; S.left = CORE.PC[pc].disk; Object.assign(S.lv, up); S.ph = 'tree'; CORE.act(S, 'run'); S.f = []; S.av = null; S.sp = 1e9; return S; };
+  const file = (S, k, c, h = 1e9) => { const f = { i: 9000 + S.f.length, k, c, h, m: h, t: 0 }; S.f.push(f); return f; };
+  const rub = (S, x, y, secs) => { for (let t = 0; t < secs; t += .05) { CORE.act(S, 'move', x + (Math.floor(t / .1) % 2 ? 24 : -24), y); CORE.step(S, .05); } };
+  { const S = CORE.init(3); CORE.step(S, 600); check(S.ph === 'run' && S.ram === CORE.val(S, 'ram') && S.rt === 0, 'panes: nothing runs down before the first touch'); }
+  { // moving eats and costs, holding still does neither but for the leak
+    const A = desk(), f = file(A, 'exe', 14), [x, y] = CORE.pos(A, 14); CORE.act(A, 'down', x, y); CORE.step(A, 1); check(f.h === f.m, 'panes: a window held still eats nothing');
+    const r0 = A.ram; CORE.step(A, 1); const leak = r0 - A.ram; const r1 = A.ram; rub(A, x, y, 1); check(f.h < f.m, 'panes: a window that is moved eats'); check(r1 - A.ram > leak * 3, `panes: and its copies cost memory (${(r1 - A.ram).toFixed(0)} against ${leak.toFixed(0)} for a second of leak)`);
+  }
+  { // read-only files: the hand hardly scratches them, a throw bites double
+    const held = k => { const S = desk(2), f = file(S, k, 14), [x, y] = CORE.pos(S, 14); CORE.act(S, 'down', x, y); rub(S, x, y, .5); return f.m - f.h; };
+    const thrown = k => { const S = desk(2), f = file(S, k, 14), [x, y] = CORE.pos(S, 14); S.win.push({ i: 1, x, y, vx: 0, vy: 0, b: 2, s: 1, k: 'hand', q: 0 }); S.flr = 1; CORE.step(S, .1); return f.m - f.h; };
+    check(held('sys') < held('txt') * .2, 'panes: a read-only file hardly minds a window held over it'); check(thrown('sys') > thrown('txt') * 1.5, 'panes: and minds a thrown one twice as much');
+  }
+  { // the scanner
+    const S = desk(1), f = file(S, 'exe', 0, 100); f.h = 5; S.av = { x: -4, w: 0, n: 0 }; const y = 300; CORE.act(S, 'down', S.w / 2, y); const r = S.ram; let shut = 0; for (let t = 0; t < 6 && !shut; t += .05) { S.ev.length = 0; CORE.step(S, .05); shut = S.ev.some(e => e.k === 'shut' && e.h); }
+    check(shut && !S.hand, 'panes: the beam shuts the window in the hand'); check(S.ram < r - CORE.val(S, 'ram') * .05, 'panes: which costs memory'); check(f.h === f.m, 'panes: and mends the files it passes');
+    const T = desk(1); T.av = { x: -40, w: 3, n: 0 }; const a = file(T, 'av', 14, 1); const [x, z] = CORE.pos(T, 14); CORE.act(T, 'down', x, z); rub(T, x, z, .5); check(!T.f.includes(a) && !T.av, 'panes: eating the shield is the end of the beam');
+  }
+  { // out of memory, and what was eaten is kept
+    const S = desk(); const [x, y] = CORE.pos(S, 14); file(S, 'txt', 14, 1); CORE.act(S, 'down', x, y); rub(S, x, y, .3); const kb = S.kb; check(kb > 0, 'panes: a file eaten is money'); rub(S, x, y, 60); check(S.ph === 'blue' && S.kb >= kb && S.last.n >= 1, 'panes: out of memory ends the run and keeps the KB');
+    check(CORE.act(S, 'key') && S.ph === 'tree' && !CORE.act(S, 'buy', 'key'), 'panes: then the tree, where a later machine\'s files are not for sale yet');
+    const D = desk(0); D.left = .5; file(D, 'txt', 14, 1); const [u, v] = CORE.pos(D, 14); CORE.act(D, 'down', u, v); rub(D, u, v, .3); CORE.step(D, 5); for (let i = 0; i < 100 && D.ph === 'run'; i++) CORE.step(D, .1); check(D.pc === 1 && D.last.won === 1, 'panes: the last file of a disk leads to the next machine');
+    const E = desk(4, { blue: 4, dmg: 12 }); E.left = 1; file(E, 'txt', 14, 1); E.flr = 1; E.ram = .001; CORE.step(E, .1); check(E.n.save === 1 && E.out > 0, 'panes: a crash that takes the last file is counted');
+  }
+  { // the whole game: aiming pays, a wide screen is no shortcut, coming back works
+    const play = (bot, w, h) => { const S = CORE.init(2), m = { seed: 7 }; CORE.act(S, 'screen', w, h); let t = 0; while (!CORE.done(S) && t < 7200) { CORE.bots[bot](S, m, .05); S.ev.length = 0; CORE.step(S, .05); t += .05; } return { S, t: t / 60 }; };
+    const A = play('eager', 236, 440), B = play('sameflick', 236, 440), D = play('eager', 427, 237);
+    check(B.t > A.t * 1.1, `panes: a thumb that never aims takes longer (${B.t.toFixed(1)} against ${A.t.toFixed(1)} min)`); check(D.t > 27 && Math.abs(D.t - A.t) < A.t * .3, `panes: a wide screen plays about as long as a tall one (${D.t.toFixed(1)} min)`);
+    const R = CORE.revisit(A.S); check(!CORE.done(R) && R.ph === 'tree' && CORE.act(R, 'run') && R.f.length > 5 && CORE.done(A.S), 'panes: revisit gives a full tree and a full internet again');
+  }
+}
 
 /* ---------------- perf ----------------
    Every box in a late, full moment on a phone (390×844 at twice the pixels), measured from outside the box, so every box is
@@ -1572,7 +1670,7 @@ if (suites.includes('perf')) {
     // SwiftShader draws them at a frame a second, which says nothing about a phone)
     const LATE = {
       starter: ['&at=28', 2000, 40], lawn: ['&at=26', 20, 0], clew: ['&scene=board5', 550, 15],
-      flurry: ['&scene=crowd', 1200, 0], warren: ['&scene=crowd', 1300, 40], guests: ['&scene=crowd', 200, 10], jetty: ['&scene=min40', 45, 0]
+      flurry: ['&scene=crowd', 1200, 0], warren: ['&scene=crowd', 1300, 40], guests: ['&scene=crowd', 200, 10], jetty: ['&scene=min40', 45, 0], panes: ['&scene=crowd5', 400, 16], offer: ['&scene=crowd', 600, 0]
     };
     const http = await import('http');
     const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.json': 'application/json' };
