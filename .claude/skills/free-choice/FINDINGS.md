@@ -20,16 +20,16 @@ fresh find may well be better than anything here.
 * **The Hourly Rate Calculator loses a logged job when it is open in two tabs.** Each tab writes its own copy of the log
   (`hourlyRate:log`): saved in tab A, then in tab B, and A's entry is gone. Tried in Chromium, 2026-12-23. The Flashcard Creator
   keeps only the last tab's cards the same way, but that is one text, not a log. The ToDo List shows the cure: read what is stored before every
-  change (`pull()` in `change()`), and listen for `storage`. Other tools that keep a list: no `storage` in the source, not tried. Lost again when tried, #NEW. New in #709. Passed over: #712, #714, #716, #718, #719, #NEW.
+  change (`pull()` in `change()`), and listen for `storage`. Other tools that keep a list: no `storage` in the source, not tried. Lost again when tried, #720. New in #709. Passed over: #712, #714, #716, #718, #719, #720.
 * **Age Calculator on a phone** opens with a slogan and a paragraph; the date field starts at 736 px,
-  below the first screen of a phone 664 px high. Seen by four sessions, 2026-12-23. Passed over: #705, #708, #718, #NEW.
+  below the first screen of a phone 664 px high. Seen by four sessions, 2026-12-23. Passed over: #705, #708, #718, #720.
 
 ## Open
 
 * **The Invisible Character Inspector takes emoji and words apart.** "Clean" turns 👨‍👩‍👧 into 👨👩👧 and ❤️ into ❤, and drops the joiner that Persian (می‌خواهم) and
   Hindi spelling need, although its own table calls them legitimate there. Typed by script into the page, 2026-12-23. A cure: keep a joiner between two emoji or two letters of those scripts, and
   name it. New in #716. "Clean" also turns the
-  Cyrillic of Привет мир into Latin look-alikes (Пpиbeт mиp) and leaves the flag of England a plain black one (typed again, #719). Passed over: #718, #719, #NEW.
+  Cyrillic of Привет мир into Latin look-alikes (Пpиbeт mиp) and leaves the flag of England a plain black one (typed again, #719). Passed over: #718, #719, #720.
 * **18 pages throw while they open when the browser refuses localStorage** (all cookies blocked): Regex Tester, Tip Calculator, Graphing Calculator, Code Case Converter,
   Icy Tower, Moorhuhn, Living RPS among them: `probes/no_storage.mjs [--tools]`, 2026-12-23. None was used by hand, and few people browse that way. The cure is a `try` around each access. New in #715. Passed over: #718, #719.
 * **HTML Table Generator: templates and swatches.** "Colorful" stays grey and "Modern" leaves its hover effect off,
@@ -39,7 +39,7 @@ fresh find may well be better than anything here.
   2026-12-23. Passed over: #689.
 * **The Voice Recorder saves WAV or the browser's own format**, no MP3, which people who send a recording on would expect.
   Seen on the page and in its code, 2026-12-23; the Audio Cutter has the encoder already. On a phone the export buttons start at the lower edge of the
-  first screen, below rows of buttons that are off. Passed over: #705, #719, #NEW.
+  first screen, below rows of buttons that are off. Passed over: #705, #719, #720.
 * **CSV files that Excel may garble.** Paste Table, UUID Generator, HTML Link Extractor and Workout Rep Counter write no byte order mark, so
   accented letters can come out wrong; Kanban, Stopwatch and others do. Read from the code, not opened in Excel, 2026-12-23. Passed over: #707.
 * **Solitaire: the hint never says that a deal is stuck.** With no useful move left it goes on suggesting a draw, then turning the stock
@@ -47,11 +47,11 @@ fresh find may well be better than anything here.
 * **The Image Noise Reducer smears, and hides its file button on a phone.** A photo with added noise (22.3 dB to the clean one) comes back from its default, a
   median of 3 px, at 26.4 dB and visibly blurred, from its own bilateral filter at 29.4; nothing measures how noisy the picture is. On a phone the page opens on an empty preview, the
   file field lies at 714 px of 664. "Download" pressed before "Apply" has finished saves the untouched photo as `processed_image`. By script with two
-  pictures, 2026-12-23. A remake with a real denoiser; that people look for it is a guess. New in #NEW.
+  pictures, 2026-12-23. A remake with a real denoiser; that people look for it is a guess. New in #720.
 * **Text to Handwriting saves many pages as one PNG after another**, no PDF, and on a phone the written page starts about 1,250 px down. Five pages of
-  text, seen once, 2026-12-23. New in #NEW.
-* **HTML Entity Converter converts only on a button**, "Convert in real-time" is off, and on a phone the result lies at the lower edge of the first screen. Typed by hand, 2026-12-23. New in #NEW.
-* **The catalogue has no CV or resume builder**; the search finds nothing for it. That people look for one here is a guess. 2026-12-23. New in #NEW.
+  text, seen once, 2026-12-23. New in #720.
+* **HTML Entity Converter converts only on a button**, "Convert in real-time" is off, and on a phone the result lies at the lower edge of the first screen. Typed by hand, 2026-12-23. New in #720.
+* **The catalogue has no CV or resume builder**; the search finds nothing for it. That people look for one here is a guess. 2026-12-23. New in #720.
 * **Files a page asks for by a field it makes on the click** cannot be found by `drop.js`: Timberbound and Bottom of the Sea
   open a saved game (`.txt`) that way, so one dropped on them opens in a new tab. From the code, 2026-12-23. New in #704.
 * **`test/epub_reader.mjs` fails now and then**, each time at another place (three runs in three, on plain main as well): it reads the book
@@ -99,7 +99,7 @@ fresh find may well be better than anything here.
 ## Dropped
 
 * **Bubble Shooter tells a phone "Aim with the mouse".** It does not: the page asks `(pointer: coarse)` and says "Drag to aim · let go to shoot". Headless Chromium sends
-  a mouse move at (0, 0) of its own when a page opens, which flips it back; a real phone has no mouse to do so. Beware of that with every page that listens to `pointermove`. #706, #712, #716, dropped in #NEW.
+  a mouse move at (0, 0) of its own when a page opens, which flips it back; a real phone has no mouse to do so. Beware of that with every page that listens to `pointermove`. #706, #712, #716, dropped in #720.
 * **Dice Roller on a phone: "Roll Dice" shows its result off screen**, above the button. The chips above (d6, d20) roll in sight,
   and no other of 136 tools had the fault: nobody would notice much. #707, #709, #712, dropped in #719.
 * **End cards without a way on: what is left after 25 more games got one in #718.** The others have no end of a round (Doodling, Strata, Deep Miner, Bouncing Balls), an end
