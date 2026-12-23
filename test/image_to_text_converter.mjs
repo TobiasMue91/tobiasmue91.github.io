@@ -7,7 +7,7 @@
 // every edit; and German read as English is noticed.
 // `core` runs the DOM-free <script id="core"> in Node. `read` draws awkward pictures (sideways, tilted and in
 // shadow, light on dark, tiny, columns, a table), puts them through the page in Chromium and compares the text;
-// `page` goes through checking a word, the language offer, reading a part, stop, clear and failure.
+// `page` goes through checking a word, a language noticed by itself, reading a part, clear and failure.
 // `read` and `page` need Chromium and the engine from cdn.jsdelivr.net, and are skipped without a network.
 //
 //   node test/image_to_text_converter.mjs            # everything, about 25 s

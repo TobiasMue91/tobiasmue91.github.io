@@ -4825,8 +4825,8 @@ node test/image_to_text_converter.mjs core   # plain Node; `read` and `page` nee
 sideways pages found, long screenshots cut only between lines, prose columns told from receipts and bank statements, no word dropped
 silently, marks that follow every edit, the language of a text. `read` draws eight awkward pictures and wants 95 to 98% of the signs
 right; it also reads the page's built-in example again, so the example never promises more than the page does. `page` goes through
-checking a word, the language offer, framing a part, a missing engine and a broken file. The example is a picture and the words read
-in it, both inline: after a change to the reading that alters it, take the new words from `optical.page().lines`.
+checking a word, a language noticed by itself, framing a part, a missing engine and a broken file. The example is a picture and the words read
+in it, both inline. After a change to the reading that alters it, take the new words from `optical.page().lines`.
 
 ## Compost Mortem (Worms)
 
