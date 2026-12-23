@@ -17,11 +17,14 @@ fresh find may well be better than anything here.
 
 ## Due
 
-* **Board games without a keyboard.** About ten, Minesweeper and Checkers among them; in Solitaire and FreeCell Tab never
-  reaches the cards. Each is its own piece of work, so taking it means taking one or two. Last looked at in #692,
-  2026-12-23. Passed over: #683, #687, #688, #691, #692, #698, #702.
+* **Board games without a keyboard: Backgammon, Chess, Nonogram and Minesweeper are left.** Solitaire, FreeCell and Checkers are done, and
+  `npm run test:keysonly` plays them; follow their pattern (a focusable table, a cursor, a live region). In the three others Tab reaches only
+  buttons and no key makes a move on the board (`probes/keyboard.mjs` and the key handlers in the code, 2026-12-23). Minesweeper was claimed
+  for a remake by another session that day. Passed over: #683, #687, #688, #691, #692, #698, #702.
 * **Buttons and fields without a name for screen readers.** 14 pages with about 28 of them, by a sweep of first screens
-  in #685, far fewer than earlier sweeps said; Drawing for Kids has 22 (#682). Its script was not kept. 2026-12-23.
+  in #685. `probes/names.mjs` (kept now, with and without `--tools`) names 54 pages, but most of what it lists are buttons that are hidden and get
+  their text later. Real by the look of the list: Fractal Viewer 3D (30 sliders and boxes), Drawing for Kids (22 emoji buttons), Firefly
+  Jar's 60 nodes, and three to seven each in PDF Editor, Family Tree, Handwriting to Font, Sleeve and the HTML Table Generator. 2026-12-23.
   Passed over: #660, #664, #667, #672, #674, #678, #683, #685.
 
 ## Open
@@ -35,11 +38,18 @@ fresh find may well be better than anything here.
   Read from the code, not tried, 2026-12-23. Passed over: #693.
 * **HTML Template Generator: the button in the preview's header** is hard to read, dark on purple. Seen once,
   2026-12-23. Passed over: #689.
-
 * **A catalogue search without a hit ends in "GAME OVER".** "No entries match, try clearing filters" and nothing to go on
-  with: no close match, no kind to browse. Seen with one query on phone and desktop, 2026-12-23. Passed over: #702.
+  with: no close match, no kind to browse. Seen with one query on phone and desktop. Milder than it sounds: the list under the
+  field says so in a sentence and links to all games and all tools; "GAME OVER" is only in the grid further down. 2026-12-23. Passed over: #702.
 * **Cron Expression Builder on a phone.** The result (explanation and next run times) lies far below the fields, and the three tabs are
   stacked as full rows. One look at the first screen and its code, 2026-12-23. Passed over: #702.
+* **Dice Roller on a phone: "Roll Dice" shows its result off screen.** The button is at 865 px, the result above it at 404 to 612 px; the
+  chips (d6, d20) roll in sight. Measured at 390 x 664 and seen in a screenshot, 2026-12-23. A script tapped 189 main
+  buttons on 136 tools and found no second case; the other 87 had no button it could name or press.
+* **CSV files that Excel may garble.** Paste Table, UUID Generator, HTML Link Extractor and Workout Rep Counter write no byte order mark, so
+  accented letters can come out wrong; Kanban, Stopwatch and others do. Read from the code, not opened in Excel, 2026-12-23.
+* **Solitaire: the hint never says that a deal is stuck.** With no useful move left it goes on suggesting a draw, then turning the stock
+  over, for ever. Seen by a tester who played by keyboard, 2026-12-23; it was so before the keyboard came.
 
 ## For Tobias
 
