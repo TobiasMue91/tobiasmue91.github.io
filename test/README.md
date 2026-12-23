@@ -3420,6 +3420,21 @@ fixed points of all six scales in every direction, the working shown next to eac
 drives it in Chromium with a server of its own: it opens at the top with the answer on a phone's first screen, picking a
 scale keeps the number, a wrong entry leaves no old result standing, Ctrl+C is left alone, and saves of the old page are kept.
 
+## Unix Timestamp Converter
+
+```sh
+npm run test:unix                            # or: node test/unix_converter.mjs
+node test/unix_converter.mjs vectors refuse  # named suites only
+```
+
+`unix_converter.mjs` runs the `<script id="core">` block of `tools/unix_converter.html` in Node's `vm`: numbers in every unit,
+ids with a time inside, and dates in the spellings of programs, logs and emails ("12/25/2026 at 5:30 PM, New York time");
+dates and times that do not exist are refused with the reason and never rolled over; random moments in six zones written in
+ten spellings by Node's own `Date` are read back, hours the clocks skip or repeat included; everything the page prints reads
+back as itself. `page` drives it in Chromium with a server of its own: the timestamp is on a phone's first screen, nothing on
+the page goes on showing an earlier answer when an input cannot be read, a pasted list gets a table, old links and saved zones work.
+When a new spelling is misread, add it to `vectors` (or `refuse`) first.
+
 ## Roman Numeral Converter
 
 ```sh
