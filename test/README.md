@@ -421,6 +421,21 @@ everything richer, so every season's prices were raised by 15 to 60 percent, mos
 with its storms and in summer and spring, which see the most rain, until the year took as long as
 before.
 
+## Audio Cutter
+
+```sh
+npm run test:cutter                      # or: node test/audio_cutter.mjs
+node test/audio_cutter.mjs join files    # one or more named suites
+```
+
+What you hear is what you save, a cut never clicks, and the file is exactly as long as it says. The `time`, `edges`, `join`
+and `files` suites run the DOM-free core of `tools/audio_cutter.html` in Node: crossfades must keep their level and leave no
+step in the wave, and reading the result in chunks of any size must give the same samples, because the preview and both
+encoders read it that way. `page` opens files in Chromium by typing, mouse and phone, saves, and decodes the MP3 again: its
+length and its first sample must be those of the selection, which holds only while the page writes its own Info frame. It
+needs Playwright, no server, and the LAME encoder: from `node_modules` after `npm i --no-save @breezystack/lamejs@1.2.7`, else
+from the CDN; without either the MP3 part is skipped and says so.
+
 ## Audio Normalizer
 
 ```sh
