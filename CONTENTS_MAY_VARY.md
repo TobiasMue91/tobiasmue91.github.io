@@ -4114,3 +4114,5 @@ box or two. Starter, box 1 until then, opens on a still jar and earns "about 0¢
   because every number had seventeen digits; rounded to four places as the rules run it is 80.
 - **A thing that hangs at the back needs a cable.** The first critic did not say so, but a tin can floating before a window reads as a
   bug. Hang it, stand it on something, or say why it floats.
+- **A save carries the last frame's events.** `S.ev` goes into the save with everything else; a view that plays it back on loading
+  shakes, pops and, with an event about a channel that is over, crashes. Start a loaded game with an empty list.
