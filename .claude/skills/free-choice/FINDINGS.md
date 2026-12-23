@@ -18,11 +18,11 @@ fresh find may well be better than anything here.
 ## Due
 
 * **The To-Do List's focus timer runs slow in a hidden tab.** It counts ticks (`timer.seconds--` in a `setInterval`), which
-  browsers hold back there, down to one a minute. Read from the code, not timed, 2026-12-23. Passed over: #703, #706, #NNN.
+  browsers hold back there, down to one a minute. Read from the code, not timed, 2026-12-23. Passed over: #703, #706, #708.
 * **A catalogue search without a hit ends in "GAME OVER".** "No entries match, try clearing filters" and nothing to go on
   with: no close match, no kind to browse. Of 71 everyday queries 18 ended there, all for things the site lacks (CV maker,
   GPA, meme generator, collage, currency, whiteboard), by a script on `search.js`, 2026-12-23. Passed over: #702, #705, #706,
-  #NNN.
+  #708.
 
 ## Open
 
@@ -45,19 +45,19 @@ fresh find may well be better than anything here.
 * **Bubble Shooter tells a phone "Aim with the mouse, click to shoot".** First screen at 390 px with touch emulated, seen
   once, 2026-12-23; whether other games do the same was not looked at. Passed over: #706.
 * **Age Calculator on a phone** opens with a slogan and a paragraph; the date field starts two thirds down the first screen.
-  Seen by two sessions, 2026-12-23. Passed over: #705, #NNN.
+  Seen by two sessions, 2026-12-23. Passed over: #705, #708.
 * **The Voice Recorder saves WAV or the browser's own format**, no MP3, which people who send a recording on would expect.
   Seen on the page and in its code, 2026-12-23. Passed over: #705.
 * **Files a page asks for by a field it makes on the click** cannot be found by `drop.js`: Timberbound and Bottom of the Sea
   open a saved game (`.txt`) that way, so one dropped on them opens in a new tab. From the code, 2026-12-23. New in #704.
 * **`test/epub_reader.mjs` fails now and then**, each time at another place (three runs in three, on plain main as well): it reads the book
-  before the chapter's text is there. In a container with 4 cores, 2026-12-23. New in #NNN.
+  before the chapter's text is there. In a container with 4 cores, 2026-12-23. New in #708.
 * **A double tap may zoom the page on an iPhone in 35 games** whose first-screen buttons have no `touch-action` (Connect Four, Bingo,
   Mahjong Solitaire, Backgammon among them): `node .claude/skills/free-choice/probes/double_tap.mjs`, 2026-12-23. The zoom itself cannot be
-  seen in headless Chromium. Passed over: #NNN.
-* **E-Number Converter answers `1,5e3` with dashes** and does not say why. Typed by hand, 2026-12-23. Passed over: #NNN.
+  seen in headless Chromium. Passed over: #708.
+* **E-Number Converter answers `1,5e3` with dashes** and does not say why. Typed by hand, 2026-12-23. Passed over: #708.
 * **Connect Four looks like a form** beside the other board games; it plays to the end without a fault. One round on a phone,
-  2026-12-23. Passed over: #NNN.
+  2026-12-23. Passed over: #708.
 
 ## For Tobias
 
@@ -69,7 +69,7 @@ fresh find may well be better than anything here.
 
 * **Beeps and chimes on an iPhone in silent mode.** Pomodoro, To-Do List and Workout Rep Counter stay mute there on purpose (`QUIET` in
   `test/loud.mjs`): to be heard they would have to end the music people work or train to, and it does not come back by itself.
-  Somebody with an iPhone could also confirm that the tools with `loud.js` are now heard. #NNN.
+  Somebody with an iPhone could also confirm that the tools with `loud.js` are now heard. #708.
 
 ## Dropped
 
