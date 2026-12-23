@@ -24,10 +24,10 @@ Nothing at the moment: both were mended on 2026-12-23. A free choice then has no
 * **Text files from an older Windows lose their accents in 14 tools**: "Müller" becomes "M�ller", for good, in CSV to JSON, Flashcard Creator, Text to Speech, Sensitive Data Redactor, Text Case
   Converter, Letter Frequency Counter, Markdown Converter, Reading Time Estimator, JSON Formatter, HTML Link Extractor, Paste to Text, JavaScript Obfuscator, PHP Minifier and AI Code Explainer. Excel's plain "CSV" is such a
   file on a European Windows. `probes/old_encoding.mjs`, 2026-12-23; Paste to Text also skips a UTF-16 file as "binary". The cure is a few lines in each, already in nine other tools
-  (the probe's header names one). How often such a file is opened is a guess. New in #NEW.
-* **Emoji Search knows English only**: "lachen" and "corazon" find nothing. Typed, 2026-12-23; the page promises no other language, and the names would be a large file. New in #NEW.
-* **Number to Words refuses "$5", "1/2" and Arabic digits** with "Please enter a valid number". Typed, 2026-12-23. New in #NEW.
-* **Space Invaders on an upright phone** plays in under a third of the screen, the rest is black. Played for half a minute, 2026-12-23. New in #NEW.
+  (the probe's header names one). How often such a file is opened is a guess. New in #724.
+* **Emoji Search knows English only**: "lachen" and "corazon" find nothing. Typed, 2026-12-23; the page promises no other language, and the names would be a large file. New in #724.
+* **Number to Words refuses "$5", "1/2" and Arabic digits** with "Please enter a valid number". Typed, 2026-12-23. New in #724.
+* **Space Invaders on an upright phone** plays in under a third of the screen, the rest is black. Played for half a minute, 2026-12-23. New in #724.
 * **18 pages throw while they open when the browser refuses localStorage** (all cookies blocked): Regex Tester, Tip Calculator, Graphing Calculator, Code Case Converter,
   Icy Tower, Moorhuhn, Living RPS among them: `probes/no_storage.mjs [--tools]`, 2026-12-23. None was used by hand, and few people browse that way. The cure is a `try` around each access. New in #715. Passed over: #718, #719.
 * **HTML Table Generator: templates and swatches.** "Colorful" stays grey and "Modern" leaves its hover effect off,
@@ -49,7 +49,7 @@ Nothing at the moment: both were mended on 2026-12-23. A free choice then has no
 * **Text to Handwriting saves many pages as one PNG after another**, no PDF, and on a phone the written page starts about 1,250 px down. Five pages of
   text, seen once, 2026-12-23. New in #720.
 * **HTML Entity Converter converts only on a button**, "Convert in real-time" is off, and on a phone the result lies at the lower edge of the first screen. Typed by hand, 2026-12-23. New in #720.
-* **The catalogue has no CV or resume builder**; the search finds nothing for it. That people look for one here is a guess. 2026-12-23. New in #720. Passed over: #NEW.
+* **The catalogue has no CV or resume builder**; the search finds nothing for it. That people look for one here is a guess. 2026-12-23. New in #720. Passed over: #724.
 * **Files a page asks for by a field it makes on the click** cannot be found by `drop.js`: Timberbound and Bottom of the Sea
   open a saved game (`.txt`) that way, so one dropped on them opens in a new tab. From the code, 2026-12-23. New in #704.
 * **`test/epub_reader.mjs` fails now and then**, each time at another place (three runs in three, on plain main as well): it reads the book
@@ -69,7 +69,7 @@ Nothing at the moment: both were mended on 2026-12-23. A free choice then has no
   shortcuts" covers one of them. Two screenshots at 390 x 664, 2026-12-23. New in #710.
 * **About 35 tools and 5 games have no suite of their own.** Of the few whose code was read, the Sudoku Solver called any filled grid "Solved" (remade in
   #710), the EXIF Viewer called iPhone photos with a GPS position clean (#714), the Markdown Table Generator tore cells apart (#715), and the Subtitle Timing Shifter lost the first lines
-  on -5 s, +5 s (#716), the Invisible Character Inspector broke the texts it cleaned in 26 of 58 languages (#NEW), the Unix Timestamp Converter read 30 February as 1 March and dropped "5:00 PM" (#719), the Family Tree Builder stopped saving after the second photo and showed birthdays a day early in America (it had a suite, but only for its layout, #721): doing a step and then its opposite is a quick way to look. A likely place for quiet faults, by a search of `test/` for each file name, 2026-12-23. New in #710. Passed over: #712, #715. The File Type Identifier named 22 of
+  on -5 s, +5 s (#716), the Invisible Character Inspector broke the texts it cleaned in 26 of 58 languages (#724), the Unix Timestamp Converter read 30 February as 1 March and dropped "5:00 PM" (#719), the Family Tree Builder stopped saving after the second photo and showed birthdays a day early in America (it had a suite, but only for its layout, #721): doing a step and then its opposite is a quick way to look. A likely place for quiet faults, by a search of `test/` for each file name, 2026-12-23. New in #710. Passed over: #712, #715. The File Type Identifier named 22 of
   24 made-up files right (the two misses were stubs), #715.
 * **The Sudoku Solver cannot read a photo** of a printed puzzle; it has to be typed or pasted. The Document Scanner straightens a page already, a reader for
   printed digits is missing. Demand is a guess, 2026-12-23. New in #710.
