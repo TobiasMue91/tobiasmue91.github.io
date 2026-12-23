@@ -19,15 +19,15 @@ fresh find may well be better than anything here.
 
 * **About 60 games suggest nothing when a round is over.** They have no `<related-pages>`: `grep -L related-pages
   games/*.html`. Some have no end at all (Doodling, Strata), and each end card is its own design. 2026-12-23. Passed
-  over: #703, #706, #710, #712, #714, #PR.
+  over: #703, #706, #710, #712, #714, #715.
 
 ## Open
 
 * **The Subtitle Timing Shifter garbles subtitles in other alphabets.** A Russian `.srt` in Windows-1251 opens as `Ïðèâåò, êàê äåëà?`, the page says "Loaded 2 subtitles" and
   saves it that way; one in UTF-16 gives "No subtitles found". Tried with two files in Chromium, 2026-12-23. Older Greek, Polish, Turkish, Arabic and Hebrew files take the same path
-  (`decodeBytes`: UTF-8, else Windows-1252). A cure: guess the encoding, show the first line, offer the others. Passed over: #693, #714, #PR.
+  (`decodeBytes`: UTF-8, else Windows-1252). A cure: guess the encoding, show the first line, offer the others. Passed over: #693, #714, #715.
 * **18 pages throw while they open when the browser refuses localStorage** (all cookies blocked): Regex Tester, Tip Calculator, Graphing Calculator, Code Case Converter,
-  Icy Tower, Moorhuhn, Living RPS among them: `probes/no_storage.mjs [--tools]`, 2026-12-23. None was used by hand, and few people browse that way. The cure is a `try` around each access. New in #PR.
+  Icy Tower, Moorhuhn, Living RPS among them: `probes/no_storage.mjs [--tools]`, 2026-12-23. None was used by hand, and few people browse that way. The cure is a `try` around each access. New in #715.
 * **HTML Table Generator: templates and swatches.** "Colorful" stays grey and "Modern" leaves its hover effect off,
   though the page promises both; at 1280 px its colour swatches are slivers 8 px wide. One tester, 2026-12-23. Seven
   of its controls have no name for a screen reader (`probes/names.mjs --tools`). Passed over: #695, #706.
@@ -68,8 +68,8 @@ fresh find may well be better than anything here.
 * **LaTeX Editor on a phone shows two lines of source** between six rows of buttons and the preview; a badge "Press F1 for keyboard
   shortcuts" covers one of them. Two screenshots at 390 x 664, 2026-12-23. New in #710.
 * **About 50 tools and 14 games have no suite of their own.** Of the few whose code was read, the Sudoku Solver called any filled grid "Solved" (remade in
-  #710), the EXIF Viewer called iPhone photos with a GPS position clean (#714), and the Markdown Table Generator tore cells apart (#PR). A likely place for quiet faults, by a search of `test/` for each file name, 2026-12-23. New in #710. Passed over: #712, #PR. The File Type Identifier named 22 of
-  24 made-up files right (the two misses were stubs), #PR.
+  #710), the EXIF Viewer called iPhone photos with a GPS position clean (#714), and the Markdown Table Generator tore cells apart (#715). A likely place for quiet faults, by a search of `test/` for each file name, 2026-12-23. New in #710. Passed over: #712, #715. The File Type Identifier named 22 of
+  24 made-up files right (the two misses were stubs), #715.
 * **The Sudoku Solver cannot read a photo** of a printed puzzle; it has to be typed or pasted. The Document Scanner straightens a page already, a reader for
   printed digits is missing. Demand is a guess, 2026-12-23. New in #710.
 
@@ -94,7 +94,7 @@ fresh find may well be better than anything here.
 
 * **Text too faint to read (under 3:1).** The probe's list, gone through entry by entry on 2026-12-23: what is left are small hints and footers, buttons that are switched off, colour samples, and a few
   labels beside a number that is itself easy to read (2048's "Score", the Keyboard Tester's field names). Next to nobody would notice, and it is dozens of small edits in as many designs: it belongs
-  into the next work on each page. `probes/names.mjs` finds them. #703, #710, #714, dropped in #PR.
+  into the next work on each page. `probes/names.mjs` finds them. #703, #710, #714, dropped in #715.
 * **The homepage forgets the place in a filtered list on a reload** and goes to the top of the results. Cards open in a new tab, so nobody has to
   come back to the list by a reload, and the top of the results is where a shared link has to land: nobody would notice. Seen in #698, passed
   over by five, dropped in #712.
