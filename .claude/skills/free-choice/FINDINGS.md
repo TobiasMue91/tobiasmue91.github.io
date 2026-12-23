@@ -18,31 +18,31 @@ fresh find may well be better than anything here.
 ## Due
 
 * **Board games without a keyboard.** About nine, Checkers among them; in Solitaire and FreeCell Tab never reaches the
-  cards. Each is its own piece of work, so taking it means taking one or two; Minesweeper is done (#PRNO) and its
+  cards. Each is its own piece of work, so taking it means taking one or two; Minesweeper is done (#703) and its
   `keydown` handler and roving `tabIndex` can be copied. Last looked at in #692, 2026-12-23.
   Passed over: #683, #687, #688, #691, #692, #698, #702.
 * **Buttons and fields without a name for screen readers.** 20 on 10 pages, by axe-core on every first screen:
   `node .claude/skills/free-choice/probes/names.mjs` (and `--tools`), under a minute each, 2026-12-23. Seven are the HTML
   Table Generator's; about six are buttons of an end card or a first step that stay empty until they are needed, which
   nobody meets. Drawing for Kids is down to one by this measure, but names that are only an emoji count as names.
-  Passed over: #660, #664, #667, #672, #674, #678, #683, #685, #PRNO.
+  Passed over: #660, #664, #667, #672, #674, #678, #683, #685, #703.
 
 ## Open
 
 * **Text too faint to read.** The same probe: 215 texts under 3:1 on 37 first screens, most on Rack (42, the 9 px marks of
   the bonus squares), Contrast Checker (samples, on purpose), Monkeytype (18), CSS Border Radius (14), Family Tree and the
   HTML Template Generator (its 10.5 px hints). 2048's "Score" and "Best" are at 1.7:1. Not looked at by hand,
-  2026-12-23. Passed over: #PRNO.
+  2026-12-23. Passed over: #703.
 * **About 60 games suggest nothing when a round is over.** They have no `<related-pages>`: `grep -L related-pages
   games/*.html`. Some have no end at all (Doodling, Strata), and each end card is its own design. 2026-12-23. Passed
-  over: #PRNO.
+  over: #703.
 * **The To-Do List's focus timer runs slow in a hidden tab.** It counts ticks (`timer.seconds--` in a `setInterval`), which
-  browsers hold back there, down to one a minute. Read from the code, not timed, 2026-12-23. Passed over: #PRNO.
+  browsers hold back there, down to one a minute. Read from the code, not timed, 2026-12-23. Passed over: #703.
 * **HTML Table Generator: templates and swatches.** "Colorful" stays grey and "Modern" leaves its hover effect off,
   though the page promises both; at 1280 px its colour swatches are slivers 8 px wide. One tester, 2026-12-23. Passed
   over: #695.
 * **The homepage forgets the place in a filtered list on a reload** and goes to the top of the results. Seen on phone and
-  desktop in #698, but cards open in a new tab, so few people meet it. Passed over: #698, #PRNO.
+  desktop in #698, but cards open in a new tab, so few people meet it. Passed over: #698, #703.
 * **Subtitle Timing Shifter reads UTF-8 and Windows-1252 only**, so older Cyrillic or Greek subtitles would be garbled.
   Read from the code, not tried, 2026-12-23. Passed over: #693.
 * **HTML Template Generator: the button in the preview's header** is hard to read, dark on purple. Seen once,
