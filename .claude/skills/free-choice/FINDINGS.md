@@ -17,13 +17,13 @@ fresh find may well be better than anything here.
 
 ## Due
 
-* **The To-Do List's focus timer runs slow in a hidden tab.** It counts ticks (`timer.seconds--` in a `setInterval`), which
-  browsers hold back there, down to one a minute. Read from the code, not timed, 2026-12-23. Passed over: #703, #706, #708.
 * **A catalogue search without a hit ends in "GAME OVER".** "No entries match, try clearing filters" and nothing to go on
   with: no close match, no kind to browse. Of 71 everyday queries 18 ended there, all for things the site lacks (CV maker,
   GPA, meme generator, collage, currency, whiteboard), by a script on `search.js`, 2026-12-23. Milder than it sounds: the
   list under the field says so and links to all games and all tools; "GAME OVER" is only in the grid further down. Passed over: #702,
-  #705, #706, #707, #708.
+  #705, #706, #707, #708, #709.
+* **The homepage forgets the place in a filtered list on a reload** and goes to the top of the results. Seen on phone and
+  desktop in #698, but cards open in a new tab, so few people meet it. Passed over: #698, #703, #704, #709.
 
 ## Open
 
@@ -37,8 +37,6 @@ fresh find may well be better than anything here.
 * **HTML Table Generator: templates and swatches.** "Colorful" stays grey and "Modern" leaves its hover effect off,
   though the page promises both; at 1280 px its colour swatches are slivers 8 px wide. One tester, 2026-12-23. Seven
   of its controls have no name for a screen reader (`probes/names.mjs --tools`). Passed over: #695, #706.
-* **The homepage forgets the place in a filtered list on a reload** and goes to the top of the results. Seen on phone and
-  desktop in #698, but cards open in a new tab, so few people meet it. Passed over: #698, #703, #704.
 * **Subtitle Timing Shifter reads UTF-8 and Windows-1252 only**, so older Cyrillic or Greek subtitles would be garbled.
   Read from the code, not tried, 2026-12-23. Passed over: #693.
 * **HTML Template Generator: the button in the preview's header** is hard to read, dark on purple. Seen once,
@@ -51,7 +49,7 @@ fresh find may well be better than anything here.
   Seen on the page and in its code, 2026-12-23. Passed over: #705.
 * **Dice Roller on a phone: "Roll Dice" shows its result off screen.** The button is at 865 px, the result above it at 404 to 612 px; the
   chips (d6, d20) roll in sight. Measured at 390 x 664 and seen in a screenshot, 2026-12-23. A script tapped 189 main
-  buttons on 136 tools and found no second case; the other 87 had no button it could name or press. Passed over: #707.
+  buttons on 136 tools and found no second case; the other 87 had no button it could name or press. Passed over: #707, #709.
 * **CSV files that Excel may garble.** Paste Table, UUID Generator, HTML Link Extractor and Workout Rep Counter write no byte order mark, so
   accented letters can come out wrong; Kanban, Stopwatch and others do. Read from the code, not opened in Excel, 2026-12-23. Passed over: #707.
 * **Solitaire: the hint never says that a deal is stuck.** With no useful move left it goes on suggesting a draw, then turning the stock
@@ -66,6 +64,15 @@ fresh find may well be better than anything here.
 * **E-Number Converter answers `1,5e3` with dashes** and does not say why. Typed by hand, 2026-12-23. Passed over: #708.
 * **Connect Four looks like a form** beside the other board games; it plays to the end without a fault. One round on a phone,
   2026-12-23. Passed over: #708.
+* **The Hourly Rate Calculator loses a logged job when it is open in two tabs.** Each tab writes its own copy of the log
+  (`hourlyRate:log`): saved in tab A, then in tab B, and A's entry is gone. Tried in Chromium, 2026-12-23. The Flashcard Creator
+  keeps only the last tab's cards the same way, but that is one text, not a log. The ToDo List shows the cure: read what is stored before every
+  change (`pull()` in `change()`), and listen for `storage`. Other tools that keep a list: no `storage` in the source, not tried. New in #709.
+* **"Copied" although nothing was copied, on about 20 tools.** With the clipboard refused (stubbed, `execCommand` too) 23 of 106 tools
+  that reacted still say so, Hash Generator, Tip Calculator and Date Calculator among them. A browser rarely refuses after a click, so few people meet it.
+  By script, 2026-12-23. Passed over: #709.
+* **What's My Screen on a phone** opens with the viewport in CSS pixels; the resolution people search for is a screen further down.
+  One look at 390 x 664, 2026-12-23. Passed over: #709.
 
 ## For Tobias
 

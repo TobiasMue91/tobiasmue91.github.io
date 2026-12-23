@@ -4913,3 +4913,15 @@ both texts, and "no differences" must be said exactly when it is true; the patch
 holds how a difference reads (which line stands beside which, whole numbers, look-alike letters, text wrapped elsewhere), `files` Word
 files and encodings, `speed` 100,000 lines. `page` goes through it in Chromium and watches that no text reaches a request, the address or
 localStorage (both texts are kept in sessionStorage, for a reload).
+
+## ToDo List
+
+```sh
+npm run test:todo
+node test/todo_list.mjs core tabs   # named suites; `core` runs in Node, the rest in Chromium (own server)
+```
+
+`todo_list.mjs` holds the page to three promises. A task is never lost: two tabs add to one list, a tab that slept reads before it
+writes, a damaged save is put aside, a file that is no backup changes nothing. Every change can be undone, field by field, so that undoing
+leaves alone what another tab did since. The order somebody drags is the order that stays, by mouse, finger and arrow keys. The timer is
+tested against a clock the suite moves, with the page's own ticks held back as in a hidden tab, over a reload and with two tabs open.
