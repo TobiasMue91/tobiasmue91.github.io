@@ -17,19 +17,15 @@ fresh find may well be better than anything here.
 
 ## Due
 
-* **The Hourly Rate Calculator loses a logged job when it is open in two tabs.** Each tab writes its own copy of the log
-  (`hourlyRate:log`): saved in tab A, then in tab B, and A's entry is gone. Tried in Chromium, 2026-12-23. The Flashcard Creator
-  keeps only the last tab's cards the same way, but that is one text, not a log. The ToDo List shows the cure: read what is stored before every
-  change (`pull()` in `change()`), and listen for `storage`. Other tools that keep a list: no `storage` in the source, not tried. Lost again when tried, #720. New in #709. Passed over: #712, #714, #716, #718, #719, #720, #721.
 * **Age Calculator on a phone** opens with a slogan and a paragraph; the date field starts at 736 px,
-  below the first screen of a phone 664 px high. Seen by four sessions, 2026-12-23. Passed over: #705, #708, #718, #720, #721.
-
-## Open
-
+  below the first screen of a phone 664 px high. Seen by four sessions, 2026-12-23. Passed over: #705, #708, #718, #720, #721, #722.
 * **The Invisible Character Inspector takes emoji and words apart.** "Clean" turns 👨‍👩‍👧 into 👨👩👧 and ❤️ into ❤, and drops the joiner that Persian (می‌خواهم) and
   Hindi spelling need, although its own table calls them legitimate there. Typed by script into the page, 2026-12-23. A cure: keep a joiner between two emoji or two letters of those scripts, and
   name it. New in #716. "Clean" also turns the
-  Cyrillic of Привет мир into Latin look-alikes (Пpиbeт mиp) and leaves the flag of England a plain black one (typed again, #719). Passed over: #718, #719, #720, #721.
+  Cyrillic of Привет мир into Latin look-alikes (Пpиbeт mиp) and leaves the flag of England a plain black one (typed again, #719). Passed over: #718, #719, #720, #721, #722.
+
+## Open
+
 * **18 pages throw while they open when the browser refuses localStorage** (all cookies blocked): Regex Tester, Tip Calculator, Graphing Calculator, Code Case Converter,
   Icy Tower, Moorhuhn, Living RPS among them: `probes/no_storage.mjs [--tools]`, 2026-12-23. None was used by hand, and few people browse that way. The cure is a `try` around each access. New in #715. Passed over: #718, #719.
 * **HTML Table Generator: templates and swatches.** "Colorful" stays grey and "Modern" leaves its hover effect off,
@@ -80,9 +76,15 @@ fresh find may well be better than anything here.
   open: `probes/no_cdn.mjs [--tools]`, 2026-12-23. None was used by hand, so which of them still do something is open, and how many visitors block
   such a host is unknown. The cure is a copy of the library in the repository, hundreds of KB for some. New in #712. Passed over: #716, #721.
 
+* **Games that write their old best score when a round ends in an old tab.** `onetab.js` is on the 35 games that save by themselves or hold a long game; the others read
+  their save once at the start and write it whole after a round, so a round finished in an old tab takes back a record or a streak made in another since (Wordle and Snake among them, by
+  their code, not tried). Reloading on return, as `onetab.js` does, would cost them a round that is not saved: they need a merge of their own. 2026-12-23. New in #722.
+* **Tools that save when they are left write over a second tab**: Flashcard Creator, Invoice Generator, Decision Wheel, Pixel Art Animator, Recipe Converter, Translator, Physics Simulator and four more:
+  `probes/old_tab.mjs --tools`, 2026-12-23. `onetab.js` is wrong there, because two tabs may hold two documents. New in #722.
+* **Rack opens on a wall of rules on a phone**: at 390 x 664 "How to play" fills the first screen and its button lies below. Seen once, 2026-12-23. New in #722.
 * **Tools that go on showing the last answer when the field is emptied or cannot be read.** `probes/stale_answer.mjs` lists the fields (its header
   says what it cannot tell apart). Most hold the last good number on purpose (colours, CSS sliders); File Size Converter, Unit Converter, Recipe Converter and Running Pace keep a whole
-  result under an empty field. None was used by hand, 2026-12-23. New in #719, measured in #721.
+  result under an empty field. None was used by hand, 2026-12-23. New in #719, measured in #721. Date Calculator, CSV to JSON and Sober Time Tracker were tried in #722: they say so or grey the old answer out.
 * **A family tree too large for one sheet prints small.** The Family Tree Builder fits everybody on one page; from about 40 people on the dates are
   hard to read on A4. A print over several sheets is missing. Seen in the PDF, 2026-12-23. New in #721.
 

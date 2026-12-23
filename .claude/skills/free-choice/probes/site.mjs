@@ -7,7 +7,7 @@ import {createRequire} from 'node:module';
 
 const {chromium} = createRequire(import.meta.url)('playwright');
 const ROOT = fileURLToPath(new URL('../../../..', import.meta.url));
-const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml', '.wasm': 'application/wasm'};
+const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp'};
 const names = process.argv.slice(2).filter(a => !a.startsWith('--'));
 
 // Paths of catalogue pages: the kind asked for (or --tools), only those whose source matches, only the named ones.
@@ -33,7 +33,7 @@ export async function each(list, look) {
             await context.route(u => /^https?:$/.test(u.protocol) && u.hostname !== '127.0.0.1', r => r.abort());
             const open = async () => { await page.goto(base + e.path, {waitUntil: 'domcontentloaded', timeout: 15000}); await page.waitForTimeout(400); };
             try { await open(); await look(page, e.id, open); } catch (x) { failed.push(`${e.id} (${x.message.split('\n')[0].slice(0, 80)})`); }
-            await context.close();
+            await context.close().catch(() => {});
         }
     }));
     await browser.close(); server.close();

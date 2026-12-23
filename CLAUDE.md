@@ -128,6 +128,11 @@ Check these before calling a remade page done; each has now shipped broken in se
   starts afresh, and there must be a button to give a round up: a reload no longer does it. `test/half_played.mjs` shows how to check it.
   The same goes for what is made by hand on a tool (a table, a drawing, a document): `keep.js` keeps it with a few lines, its header says how,
   and the page gets an entry in `test/kept_work.mjs`. Not for signatures, passwords or text that only passes through.
+- **An old tab that writes over newer progress.** The catalogue opens games in new tabs, so a game is soon open twice, and one that saves
+  on `pagehide` or by a timer put yesterday's state over today's when the forgotten tab was closed (27 games). A game that is one running
+  thing with one save loads `<script src="../onetab.js" data-save="<its keys>"></script>` right after its viewport tag; its header says how, and when not:
+  a list reads what is stored again before each change and listens for `storage` instead (ToDo List, Hourly Rate Calculator). `npm run test:onetab` checks
+  the pages that load it.
 - **Browser shortcuts taken for the page's own keys.** A handler that asks only for `ArrowLeft` or `KeyD` also takes Alt+Left and Ctrl+D: on
   48 pages the visitor could not go back, bookmark or reload, or Ctrl+F went fullscreen. A key handler on the window begins with
   `if (e.ctrlKey || e.metaKey || e.altKey) return;`, after any Ctrl+Z of its own; keep Ctrl and Alt free of game controls, and let characters
