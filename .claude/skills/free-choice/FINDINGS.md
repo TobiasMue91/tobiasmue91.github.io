@@ -42,7 +42,7 @@ Nothing at the moment.
 * **A catalogue search without a hit ends in "GAME OVER".** "No entries match, try clearing filters" and nothing to go on
   with: no close match, no kind to browse. Of 71 everyday queries 18 ended there, all for things the site lacks (CV maker,
   GPA, meme generator, collage, currency, whiteboard), by a script on `search.js`, 2026-12-23. Milder than it sounds: the
-  list under the field says so and links to all games and all tools; "GAME OVER" is only in the grid further down. Passed over: #702, #705.
+  list under the field says so and links to all games and all tools; "GAME OVER" is only in the grid further down. Passed over: #702, #705, #707.
 * **Cron Expression Builder on a phone.** The result (explanation and next run times) lies far below the fields, and the three tabs are
   stacked as full rows. One look at the first screen and its code, 2026-12-23. Passed over: #702, #705.
 * **Age Calculator on a phone** opens with a slogan and a paragraph; the date field starts two thirds down the first screen.
@@ -51,11 +51,11 @@ Nothing at the moment.
   Seen on the page and in its code, 2026-12-23. Passed over: #705.
 * **Dice Roller on a phone: "Roll Dice" shows its result off screen.** The button is at 865 px, the result above it at 404 to 612 px; the
   chips (d6, d20) roll in sight. Measured at 390 x 664 and seen in a screenshot, 2026-12-23. A script tapped 189 main
-  buttons on 136 tools and found no second case; the other 87 had no button it could name or press.
+  buttons on 136 tools and found no second case; the other 87 had no button it could name or press. Passed over: #707.
 * **CSV files that Excel may garble.** Paste Table, UUID Generator, HTML Link Extractor and Workout Rep Counter write no byte order mark, so
-  accented letters can come out wrong; Kanban, Stopwatch and others do. Read from the code, not opened in Excel, 2026-12-23.
+  accented letters can come out wrong; Kanban, Stopwatch and others do. Read from the code, not opened in Excel, 2026-12-23. Passed over: #707.
 * **Solitaire: the hint never says that a deal is stuck.** With no useful move left it goes on suggesting a draw, then turning the stock
-  over, for ever. Seen by a tester who played by keyboard, 2026-12-23; it was so before the keyboard came.
+  over, for ever. Seen by a tester who played by keyboard, 2026-12-23; it was so before the keyboard came. New in #707.
 * **Files a page asks for by a field it makes on the click** cannot be found by `drop.js`: Timberbound and Bottom of the Sea
   open a saved game (`.txt`) that way, so one dropped on them opens in a new tab. From the code, 2026-12-23. New in #704.
 
