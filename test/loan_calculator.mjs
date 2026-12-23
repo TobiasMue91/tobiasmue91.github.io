@@ -128,12 +128,14 @@ if (on('page')) {
   const txt = (p, s) => p.locator(s).innerText(), set = async (p, id, v) => { await p.fill('#' + id, v); await p.locator('#' + id).blur(); };
   const mode = (p, m) => p.locator(`[name=mode][value=${m}]`).check({force: true});
   const jobs = [async () => {
-    const p = await open(); eq(await txt(p, '#big'), '$1,535.22', 'the example');
+    const p = await open(); eq(await txt(p, '#big'), '$1,580.17', 'the example');
     check(await p.evaluate(() => document.querySelector('#k2').getBoundingClientRect().bottom < 660), 'answer and interest are on a phone’s first screen');
     await set(p, 'amount', '200.000'); eq(await p.inputValue('#amount'), '200,000', 'shown back the way it was read');
     await set(p, 'rate', '6,0'); await set(p, 'term', '360 months'); eq([await txt(p, '#big'), await p.inputValue('#term'), await p.inputValue('#unit')], ['$1,199.10', '360', 'm'], 'awkward input');
+    await set(p, 'term', '22 years 4 months'); eq([await p.inputValue('#term'), await p.inputValue('#tm'), await p.inputValue('#unit')], ['22', '4', 'b'], 'years and months'); await set(p, 'tm', '16'); check(/over 23 years 4 months/.test(await txt(p, '#sub')), 'the months box counts', await txt(p, '#sub'));
+    await p.selectOption('#unit', 'y'); await set(p, 'term', '30');
     await mode(p, 'time'); check(/^30 years$/.test(await txt(p, '#big')), 'the same loan, asked for its time', await txt(p, '#big'));
-    await set(p, 'pay', '900'); eq(await txt(p, '#big'), '–', 'no number where there is none'); check(/interest alone is \$1,000\.00/.test(await txt(p, '#M-pay')), 'and why', await txt(p, '#M-pay'));
+    await set(p, 'pay', '900'); eq(await txt(p, '#big'), '–', 'no number where there is none'); check(/interest alone is \$1,000\.00/.test(await txt(p, '#M-pay')), 'and why', await txt(p, '#M-pay')); check(/more than \$1,000\.00 a month/.test(await txt(p, '#sub')) && !await p.isVisible('#copy'), 'what would help', await txt(p, '#sub'));
     await set(p, 'pay', ''); check(/Type the monthly payment/.test(await txt(p, '#sub')), 'empty field', await txt(p, '#sub'));
     await set(p, 'pay', '1500'); await mode(p, 'amount'); check(/^\$250,\d{3}$/.test(await txt(p, '#big')) || /^\$2\d\d,\d{3}$/.test(await txt(p, '#big')), 'what can be borrowed', await txt(p, '#big'));
     await p.reload(); eq(await p.inputValue('#pay'), '1,500', 'still there after a reload');
@@ -142,13 +144,15 @@ if (on('page')) {
     await mode(p, 'pay'); await p.click('#split'); await set(p, 'price', '350k'); await set(p, 'deposit', '20%'); await set(p, 'rate', '5.5'); await set(p, 'term', '25 years');
     check(/\$280,000/.test(await txt(p, '#sub')), 'price less 20%', await txt(p, '#sub'));
     await set(p, 'deposit', '400000'); check(/covers the price/.test(await txt(p, '#M-deposit')), 'deposit above the price'); await set(p, 'deposit', '100,000'); eq(await txt(p, '#big'), '$1,535.22', 'price and deposit');
+    await p.click('#keep'); await set(p, 'rate', '4.5'); check(/145\.64 less a month and \$43,\d{3} less in all/.test(await txt(p, '#beside')), 'two offers side by side', await txt(p, '#beside')); await p.waitForTimeout(700); await p.reload();
+    check(/145\.64 less/.test(await txt(p, '#beside')), 'kept over a reload'); await p.click('[data-do=back]'); eq(await txt(p, '#big'), '$1,535.22', 'back to the kept one'); await p.click('[data-do=drop]'); check(!await p.isVisible('#beside'), 'removed');
     const before = await txt(p, '#k2'); await p.locator('[data-if]', {hasText: 'extra a month'}).click(); check(/sooner/.test(await txt(p, '#facts')) && await txt(p, '#k2') !== before, 'trying an extra payment');
-    await p.click('#undoP button'); eq(await txt(p, '#k2'), before, 'undo');
+    eq(await txt(p, '#big'), '$1,735.22', 'the headline holds the extra payment'); await p.click('#undoP button'); eq(await txt(p, '#k2'), before, 'undo');
     await p.locator('#at').focus(); await p.keyboard.press('End'); check(/nothing is owed/.test(await txt(p, '#read')), 'slider by keyboard');
     await p.locator('#plot').click({position: {x: 2, y: 50}}); check(/After year 1 /.test(await txt(p, '#read')), 'tap on a bar', await txt(p, '#read'));
     await p.click('#tab summary'); await p.waitForSelector('.sched'); eq(await p.locator('.sched tbody tr').count(), 25, 'years'); await p.click('#by'); eq(await p.locator('.sched tbody tr').count(), 300, 'months');
     const [d] = await Promise.all([p.waitForEvent('download'), p.click('#csv')]), csv = readFileSync(await d.path(), 'utf8').trim().split('\r\n'); eq([csv.length, csv[1]], [301, '1,1535.22,1145.83,389.39,0.00,249610.61'], 'CSV');
-    await p.click('#link'); const link = await p.evaluate(() => navigator.clipboard.readText());
+    await p.click('#link'); const link = await p.evaluate(() => navigator.clipboard.readText()); check(/at=1(&|$)/.test(link), 'the link holds the year', link);
     const q = await open({locale: 'de-DE'}, link.slice(link.indexOf('#'))); check(/1\.535,22/.test(await txt(q, '#big')), 'the link in a German browser', await txt(q, '#big')); eq(await q.inputValue('#price'), '350.000', 'its fields');
   }, async () => {
     const g = await open({locale: 'de-DE'}); check(/1\.535,22\s*€/.test(await txt(g, '#big')), 'German browser: euro and comma', await txt(g, '#big'));
