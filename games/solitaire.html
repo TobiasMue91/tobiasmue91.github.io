@@ -56,6 +56,13 @@ header{position:absolute;left:0;right:0;top:0;height:56px;display:flex;align-ite
 .sh{position:absolute;inset:0;transition:transform .14s var(--ease)}
 .card.lift .sh{transform:scale(1.07) translateY(-3px)}
 .card.lift .face{box-shadow:0 0 0 .5px rgba(0,0,0,.35),0 18px 34px -6px rgba(0,0,0,.75),0 6px 12px rgba(0,0,0,.4)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#board:focus{outline:none}
+.num{position:absolute;left:0;top:0;width:var(--cw);text-align:center;font:600 12px/14px 'Instrument Sans',sans-serif;color:#8fd6ff;pointer-events:none;display:none}
+#board.keyed .num{display:block}
+.keys{display:none;text-align:center;font-size:12px;line-height:1.5;margin-top:12px;color:#6d6252}
+@media (hover:hover) and (pointer:fine) and (min-height:560px){.keys{display:block}}
+.slot.cur,.card.cur .face{box-shadow:0 0 0 2px #10151a,0 0 0 5px #8fd6ff!important}
 .slot.to,.card.to .face{outline:2px dashed #ffe3a6;outline-offset:3px;animation:beacon .8s ease-in-out 2}
 #board.won .slot{opacity:0;transition:opacity .6s}
 .inner{position:absolute;inset:0;transform-style:preserve-3d;transition:transform 240ms var(--ease);transform:rotateY(180deg)}
@@ -178,7 +185,8 @@ button:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
 </defs></svg>
 <header><span class="mark">Patience</span><div class="right"><span class="stats" id="stats"></span>
   <button class="icon" id="menuBtn" aria-label="Menu"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r=".6"/><circle cx="12" cy="12" r=".6"/><circle cx="19" cy="12" r=".6"/></svg></button></div></header>
-<div id="board" aria-label="Card table"></div>
+<div id="board" role="application" tabindex="0" aria-label="Card table. Arrow keys choose a pile and how many of its cards, Enter moves them, 1 to 7 moves them to that column, Space draws."></div>
+<div class="vh" id="live" aria-live="polite"></div>
 <nav>
   <button id="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>Undo</span></button>
   <button id="hint" aria-label="Hint"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg><span>Hint</span></button>
@@ -202,7 +210,11 @@ button:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
   <h2>Can every game be won?</h2>
   <p>No. Even a player who could see every face-down card would lose roughly one Klondike deal in five, and with
     the cards hidden more are lost to a wrong choice early on. This table only deals games that a solver has won from the shuffle, so every deal here has a way out.
-    Keyboard: <b>Space</b> draws, <b>H</b> shows a hint, <b>U</b> or <b>Ctrl+Z</b> undoes, <b>N</b> deals anew.</p>
+    </p>
+  <h2>With the keyboard</h2>
+  <p>The <b>arrow keys</b> choose a pile; <b>Up</b> takes one more card of a run. <b>Enter</b> sends the cards to the best place,
+    <b>1</b> to <b>7</b> to the column you name. <b>Space</b> draws, <b>H</b> shows a hint, <b>U</b> or <b>Ctrl+Z</b> undoes, <b>N</b> deals anew.
+    A screen reader hears every pile and every move.</p>
 </section>
 <div class="veil" id="veil"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast"></div>
@@ -418,6 +430,7 @@ function newGame(n, draw) {
   draw = draw || save.settings.draw;
   const list = SEEDS[draw];
   if (n == null) n = Math.floor(Math.random() * list.length);
+  at = {r: 'tab', i: 0, n: 1}; if (cur) cur = at;
   dealNo = n; S = K.deal(list[n % list.length], draw); hist = []; elapsed = 0; startedAt = 0; done = false; counted = false;
   store();
 }
@@ -450,6 +463,9 @@ function measure() {
 
 // ---------- cards in the DOM ------------------------------------------------------------------------------
 const els = [], slots = {};
+const SUITS = ['spades', 'hearts', 'clubs', 'diamonds'];
+const nameOf = c => `${{1: 'ace', 11: 'jack', 12: 'queen', 13: 'king'}[K.rank(c)] || K.rank(c)} of ${SUITS[K.suit(c)]}`;
+let cur = null, at = {r: 'tab', i: 0, n: 1};   // the keyboard's cursor (null while it is out of sight) and where it was last
 const use = (id, cls, vb = '0 0 100 100') => `<svg class="${cls}" viewBox="${vb}"><use href="#${id}"/></svg>`;
 function makeCard(c) {
   const r = K.rank(c), s = K.suit(c), el = document.createElement('div');
@@ -458,7 +474,7 @@ function makeCard(c) {
   if (r > 10) body = `<div class="court">${use('k' + r, 'cr', '0 0 100 40')}<span>${RANKS[r]}</span></div>`;
   else body = use('s' + s, 'pip');
   el.innerHTML = `<div class="sh"><div class="inner"><div class="face ${K.red(c) ? 'red' : 'blk'}${r === 1 ? ' ace' : ''}"><span class="r">${RANKS[r]}</span>${use('s' + s, 'ps')}${body}</div><div class="back">${use('moon', '')}</div></div></div>`;
-  el.setAttribute('aria-label', `${RANKS[r]} of ${['spades', 'hearts', 'clubs', 'diamonds'][s]}`);
+  el.setAttribute('role', 'img');
   board.appendChild(el); return el;
 }
 function makeSlot(id, cls, inner) {
@@ -469,6 +485,7 @@ makeSlot('stock', 'stock', '<svg viewBox="0 0 100 100"><path d="M78 50a28 28 0 1
 makeSlot('waste', 'waste');
 for (let i = 0; i < 4; i++) makeSlot('f' + i, 'found', use('s' + i, ''));
 for (let i = 0; i < 7; i++) makeSlot('t' + i, 'tab');
+const nums = [...Array(7)].map((_, i) => { const n = document.createElement('div'); n.className = 'num'; n.textContent = i + 1; return board.appendChild(n); }); // the keys' names for the columns, seen while the keys are in use
 for (let c = 0; c < 52; c++) els[c] = makeCard(c);
 const count = document.createElement('div'); count.className = 'count'; count.hidden = true; board.appendChild(count);
 
@@ -500,7 +517,7 @@ function render(opts = {}) {
   slots.stock.style.transform = `translate(${xs[0]}px,${topY}px)`;
   slots.waste.style.transform = `translate(${xs[1]}px,${topY}px)`;
   for (let i = 0; i < 4; i++) slots['f' + i].style.transform = `translate(${xs[3 + i]}px,${topY}px)`;
-  for (let i = 0; i < 7; i++) slots['t' + i].style.transform = `translate(${xs[i]}px,${tabY}px)`;
+  for (let i = 0; i < 7; i++) { slots['t' + i].style.transform = `translate(${xs[i]}px,${tabY}px)`; nums[i].style.transform = `translate(${xs[i]}px,${tabY - 17}px)`; }
   slots.stock.style.opacity = S.waste.length || S.stock.length ? 1 : .35;
   count.style.width = L.cw + 'px';
   count.style.transform = `translate(${xs[0]}px,${topY + L.ch + 6}px)`;
@@ -511,11 +528,12 @@ function render(opts = {}) {
     if (opts.instant) el.classList.add('still');
     el.style.transform = `translate(${Math.round(p.x)}px,${Math.round(p.y)}px)`;
     el.style.zIndex = moving.has(c) ? 1000 + p.z : p.z;
-    el.classList.toggle('up', p.up);
+    el.classList.toggle('up', p.up); el.setAttribute('aria-label', p.up ? nameOf(c) : 'Face-down card');
     if (moving.has(c)) setTimeout(() => { el.style.zIndex = lastP[c] ? lastP[c].z : p.z; }, reduce.matches ? 0 : 280);
   });
   if (opts.instant) { board.offsetWidth; els.forEach(e => e.classList.remove('still')); }
   lastP = P;
+  paintCur();
   updateUI();
 }
 
@@ -592,10 +610,12 @@ function after() {
   if (!K.allMoves(S).length) stuck();
 }
 function undo() {
-  if (!hist.length || busy || done) return;
+  if (busy || done) return;
+  if (!hist.length) return say('Nothing to take back');
+  if (document.activeElement === $('#undo') && hist.length === 1) board.focus({preventScroll: true});   // the button is about to go dead
   const prev = S; S = hist.pop();
   const moved = new Set(); for (let c = 0; c < 52; c++) { const a = lastP[c]; if (a) moved.add(c); }
-  clearHint(); render({moving: new Set()}); snap(.3, 1800, .04); store();
+  clearHint(); render({moving: new Set()}); snap(.3, 1800, .04); store(); say(takenBack(prev));
 }
 // Every card goes home on its own once nothing is hidden: the lowest first, each a step up the scale.
 function autoFinish() {
@@ -679,11 +699,11 @@ function dealIn() {
   setTimeout(() => { lastP = []; render(); busy = false; updateUI(); idle(); }, 120 + order.length * gap + 380);
 }
 function startNew(n, draw) {
-  closeSheet(); board.classList.remove('won');
+  const again = !!S; closeSheet(); board.classList.remove('won');
   if (S && !done && S.moves > 0 && !counted) { save.stats[S.draw].streak = 0; }
   newGame(n, draw);
   save.stats[S.draw].played++; persist();
-  dealIn();
+  dealIn(); if (again) say(`New deal, draw ${S.draw === 3 ? 'three' : 'one'}. ${pileName(at)}`);
 }
 
 // ---------- hints and being stuck -------------------------------------------------------------------------
@@ -700,9 +720,11 @@ function showHint() {
     const top = S.stock.length ? els[K.top(S.stock)] : null;
     (top ? top : slots.stock).classList.add(top ? 'hint' : 'drop');
     if (top) top.querySelector('.face').classList.add();
+    pointCur({r: 'top', i: 0}); say(m.t === 'draw' ? 'Hint: draw from the stock' : 'Hint: turn the waste over');
     pulseStock(); hintTimer = setTimeout(clearHint, 1600); return;
   }
   const cs = K.cards(S, m), src = els[cs[0]];
+  pointCur(m.from === 't' ? {r: 'tab', i: m.i, n: m.n} : {r: 'top', i: m.from === 'w' ? 1 : m.i + 2}); say(`Hint: ${tell(m)}. Enter does it.`); hinted = m;
   src.classList.add('hint');
   const dst = m.to === 'f' ? (S.found[K.suit(cs[0])].length ? els[K.top(S.found[K.suit(cs[0])])] : slots['f' + K.suit(cs[0])])
     : (S.tab[m.j].up.length ? els[K.top(S.tab[m.j].up)] : slots['t' + m.j]);
@@ -723,7 +745,7 @@ function stuck() {
   $('#new').classList.add('nudge');
 }
 let toastT;
-function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2400); }
+function toast(t) { say(t); const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2400); }
 
 // ---------- touching cards --------------------------------------------------------------------------------
 // Where is card c? {from, i, n} for a card the player may pick up, or null.
@@ -735,6 +757,7 @@ function locate(c) {
 }
 let drag = null;
 board.addEventListener('pointerdown', e => {
+  setCur(null);
   if (busy || done || e.button > 0) return;
   audio();
   const cardEl = e.target.closest('.card'), slotEl = e.target.closest('.slot');
@@ -801,8 +824,11 @@ function dropTarget(x, y) {
 }
 
 // ---------- menu ------------------------------------------------------------------------------------------
-function showSheet(html, low) { $('#sheet').innerHTML = html; $('#veil').classList.toggle('low', !!low); $('#veil').classList.add('on'); const f = $('#sheet [autofocus]'); f && f.focus(); }
-function closeSheet() { $('#veil').classList.remove('on'); }
+function showSheet(html, low) { $('#sheet').innerHTML = html; $('#veil').classList.toggle('low', !!low); $('#veil').classList.add('on'); openSheet(); const f = $('#sheet [autofocus]') || $('#sheet .x'); f && f.focus({preventScroll: true}); }
+// While a sheet is open the table behind it is out of reach for the Tab key too; closing gives the focus back.
+let opener = null;
+function openSheet() { opener = opener || document.activeElement; $('#sheet').setAttribute('aria-label', $('#sheet h2').textContent); $('#game').inert = $('.about').inert = true; }
+function closeSheet() { $('#veil').classList.remove('on'); $('#game').inert = $('.about').inert = false; if (opener && opener !== document.body) opener.focus({preventScroll: true}); else if (opener) board.focus({preventScroll: true}); opener = null; }
 function menuSheet() {
   const st = save.stats[save.settings.draw], pct = st.played ? Math.round(st.won / st.played * 100) + '%' : '-';
   return `<button class="x" data-act="close" aria-label="Close">×</button><h2>Patience</h2><p class="sub">Deal ${dealNo + 1} · every deal can be won</p>
@@ -811,6 +837,7 @@ function menuSheet() {
   <div class="grid"><div><b>${st.won}</b><small>Won</small></div><div><b>${pct}</b><small>Of ${st.played}</small></div><div><b>${st.bestTime ? fmt(st.bestTime * 1000) : '-'}</b><small>Best time</small></div></div>
   <div class="line"><span>Sound</span><button class="tog ${save.settings.sound ? 'on' : ''}" data-act="sound" aria-label="Sound"></button></div>
   <div class="row2" style="margin-top:14px"><button class="btn" data-act="replay">Restart deal</button><button class="btn main" data-act="next">New deal</button></div>
+  <p class="keys"><b>Keys:</b> arrows choose cards, <b>Enter</b> moves them, <b>1</b>–<b>7</b> to that column, <b>Space</b> draws, <b>H</b> hint, <b>U</b> undo</p>
   <p class="foot"><a href="https://gptgames.dev/" target="_top">gptgames.dev</a></p>`;
 }
 $('#veil').addEventListener('click', e => {
@@ -821,7 +848,7 @@ $('#veil').addEventListener('click', e => {
   if (act === 'next') startNew(null, save.settings.draw);
   if (act === 'replay') { const n = dealNo, d = S.draw; startNew(n, d); }
   if (act === 'd1' || act === 'd3') { save.settings.draw = act === 'd1' ? 1 : 3; persist();
-    if (!S.moves && !done) { closeSheet(); return startNew(null, save.settings.draw); } showSheet(menuSheet()); }
+    if (!S.moves && !done) { closeSheet(); return startNew(null, save.settings.draw); } showSheet(menuSheet()); $(`#sheet [data-act=${act}]`).focus({preventScroll: true}); }
   if (act === 'sound') { save.settings.sound = !save.settings.sound; persist(); a.classList.toggle('on', save.settings.sound); if (save.settings.sound) snap(.4); }
 });
 $('#menuBtn').addEventListener('click', () => { if (!busy || done) showSheet(menuSheet()); });
@@ -832,7 +859,7 @@ $('#new').addEventListener('click', () => {
   const b = $('#new');
   if (busy) return;
   if (S.moves > 0 && !done && !b.classList.contains('ask')) { // a game in hand is not thrown away on one tap
-    b.classList.add('ask'); b.querySelector('span').textContent = 'Deal again?';
+    b.classList.add('ask'); b.querySelector('span').textContent = 'Deal again?'; say('Give this deal up? Press again for a new one.');
     clearTimeout(askT); askT = setTimeout(resetNew, 2600); return;
   }
   resetNew(); b.classList.remove('nudge'); startNew(null, save.settings.draw);
@@ -840,12 +867,99 @@ $('#new').addEventListener('click', () => {
 function resetNew() { const b = $('#new'); b.classList.remove('ask'); b.querySelector('span').textContent = 'New'; }
 addEventListener('keydown', e => {
   if ($('#veil').classList.contains('on')) { if (e.key === 'Escape' && !done) closeSheet(); return; }
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' || e.key === 'u' || e.key === 'Backspace') { e.preventDefault(); undo(); }
-  else if (e.ctrlKey || e.metaKey || e.altKey) return;
-  else if (e.key === 'h') showHint();
-  else if (e.key === ' ' || e.key === 'd') { e.preventDefault(); if (busy || done) return; S.stock.length ? doMove({t: 'draw'}) : S.waste.length && doMove({t: 'recycle'}); }
-  else if (e.key === 'n') $('#new').click();
+  const k = e.key.toLowerCase(), free = document.activeElement === board || document.activeElement === document.body; // no button has the keys
+  if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); return undo(); }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (k === 'u' || k === 'backspace') { e.preventDefault(); undo(); }
+  else if (k === 'h') showHint();
+  else if (k === 'n') $('#new').click();
+  else if (k === 'd' || k === ' ' && free) { e.preventDefault(); draw(); if (cur) pointCur({r: 'top', i: 1}); }
+  else if (!free || scrollY > 40) return;
+  else if (k.startsWith('arrow')) { e.preventDefault(); steer(k.slice(5)); }
+  else if (k === 'enter' && cur) { e.preventDefault(); if (!e.repeat) enter(); }
+  else if (k >= '1' && k <= '7' && cur) toColumn(k - 1);
 });
+
+// ---------- the keyboard: a cursor on a pile, and in a column on how many of its cards ----------------------
+// The upper row is stock, waste and the four homes (0 to 5), the lower row the seven columns.
+function say(t) { const l = $('#live'); l.textContent = ''; clearTimeout(say.t); say.t = setTimeout(() => l.textContent = t, 60); }
+function curCards(c) {
+  if (c.r === 'tab') return S.tab[c.i].up.slice(-c.n);
+  const pile = [S.stock, S.waste, ...S.found][c.i]; return pile.slice(-1);
+}
+function paintCur() {
+  board.querySelectorAll('.cur').forEach(e => e.classList.remove('cur')); board.classList.toggle('keyed', !!cur && !done);
+  if (!cur || done) return;
+  if (cur.r === 'tab') cur.n = Math.max(1, Math.min(S.tab[cur.i].up.length, cur.n));
+  const cs = curCards(cur);
+  if (cs.length) cs.forEach(c => els[c].classList.add('cur'));
+  else slots[cur.r === 'tab' ? 't' + cur.i : ['stock', 'waste', 'f0', 'f1', 'f2', 'f3'][cur.i]].classList.add('cur');
+}
+let hinted = null;                                             // the hint Enter follows while the cursor stays on it
+// What an undo changed: the card that went back, and where it lies again.
+function takenBack(was) {
+  const spot = s => { const o = []; s.stock.forEach(c => o[c] = ''); s.waste.forEach(c => o[c] = 'the waste'); s.found.forEach(f => f.forEach(c => o[c] = 'its home')); s.tab.forEach((t, i) => { t.down.forEach(c => o[c] = ''); t.up.forEach(c => o[c] = 'column ' + (i + 1)); }); return o; };
+  if (was.stock.length !== S.stock.length) return `Draw taken back. ${pileName({r: 'top', i: 1})}`;
+  const a = spot(was), b = spot(S), c = [...S.tab.flatMap(t => t.up), ...S.waste, ...S.found.flat()].find(c => a[c] !== b[c]);
+  return c === undefined ? 'Taken back' : `Taken back. ${nameOf(c)} is on ${b[c]} again`;
+}
+function setCur(c) { hinted = null; cur = c; if (c) at = c; paintCur(); }
+function pointCur(c) { at = c; if (cur) setCur(c); }           // moves it without bringing it into sight
+function pileName(c) {
+  const t = curCards(c)[0], empty = t === undefined;
+  if (c.r === 'tab') { const d = S.tab[c.i].down.length; return `Column ${c.i + 1}, ${empty ? 'empty' : nameOf(t)}${c.n > 1 ? ` with ${c.n - 1} on it` : ''}${d ? `, ${d} face down` : ''}`; }
+  if (c.i === 0) return empty ? S.waste.length ? 'Stock, empty. Enter turns the waste over' : 'Stock, empty' : `Stock, ${S.stock.length} cards`;
+  if (c.i === 1) return `Waste, ${empty ? 'empty' : nameOf(t)}`;
+  return `Home of ${SUITS[c.i - 2]}, ${empty ? 'empty' : nameOf(t)}`;
+}
+function tell(m) {
+  const cs = K.cards(S, {...m, n: m.n || 1});
+  return `${nameOf(cs[0])}${cs.length > 1 ? ` with ${cs.length - 1} on it` : ''} to ${m.to === 'f' ? 'its home' : 'column ' + (m.j + 1)}`;
+}
+function steer(dir) {
+  if (busy || done) return;
+  if (!cur) { board.focus({preventScroll: true}); setCur(at); return say(pileName(cur)); }
+  const c = {...cur}, step = dir === 'left' ? -1 : dir === 'right' ? 1 : 0;
+  if (step) { const n = c.r === 'tab' ? 7 : 6; c.i = (c.i + step + n) % n; c.n = 1; }
+  else if (c.r === 'top') { c.r = 'tab'; c.i = [0, 1, 3, 4, 5, 6][c.i]; c.n = 1; }
+  else if (dir === 'up' && c.n < S.tab[c.i].up.length) c.n++;
+  else if (dir === 'down' && c.n > 1) c.n--;
+  else { c.r = 'top'; c.i = [0, 1, 1, 2, 3, 4, 5][c.i]; }
+  setCur(c); say(pileName(c));
+}
+function draw() {
+  if (busy || done) return;
+  if (S.stock.length) { doMove({t: 'draw'}); say(`${nameOf(K.top(S.waste))}, ${S.stock.length} left in the stock`); }
+  else if (S.waste.length) { doMove({t: 'recycle'}); say(`Waste turned over, ${S.stock.length} cards in the stock`); }
+}
+// A move from under the cursor; it stays with the pile, where the next card has just turned up.
+function carry(m, more = '') {
+  const what = tell(m), was = m.from === 't' ? S.tab[m.i].down.length : 0;
+  if (!doMove(m)) return false;
+  const t = m.from === 't' && S.tab[m.i];
+  if (t) pointCur({r: 'tab', i: m.i, n: 1});
+  say(`${what}.${more}${t && was > t.down.length ? ` Turned up ${nameOf(t.up[0])}.` : t && !t.up.length ? ` Column ${m.i + 1} is empty.` : m.from === 'w' && S.waste.length ? ` Next on the waste, ${nameOf(K.top(S.waste))}.` : ''}${busy && !done ? ' The rest goes home by itself.' : ''}`);
+  return true;
+}
+const under = c => c.r === 'tab' ? {from: 't', i: c.i, n: c.n} : c.i === 1 ? {from: 'w'} : {from: 'f', i: c.i - 2};
+function enter() {
+  if (busy || done) return; audio();
+  if (cur.r === 'top' && !cur.i) return draw();
+  if (hinted && carry(hinted)) return;
+  const cs = curCards(cur); if (!cs.length) return say(pileName(cur));
+  const u = under(cur), m = K.tapTarget(S, u.from, u.i, u.n || 1);
+  const also = m && m.to === 't' ? S.tab.map((_, j) => j).filter(j => j !== m.j && K.legal(S, {...m, j})) : [];
+  if (!m || !carry(m, also.length ? ` Column ${also.map(j => j + 1).join(' and ')} would do as well.` : '')) { nope(els[cs[0]]); say(`${nameOf(cs[0])} has nowhere to go`); }
+}
+function toColumn(j) {
+  if (busy || done) return; audio();
+  const cs = curCards(cur); if (!cs.length || cur.r === 'top' && !cur.i) return say(pileName(cur));
+  const u = under(cur), all = u.from === 't' && u.n === 1 ? S.tab[u.i].up.map((_, k) => k + 1) : [u.n || 1]; // one card marked: as much of its run as fits
+  for (const n of all) { const m = {...u, n, to: 't', j}; if (K.legal(S, m)) return carry(m); }
+  nope(els[cs[0]]); say(`${nameOf(cs[0])} does not go on column ${j + 1}`);
+}
+board.addEventListener('focus', () => { if (!cur && !busy && !done && board.matches(':focus-visible')) { setCur(at); say(pileName(at)); } });
+board.addEventListener('blur', () => setCur(null));
 let rz; addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { measure(); if (!done) render({instant: true}); }); });
 
 // ---------- the old page's record ---------------------------------------------------------------------------
@@ -862,7 +976,7 @@ if (g && g.S && !g.done && g.S.moves > 0) {
   newGame(null, save.settings.draw); save.stats[S.draw].played++; persist();
   dealIn();
 }
-window.__patience = {K, get S() { return S; }, doMove, place: () => lastP, L: () => L, win, startNew, undo, showHint, set S(v) { S = v; render({instant: true}); after(); }};
+window.__patience = {K, get S() { return S; }, get cur() { return cur; }, get busy() { return busy; }, doMove, place: () => lastP, L: () => L, win, startNew, undo, showHint, set S(v) { S = v; render({instant: true}); after(); }};
 })();
 </script>
 </body>
