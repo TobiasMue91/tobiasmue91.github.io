@@ -41,6 +41,13 @@ header .stat i{font-style:normal;color:var(--ivory)}
 .slot.fnd svg{position:absolute;left:50%;top:50%;width:46%;height:auto;transform:translate(-50%,-50%);fill:var(--brass);opacity:.7}
 .slot.fnd.red svg{opacity:.4}
 .slot.glow{box-shadow:0 0 0 2px var(--brass),0 0 22px rgba(224,169,63,.55);background:rgba(224,169,63,.12)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#stage:focus{outline:none}
+.num{position:absolute;left:0;top:0;width:var(--w);text-align:center;font:700 12px/14px var(--sans);color:#8fd6ff;pointer-events:none;display:none}
+#stage.keyed .num{display:block}
+.slot.cur,.card.cur,.card.sel.cur,.slot.glow.cur,.card.glow.cur{animation:none;box-shadow:0 0 0 2px #0b1a20,0 0 0 5px #8fd6ff}
+.keys{display:none;margin:4px 0 0;font-size:13px;line-height:1.5;color:var(--muted)}.keys b{color:var(--ivory);font-weight:600}
+@media(hover:hover) and (pointer:fine){.keys{display:block}}
 .slot.pulse{animation:pulse .7s var(--ease)}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(245,215,139,.9)}100%{box-shadow:0 0 0 22px rgba(245,215,139,0)}}
 .card{position:absolute;left:0;top:0;width:var(--w);height:var(--h);border-radius:calc(var(--w)*.11);background:linear-gradient(165deg,#fbf4e2,var(--ivory) 45%,var(--ivory2));
@@ -108,7 +115,8 @@ header,nav{position:relative;z-index:3100}
 </svg>
 <div id="app">
   <header><span class="no" id="no"></span><span class="stat" id="stat"></span></header>
-  <div id="stage"><div id="toast"></div></div>
+  <div id="stage" role="application" tabindex="0" aria-label="Card table. Left and right choose a pile, up and down a card in it, Enter moves it, 1 to 8 moves it to that column, C parks it in a free cell."><div id="toast"></div></div>
+  <div class="vh" id="live" aria-live="polite"></div>
   <nav>
     <button id="bMenu" aria-label="Deals and stats"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 12h6M12 9v6"/></svg><span>New</span></button>
     <button id="bUndo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>Undo</span></button>
@@ -355,6 +363,8 @@ function buildSlots() {
   for (let i = 0; i < 4; i++) L.slots.cell.push(mk('cell', colX(i), L.topY));
   for (let i = 0; i < 4; i++) L.slots.fnd.push(mk('fnd', colX(4 + i), L.topY, icon(i)));
   for (let j = 0; j < 8; j++) L.slots.col.push(mk('col', colX(j), L.colsY));
+  stage.querySelectorAll('.num').forEach(e => e.remove());   // the keys' names for the columns, seen while the keys are in use
+  for (let j = 0; j < 8; j++) { const n = document.createElement('div'); n.className = 'num'; n.textContent = j + 1; n.style.transform = `translate(${colX(j)}px,${L.colsY - 18}px)`; stage.append(n); }
   const tr = document.createElement('div'); tr.className = 'slot tray'; tr.style.cssText = `transform:translate(${colX(4) - 5}px,${L.topY - 5}px);width:${L.w * 4 + L.gap * 3 + 10}px;height:${L.h + 10}px`; tr.innerHTML = '<i>Home</i>'; stage.prepend(tr);
   const tc = tr.cloneNode(true); tc.style.cssText = `transform:translate(${colX(0) - 5}px,${L.topY - 5}px);width:${L.w * 4 + L.gap * 3 + 10}px;height:${L.h + 10}px;background:none;box-shadow:none`; tc.innerHTML = '<i style="color:rgba(143,166,173,.8)">Free cells</i>'; stage.prepend(tc);
 }
@@ -430,17 +440,18 @@ const sfx = {
 };
 
 // ---- the game
+let cur = null, at = {r: 'col', i: 0, k: 99};   // the keyboard's cursor (null while it is out of sight) and where it was last
 let anim = 0, sel = null, hintT = 0, tick = 0;
 const tickNow = () => performance.now();
 
 function startGame(n, daily, instantSave) {
-  closeSheet(true); clearSel();
+  const again = !!G; closeSheet(true); clearSel(); cur = null; at = {r: 'col', i: 0, k: 99};
   G = {n, daily: !!daily, start: FC.deal(n), state: FC.deal(n), mv: [], hist: [], el: 0, running: false, last: 0, won: false, counted: false};
   FC.autoChain; const a = FC.autoChain(G.state); G.state = a.state; G.opening = a.chain;
   document.body.classList.remove('won'); cvClear();
   store.cur = null; save();
   head(); updateButtons();
-  dealAnimation();
+  dealAnimation(); if (again) say(`${daily ? 'Daily deal' : 'Deal'} number ${n}. ${pileName(at = {r: 'col', i: 0, k: G.state.cols[0].length - 1})}`);
 }
 function resume(c) {
   G = {n: c.n, daily: c.daily, start: FC.deal(c.n), state: FC.deal(c.n), mv: [], hist: [], el: c.el || 0, running: false, last: 0, won: false, opening: []};
@@ -539,12 +550,15 @@ function render(instant, delays, flying) {
     const e = els[c]; e.classList.add('fly'); const d = (delays && delays[c] || 0) + 520;
     setTimeout(() => { e.classList.remove('fly'); e.style.transitionDelay = '0ms'; }, d);
   });
+  paintCur();
 }
 
 function undo() {
-  if (!G || G.won || !G.hist.length) return;
-  G.state = G.hist.pop(); G.mv.pop(); clearSel(); clearHint();
-  render(false); head(); updateButtons(); persist(); sfx.pick();
+  if (!G || G.won) return;
+  if (!G.hist.length) return say('Nothing to take back');
+  if (document.activeElement === $('#bUndo') && G.hist.length === 1) stage.focus({preventScroll: true});   // the button is about to go dead
+  G.state = G.hist.pop(); const back = G.mv.pop(); clearSel(); clearHint();
+  render(false); head(); updateButtons(); persist(); sfx.pick(); say('Taken back: ' + tell(back));
 }
 
 // ---- hint: the solver's first step from here
@@ -552,12 +566,13 @@ function clearHint() { if (!sel) stage.classList.remove('choosing'); clearTimeou
 function hint() {
   if (!G || G.won) return;
   clearSel(); clearHint();
-  $('#bHint').disabled = true;
+  const had = document.activeElement === $('#bHint'); $('#bHint').disabled = true;
   setTimeout(() => {
     const path = FC.solve(G.state, 120000);
-    $('#bHint').disabled = G.won;
+    $('#bHint').disabled = G.won; if (had) $('#bHint').focus({preventScroll: true});
     if (!path) { toast('No clear way out from here — try undoing'); sfx.no(); return; }
     const m = path[0], c = srcCards(G.state, m)[0];
+    pointCur(m.from.t === 'cell' ? {r: 'top', i: m.from.i} : {r: 'col', i: m.from.i, k: G.state.cols[m.from.i].length - m.n}); say(`Hint: ${tell(m)}. Enter does it.`); hinted = m;
     els[c].classList.add('hintc'); glowTarget(m); stage.classList.add('choosing');
     hintT = setTimeout(clearHint, 2200);
   }, 16);
@@ -592,6 +607,7 @@ function locate(c) {
 }
 let drag = null;
 stage.addEventListener('pointerdown', e => {
+  setCur(null);
   if (!G || G.won || $('#veil').classList.contains('on')) return;
   audio();
   const p = toStage(e), cardEl = e.target.closest('.card');
@@ -658,36 +674,141 @@ stage.addEventListener('pointerup', e => endDrag(e, false));
 stage.addEventListener('pointercancel', e => endDrag(e, true));
 function shake(cards) { cards.forEach(c => { const e = els[c]; e.classList.remove('shake'); e.offsetWidth; e.classList.add('shake'); setTimeout(() => e.classList.remove('shake'), 360); }); }
 
+// A run that has a place to go, but not enough free cells to be carried there.
+function tooMany(loc, n) {
+  if (loc.t !== 'col' || n < 2 || loc.k < FC.runStart(G.state.cols[loc.i])) return false;
+  const top = G.state.cols[loc.i][loc.k]; return G.state.cols.some((d, j) => j !== loc.i && (!d.length || FC.fits(d[d.length - 1], top)));
+}
 function tapCard(d) {
   const r = FC.tap(G.state, d.loc.t === 'col' ? {t: 'col', i: d.loc.i, k: d.loc.k} : d.loc);
   if (r.kind === 'go') doMove(r.move);
   else if (r.kind === 'choose') setSel(d.loc, srcCards(G.state, {from: d.loc.t === 'col' ? {t: 'col', i: d.loc.i} : d.loc, n: d.n}), r.moves);
   else {
     shake(srcCards(G.state, {from: d.loc.t === 'col' ? {t: 'col', i: d.loc.i} : d.loc, n: d.n})); sfx.no();
-    if (d.loc.t === 'col' && d.n > 1 && d.loc.k >= FC.runStart(G.state.cols[d.loc.i])) toast(`Free a cell to carry ${d.n} cards`);
+    if (tooMany(d.loc, d.n)) toast(`Free a cell to carry ${d.n} cards`);
   }
   if (!store.seen && r.kind !== 'none') { store.seen = true; save(); }
 }
 
 // ---- small things
 let toastT;
-function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 1900); }
+function toast(t) { say(t); const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 1900); }
 addEventListener('keydown', e => {
   if ($('#veil').classList.contains('on')) { if (e.key === 'Escape') closeSheet(); return; }
-  if (((e.ctrlKey || e.metaKey) && e.key === 'z') || e.key === 'u') { e.preventDefault(); undo(); }
-  else if (e.key === 'h') hint();
-  else if (e.key === 'n') openMenu();
+  const k = e.key.toLowerCase(), free = document.activeElement === stage || document.activeElement === document.body; // no button has the keys
+  if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); return undo(); }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (k === 'u' || k === 'backspace') { e.preventDefault(); undo(); }
+  else if (k === 'h') { if (!$('#bHint').disabled) hint(); }
+  else if (k === 'n') openMenu();
+  else if (!free || !G || G.won) return;
+  else if (k.startsWith('arrow')) { e.preventDefault(); steer(k.slice(5)); }
+  else if (k === 'escape' && sel) { clearSel(); paintCur(); say('Put back'); }
+  else if (!cur) return;
+  else if (k === 'enter' || k === ' ') { e.preventDefault(); if (!e.repeat) enter(); }
+  else if (k >= '1' && k <= '8') toColumn(k - 1);
+  else if (k === 'c') park();
 });
+
+// ---- the keyboard: a cursor on one card (with what lies on it, where that is a run), a free cell or a home.
+// The upper row is the four cells and the four homes (0 to 7), the lower row the eight columns.
+function say(t) { const l = $('#live'); l.textContent = ''; clearTimeout(say.t); say.t = setTimeout(() => l.textContent = t, 60); }
+const Name = c => cardName(c)[0].toUpperCase() + cardName(c).slice(1);
+let hinted = null;                                             // the hint Enter follows while the cursor stays on it
+function setCur(c) { hinted = null; cur = c; if (c) at = c; paintCur(); }
+function pointCur(c) { at = c; if (cur) setCur(c); }           // moves it without bringing it into sight
+function curCards(c) {
+  const s = G.state;
+  if (c.r === 'col') { const col = s.cols[c.i]; return !col.length ? [] : c.k >= FC.runStart(col) ? col.slice(c.k) : [col[c.k]]; }
+  if (c.i < 4) return s.cells[c.i] < 0 ? [] : [s.cells[c.i]];
+  return s.found[c.i - 4] ? [(s.found[c.i - 4] - 1) * 4 + c.i - 4] : [];
+}
+function paintCur() {
+  stage.querySelectorAll('.cur').forEach(e => e.classList.remove('cur')); stage.classList.toggle('keyed', !!cur && !!G && !G.won);
+  if (!cur || !G || G.won) return;
+  if (sel && sel.at != null) { // choosing where to: the ring is on the place, not on the card
+    const to = sel.opts[sel.at].to, col = to.t === 'col' && G.state.cols[to.i];
+    (col && col.length ? els[col[col.length - 1]] : L.slots[to.t === 'found' ? 'fnd' : to.t][to.i]).classList.add('cur'); return;
+  }
+  if (cur.r === 'col') cur.k = Math.max(0, Math.min(G.state.cols[cur.i].length - 1, cur.k));
+  const cs = curCards(cur);
+  if (cs.length) cs.forEach(c => els[c].classList.add('cur'));
+  else (cur.r === 'col' ? L.slots.col[cur.i] : cur.i < 4 ? L.slots.cell[cur.i] : L.slots.fnd[cur.i - 4]).classList.add('cur');
+}
+function pileName(c) {
+  const cs = curCards(c);
+  if (c.r === 'col') {
+    if (!cs.length) return `Column ${c.i + 1}, empty`;
+    const on = G.state.cols[c.i].length - 1 - c.k;
+    return `Column ${c.i + 1}, ${cardName(cs[0])}${on ? cs.length > 1 ? `, a run of ${on + 1}` : `, held down by ${on}` : ''}`;
+  }
+  return `${c.i < 4 ? 'Free cell ' + (c.i + 1) : 'Home of ' + SN[c.i - 4]}, ${cs.length ? cardName(cs[0]) : 'empty'}`;
+}
+const spot = to => to.t === 'found' ? 'its home' : to.t === 'cell' ? 'a free cell' : `${G.state.cols[to.i].length ? '' : 'empty '}column ${to.i + 1}`;
+const tell = m => { const cs = srcCards(G.state, m); return `${Name(cs[0])}${cs.length > 1 ? `, a run of ${cs.length},` : ''} to ${spot(m.to)}`; };
+function steer(dir) {
+  if (sel) { const n = sel.opts.length; sel.at = sel.at == null ? 0 : (sel.at + (dir === 'left' || dir === 'up' ? n - 1 : 1)) % n; if (!cur) { stage.focus({preventScroll: true}); cur = at; } paintCur(); return say('To ' + spot(sel.opts[sel.at].to)); }
+  if (!cur) { stage.focus({preventScroll: true}); setCur(at); return say(pileName(cur)); }
+  const c = {...cur}, step = dir === 'left' ? 7 : dir === 'right' ? 1 : 0, last = i => Math.max(0, G.state.cols[i].length - 1);
+  if (step) { c.i = (c.i + step) % 8; c.k = last(c.i); }
+  else if (c.r === 'top') { c.r = 'col'; c.k = last(c.i); }
+  else if (dir === 'up' && c.k > 0) c.k--;
+  else if (dir === 'down' && c.k < last(c.i)) c.k++;
+  else c.r = 'top';
+  setCur(c); say(pileName(c));
+}
+function carry(m) {
+  const what = tell(m), s1 = FC.apply(G.state, m);
+  if (!doMove(m)) return false;
+  const went = G.state.found.flatMap((n, su) => Array.from({length: n - s1.found[su]}, (_, k) => cardName((s1.found[su] + k) * 4 + su)));
+  if (m.from.t === 'col') pointCur({r: 'col', i: m.from.i, k: 99});
+  say(`${what}.${!went.length ? '' : went.length > 3 ? ` ${went.length} more went home.` : ` Home as well: ${went.join(', ')}.`}${G.won ? ' Cleared.' : m.from.t === 'col' ? ` Next, ${pileName(at).replace('C', 'c')}.` : ''}`);
+  return true;
+}
+const under = () => cur.r === 'col' ? {t: 'col', i: cur.i} : {t: 'cell', i: cur.i};
+function enter() {
+  if (hinted && !sel) { const m = hinted; hinted = null; if (carry(m)) return; }
+  if (sel) { const m = sel.opts[sel.at || 0]; return carry(m); }
+  const cs = curCards(cur); if (!cs.length || cur.r === 'top' && cur.i > 3) return say(pileName(cur));
+  audio(); clearHint();
+  const loc = cur.r === 'col' ? {t: 'col', i: cur.i, k: cur.k} : under(), r = FC.tap(G.state, loc);
+  if (r.kind === 'go') return carry(r.move);
+  tapCard({loc, n: loc.t === 'col' ? G.state.cols[loc.i].length - loc.k : 1});
+  if (sel) { sel.at = 0; paintCur(); const w = sel.opts.map(o => spot(o.to)); return say(`${Name(cs[0])} can go to ${w.length > 1 ? w.slice(0, -1).join(', ') + ' or ' + w[w.length - 1] + '. Arrow keys choose, Enter puts it there.' : w[0] + '. Enter puts it there.'}`); }
+  if (tooMany(loc, cs.length)) return;   // said already
+  say(loc.t === 'col' && loc.k < FC.runStart(G.state.cols[loc.i]) ? `${Name(cs[0])} is held down` : `${Name(cs[0])} has nowhere to go`);
+}
+function refuse(cs, t) { shake(cs); sfx.no(); say(t); }
+function toColumn(j) {
+  clearSel(); clearHint(); paintCur(); audio();
+  const cs = curCards(cur); if (!cs.length || cur.r === 'top' && cur.i > 3) return say(pileName(cur));
+  const from = under(), col = from.t === 'col' ? G.state.cols[from.i] : null, run = col ? col.length - FC.runStart(col) : 1;
+  const all = col && cs.length === 1 ? [1, ...Array.from({length: run - 1}, (_, k) => run - k)] : [cs.length]; // one card marked: as much of its run as fits
+  if (!col || cur.k >= FC.runStart(col)) for (const n of all) { const m = {from, n, to: {t: 'col', i: j}}; if (FC.apply(G.state, m)) return carry(m); }
+  const dst = G.state.cols[j], many = cs.length > 1 && (!dst.length || FC.fits(dst[dst.length - 1], cs[0]));
+  refuse(cs, many ? `Not enough free cells to carry ${cs.length} cards` : `${Name(cs[0])} does not go on column ${j + 1}`);
+}
+function park() {
+  clearSel(); clearHint(); paintCur(); audio();
+  const cs = curCards(cur), i = G.state.cells.indexOf(-1);
+  if (!cs.length || cur.r === 'top') return say(pileName(cur));
+  if (i < 0) return refuse(cs, 'All four free cells are taken');
+  if (cur.k !== G.state.cols[cur.i].length - 1) return refuse(cs, 'Only the last card of a column goes to a free cell');
+  carry({from: under(), n: 1, to: {t: 'cell', i}});
+}
+stage.addEventListener('focus', () => { if (!cur && G && !G.won && stage.matches(':focus-visible')) { setCur(at); say(pileName(at)); } });
+stage.addEventListener('blur', () => setCur(null));
 $('#bUndo').onclick = undo; $('#bHint').onclick = hint; $('#bMenu').onclick = () => openMenu();
 
 // ---- sheets
 let sheetFocus = null;
 function openSheet(html) {
-  const v = $('#veil'); $('#sheet').innerHTML = html; v.classList.add('on'); sheetFocus = document.activeElement;
+  const v = $('#veil'), was = v.classList.contains('show'); $('#sheet').innerHTML = html; v.classList.add('on'); if (!was) sheetFocus = document.activeElement;
+  $('#app').inert = true; $('#sheet').setAttribute('aria-label', $('#sheet h2').textContent);   // the table is out of reach for the Tab key too
   requestAnimationFrame(() => { v.classList.add('show'); const b = $('#sheet').querySelector('.btn.main') || $('#sheet button'); b && b.focus({preventScroll: true}); });
 }
 function closeSheet(now) {
-  const v = $('#veil'); v.classList.remove('show'); if (now) v.classList.remove('on'); else setTimeout(() => { if (!v.classList.contains('show')) v.classList.remove('on'); }, 320);
+  const v = $('#veil'); $('#app').inert = false; if (v.classList.contains('show') && sheetFocus && sheetFocus !== document.body) sheetFocus.focus({preventScroll: true}); else if (v.classList.contains('show')) stage.focus({preventScroll: true}); sheetFocus = null; v.classList.remove('show'); if (now) v.classList.remove('on'); else setTimeout(() => { if (!v.classList.contains('show')) v.classList.remove('on'); }, 320);
 }
 $('#veil').addEventListener('pointerdown', e => { if (e.target.id === 'veil' && !(G && G.won && !G.shown)) closeSheet(); });
 function stats() {
@@ -703,7 +824,8 @@ function openMenu() {
     <div class="deal-in"><input id="dn" inputmode="numeric" placeholder="Deal 1–32000" aria-label="Deal number"><button class="btn" data-a="go">Play</button></div>
     <p class="msg" id="msg"></p>
     <button class="btn" data-a="sound"><span>Sound</span><span class="r">${store.sound ? 'On' : 'Off'}</span></button>
-    <button class="btn" data-a="close">Back to the table</button>`);
+    <button class="btn" data-a="close">Back to the table</button>
+    <p class="keys"><b>Keys:</b> arrows choose a card, <b>Enter</b> moves it, <b>1</b>–<b>8</b> to that column, <b>C</b> to a free cell, <b>H</b> hint, <b>U</b> undo.</p>`);
 }
 $('#sheet').addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
@@ -800,7 +922,7 @@ if (FC.validDeal(qn)) startGame(qn, false);
 else if (q.has('daily') && !(store.cur && store.cur.mv && store.cur.mv.length && (!store.cur.daily || store.cur.n === todayNo()))) startGame(todayNo(), true);
 else if (store.cur && store.cur.mv && FC.validDeal(store.cur.n)) { try { resume(store.cur); } catch (e) { startGame(todayNo(), true); } }
 else startGame(todayNo(), true);
-window.__fc = {get G() { return G; }, FC, doMove, undo, hint, startGame, store};
+window.__fc = {get G() { return G; }, get cur() { return cur; }, FC, doMove, undo, hint, startGame, store};
 
 </script>
 </body>
