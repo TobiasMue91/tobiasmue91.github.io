@@ -171,6 +171,7 @@ const ENDS = {
     mystery_ai: ['ending', 'brief(1234)', 'ending(false)'],
     fresh_oil: ['finish', '#go', 'G.players.forEach(p => p.rolls = Array(20).fill(4)); finish()'],
     curling: ['result', "enter('match'); newMatch(0)", 'setTimeout(() => { M.score = [2, 5]; M.ends = [[2, 5]]; result(); }, 1500)'],
+    darts: ['finish', '', "newGame('pub'); G.stage = 'play'; setTimeout(() => { G.left = [0, 40]; G.n = [6, 6]; G.stage = 'over'; finish(0, 0, -166); }, 400)"],
     death_by_ai: ['setAfter', 'startShow(null)', 'setTimeout(() => setAfter(false), 4000)'],
     alphabet: ['showSheet', '', "'abcdefghijklmnopqrstuvwxyz'.split('').forEach((c, i) => setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keydown', {key: c, code: 'Key' + c.toUpperCase(), bubbles: true})), i * 60))"],
     shopfloor: ['showEnd', '', 'g.clock = 400; g.splits = [40, 90, 150, 220, 300, 400]; g.order = 5; g.over = true; showEnd()'],

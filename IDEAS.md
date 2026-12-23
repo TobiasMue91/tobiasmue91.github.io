@@ -261,6 +261,12 @@ a second player on the same phone. A test, not play, found its one physics fault
 a slanted path is longer, so a perfect call near the edge of the sheet always stopped 17 cm short. Ask of any aimed shot
 whether it lands where it was aimed **across the whole field**, not only down the middle.
 
+Filled since: **darts**, by `games/darts.html` — the search list had it without an answer. The aim is the player's own flick,
+with no hidden dice, so the page can tell a hand where *it* should aim: the best spot on a board depends on one's own
+scatter. Two things generalise. Measure a gesture against the player's own median, not a fixed speed, and a phone, a mouse
+and a trackpad need no settings. And an average over a thin target (a treble is 8 mm) taken on a regular grid lies by more
+than a point a dart; jitter the samples before you promise anyone points.
+
 Filled since: **a bowling game**, by `games/fresh_oil.html` — a sports sim where the opponent is
 the lane surface rather than the other bowlers. Six things in it generalise.
 

@@ -4701,6 +4701,22 @@ follow the rules. Twelve daily boards must be led by yellow, reach their stated 
 Bots then play the ladder: the first rink has to be welcoming, the last hard but beatable, and throwing every stone at
 the button must not climb it. `window.bonspiel` steps the page itself by hand for filmstrips.
 
+## Oche (Darts)
+
+```sh
+npm run test:darts                       # or: node test/darts.mjs - about 15 s, only `page` needs Chromium, no server
+node test/darts.mjs rules routes         # named suites: board|rules|routes|hand|ladder|daily|page
+node test/darts.mjs ladder --table       # win rates of five hands against the five rivals
+```
+
+`darts.mjs` evaluates the part of `games/darts.html` between `/* core:` and `/* /core */`. A wrong wire or a wrong way out
+does not crash, it only gives a wrong score or bad advice, so it promises that every bed is where a real board has it, that
+a leg ends on exactly zero with a double or the bull, that a way out is offered for exactly the scores that have one
+(checked against a search of its own), and that the advice on where a hand should aim agrees with the published result
+("A statistician plays darts", Tibshirani, Price and Taylor, 2011). The five rivals must get harder in order, the first
+one beatable by a beginner. `page` flicks real darts at three window shapes, plays by keyboard, reloads in the middle of a
+visit and feeds the page damaged saves. `window.oche` steps the page by hand for filmstrips.
+
 ## Expense Splitter
 
 ```sh

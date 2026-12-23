@@ -69,6 +69,7 @@ const SAMPLE = {
     simon_says: [{simon_says_v2: {best: 0, days: {[T]: 11}}, simon_says_v2_prefs: {daily: true, mute: false}}, '11 steps'],
     chain_reaction: [{'glowtide.v1': {best: 0, bestLevel: 0, runs: 1, streak: 1, lastDay: T, daily: {day: T, level: 6, score: 900}, seen: true, legacy: 0}}, 'Level 6'],
     asteroids_3d: [{'shatterfield.v1': {best: 0, bestField: 0, daily: {date: num, score: 4310, field: 2}, mute: 0, seen: 1, runs: 1, legacy: 0}}, '4,310 points'],
+    darts: [{'oche.v1': {t: 1, beaten: 1, rival: 1, games: 3, wins: 1, errs: [], speed: {}, aim: null, best: {}, daily: {day: T, done: true, won: true, darts: 5, left: 0, start: 97}, drag: true, long: false, quiet: false, game: null}}, 'Out in 5 darts'],
     jigsaw: [{'lastpiece.v1': {v: 1, n: 48, rot: false, sound: true, ed: {}, done: {}, days: {[T]: {n: 48, t: 754}}, lifted: true}}, '48 pieces in 12:34'],
     liquid_war: [{['liquidwar.daily.' + U]: 'won with 64%'}, 'Won, 64%']
 };
@@ -106,7 +107,8 @@ const SEES = {
     lights_out: [['#bStreet'], 'Asleep in 17 moves'],
     glyphgate: [['#gates'], 'Daily · ' + U + '13'],
     jigsaw: [[], '48 pieces in 12:34'],
-    curling: [[], '2Your best']
+    curling: [[], '2Your best'],
+    darts: [[], 'Today: out in 5']
 };
 // What the link on the daily page opens for someone who has not played yet: the day's round itself, or a start
 // screen on which it is the thing the main button starts. An expression for the page, true when that is so.
@@ -130,6 +132,7 @@ const STARTS = {
     mahjong_solitaire: "__mahjong.G.day === '" + T + "'",
     bingo: "document.getElementById('startSub').textContent.startsWith('Daily')",
     curling: "bonspiel.s.mode === 'daily'",
+    darts: "oche.G.mode === 'daily' && oche.G.stage === 'play' && oche.G.day === '" + T + "'",
     jigsaw: "sel.key === 'day:" + T + "' && document.getElementById('hero').textContent.includes('Today')",
     blockdrop: "__bw.G.timeLimit === 120000",
     flappy_bird: "__fugue.mode === 'daily'",

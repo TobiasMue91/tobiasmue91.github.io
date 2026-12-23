@@ -35,6 +35,7 @@ const GAMES = {
     'family_feud': {taps: ['#bSolo'], board: ['#game .board', 90], need: ['#game .guess input', '#game .go']},
     'rock_paper_scissors': {board: ['#scene', 190], need: ['.key']},
     'crazy_eights': {wait: 3500, board: ['#discard', 60], need: ['#stock']},
+    'darts': {need: ['#duo', '#puzzle']},
     'bingo': {board: ['#cards', 210], need: []},
     'mastermind': {board: ['#board', 190], need: ['#palette button', '#bDel', '#bCheck']},
     'minesweeper': {board: ['#minesweeper', 290], need: ['#minesweeper td', '#new', '#flag-mode', '#levels button', '#noguess']},
