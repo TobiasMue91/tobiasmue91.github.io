@@ -110,6 +110,7 @@ form{display:flex;flex-direction:column;gap:12px}
 #toast button{border:0;background:none;color:inherit;text-decoration:underline;font-weight:600;min-height:36px;padding:0 8px}
 dialog{margin:auto;border:1px solid var(--rule);border-radius:14px;padding:20px;background:var(--card);color:var(--ink);width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow-y:auto}
 dialog::backdrop{background:#0008}
+dialog .x{position:sticky;top:0;float:right;width:44px;height:44px;margin:-10px -10px 0 0;border:0;border-radius:8px;background:var(--card);font-size:26px;line-height:1}
 dialog h2{font:600 21px/1.25 var(--book);margin-bottom:12px}
 dialog .stack{display:flex;flex-direction:column;gap:10px}
 .way{display:block;width:100%;text-align:left;padding:10px 14px}.way small{display:block;font-weight:400;color:var(--soft)}
@@ -164,7 +165,7 @@ input[type=range]{width:100%;accent-color:var(--go);min-height:36px}
 <input type="file" id="photo" accept="image/*" aria-label="Photo" hidden>
 <input type="file" id="file" accept=".json,.ged,.gedcom" aria-label="Family tree file" hidden>
 <div id="toast" role="status" hidden><span></span><button hidden>Undo</button></div>
-<dialog id="save" aria-labelledby="saveh"><h2 id="saveh">Print and save</h2><div class="stack">
+<dialog id="save" aria-labelledby="saveh"><button class="x" data-do="close" aria-label="Close">×</button><h2 id="saveh">Print and save</h2><div class="stack">
   <p class="muted">Your tree is kept in this browser only. Clearing its data deletes the tree, so save a backup file now and then.</p>
   <label class="field"><span>Title on the chart (optional)</span><input id="title" maxlength="120" placeholder="The Berger family" autocomplete="off"></label>
   <button class="b way go" data-do="print" autofocus>Print or save as PDF<small>The whole tree on one page</small></button>
@@ -174,7 +175,6 @@ input[type=range]{width:100%;accent-color:var(--go);min-height:36px}
   <button class="b way" data-do="open">Open a file<small>A backup from here, or a GEDCOM file (.ged)</small></button>
   <button class="b way bad" data-do="new">Start a new tree</button>
   <details><summary>Keys</summary><p class="muted"><kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> to relatives, <kbd>C</kbd> add child, <kbd>S</kbd> add partner, <kbd>P</kbd> add parent, <kbd>B</kbd> add brother or sister, <kbd>E</kbd> edit, <kbd>K</kbd> connect, <kbd>Del</kbd> remove, <kbd>F</kbd> whole tree, <kbd>/</kbd> find, <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo</p></details>
-  <button class="b" data-do="close">Close</button>
 </div></dialog>
 <dialog id="cropper" aria-labelledby="croph"><h2 id="croph">Place the face in the circle</h2><div class="stack">
   <canvas id="crop" width="480" height="480" tabindex="0" aria-label="Photo. Drag it, or move it with the arrow keys."></canvas>
@@ -988,7 +988,7 @@ async function store() {
     }
     alarm('This browser has no room for your last changes. Save a backup file before you close the page.');
 }
-function alarm(t) { $('alarm').hidden = !t; $('alarm').firstElementChild.textContent = t; }
+function alarm(t) { $('alarm').hidden = !t; $('alarm').firstElementChild.textContent = t; if (tree) buttons(); }
 
 // Another tab may have saved in the meantime: take that over before changing anything, or its people would be gone.
 function pull() {
@@ -1025,7 +1025,7 @@ function step(from, to) {
     mode = 'view';
     store(); draw(); panel(); buttons();
 }
-const buttons = () => { $('undo').disabled = !undo.length; $('redo').disabled = !redo.length; $('badge').hidden = !tree.demo; $('find').hidden = tree.people.length < 15; };
+const buttons = () => { $('undo').disabled = !undo.length; $('redo').disabled = !redo.length; $('badge').hidden = !$('alarm').hidden && !tree.demo; $('badge').textContent = tree.demo ? 'Example' : 'Saved in this browser'; $('find').hidden = tree.people.length < 15; };
 let toastT;
 function toast(text, back) {
     const t = $('toast'), b = t.lastElementChild;
@@ -1150,6 +1150,10 @@ function show(id) {
     const nx = Math.min(Math.max(x, mx), s.w - mx), ny = Math.min(Math.max(y, Math.min(my + top, s.h / 2)), s.h - my);
     if (nx !== x || ny !== y) { view.x += nx - x; view.y += ny - y; look(true); }
 }
+// Beside a form on a phone there is room for one person: the one it is about.
+function near(id) { const s = stage(), p = pos[id], k = Math.min(0.75, (s.h - 16) / H); view = {k, x: s.w / 2 - k * p.x, y: s.h / 2 - k * p.y}; look(); }
+// After adding somebody: the whole family while it can be read, else the new person.
+function after(id) { const was = view, t = touched; fit(true); if (view.k < (stage().w < 500 ? 0.36 : 0.55)) { view = was; touched = t; show(id); } }
 const chart = $('chart'), down = new Map();
 let moved = false, pinch = 0;
 const at = e => { const s = stage(); return [e.clientX - s.l, e.clientY - s.t]; };
@@ -1182,7 +1186,7 @@ chart.addEventListener('click', e => {
     if (!leave()) return;
     pick(g ? g.dataset.id : null);
 });
-new ResizeObserver(() => { if (!touched) fit(); else if (sel) show(sel); }).observe($('stage'));
+new ResizeObserver(() => { if (mode === 'form' && sel && stage().h < 300) near(sel); else if (!touched) fit(); else if (sel) show(sel); }).observe($('stage'));
 $('in').onclick = () => zoom(1.35, null, null, true);
 $('out').onclick = () => zoom(1 / 1.35, null, null, true);
 $('fit').onclick = () => fit(true);
@@ -1225,7 +1229,7 @@ function panel() {
     if (mode === 'view') s.innerHTML = p ? (tree.demo ? demoLine : '') + personView(p) : tree.demo ? start() : overview();
     s.scrollTop = 0;
 }
-const demoLine = '<div class="demo"><span>An example</span><button class="b go" data-do="begin">Start my own tree</button></div>';
+const demoLine = '<div class="demo"><span>Just an example</span><button class="b go" data-do="begin">Start my own tree</button></div>';
 const start = () => `<h2>Start your family tree</h2><form data-form="start"><label class="field"><span>Your name</span><input name="name" autocomplete="off" maxlength="200" placeholder="Anna Berger"></label><button class="b go">Start my tree</button></form>
     <p class="muted">Free, no account. Your tree stays in this browser and is sent nowhere.</p><button class="b" data-do="open">Open a file (.ged or backup)</button>`;
 function overview() {
@@ -1275,7 +1279,7 @@ function openForm(rel) {
         <p class="bad-line" role="alert"></p><div class="foot"><button type="button" class="b" data-do="cancel">Cancel</button><button class="b go">${rel === 'edit' ? 'Save' : rel === 'stranger' ? 'Add person' : 'Add ' + {parent: 'parent', partner: 'partner', child: 'child', sibling: 'sibling'}[rel]}</button></div></form>`;
     $('side').scrollTop = 0;
     $('side').querySelector('[name=name]').focus();
-    if (sel) show(sel);
+    if (sel && stage().h >= 300) show(sel);
 }
 function relOptions(rel, to) {
     const id = to.id, pick = (n, label, list, chosen, none) => `<label class="field"><span>${label}</span><select name="${n}">${list.map(x => `<option value="${esc(x)}"${x === chosen ? ' selected' : ''}>${esc(nameOf(get(x)))}</option>`).join('')}<option value=""${chosen ? '' : ' selected'}>${none}</option></select></label>`;
@@ -1322,8 +1326,8 @@ function savePerson(f) {
         return {...t, people, links};
     });
     if (!ok) return;
-    if (!touched) fit(true);
     pick(who);
+    requestAnimationFrame(() => after(who));
 }
 function check(i) {
     if (!i || !['birth', 'death'].includes(i.name)) return;

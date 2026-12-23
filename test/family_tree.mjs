@@ -442,7 +442,7 @@ async function pageSuite() {
     const jobs = [
         async () => {
             const p = await open();
-            check(await count(p) === 7 && await p.isVisible('#badge'), 'a new visitor sees an example that says so');
+            check(await count(p) === 7 && await p.innerText('#badge') === 'Example', 'a new visitor sees an example that says so');
             await start(p, 'Anna Berger');
             await add(p, 'child', {name: 'Ben', birth: '5/17/1987'});
             check(/Born\s*May 17, 1987/.test(await p.innerText('#side')), 'a birthday in New York is the day that was typed', await p.innerText('#side'));
@@ -459,7 +459,7 @@ async function pageSuite() {
             await p.selectOption('[name=who]', {label: fits.find(t => /^Ben/.test(t))}); await p.click('.foot .go');
             check(/Children[\s\S]*Ben/.test(await p.innerText('#side')), 'and connected without being added twice');
             await p.reload();
-            check(await count(p) === 4 && !await p.isVisible('#badge'), 'the tree is there after a reload');
+            check(await count(p) === 4 && /Saved/.test(await p.innerText('#badge')), 'the tree is there after a reload, and the page says it is saved');
             await p.locator('.person').first().focus(); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Delete');
             check(await count(p) === 3, 'arrow keys and Delete remove a child');
             await p.keyboard.press('Control+z');
@@ -490,7 +490,7 @@ async function pageSuite() {
         async () => {
             const p = await open({}, () => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'familyTree') throw new DOMException('full', 'QuotaExceededError'); set.call(this, k, v); }; });
             await start(p, 'Anna'); await add(p, 'child', {name: 'Ben'});
-            check(await p.isVisible('#alarm') && await count(p) === 2, 'where nothing can be saved the page says so and carries on');
+            check(await p.isVisible('#alarm') && !await p.isVisible('#badge') && await count(p) === 2, 'where nothing can be saved the page says so and carries on');
         },
         async () => {   // files and pictures, on a phone
             const p = await open({viewport: {width: 390, height: 664}, isMobile: true, hasTouch: true, acceptDownloads: true});
