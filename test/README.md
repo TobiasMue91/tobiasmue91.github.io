@@ -4825,7 +4825,7 @@ node test/json_formatter.mjs valid lines   # named suites; only `page` needs Chr
 `json_formatter.mjs` runs the inline core of `tools/json_formatter.html` in Node. `JSON.parse` is the judge of what may be called valid, over
 the known hard cases and 30,000 texts broken at random; numbers, key order, repeated keys and escapes come back as written; every repair
 is named with its line and gives valid JSON; errors point at the place; each line's path leads to the value it shows. The `page` suite pastes,
-folds, finds, copies and reloads at phone and desktop size, opens a 2 MB file, and watches that nothing is asked from anywhere else.
+folds, finds and copies at phone and desktop size, opens a 2 MB file, and watches that what is pasted is neither sent nor stored.
 
 ## JWT Decoder
 

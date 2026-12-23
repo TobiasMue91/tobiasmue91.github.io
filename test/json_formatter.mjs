@@ -5,7 +5,7 @@
 // The promises: "Valid" means exactly what JSON.parse accepts; no number, key order, repeated key or escape is changed
 // on the way; near-JSON is repaired only in ways the page names, with the line, and what it hands out is always valid;
 // an error points at the place; paths lead to the value they name; copying gives JSON even from folded or shortened
-// lines; nothing typed is lost by Clear, Escape or a reload; and nothing leaves the browser.
+// lines; Clear can be undone and Escape clears nothing; and what is pasted is neither sent nor stored.
 //
 //   node test/json_formatter.mjs             # everything, about 15 s
 //   node test/json_formatter.mjs valid lines # named suites; only `page` needs Playwright's Chromium
@@ -124,7 +124,7 @@ const SUITES = {
             await p.click('#copy'); await p.waitForTimeout(50); eq(await clip(p), '{\n  "b": 1,\n  "10": 12.50\n}', 'Copy');
             await p.click('[data-indent="0"]'); await p.click('#copy'); await p.waitForTimeout(50); eq(await clip(p), '{"b":1,"10":12.50}', 'Minify');
             await p.click('[data-indent="4"]'); await p.keyboard.press('Escape'); eq(await p.inputValue('#in'), '{"b":1,"10":12.50}', 'Escape takes nothing away');
-            await p.reload(); eq(await p.inputValue('#in'), '{"b":1,"10":12.50}', 'the text is there after a reload'); eq(await p.getAttribute('[data-indent="4"]', 'aria-pressed'), 'true', 'so is the indentation');
+            eq(await p.evaluate(() => JSON.stringify([{...localStorage}, {...sessionStorage}]).includes('12.50')), false, 'what was pasted is not stored'); await p.reload(); eq(await p.getAttribute('[data-indent="4"]', 'aria-pressed'), 'true', 'the indentation is there after a reload'); await type(p, '{"b":1,"10":12.50}');
             await p.click('#clear'); check((await verdict(p)).startsWith('Example'), 'Clear'); await p.click('#clear'); eq(await p.inputValue('#in'), '{"b":1,"10":12.50}', 'and back');
             await p.evaluate(() => { const t = document.getElementById('in'); t.value = '[7]'; t.dispatchEvent(new Event('input')); document.getElementById('copy').click(); }); await p.waitForTimeout(50); eq(await clip(p), '[\n    7\n]', 'Copy pressed right after a key has that key in it');
             await type(p, '0'); check((await verdict(p)).startsWith('Valid JSON'), 'a bare 0 has a result too');
@@ -161,8 +161,8 @@ const SUITES = {
         }, async () => {
             const c = await browser.newContext(); await c.addInitScript(() => { for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(window, k, {get() { throw new Error('blocked'); }}); });
             const p = await c.newPage(), threw = []; p.on('pageerror', e => threw.push(e.message)); await p.goto(url); await p.fill('#in', '[1]'); await p.waitForTimeout(200); check((await verdict(p)).startsWith('Valid'), 'works without storage'); eq(threw, [], 'without storage: nothing thrown');
-            const q = await open(phone); await q.evaluate(() => { localStorage.setItem('json-formatter-theme', 'dark'); localStorage.setItem('json-formatter-options', '{"indent":7}'); sessionStorage.setItem('json-formatter-text', '{"broken'); }); await q.reload();
-            eq([await q.getAttribute('html', 'data-theme'), q.threw.length, (await verdict(q)).slice(0, 7)], ['dark', 0, 'Example'], 'the theme chosen on the older page is kept, damaged saves are not');
+            const q = await open(phone); await q.evaluate(() => { localStorage.setItem('json-formatter-theme', 'dark'); localStorage.setItem('json-formatter-options', '{"indent":7}'); }); await q.reload();
+            eq([await q.getAttribute('html', 'data-theme'), q.threw.length, (await verdict(q)).slice(0, 7)], ['dark', 0, 'Example'], 'the theme chosen on the older page is kept, damaged settings are not');
         }];
         // The first two share the one clipboard, so they take turns.
         const go = i => jobs[i]().catch(e => check(false, 'page job ' + i, e.message.slice(0, 400)));
