@@ -293,8 +293,8 @@ const Faces = (() => {
     if (i === 3) { for (const [x, y] of [[36, 52], [22, 45], [78, 52], [82, 28], [45, 16], [66, 14]]) disc(g, x, y, 2.2, '#fff'); }
     g.restore(); g.strokeStyle = INK; g.lineWidth = 2.6; g.beginPath(); g.arc(50, 49, 41, 0, TAU); g.stroke(); glyph(g, ch, 50, 111, 34, RED); };
   const art = (g, f) => {
-    if (f === 0) wheel(g); else if (f < 9) for (const d of DOTS[f]) dot(g, ...d);
-    else if (f === 9) bird(g); else if (f < 18) for (const c of CANES[f - 9]) cane(g, ...c);
+    if (f === 0) wheel(g); else if (f === 9) { g.save(); g.translate(3, 6); g.scale(.9, .9); bird(g); g.restore(); } else if (f < 9) for (const d of DOTS[f]) dot(g, ...d);
+    else if (f < 18) for (const c of CANES[f - 9]) cane(g, ...c);
     else if (f < 27) { glyph(g, NUM[f - 18], 55, 36, 54, INK); glyph(g, '萬', 50, 94, 66, RED); index(g, f - 17); }
     else if (f < 31) { glyph(g, '東南西北'[f - 27], 50, 76, 86, INK); index(g, 'ESWN'[f - 27]); }
     else if (f === 31) glyph(g, '中', 50, 67, 100, RED); else if (f === 32) glyph(g, '發', 50, 67, 94, GREEN);
@@ -331,15 +331,21 @@ const Faces = (() => {
   const clackBuf = {};
   function clack(vol = 1, pitch = 1, when = 0) {
     if (!ac || S.set.mute) return; const k = Math.round(pitch * 12);
-    if (!clackBuf[k]) { const sr = ac.sampleRate, n = sr * .09 | 0, b = clackBuf[k] = ac.createBuffer(1, n, sr), d = b.getChannelData(0), p = k / 12;
-      const modes = [[1480, 95, .5], [2630, 130, .42], [3970, 190, .3], [6100, 300, .16], [420, 70, .3]];
-      for (let i = 0; i < n; i++) { const t = i / sr; let v = (Math.random() * 2 - 1) * Math.exp(-t * 900) * .55; for (const [f, q, a] of modes) v += Math.sin(6.2832 * f * p * t) * Math.exp(-t * q) * a; d[i] = v * .6; } }
+    if (!clackBuf[k]) { const sr = ac.sampleRate, n = sr * .11 | 0, b = clackBuf[k] = ac.createBuffer(1, n, sr), d = b.getChannelData(0), p = k / 12;
+      const modes = [[205, 48, .34], [1480, 95, .5], [2630, 130, .42], [3970, 190, .3], [6100, 300, .16], [420, 70, .3]];
+      for (let i = 0; i < n; i++) { const t = i / sr; let v = (Math.random() * 2 - 1) * Math.exp(-t * 900) * .55; for (const [f, q, a] of modes) v += Math.sin(6.2832 * f * p * t) * Math.exp(-t * q) * a; d[i] = v * .56 * Math.min(1, (n - i) / 400); } }
     const s = ac.createBufferSource(), v = ac.createGain(); s.buffer = clackBuf[k]; v.gain.value = vol; s.connect(v).connect(bus); s.start(ac.currentTime + when);
   }
-  function chirp(when = 0, vol = .05) {
-    if (!ac || S.set.mute) return; let t = ac.currentTime + when; const base = 3000 + Math.random() * 1400, n = 2 + Math.random() * 4 | 0;
-    for (let i = 0; i < n; i++) { const o = ac.createOscillator(), v = ac.createGain(), f = base * (1 + Math.random() * .22), d = .05 + Math.random() * .06; o.frequency.setValueAtTime(f * 1.25, t); o.frequency.exponentialRampToValueAtTime(f * .86, t + d * .6); o.frequency.exponentialRampToValueAtTime(f * 1.1, t + d);
-      v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(vol, t + .012); v.gain.exponentialRampToValueAtTime(.0004, t + d); o.connect(v).connect(bus); o.start(t); o.stop(t + d + .02); t += d + .03 + Math.random() * .07; }
+  // Two birds: one that chatters, no two notes alike, and one that knows two notes and says them again and again.
+  function chirp(when = 0, vol = .34) {
+    if (!ac || S.set.mute) return; let t = ac.currentTime + when; const R = Math.random, tit = R() < .45, base = 3100 + R() * 900, n = tit ? 4 + 2 * (R() * 2 | 0) : 3 + R() * 4 | 0;
+    const pan = ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain(); if (pan.pan) pan.pan.value = R() * 1.4 - .7; pan.connect(bus);
+    for (let i = 0; i < n; i++) {
+      const o = ac.createOscillator(), v = ac.createGain(), d = tit ? (i % 2 ? .13 : .09) : .035 + R() * .07, f = tit ? base * (i % 2 ? 1 : 1.27) : base * (.95 + R() * .5), up = R() < .5, loud = vol * (tit ? .8 : .55 + R() * .45);
+      o.frequency.setValueAtTime(f * (tit ? 1.03 : up ? .84 : 1.22), t); o.frequency.exponentialRampToValueAtTime(f, t + d * .45); o.frequency.exponentialRampToValueAtTime(f * (tit ? .985 : up ? 1.12 : .88), t + d);
+      v.gain.value = 0; v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(loud, t + d * .3); v.gain.linearRampToValueAtTime(loud * .7, t + d * .7); v.gain.linearRampToValueAtTime(0, t + d);
+      o.connect(v).connect(pan); o.start(t); o.stop(t + d + .02); t += d + (tit ? (i % 2 ? .07 : .025) : .015 + R() * .06);
+    }
   }
 
   /* ---------- tiles as pictures, cut once per size ---------- */
@@ -372,11 +378,11 @@ const Faces = (() => {
     const W = innerWidth, H = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2), side = H <= 520 && W >= 560, css = getComputedStyle(document.documentElement);
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     const box = side ? { x: 142, y: 8, w: W - 142 - 140, h: H - 16 } : { x: 9, y: 64, w: W - 18, h: H - 64 - 98 };
-    const R = 1.33, D = .15, tw = Math.min(box.w / (L.w + D * .55 * L.d), box.h / (L.h * R + D * L.d), 84), th = tw * R, dy = tw * D, dx = dy * .55;
+    const R = 1.33, D = .15, tw = Math.min(box.w / (L.w + D * .32 * L.d), box.h / (L.h * R + D * L.d), 84), th = tw * R, dy = tw * D, dx = dy * .32;
     const bw = L.w * tw, bh = L.h * th;
     V = { W, H, dpr, side, tw, th, dx, dy, ox: box.x + (box.w - bw + L.d * dx) / 2, oy: box.y + (box.h - bh + L.d * dy) / 2, bw, bh, cx: box.x + box.w / 2, cy: box.y + box.h / 2 }; V.oy0 = V.oy;
-    sprites = {}; shadeSprite = silhouette('#122038');
-    bg = make(W, H); const b = bg.getContext('2d'), n = make(96, 96), nx = n.getContext('2d'), im = nx.createImageData(96, 96), r = Core.rng(9);
+    sprites = {}; shadeSprite = silhouette('#173a80');
+    cloth = null; bg = make(W, H); const b = bg.getContext('2d'), n = make(96, 96), nx = n.getContext('2d'), im = nx.createImageData(96, 96), r = Core.rng(9);
     b.fillStyle = '#2f746a'; b.fillRect(0, 0, W, H);
     for (let i = 0; i < 9216; i++) { const v = r() < .5 ? 0 : 255, o = i * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = v; im.data[o + 3] = r() * 15 + ((i % 96 + (i / 96 | 0)) % 3 ? 0 : 5); }
     nx.putImageData(im, 0, 0); b.fillStyle = b.createPattern(n, 'repeat'); b.fillRect(0, 0, W, H);
@@ -386,22 +392,32 @@ const Faces = (() => {
   const drawTile = (c, f, x, y) => c.drawImage(sprite(f), x - PAD, y - PAD, V.tw + V.dx + PAD * 2, V.th + V.dy + PAD * 2);
 
   /* ---------- light: a lamp over the table, then the window ---------- */
+  // The cloth takes the whole drama of it; the tiles only a breath, because they have to be read. So the lit cloth is a
+  // picture of its own, painted again only when the hour changes.
+  const fill = (c, col, w, h) => { c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.fillStyle = col; c.fillRect(0, 0, w, h); };
+  const between = (stops, p) => { let k = 1; while (k < stops.length - 1 && p > stops[k][0]) k++; const [a, b] = [stops[k - 1], stops[k]], t = clamp((p - a[0]) / (b[0] - a[0])); return [1, 2, 3].map(n => mix(a[n], b[n], t) | 0); };
+  const ROOM = [[0, 13, 24, 48], [.35, 46, 66, 108], [.6, 128, 140, 172], [.85, 222, 206, 192], [1, 255, 236, 204]], AIR = [[0, 255, 243, 218], [.45, 246, 246, 246], [.7, 232, 239, 250], [1, 240, 240, 242]];
+  let cloth, clothAt = -1;
   function light(p) {
-    const k = 150 / Math.max(V.W, V.H), w = Math.ceil(V.W * k), h = Math.ceil(V.H * k);
-    if (!lightMap || lightMap.width !== w || lightMap.height !== h) lightMap = make(w, h);
-    const c = lightMap.getContext('2d'), a = smooth(.02, .6, p), b = smooth(.55, 1, p), col = [0, 1, 2].map(i => mix(mix([34, 50, 82][i], [122, 142, 178][i], a), [232, 226, 218][i], b) | 0);
-    c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.fillStyle = `rgb(${col})`; c.fillRect(0, 0, w, h);
-    const lamp = 1 - smooth(.5, .95, p);
-    if (lamp > 0) { c.globalCompositeOperation = 'lighter'; const m = V.W < V.H ? 16 : 50, rx = V.bw * .5 + m, ry = V.bh * .5 + m; c.setTransform(k * rx, 0, 0, k * ry, k * V.cx, k * V.cy); const q = c.createRadialGradient(0, 0, 0, 0, 0, 1.6), s = v => `rgba(${255 * v | 0},${mix(150, 216, v) * v | 0},${mix(70, 152, v) * v | 0},${lamp})`; q.addColorStop(0, s(1)); q.addColorStop(.7, s(.95)); q.addColorStop(.86, s(.5)); q.addColorStop(1, s(0)); c.fillStyle = q; c.fillRect(-9, -9, 18, 18); }
-    return b;
+    if (cloth && clothAt === p) return; clothAt = p; const k = 170 / Math.max(V.W, V.H), w = Math.ceil(V.W * k), h = Math.ceil(V.H * k);
+    if (!lightMap || lightMap.width !== w || lightMap.height !== h) lightMap = make(w, h); if (!cloth) cloth = make(V.W, V.H);
+    const c = lightMap.getContext('2d'); fill(c, `rgb(${between(ROOM, p)})`, w, h);
+    const lamp = 1 - smooth(.4, .88, p);
+    if (lamp > 0) { c.globalCompositeOperation = 'lighter'; const m = V.W < V.H ? 26 : 70, rx = V.bw * .5 + m, ry = V.bh * .5 + m; c.setTransform(k * rx, 0, 0, k * ry, k * V.cx, k * V.cy); const q = c.createRadialGradient(0, 0, 0, 0, 0, 1.42), s = (r, g, b) => `rgba(${r},${g},${b},${lamp})`;
+      q.addColorStop(0, s(255, 220, 150)); q.addColorStop(.5, s(250, 200, 122)); q.addColorStop(.7, s(196, 138, 72)); q.addColorStop(.86, s(92, 56, 28)); q.addColorStop(1, s(0, 0, 0)); c.fillStyle = q; c.fillRect(-9, -9, 18, 18); }
+    const g = cloth.getContext('2d'), night = panes(p, true); g.globalCompositeOperation = 'source-over'; g.drawImage(bg, 0, 0); g.globalCompositeOperation = 'multiply'; g.drawImage(lightMap, 0, 0, V.W, V.H);
+    fill(c, `rgb(${between(AIR, p)})`, w, h);
+    if (night) { g.globalCompositeOperation = 'screen'; g.drawImage(tint(night, '#6c86bc'), 0, 0, V.W, V.H); }
+    const win = panes(p); if (win) { const e = smooth(.45, .8, p), n = (a, b) => mix(a, b, e) | 0; // rose first, then gold
+      g.globalCompositeOperation = 'color-dodge'; g.drawImage(tint(win, `rgb(${n(150, 186)},${n(62, 92)},${n(84, 34)})`), 0, 0, V.W, V.H); g.globalCompositeOperation = 'source-over'; g.drawImage(tint(win, `rgba(255,${n(176, 200)},${n(160, 122)},.45)`), 0, 0, V.W, V.H);
+      c.drawImage(tint(win, '#fffaf0'), 0, 0, w, h); }
   }
-  // The window's light: eight panes, slanting in from the upper right and creeping down as the sun climbs. Before that,
-  // from the first tile on, the moon stands in the same window. Painted small
-  // and stretched, which is what makes their edges soft. The header stays in the shade so that it can be read.
+  // The window's light: eight panes, slanting in from the upper right and creeping down through the night. The moon stands
+  // in it from the first tile on; towards morning the same panes turn rose, then gold. Painted small and stretched, which
+  // is what makes their edges soft. The header stays in the shade so that it can be read.
   let sunMap;
-  const moon = p => .75 * (1 - smooth(.2, .5, p));
-  function panes(p) {
-    const s = smooth(.5, .97, p), al = s || moon(p); if (al <= 0) return null; const q = 110 / Math.max(V.W, V.H), w = Math.ceil(V.W * q), h = Math.ceil(V.H * q); if (!sunMap || sunMap.width !== w || sunMap.height !== h) sunMap = make(w, h);
+  function panes(p, night) {
+    const s = smooth(0, .95, p), al = night ? .6 * (1 - smooth(.3, .56, p)) : smooth(.36, .72, p); if (al <= 0) return null; const q = 110 / Math.max(V.W, V.H), w = Math.ceil(V.W * q), h = Math.ceil(V.H * q); if (!sunMap || sunMap.width !== w || sunMap.height !== h) sunMap = make(w, h);
     const c = sunMap.getContext('2d'), u = Math.max(V.W * .62, V.H * .5), x0 = V.cx + u * mix(.66, .34, s), y0 = V.cy - u * mix(1.02, .72, s);
     c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, w, h); c.setTransform(.86 * q, .3 * q, -.62 * q, .86 * q, x0 * q, y0 * q); c.fillStyle = `rgba(255,255,255,${al})`; c.beginPath();
     for (let i = 0; i < 2; i++) for (let j = 0; j < 4; j++) c.rect((i - 1) * u * .47, j * u * .42, u * .42, u * .37); c.fill();
@@ -415,7 +431,7 @@ const Faces = (() => {
   let dark;
   function shadows(at, list, p) {
     const s = smooth(.42, .95, p), sx = -3.3 * s, sy = 1.35 * s, q = Math.min(1, 9 / V.tw), X = V.ox - V.tw, Y = V.oy - V.th, w = Math.ceil((V.bw + V.tw * 2) * q), h = Math.ceil((V.bh + V.th * 2) * q); if (!dark || dark.width !== w || dark.height !== h) dark = make(w, h);
-    const c = dark.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h); c.setTransform(q, 0, 0, q, -X * q, -Y * q); c.fillStyle = `rgba(${s > .5 ? '10,34,58' : '6,16,22'},${mix(.115, .135, s)})`;
+    const c = dark.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h); c.setTransform(q, 0, 0, q, -X * q, -Y * q); c.fillStyle = `rgba(${s > .5 ? '10,34,58' : '6,16,22'},${mix(.2, .15, s)})`;
     for (const spread of [.65, .8, .95, 1.1, 1.3]) {
       c.beginPath();
       for (const t of list) { const h0 = t.z + t.lift - at; if (h0 < -.01 || t.a < .6) continue; const h1 = h0 + 1, bx = V.ox + t.px - at * V.dx, by = V.oy + t.py - at * V.dy;
@@ -432,7 +448,7 @@ const Faces = (() => {
   function glow(x, y, col, a, wide) { g.save(); g.globalAlpha = a; g.strokeStyle = col; g.lineWidth = Math.max(2.5, V.tw * wide); rr(g, x + 1, y + 1, V.tw - 2, V.th - 2, V.tw * .1); g.stroke(); g.restore(); }
 
   function draw(now) {
-    const p = dusk; g.setTransform(V.dpr, 0, 0, V.dpr, 0, 0); g.globalAlpha = 1; g.drawImage(bg, 0, 0, V.W, V.H); const window_ = panes(p), sun = p > .5 && window_; if (sun) { g.save(); g.globalCompositeOperation = 'color-dodge'; g.drawImage(tint(sun, 'rgb(170,84,40)'), 0, 0, V.W, V.H); g.globalCompositeOperation = 'source-over'; g.drawImage(tint(sun, 'rgba(255,205,150,.34)'), 0, 0, V.W, V.H); g.restore(); }
+    const p = dusk; g.setTransform(V.dpr, 0, 0, V.dpr, 0, 0); g.globalAlpha = 1; light(p); g.drawImage(cloth, 0, 0, V.W, V.H);
     if (wash) drawWash(now); else {
       const live = tiles.filter(t => t && t.a > 0);
       for (let k = 0; k <= L.d; k++) {
@@ -440,7 +456,7 @@ const Faces = (() => {
         if (under.length) { g.save(); if (k) { g.beginPath(); for (const t of live) if (t.z === k - 1) g.rect(V.ox + t.px - (k + t.lift) * V.dx, V.oy + t.py - (k + t.lift) * V.dy, V.tw, V.th); g.clip(); } shadows(k, under, p); g.restore(); }
         for (const t of here) {
           const [x, y] = place(t.i, t.lift), wx = t.wob ? Math.sin(t.wob * 26) * t.wob * V.tw * .16 : 0; g.globalAlpha = t.a; drawTile(g, t.f, x + wx, y);
-          if (t.shade > .01) { g.globalAlpha = t.a * t.shade * .32; g.drawImage(shadeSprite, x + wx - PAD, y - PAD, V.tw + V.dx + PAD * 2, V.th + V.dy + PAD * 2); }
+          if (t.shade > .01) { g.globalAlpha = t.a * t.shade * .3; g.drawImage(shadeSprite, x + wx - PAD, y - PAD, V.tw + V.dx + PAD * 2, V.th + V.dy + PAD * 2); }
           g.globalAlpha = 1;
           if (t.block > 0) glow(x, y, '#d8432e', Math.min(1, t.block * 1.6), .07);
           if (t.i === sel) glow(x, y, '#e8940f', 1, .075);
@@ -450,8 +466,7 @@ const Faces = (() => {
       }
     }
     for (const f of fly) drawFlight(f);
-    light(p); if (window_ && !sun) { const c = lightMap.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'lighter'; c.drawImage(tint(window_, '#7fa6e6'), 0, 0, lightMap.width, lightMap.height); }
-    if (sun) { const c = lightMap.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.drawImage(tint(sun, '#fff8e6'), 0, 0, lightMap.width, lightMap.height); } g.save(); g.setTransform(V.dpr, 0, 0, V.dpr, 0, 0); g.globalCompositeOperation = 'multiply'; g.drawImage(lightMap, 0, 0, V.W, V.H); g.restore();
+    g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(lightMap, 0, 0, V.W, V.H); g.restore();
   }
 
   /* ---------- a pair leaves: up, together, clack, and off the table ---------- */
@@ -472,7 +487,7 @@ const Faces = (() => {
   function drawWash() {
     const t = wash.t / WASH, a = smooth(0, .3, t), b = smooth(.68, 1, t), R = Math.min(V.bw, V.bh * .8) * .5, P = wash.list.map(o => {
       const an = o.an + t * 5.2 * o.dir, rad = R * o.r * (1 + .12 * Math.sin(t * 17 + o.an * 3)), s = [V.cx + Math.cos(an) * rad * V.bw / Math.max(V.bw, V.bh * .8) - V.tw / 2, V.cy + Math.sin(an) * rad * 1.05 - V.th / 2], p0 = place(o.from), p1 = place(o.to);
-      const x = mix(mix(p0[0], s[0], a), p1[0], b), y = mix(mix(p0[1], s[1], a), p1[1], b), f1 = clamp((t - .05 - o.r * .1) / .16), f2 = clamp((t - .74 - o.r * .06) / .16), down = f1 > .5 && f2 < .5, sq = Math.abs(Math.cos(Math.PI * (f1 < 1 ? f1 : f2)));
+      const x = mix(mix(p0[0], s[0], a), p1[0], b), y = mix(mix(p0[1], s[1], a), p1[1], b), f1 = clamp((t - .03 - o.r * .24) / .14), f2 = clamp((t - .64 - (o.an / 6.283) * .22) / .14), down = f1 > .5 && f2 < .5, sq = Math.abs(Math.cos(Math.PI * (f1 < 1 ? f1 : f2)));
       return { x, y, turn: (o.an - 3.14) * .5 * a * (1 - b), f: down ? -1 : o.f, sq: Math.max(.06, sq), z: mix(mix(L.slots[o.from][2], 0, a), L.slots[o.to][2], b) * 1000 + (b > .5 ? o.to : o.k) }; }).sort((p, q) => p.z - q.z);
     for (const p of P) { g.save(); g.translate(p.x + V.tw / 2, p.y + V.th / 2); g.rotate(p.turn); g.scale(p.sq, 1); g.translate(-p.x - V.tw / 2, -p.y - V.th / 2); g.fillStyle = 'rgba(6,18,24,.2)'; g.fillRect(p.x + V.dx - V.dy * .3, p.y + V.dy * 1.5, V.tw + V.dy * .2, V.th); drawTile(g, p.f, p.x, p.y); g.restore(); }
   }
@@ -482,8 +497,8 @@ const Faces = (() => {
   const refit = () => tiles.forEach(t => { if (t) { const [x, y] = L.slots[t.i]; t.px = x / 2 * V.tw; t.py = y / 2 * V.th; } });
   const lay = fresh => { tiles = on.map((f, i) => f < 0 ? null : tileOf(i)); if (fresh && !calm.matches) { const r = Core.rng(G.seed + 5); tiles.forEach(t => { if (t) { t.a = 0; t.lift = 7; t.wait = .12 + t.z * .2 + (t.px / V.bw + t.py / V.bh) * .22 + r() * .1; } }); dealt = 1; for (let i = 0; i < 26; i++) clack(.1 + r() * .16, .8 + r() * .4, .2 + i * .045 + r() * .03); } };
   function status() {
-    const n = left() / 2, by = {}; if (!over) for (const i of Core.free(L, on)) { const k = Core.kind(on[i]); by[k] = (by[k] || 0) + 1; } const o = Object.values(by).reduce((a, k) => a + (k >> 1), 0); $('left').innerHTML = over ? '' : `<b>${n} ${n === 1 ? 'pair' : 'pairs'} left</b>${o} ${o === 1 ? 'pair' : 'pairs'} open`;
-    $('undo').disabled = !G.log.length || !!wash; $('hint').disabled = !n || !!wash; return o;
+    const n = left() / 2, by = {}; if (!over) for (const i of Core.free(L, on)) { const k = Core.kind(on[i]); by[k] = (by[k] || 0) + 1; } const o = Object.values(by).reduce((a, k) => a + (k >> 1), 0); $('left').innerHTML = over ? '' : `<b>${n} ${n === 1 ? 'pair' : 'pairs'} left</b>${o} you can take now`;
+    $('undo').disabled = !G.log.length || !!wash; $('hint').disabled = !n || !!wash || $('stuck').classList.contains('on'); return o;
   }
   let sayT; const say = (t, ms = 3200) => { clearTimeout(sayT); $('say').textContent = t; $('say').classList.add('on'); if (ms) sayT = setTimeout(hush, ms); }, hush = () => $('say').classList.remove('on');
   // Every table keeps its own unfinished game, and so does the daily one: opening another never costs the one before.
@@ -505,13 +520,13 @@ const Faces = (() => {
     }
     if (sel === i) { sel = -1; clack(.18, .8); }
     else if (sel >= 0 && Core.kind(on[sel]) === Core.kind(on[i])) take(sel, i);
-    else { sel = i; clack(.3, 1.1); }
+    else { sel = i; clack(.3, 1.1); const k = on[i] >= 38 ? 1 : on[i] >= 34 ? 0 : -1; if (k >= 0 && !(S.set.met >> k & 1)) { S.set.met |= 1 << k; keep(); say(k ? 'Any season goes with any season.' : 'Any flower goes with any flower.', 3500); } }
     dirty = true;
   }
   function take(a, b) {
     if (calm.matches) clack(.9, 1); else flight(a, b);
     if (on[a] < 0) return; on[a] = on[b] = -1; tiles[a] = tiles[b] = null; sel = -1; asked = 0; G.log.push([a, b]); hush();
-    const n = left(), o = status(); if (cur >= 0 && on[cur] < 0) cur = nearest(a); if (progress() > .68 && Math.random() < .35) chirp(.5 + Math.random() * .6);
+    const n = left(), o = status(); if (cur >= 0 && on[cur] < 0) cur = nearest(a); if (progress() > .68 && Math.random() < .35) chirp(.5 + Math.random() * .6, .2);
     if (!n) finish(); else { store(); if (!o) setTimeout(() => { if (!over && !Core.pairs(L, on).length) stuck(); }, 750); }
   }
   function undo(n = 1) {
@@ -534,7 +549,7 @@ const Faces = (() => {
     const step = () => { if (job !== wayJob) return; if (good - bad < 2) return done(good); const n = bad < 0 ? 0 : (good + bad) >> 1; if (Core.wayFrom(L, Core.play({ ...G, log: log.slice(0, log.length - n) }), 120)) good = n; else bad = n; setTimeout(step, 0); }; step();
   }
   function stuck() {
-    $('stuckS').textContent = `Shuffle the last ${left()} tiles, or go back to where it could still be won.`; $('stuckUndo').textContent = 'Go back'; $('stuckUndo').onclick = () => undo(1); $('stuck').classList.add('on'); hush(); sel = -1; dirty = true;
+    $('stuckS').textContent = `Shuffle the last ${left()} tiles, or go back to where it could still be won.`; $('stuckUndo').textContent = 'Go back'; $('stuckUndo').onclick = () => undo(1); $('stuck').classList.add('on'); status(); hush(); sel = -1; dirty = true;
     wayBack(n => { if (!n) return; $('stuckUndo').textContent = n === 1 ? 'Go back 1 move' : `Go back ${n} moves`; $('stuckS').textContent = `Shuffle the last ${left()} tiles, or go back to where it could still be won.`; $('stuckUndo').onclick = () => undo(n); });
   }
   let asked = 0;
@@ -546,10 +561,10 @@ const Faces = (() => {
   }
   function finish() {
     over = true; const t = Math.max(1, Math.round(G.time)), id = G.layout === 'turtle_up' ? 'turtle' : G.layout, mixed = G.log.some(m => m.length === 1), old = S.best[id], best = !mixed && (!old || t < old); if (best) S.best[id] = t;
-    if (G.day) { if (!S.days[G.day] || t < S.days[G.day].t) S.days[G.day] = { t, help: G.help }; delete S.daily; } else delete S.games[id]; if (!S.best[id]) S.best[id] = t; keep();
-    $('endS').textContent = `${LAYOUTS[id].name} cleared in ${clock(t)}${G.help ? '' : ', without help'}.` + (best && old ? ' Your fastest yet.' : old && !best ? ` Your fastest is ${clock(old)}.` : ' Your first time on this table.'); const k = dayKey(), offer = !G.day && !S.days[k]; $('other').textContent = offer ? 'Today’s table' : 'Another table'; $('other').onclick = offer ? () => { wake(); today(); cv.focus({ preventScroll: true }); } : open;
+    if (G.day) { if (!S.days[G.day] || t < S.days[G.day].t) S.days[G.day] = { t, help: G.help }; delete S.daily; } else delete S.games[id]; keep();
+    $('endS').textContent = `${LAYOUTS[id].name} cleared in ${clock(t)}${G.help ? '' : ', without help'}.` + (mixed ? ' Shuffled, so the time does not count as your best.' : best && old ? ' Your fastest yet.' : old && !best ? ` Your fastest is ${clock(old)}.` : ' Your first time on this table.'); const k = dayKey(), offer = !G.day && !S.days[k]; $('other').textContent = offer ? 'Today’s table' : 'Another table'; $('other').onclick = offer ? () => { wake(); today(); cv.focus({ preventScroll: true }); } : open;
     $('more').toggleAttribute('daily', !!G.day); status(); document.body.classList.add('over');
-    chirp(.9, .06); chirp(1.7, .05); chirp(2.5, .06); chirp(3.6, .04);
+    chirp(.9); chirp(1.8, .22); chirp(2.7, .3); chirp(4, .16);
     const mine = G; setTimeout(() => { if (G === mine && over) { $('end').classList.add('on'); $('again').focus({ preventScroll: true }); } }, calm.matches ? 200 : 2500);
   }
 
@@ -614,9 +629,9 @@ const Faces = (() => {
   for (const ev of ['visibilitychange', 'pagehide']) addEventListener(ev, () => { if (document.hidden || ev === 'pagehide') store(); }, true);
   if (document.fonts) document.fonts.ready.then(() => { sprites = {}; dirty = true; });
 
-  const Q = new URLSearchParams(location.search), wanted = Q.get('table');
+  const Q = new URLSearchParams(location.search), narrow = Q.get('table') === 'turtle' && upright() && innerWidth < 700, wanted = narrow ? 'turtle_up' : Q.get('table');
   if (Q.has('daily')) today();
-  else if (LAYOUTS[wanted]) { const f = stored(S.games[base(wanted)]), seed = Math.abs(parseInt(Q.get('deal'))) || 0; f && f.layout === wanted && f.seed === seed ? start(f, false) : start({ layout: wanted, seed: seed || 1 + Math.floor(Math.random() * 1e9), log: [], time: 0, help: 0 }); }
+  else if (LAYOUTS[wanted]) { const f = stored(S.games[base(wanted)]), seed = Math.abs(parseInt(Q.get('deal'))) || 0; f && f.layout === wanted && f.seed === seed ? start(f, false) : start({ layout: wanted, seed: seed || 1 + Math.floor(Math.random() * 1e9), log: [], time: 0, help: 0 }); if (narrow && seed) { const first = $('say').classList.contains('on') && $('say').textContent, mine = G; say('On a narrow screen the Turtle stands up, so this is another deal', 6000); if (first) setTimeout(() => { if (G === mine && !G.log.length && !over) say(first, 0); }, 6400); } }
   else { const f = S.at === 'daily' ? S.daily && S.daily.day === dayKey() && stored(S.daily) : stored(S.games[S.at]); f ? start(f, !f.log.length) : anew('turtle'); if (!f && V.tw < 32) anew('catnap'); }
   window.__mahjong = { get G() { return G; }, get on() { return on; }, get L() { return L; }, get over() { return over; }, get busy() { return !!(fly.length || wash); }, centre, tap, start, take: (a, b) => { sel = a; take(a, b); }, get V() { return V; },
     hold(v) { still = v; }, advance(s) { for (; s > 0; s -= 1 / 60) step(1 / 60); draw(performance.now()); } };

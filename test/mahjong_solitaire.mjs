@@ -116,7 +116,20 @@ if (process.argv[2] !== 'rules') {
     }
     const p = await fresh(`Object.defineProperty(window, 'localStorage', {get() { throw new Error('blocked'); }});`); await open(p); ok(!p.errors.length && await left(p) > 60, 'plays without storage: ' + p.errors); await p.context().close();
   };
-  await Promise.all([play(), stuck(), daily(), broken()]); await browser.close(); server.close();
+  const small = async () => {
+    const p = await fresh(); await open(p, '?table=turtle&deal=5');
+    ok(await p.evaluate(() => __mahjong.G.layout === 'turtle_up' && __mahjong.G.seed === 5 && __mahjong.V.tw > 36), 'a link to the wide Turtle stands it up on a narrow screen');
+    ok(/another deal/.test(await p.textContent('#say')), 'and says that it is another deal');
+    // Stuck: the hint has nothing to say. Cleared after a shuffle: no best time comes of it.
+    await p.evaluate(() => { for (let s = 5; ; s++) { __mahjong.start({layout: 'catnap', seed: s, log: [], time: 0, help: 0}); for (let q; (q = Core.pairs(__mahjong.L, __mahjong.on)).length;) __mahjong.take(...q[0]); if (!__mahjong.over) break; } });
+    await p.waitForSelector('#stuck.on'); ok(await p.isDisabled('#hint'), 'no hint while the stuck card is up'); await p.click('#stuckShuffle'); ok(!await p.isDisabled('#hint'), 'and one again after the shuffle');
+    await p.evaluate(() => { for (const m of Core.wayFrom(__mahjong.L, __mahjong.on, 3000)) __mahjong.take(...m); }); await p.waitForSelector('#end.on');
+    const best = await p.evaluate(k => JSON.parse(localStorage[k]).best, KEY); ok(await p.evaluate(() => __mahjong.G.log.some(m => m.length === 1)) && /does not count/.test(await p.textContent('#endS')) && !best.catnap, 'a shuffled table sets no best time');
+    // The first flower picked up explains itself, once.
+    await p.evaluate(() => { for (let s = 1; ; s++) { __mahjong.start({layout: 'moon', seed: s, log: [], time: 0, help: 0}); const i = Core.free(__mahjong.L, __mahjong.on).find(i => __mahjong.on[i] >= 34 && __mahjong.on[i] < 38); if (i >= 0) { __mahjong.tap(i); break; } } });
+    ok(/Any flower/.test(await p.textContent('#say')), 'the first flower says what it goes with'); ok(!p.errors.length, 'no errors on a small screen: ' + p.errors); await p.context().close();
+  };
+  await Promise.all([play(), stuck(), daily(), broken(), small()]); await browser.close(); server.close();
 }
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
