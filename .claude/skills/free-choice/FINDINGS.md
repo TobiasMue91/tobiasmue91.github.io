@@ -17,21 +17,20 @@ fresh find may well be better than anything here.
 
 ## Due
 
-* **Text too faint to read.** The same probe: 215 texts under 3:1 on 37 first screens, most on Rack (42, the 9 px marks of
-  the bonus squares), Contrast Checker (samples, on purpose), Monkeytype (18), CSS Border Radius (14), Family Tree and the
-  HTML Template Generator (its 10.5 px hints). 2048's "Score" and "Best" are at 1.7:1. Not looked at by hand,
-  2026-12-23. Passed over: #703, #710, #714.
 * **About 60 games suggest nothing when a round is over.** They have no `<related-pages>`: `grep -L related-pages
   games/*.html`. Some have no end at all (Doodling, Strata), and each end card is its own design. 2026-12-23. Passed
-  over: #703, #706, #710, #712, #714.
+  over: #703, #706, #710, #712, #714, #715.
 
 ## Open
 
+* **The Subtitle Timing Shifter garbles subtitles in other alphabets.** A Russian `.srt` in Windows-1251 opens as `Ïðèâåò, êàê äåëà?`, the page says "Loaded 2 subtitles" and
+  saves it that way; one in UTF-16 gives "No subtitles found". Tried with two files in Chromium, 2026-12-23. Older Greek, Polish, Turkish, Arabic and Hebrew files take the same path
+  (`decodeBytes`: UTF-8, else Windows-1252). A cure: guess the encoding, show the first line, offer the others. Passed over: #693, #714, #715.
+* **18 pages throw while they open when the browser refuses localStorage** (all cookies blocked): Regex Tester, Tip Calculator, Graphing Calculator, Code Case Converter,
+  Icy Tower, Moorhuhn, Living RPS among them: `probes/no_storage.mjs [--tools]`, 2026-12-23. None was used by hand, and few people browse that way. The cure is a `try` around each access. New in #715.
 * **HTML Table Generator: templates and swatches.** "Colorful" stays grey and "Modern" leaves its hover effect off,
   though the page promises both; at 1280 px its colour swatches are slivers 8 px wide. One tester, 2026-12-23. Seven
   of its controls have no name for a screen reader (`probes/names.mjs --tools`). Passed over: #695, #706.
-* **Subtitle Timing Shifter reads UTF-8 and Windows-1252 only**, so older Cyrillic or Greek subtitles would be garbled.
-  Read from the code, not tried, 2026-12-23. Passed over: #693, #714.
 * **HTML Template Generator: the button in the preview's header** is hard to read, dark on purple. Seen once,
   2026-12-23. Passed over: #689.
 * **Bubble Shooter tells a phone "Aim with the mouse, click to shoot".** First screen at 390 px with touch emulated, seen
@@ -69,15 +68,13 @@ fresh find may well be better than anything here.
 * **LaTeX Editor on a phone shows two lines of source** between six rows of buttons and the preview; a badge "Press F1 for keyboard
   shortcuts" covers one of them. Two screenshots at 390 x 664, 2026-12-23. New in #710.
 * **About 50 tools and 14 games have no suite of their own.** Of the few whose code was read, the Sudoku Solver called any filled grid "Solved" (remade in
-  #710), the EXIF Viewer called iPhone photos with a GPS position clean (#714), and the Markdown Table Generator is below. A likely place for quiet faults, by a search of `test/` for each file name, 2026-12-23. New in #710. Passed over: #712.
+  #710), the EXIF Viewer called iPhone photos with a GPS position clean (#714), and the Markdown Table Generator tore cells apart (#715). A likely place for quiet faults, by a search of `test/` for each file name, 2026-12-23. New in #710. Passed over: #712, #715. The File Type Identifier named 22 of
+  24 made-up files right (the two misses were stubs), #715.
 * **The Sudoku Solver cannot read a photo** of a printed puzzle; it has to be typed or pasted. The Document Scanner straightens a page already, a reader for
   printed digits is missing. Demand is a guess, 2026-12-23. New in #710.
-* **Markdown Table Generator: four faults.** "Include header row" changes nothing in the Markdown. An Excel cell with a line break is split into two rows,
-  though Excel quotes it. European CSV (`1,50;3`) is split at the decimal comma. On a phone the Markdown starts at 1,409 px of a 664 px screen, and every
-  cell opens with "Cell 2-1" that has to be deleted by hand. All tried in Chromium, 2026-12-23. New in #714.
 
-* **Ten pages do not work without a script from another host** (a blocker, a company's firewall, a CDN that is down): Argumentator, Code Minifier,
-  Family Tree, HTML Table Generator, Image Noise Reducer, LaTeX Editor, Markdown Table Generator, PDF Editor, PHP Minifier and Timberbound throw while they
+* **Nine pages do not work without a script from another host** (a blocker, a company's firewall, a CDN that is down): Argumentator, Code Minifier,
+  Family Tree, HTML Table Generator, Image Noise Reducer, LaTeX Editor, PDF Editor, PHP Minifier and Timberbound throw while they
   open: `probes/no_cdn.mjs [--tools]`, 2026-12-23. None was used by hand, so which of them still do something is open, and how many visitors block
   such a host is unknown. The cure is a copy of the library in the repository, hundreds of KB for some. New in #712.
 
@@ -95,6 +92,9 @@ fresh find may well be better than anything here.
 
 ## Dropped
 
+* **Text too faint to read (under 3:1).** The probe's list, gone through entry by entry on 2026-12-23: what is left are small hints and footers, buttons that are switched off, colour samples, and a few
+  labels beside a number that is itself easy to read (2048's "Score", the Keyboard Tester's field names). Next to nobody would notice, and it is dozens of small edits in as many designs: it belongs
+  into the next work on each page. `probes/names.mjs` finds them. #703, #710, #714, dropped in #715.
 * **The homepage forgets the place in a filtered list on a reload** and goes to the top of the results. Cards open in a new tab, so nobody has to
   come back to the list by a reload, and the top of the results is where a shared link has to land: nobody would notice. Seen in #698, passed
   over by five, dropped in #712.
