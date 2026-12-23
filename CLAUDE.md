@@ -36,6 +36,10 @@ iPhones save photos as HEIC, which only Safari can read. `heic.js` (its header s
 with a field for photos loads `<script src="../heic.js" defer></script>` after its viewport tag and needs no HEIC code or
 message of its own; the field must be in the document. `npm run test:heic` checks every page.
 
+Safari, and so every browser on an iPhone, cannot write WebP: `canvas.toBlob(cb, 'image/webp')` hands back a PNG without a word. A page that
+offers WebP to save loads `<script src="../webp.js"></script>` (its header says how) after its viewport tag, uses `toBlob` and not `toDataURL` for it, and puts
+`self.webpWorker || ''` in front of the source of a worker that calls `convertToBlob`. `npm run test:webp` checks every page.
+
 `index.html` + `arcade.js` are the catalogue front end. They fetch `data/games.json` and
 `data/tools.json` at runtime and render the cards, filters, search and daily pick — so a new page
 appears on the site only once it is in that JSON. The ranking lives in `search.js`, shared with `404.html`
