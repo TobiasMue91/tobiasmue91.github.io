@@ -4684,6 +4684,20 @@ payments settle everybody and cannot be fewer (3,000 balance sets against an exh
 are read with either decimal separator, that a pasted chat or table is read right or listed as left out, never guessed at
 silently, and that a link survives the round trip and hostile content. `page` drives the real page at phone size.
 
+## Loan and Mortgage Calculator
+
+```sh
+npx http-server -p 8099                  # only the `page` suite needs it, and Chromium
+npm run test:loan                        # or: node test/loan_calculator.mjs
+node test/loan_calculator.mjs known typed     # named suites only
+```
+
+`loan_calculator.mjs` evaluates the `<script id="core">` block of `tools/loan_calculator.html`. It promises that payments
+agree with published figures (a US Closing Disclosure sample, a Canadian mortgage table, the usual textbook loans) and, for 1,500 random
+loans, with exact fractions to the cent; that every line of 4,000 random schedules adds up and nothing is owed at the end, with and
+without extra payments; that rate, time and amount each lead back to the payment; and that amounts, rates and times are
+read with either decimal separator or refused, never misread silently. `page` drives the real page at phone size in American, German and Japanese browsers.
+
 ## Online Video Editor
 
 ```sh
@@ -4802,6 +4816,18 @@ its own server; about half a minute). `node test/shopfloor.mjs flow draw` runs s
 
 Medal times (`GOLD`, `SILVER` in the page) come from the bot's runs: one plain line per order takes about 7:06 in all, its best layouts
 about 4:30. After changing a rate, an order or a price, look at the seconds the `bot` suite prints.
+
+## JSON Formatter
+
+```sh
+npm run test:json_formatter
+node test/json_formatter.mjs valid lines   # named suites; only `page` needs Chromium (own server)
+```
+
+`json_formatter.mjs` runs the inline core of `tools/json_formatter.html` in Node. `JSON.parse` is the judge of what may be called valid, over
+the known hard cases and 30,000 texts broken at random; numbers, key order, repeated keys and escapes come back as written; every repair
+is named with its line and gives valid JSON; errors point at the place; each line's path leads to the value it shows. The `page` suite pastes,
+folds, finds and copies at phone and desktop size, opens a 2 MB file, and watches that what is pasted is neither sent nor stored.
 
 ## JWT Decoder
 

@@ -19,9 +19,8 @@ fresh find may well be better than anything here.
 
 * **Board games without a keyboard.** About nine, Checkers among them; in Solitaire and FreeCell Tab never reaches the
   cards. Each is its own piece of work, so taking it means taking one or two; Minesweeper is done (#PRNO) and its
-  `keydown` handler and roving `tabIndex` can be copied. Last looked at in #692, 2026-12-23. Passed over: #683, #687, #688, #691, #692, #698.
-* **A loan or mortgage calculator.** The catalogue has none and its search finds nothing for either word. That anybody
-  looks for one here is a guess. Checked 2026-12-23. Passed over: #683, #688, #689, #691, #692, #693, #694, #696, #698.
+  `keydown` handler and roving `tabIndex` can be copied. Last looked at in #692, 2026-12-23.
+  Passed over: #683, #687, #688, #691, #692, #698, #702.
 * **Buttons and fields without a name for screen readers.** 20 on 10 pages, by axe-core on every first screen:
   `node .claude/skills/free-choice/probes/names.mjs` (and `--tools`), under a minute each, 2026-12-23. Seven are the HTML
   Table Generator's; about six are buttons of an end card or a first step that stay empty until they are needed, which
@@ -48,6 +47,10 @@ fresh find may well be better than anything here.
   Read from the code, not tried, 2026-12-23. Passed over: #693.
 * **HTML Template Generator: the button in the preview's header** is hard to read, dark on purple. Seen once,
   2026-12-23. Passed over: #689.
+* **A catalogue search without a hit ends in "GAME OVER".** "No entries match, try clearing filters" and nothing to go on
+  with: no close match, no kind to browse. Seen with one query on phone and desktop, 2026-12-23. Passed over: #702.
+* **Cron Expression Builder on a phone.** The result (explanation and next run times) lies far below the fields, and the three tabs are
+  stacked as full rows. One look at the first screen and its code, 2026-12-23. Passed over: #702.
 
 ## For Tobias
 
@@ -59,4 +62,6 @@ fresh find may well be better than anything here.
 
 ## Dropped
 
-Nothing yet.
+* **Pull-to-refresh on games.** About 50 games leave a downward swipe to the browser (a script that watched for `pointercancel`,
+  2026-12-23), but most are played by taps, long rounds are saved, and whether the page really reloads cannot be seen in
+  headless Chromium. Comes back with a report from a real phone. #702.
