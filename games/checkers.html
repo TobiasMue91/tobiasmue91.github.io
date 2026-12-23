@@ -127,6 +127,13 @@ main{min-height:100dvh;display:flex;flex-direction:column;align-items:center;jus
 .p.shake .body{animation:shake .35s}
 @keyframes shake{20%{transform:translateX(-9%)}45%{transform:translateX(8%)}70%{transform:translateX(-5%)}}
 .p.dead{pointer-events:none}
+/* the keyboard's cursor: over the pieces, dark and light so that it shows on both woods */
+.board:focus{outline:none}
+.cur{position:absolute;left:0;top:0;width:12.5%;height:12.5%;z-index:8;pointer-events:none;transform:translate(calc(var(--c)*100%),calc(var(--r)*100%));transition:transform .1s;
+  box-shadow:inset 0 0 0 calc(var(--u)*.35) #10151a,inset 0 0 0 calc(var(--u)*1.1) #8fd6ff,inset 0 0 0 calc(var(--u)*1.4) #10151a}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.keys{display:none;margin-top:8px;color:var(--mute);font-size:13px}.keys b{color:var(--cream);font-weight:600}
+@media (hover:hover) and (pointer:fine) and (min-height:600px){.keys{display:block}}
 /* ---------- text and controls ---------- */
 .status{text-align:center;font-size:17px;min-height:2.5em;display:flex;align-items:center;justify-content:center;transition:color .2s}
 .status b{font-weight:700;color:var(--brass-hi)}
@@ -213,7 +220,7 @@ noscript{display:block;padding:40px;text-align:center}
 </head>
 <body>
 <main>
-  <div class="stage"><div class="frame"><div class="board" id="board" role="application" aria-label="Checkers board"></div></div></div>
+  <div class="stage"><div class="frame"><div class="board" id="board" role="application" tabindex="0" aria-label="Checkers board. Arrow keys go from dark square to dark square, Enter picks a piece up and puts it down, Escape lets go of it."></div></div><div class="vh" id="live" aria-live="polite"></div></div>
   <div class="side">
     <section class="strip foe" id="foe"><div class="avatar"><div class="face bone">M</div></div>
       <div class="who"><div class="name">Marlow</div><div class="msg"></div></div>
@@ -244,6 +251,7 @@ noscript{display:block;padding:40px;text-align:center}
     <button class="btn primary" id="play">Play</button>
     <button class="link" id="fresh" hidden>New game</button>
     <p class="rec"></p>
+    <p class="keys"><b>Keys:</b> arrows choose a square, <b>Enter</b> picks up and puts down, <b>U</b> undo</p>
   </div>
 </div>
 <div class="scrim" id="result" role="dialog" aria-modal="true" aria-label="Game over" inert aria-hidden="true">
@@ -578,6 +586,25 @@ const CHECKERS = (function () {
     }
   }
 
+  // ---------- for the keyboard and for screen readers ----------
+  const live = t => { const l = $('live'); l.textContent = ''; clearTimeout(live.t); live.t = setTimeout(() => l.textContent = t, 60); };
+  const sqName = s => 'abcdefgh'[s & 7] + (8 - (s >> 3));
+  const listed = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' or ' + a[a.length - 1] : a[0];
+  const sideName = v => mode === 'two' ? (v > 0 ? 'Red' : 'Bone') : v > 0 ? 'You' : oppName();
+  const told = m => sideName(-game.turn) + ': ' + sqName(m.from) + ' to ' + m.path.map(sqName).join(', ') +
+    (m.caps.length ? ', takes ' + m.caps.map(sqName).join(' and ') : '') + (m.crown ? ', crowned' : '');
+  let cur = -1, at = 40, news = '';   // the cursor's square (-1 while it is out of sight), where it was last, and the last moves
+  const curEl = document.createElement('div'); curEl.className = 'cur'; curEl.hidden = true; board.appendChild(curEl);
+  function setCur(sq) {
+    cur = sq; curEl.hidden = sq < 0; if (sq < 0) return;
+    at = sq; curEl.style.setProperty('--r', sq >> 3); curEl.style.setProperty('--c', sq & 7);
+  }
+  function sqText(sq) {
+    const v = game.b[sq], who = !v ? 'empty' : (v > 0 ? 'red' : 'bone') + (Math.abs(v) === 2 ? ' king' : '');
+    const more = phase !== 'human' ? '' : sel && sel.dests.has(sq) ? ', you can go here' : sel && sel.sq === sq ? ', picked up' : !sel && movable.has(sq) ? (forced ? ', must jump' : ', can move') : '';
+    return sqName(sq) + ', ' + who + more;
+  }
+
   // ---------- drawing ----------
   function setPos(el, sq, ms) {
     const {r, c} = sqr(sq);
@@ -658,9 +685,9 @@ const CHECKERS = (function () {
     btnUndo.disabled = !(phase === 'human' && game.log.length >= (mode === 'cpu' ? 2 : 1));
     if (phase === 'human') {
       const side = turn === C.WHITE ? 'foe' : 'me', who = mode === 'two' ? (turn > 0 ? 'Red' : 'Bone') : 'You';
-      if (sel) say(sel.step > 0 ? '<b>Keep jumping</b>' : 'Tap a glowing square', false, side);
+      if (sel) say(sel.step > 0 ? '<b>Keep jumping</b>' : 'Pick a glowing square', false, side);
       else if (forced) say('<b>' + who + ' must jump</b>', false, side);
-      else if (!game.log.length) say('<b>Your move.</b> Tap a red piece', false, side);
+      else if (!game.log.length) say('<b>Your move.</b> Pick a red piece', false, side);
       else say('<b>' + (mode === 'two' ? (turn > 0 ? 'Red' : 'Bone') + ' to move' : 'Your move') + '</b>', false, side);
     } else if (phase === 'cpu') say('<b>Thinking</b><span class="dots"><i></i><i></i><i></i></span>', false, 'foe');
     else if (phase === 'over' || phase === 'menu') say('', false, 'me');
@@ -671,7 +698,7 @@ const CHECKERS = (function () {
     const st = C.status(game);
     if (st.over) return finish(st);
     S.save = {mode, level, log: game.log}; persist();
-    if (isHuman(game.turn)) { phase = 'human'; deselect(); refresh(); return; }
+    if (isHuman(game.turn)) { phase = 'human'; deselect(); refresh(); if (news) live(news + (mode === 'two' ? sideName(game.turn) + ' to move' : 'Your move') + (forced ? ', and it must be a jump from ' + listed([...movable].map(sqName)) : '') + '.'); news = ''; return; }
     phase = 'cpu'; refresh();
     const t = ++token;
     const [str] = await Promise.all([ask(game.log, level), sleep(700)]);
@@ -683,7 +710,7 @@ const CHECKERS = (function () {
     const el = els[m.from];
     await hops(el, m, 0, m.path.length);
     land(el, m);
-    C.play(game, m);
+    C.play(game, m); news += told(m) + '. ';
     await nextTurn();
   }
   async function hops(el, m, i0, i1) { for (let i = i0; i < i1; i++) await hop(el, m, i); }
@@ -774,13 +801,14 @@ const CHECKERS = (function () {
     if (next.length === 1) {
       const m = next[0];
       await hops(s.el, m, s.step, m.path.length);
-      sel = null; land(s.el, m); C.play(game, m);
+      sel = null; land(s.el, m); C.play(game, m); if (cur >= 0) setCur(m.path[m.path.length - 1]); news = told(m) + '. ';
       await nextTurn();
     } else {
       await hop(s.el, next[0], s.step);
       s.step++; s.cands = next; phase = 'human';
       s.el.classList.add('sel'); s.el.classList.remove('air');
-      showDests(); refresh();
+      showDests(); refresh(); if (cur >= 0) setCur(dest);
+      live('Keep jumping, to ' + listed([...sel.dests].map(sqName)));
     }
   }
   function reject(sq) {
@@ -800,7 +828,7 @@ const CHECKERS = (function () {
   };
   let drag = null;
   board.addEventListener('pointerdown', e => {
-    Snd.unlock();
+    Snd.unlock(); setCur(-1);
     if (phase !== 'human') return;
     const sq = cellAt(e); if (sq < 0) return;
     if (sel && sel.dests.has(sq)) { step(sq); return; }
@@ -834,28 +862,57 @@ const CHECKERS = (function () {
   };
   board.addEventListener('pointerup', endDrag);
   board.addEventListener('pointercancel', endDrag);
+  // Every dark square is a stop: left and right to the next one in the row, up and down to the row's nearest.
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.scrim.open')) return;
+    const k = e.key.toLowerCase(), on = document.activeElement;
+    if (k === 'u') return undo();
+    if (on !== board && on !== document.body) return;
+    if (k.startsWith('arrow')) {
+      e.preventDefault();
+      if (cur < 0) { board.focus({preventScroll: true}); setCur(at); return live(sqText(cur)); }
+      const r = cur >> 3, c = cur & 7, d = k.slice(5);
+      setCur(d === 'left' ? r * 8 + (c + 6) % 8 : d === 'right' ? r * 8 + (c + 2) % 8 : (d === 'up' ? (r + 7) % 8 : (r + 1) % 8) * 8 + (c ^ 1));
+      live(sqText(cur));
+    } else if (k === 'escape' && sel && sel.step === 0 && phase === 'human') { deselect(); refresh(); live('Put back'); }
+    else if ((k === 'enter' || k === ' ') && cur >= 0) { e.preventDefault(); if (!e.repeat) pressSquare(cur); }
+  });
+  function pressSquare(sq) {
+    Snd.unlock();
+    if (phase !== 'human') return live(phase === 'cpu' ? oppName() + ' is thinking' : 'One moment');
+    if (sel && sel.dests.has(sq)) return step(sq);
+    if (sel && sel.step > 0) return live('Keep jumping, to ' + listed([...sel.dests].map(sqName)));
+    const v = game.b[sq];
+    if (!v || (v > 0) !== (game.turn > 0)) { const had = sel; deselect(); refresh(); return live(had ? 'Not there. Put back' : sqText(sq)); }
+    if (sel && sel.sq === sq) { deselect(); refresh(); return live('Put back'); }
+    if (!movable.has(sq)) { reject(sq); return live(forced ? 'You must jump, from ' + listed([...movable].map(sqName)) : 'That piece is stuck'); }
+    select(sq); live(sqName(sq) + ' picked up. It can go to ' + listed([...sel.dests].map(sqName)));
+  }
+  board.addEventListener('focus', () => { if (cur < 0 && board.matches(':focus-visible')) { setCur(at); live(sqText(at)); } });
+  board.addEventListener('blur', () => setCur(-1));
 
   // ---------- starting, undoing, finishing ----------
   function start(g, m, l) {
     token++;
     mode = m; level = l; S.mode = m; S.level = l; persist();
-    game = g; deselect(); paintStrips(); render(game, !g.log.length || true);
+    game = g; news = m === 'two' ? '' : 'You are red, ' + C.LEVELS[l].name + ' is bone white. '; deselect(); paintStrips(); render(game, !g.log.length || true);
     foeEl.classList.remove('won'); meEl.classList.remove('won');
     closeCard(menu); closeCard(result);
     nextTurn();
   }
   function undo() {
     if (btnUndo.disabled) return;
+    if (document.activeElement === btnUndo) board.focus({preventScroll: true});   // the button goes dead while the pieces move
     token++;
     const n = mode === 'cpu' ? 2 : 1;
     game = C.fromLog(game.log.slice(0, game.log.length - n));
-    deselect(); render(game); Snd.pick(); nextTurn();
+    deselect(); render(game); Snd.pick(); news = 'Undone. '; nextTurn();
   }
   btnUndo.onclick = undo;
   btnNew.onclick = () => { if (phase === 'anim') return; openMenu(); };
 
   function finish(st) {
-    phase = 'over'; refresh();
+    phase = 'over'; refresh(); if (news) live(news); news = '';
     S.save = null;
     let title, why, snd;
     if (mode === 'cpu') {
@@ -881,8 +938,13 @@ const CHECKERS = (function () {
   }
 
   // ---------- cards ----------
-  function openCard(c) { c.classList.add('open'); c.removeAttribute('inert'); c.setAttribute('aria-hidden', 'false'); }
-  function closeCard(c) { c.classList.remove('open'); c.setAttribute('inert', ''); c.setAttribute('aria-hidden', 'true'); }
+  // While a card is open the table behind it is out of reach for the Tab key too.
+  function openCard(c) { c.classList.add('open'); c.removeAttribute('inert'); c.setAttribute('aria-hidden', 'false'); document.querySelector('main').inert = true; }
+  function closeCard(c) {
+    const had = c.contains(document.activeElement);
+    c.classList.remove('open'); c.setAttribute('inert', ''); c.setAttribute('aria-hidden', 'true');
+    if (!document.querySelector('.scrim.open')) { document.querySelector('main').inert = false; if (had) board.focus({preventScroll: true}); }
+  }
   function recText(l) {
     const r = S.rec[l]; if (!r || !(r[0] + r[1] + r[2])) return '';
     return 'Against ' + C.LEVELS[l].name + ': won ' + r[0] + ', lost ' + r[1] + (r[2] ? ', drew ' + r[2] : '');
@@ -896,10 +958,10 @@ const CHECKERS = (function () {
     menu.querySelector('.rec').textContent = pick === 'two' ? '' : recText(pick);
     $('fresh').textContent = 'Start a new game against ' + (pick === 'two' ? 'a friend' : C.LEVELS[pick].name);
   }
-  function openMenu() {
+  function openMenu(first) {
     menuPick = (S.save && S.save.log && S.save.log.length) ? (S.save.mode === 'two' ? 'two' : S.save.level) : (mode === 'two' ? 'two' : level);
     paintMenu(); phase = phase === 'human' || phase === 'cpu' ? phase : 'menu';
-    openCard(menu);
+    openCard(menu); if (!first) $('play').focus({preventScroll: true});
     token += 0;
   }
   menu.querySelectorAll('.opp').forEach(b => b.onclick = () => { menuPick = b.dataset.level; Snd.unlock(); Snd.pick(); paintMenu(); });
@@ -916,10 +978,10 @@ const CHECKERS = (function () {
   $('play').onclick = () => begin(false);
   $('fresh').onclick = () => begin(true);
   $('again').onclick = () => { Snd.unlock(); start(C.newGame(), mode, level); };
-  $('change').onclick = () => { closeCard(result); menuPick = mode === 'two' ? 'two' : level; paintMenu(); openCard(menu); };
+  $('change').onclick = () => { closeCard(result); menuPick = mode === 'two' ? 'two' : level; paintMenu(); openCard(menu); $('play').focus({preventScroll: true}); };
   result.addEventListener('pointerdown', e => { if (e.target === result) closeCard(result); });
-  menu.addEventListener('pointerdown', e => { if (e.target === menu && game && game.log.length && phase !== 'over') closeCard(menu); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (menu.classList.contains('open') && game && game.log.length && phase !== 'over') closeCard(menu); else closeCard(result); } });
+  menu.addEventListener('pointerdown', e => { if (e.target === menu && phase !== 'menu' && phase !== 'over') closeCard(menu); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (menu.classList.contains('open') && phase !== 'menu' && phase !== 'over') closeCard(menu); else closeCard(result); } });
   // a finished game's card can be dismissed to look at the board: the button bar then offers a new game
   document.addEventListener('visibilitychange', () => { if (document.hidden && Snd.ctx) Snd.ctx.suspend(); else if (Snd.ctx && !Snd.muted) Snd.ctx.resume(); });
 
@@ -929,8 +991,8 @@ const CHECKERS = (function () {
   const saved = S.save && S.save.log && S.save.log.length && C.fromLog(S.save.log);
   if (saved) { mode = S.save.mode || 'cpu'; level = S.save.level || level; game = saved; paintStrips(); render(game, true); }
   phase = 'menu'; refresh();
-  openMenu();
-  window.__checkers = {get game() { return game; }, get phase() { return phase; }, els};
+  openMenu(true);
+  window.__checkers = {C, get game() { return game; }, get cur() { return cur; }, get step() { return sel ? sel.step : -1; }, get phase() { return phase; }, els};
 })();
 
 </script>
