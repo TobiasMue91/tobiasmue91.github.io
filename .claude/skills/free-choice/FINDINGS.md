@@ -17,17 +17,12 @@ fresh find may well be better than anything here.
 
 ## Due
 
-* **About 60 games suggest nothing when a round is over.** They have no `<related-pages>`: `grep -L related-pages
-  games/*.html`. Some have no end at all (Doodling, Strata), and each end card is its own design. 2026-12-23. Passed
-  over: #703, #706, #710, #712, #714, #715.
+(nothing at the moment)
 
 ## Open
 
-* **The Subtitle Timing Shifter garbles subtitles in other alphabets.** A Russian `.srt` in Windows-1251 opens as `Ïðèâåò, êàê äåëà?`, the page says "Loaded 2 subtitles" and
-  saves it that way; one in UTF-16 gives "No subtitles found". Tried with two files in Chromium, 2026-12-23. Older Greek, Polish, Turkish, Arabic and Hebrew files take the same path
-  (`decodeBytes`: UTF-8, else Windows-1252). A cure: guess the encoding, show the first line, offer the others. Passed over: #693, #714, #715.
 * **18 pages throw while they open when the browser refuses localStorage** (all cookies blocked): Regex Tester, Tip Calculator, Graphing Calculator, Code Case Converter,
-  Icy Tower, Moorhuhn, Living RPS among them: `probes/no_storage.mjs [--tools]`, 2026-12-23. None was used by hand, and few people browse that way. The cure is a `try` around each access. New in #715.
+  Icy Tower, Moorhuhn, Living RPS among them: `probes/no_storage.mjs [--tools]`, 2026-12-23. None was used by hand, and few people browse that way. The cure is a `try` around each access. New in #715. Passed over: #NNN.
 * **HTML Table Generator: templates and swatches.** "Colorful" stays grey and "Modern" leaves its hover effect off,
   though the page promises both; at 1280 px its colour swatches are slivers 8 px wide. One tester, 2026-12-23. Seven
   of its controls have no name for a screen reader (`probes/names.mjs --tools`). Passed over: #695, #706.
@@ -36,7 +31,7 @@ fresh find may well be better than anything here.
 * **Bubble Shooter tells a phone "Aim with the mouse, click to shoot".** First screen at 390 px with touch emulated, seen
   once, 2026-12-23; whether other games do the same was not looked at. Passed over: #706, #712.
 * **Age Calculator on a phone** opens with a slogan and a paragraph; the date field starts two thirds down the first screen.
-  Seen by two sessions, 2026-12-23. Passed over: #705, #708.
+  Seen by three sessions, 2026-12-23. Passed over: #705, #708, #NNN.
 * **The Voice Recorder saves WAV or the browser's own format**, no MP3, which people who send a recording on would expect.
   Seen on the page and in its code, 2026-12-23. Passed over: #705.
 * **Dice Roller on a phone: "Roll Dice" shows its result off screen.** The button is at 865 px, the result above it at 404 to 612 px; the
@@ -59,12 +54,12 @@ fresh find may well be better than anything here.
 * **The Hourly Rate Calculator loses a logged job when it is open in two tabs.** Each tab writes its own copy of the log
   (`hourlyRate:log`): saved in tab A, then in tab B, and A's entry is gone. Tried in Chromium, 2026-12-23. The Flashcard Creator
   keeps only the last tab's cards the same way, but that is one text, not a log. The ToDo List shows the cure: read what is stored before every
-  change (`pull()` in `change()`), and listen for `storage`. Other tools that keep a list: no `storage` in the source, not tried. New in #709. Passed over: #712, #714.
+  change (`pull()` in `change()`), and listen for `storage`. Other tools that keep a list: no `storage` in the source, not tried. New in #709. Passed over: #712, #714, #NNN.
 * **"Copied" although nothing was copied, on about 20 tools.** With the clipboard refused (stubbed, `execCommand` too) 23 of 106 tools
   that reacted still say so, Hash Generator, Tip Calculator and Date Calculator among them. A browser rarely refuses after a click, so few people meet it.
   By script, 2026-12-23. Passed over: #709.
 * **What's My Screen on a phone** opens with the viewport in CSS pixels; the resolution people search for is a screen further down.
-  One look at 390 x 664, 2026-12-23. Passed over: #709.
+  Seen twice at 390 x 664, 2026-12-23. Passed over: #709, #NNN.
 * **LaTeX Editor on a phone shows two lines of source** between six rows of buttons and the preview; a badge "Press F1 for keyboard
   shortcuts" covers one of them. Two screenshots at 390 x 664, 2026-12-23. New in #710.
 * **About 50 tools and 14 games have no suite of their own.** Of the few whose code was read, the Sudoku Solver called any filled grid "Solved" (remade in
@@ -77,6 +72,11 @@ fresh find may well be better than anything here.
   Family Tree, HTML Table Generator, Image Noise Reducer, LaTeX Editor, PDF Editor, PHP Minifier and Timberbound throw while they
   open: `probes/no_cdn.mjs [--tools]`, 2026-12-23. None was used by hand, so which of them still do something is open, and how many visitors block
   such a host is unknown. The cure is a copy of the library in the repository, hundreds of KB for some. New in #712.
+
+* **The Unix Timestamp Converter takes dates that do not exist**: `2023-02-30` becomes 2 March, `31/04/2024` 1 May and `2026-12-23 25:00` one o'clock the next day,
+  each without a word. Typed in Chromium, 2026-12-23. New in #NNN (first noted in #716).
+* **The Invisible Character Inspector counts what belongs**: the joiners in a family emoji and the non-joiner in the Persian word for "I want" are among its "4 hidden
+  characters found"; only one was a stray. Typed in Chromium, 2026-12-23. New in #NNN (first noted in #716).
 
 ## For Tobias
 
@@ -92,6 +92,11 @@ fresh find may well be better than anything here.
 
 ## Dropped
 
+* **End cards without a way on: what is left after 25 more games got one in #NNN.** The others have no end of a round (Doodling, Strata, Deep Miner, Bouncing Balls), an end
+  that is only a button on the board (Simon Says, Scatter, Topple), cards between two levels (Tower of Hanoi, Sprocket, Memory Match), a rest between sets (Push Mine), a cat as
+  player whose paws would open the links (Animals), a finale many hours in (Firefly Jar, Lanternwind), or no room: Hangman's verdict fills the place of its keys and its daily
+  round links to the other dailies already; at the Rubik's Cube the height of the end pane sets the size of the cube in play. Nobody would miss them there. Fling, Emoji Horde, Selfsame, Pulseforge, Mind Meter, Time Travel Agency, Webcraft and a few more
+  were only skimmed in the source; one of them may still have a card with room. 2026-12-23.
 * **Text too faint to read (under 3:1).** The probe's list, gone through entry by entry on 2026-12-23: what is left are small hints and footers, buttons that are switched off, colour samples, and a few
   labels beside a number that is itself easy to read (2048's "Score", the Keyboard Tester's field names). Next to nobody would notice, and it is dozens of small edits in as many designs: it belongs
   into the next work on each page. `probes/names.mjs` finds them. #703, #710, #714, dropped in #715.
