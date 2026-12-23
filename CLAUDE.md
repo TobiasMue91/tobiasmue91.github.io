@@ -44,6 +44,10 @@ Safari, and so every browser on an iPhone, cannot write WebP: `canvas.toBlob(cb,
 offers WebP to save loads `<script src="../webp.js"></script>` (its header says how) after its viewport tag, uses `toBlob` and not `toDataURL` for it, and puts
 `self.webpWorker || ''` in front of the source of a worker that calls `convertToBlob`. `npm run test:webp` checks every page.
 
+`file.text()` and `readAsText(file)` take every file for UTF-8, but Excel's plain CSV and files of older programs are in the code page of their country and come out as `M�ller`. A page
+that opens text files loads `<script src="../anytext.js"></script>` (its header says how) after its viewport tag and keeps its code as it is; a CSV to save starts with `'\ufeff'`, or Excel does
+the same to it. `npm run test:anytext` checks every page.
+
 An iPhone's silent switch mutes Web Audio. A tool that is there for its sound loads `<script src="../loud.js"></script>` (its header says how, and why games and
 mere clicks do not) after its viewport tag; an alarm asks for it only while it rings. `npm run test:loud` checks every tool.
 

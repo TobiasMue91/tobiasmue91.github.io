@@ -3,7 +3,7 @@
 //   node .claude/skills/free-choice/probes/old_encoding.mjs [id ...]        # all tools, under a minute
 // GARBLED is a fault, except on a page about bytes (Base64). "-" means the text is not on the page as it stands (a project file, a list of
 // files, a library from another host): it says nothing. FileReader.readAsText and file.text() find UTF-16 by its mark or not at all; neither knows 1252.
-// The cure is the decoder in tools/markdown_table_generator.html: UTF-16 by its mark, strict UTF-8, else windows-1252.
+// The cure is anytext.js; `npm run test:anytext` guards the pages that have it, this also finds one that decodes the bytes itself.
 import {pages, each} from './site.mjs';
 
 const text = 'Name;Stadt\nJörg Müller;Köln\nZoë Größe;Zürich\n';
