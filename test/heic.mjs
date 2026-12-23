@@ -176,17 +176,14 @@ async function onPage(e) {
     } catch (x) { ok(false, `${e.id}: ${x.message.split('\n')[0]}`); } finally { await p.done(); }
 }
 async function converter() {
-    const about = p => p.evaluate(() => document.getElementById('filePreviews').innerText);
     for (const native of [false, true]) {
         const p = await open('tools/image_converter.html', {native});
-        await p.route(/jszip/, r => r.fulfill({contentType: 'text/javascript', headers: {'access-control-allow-origin': '*'}, body: 'export default class {}'}));
-        await p.reload({waitUntil: 'domcontentloaded'});
         await p.waitForTimeout(300);
         // In the native round a PNG under a HEIC name stands for a photo that browser can show.
         await p.setInputFiles('#fileInput', [native ? {...png, name: 'IMG_1.HEIC', mimeType: 'image/heic'} : photo(), {...photo('bad.heic'), buffer: Buffer.alloc(3000, 65)}]);
-        await p.waitForFunction(() => /bad\.heic/.test(filePreviews.innerText), null, {timeout: 15000}).catch(() => {});
-        const said = await about(p);
-        ok(/IMG_1/.test(said) && /bad\.heic\s+This HEIC photo could not be opened/.test(said) && await p.evaluate(() => fileCount.textContent === '1' && document.querySelector('.format-pill.selected').dataset.format === 'image/jpeg'), `Image Converter${native ? ' in a browser that reads HEIC' : ''}: ${said}`);
+        await p.waitForFunction(() => /bad\.heic/.test(list.innerText) && !/Converting/.test(list.innerText + sum.innerText), null, {timeout: 15000}).catch(() => {});
+        const said = await p.innerText('#list');
+        ok(/IMG_1\s*\.jpg/.test(said) && /bad\.heic\s[^]*This HEIC photo could not be opened/.test(said) && (native || /HEIC [\d.]+ (B|KB) →/.test(said) && await p.getAttribute('[data-to=jpg]', 'aria-pressed') === 'true'), `Image Converter${native ? ' where HEIC is read' : ''}: ${said}`);
         await p.done();
     }
 }
