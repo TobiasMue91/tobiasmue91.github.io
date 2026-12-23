@@ -41,13 +41,13 @@ Nothing at the moment.
   2026-12-23. Passed over: #689.
 * **A catalogue search without a hit ends in "GAME OVER".** "No entries match, try clearing filters" and nothing to go on
   with: no close match, no kind to browse. Of 71 everyday queries 18 ended there, all for things the site lacks (CV maker,
-  GPA, meme generator, collage, currency, whiteboard), by a script on `search.js`, 2026-12-23. Passed over: #702, #PR.
+  GPA, meme generator, collage, currency, whiteboard), by a script on `search.js`, 2026-12-23. Passed over: #702, #705.
 * **Cron Expression Builder on a phone.** The result (explanation and next run times) lies far below the fields, and the three tabs are
-  stacked as full rows. One look at the first screen and its code, 2026-12-23. Passed over: #702, #PR.
+  stacked as full rows. One look at the first screen and its code, 2026-12-23. Passed over: #702, #705.
 * **Age Calculator on a phone** opens with a slogan and a paragraph; the date field starts two thirds down the first screen.
-  One look at 390x844, 2026-12-23. Passed over: #PR.
+  One look at 390x844, 2026-12-23. Passed over: #705.
 * **The Voice Recorder saves WAV or the browser's own format**, no MP3, which people who send a recording on would expect.
-  Seen on the page and in its code, 2026-12-23. Passed over: #PR.
+  Seen on the page and in its code, 2026-12-23. Passed over: #705.
 * **Files a page asks for by a field it makes on the click** cannot be found by `drop.js`: Timberbound and Bottom of the Sea
   open a saved game (`.txt`) that way, so one dropped on them opens in a new tab. From the code, 2026-12-23. New in #704.
 
@@ -63,7 +63,7 @@ Nothing at the moment.
 
 * **Board games without a keyboard.** About nine, Checkers among them; in Solitaire and FreeCell Tab never reaches the cards. Too much
   work, page by page, for the few who play them that way: it belongs into the next remake of each, with the `keydown` handler and
-  roving `tabIndex` of Minesweeper (#703) to copy. #PR, after eight passes.
+  roving `tabIndex` of Minesweeper (#703) to copy. #705, after eight passes.
 * **Pull-to-refresh on games.** About 50 games leave a downward swipe to the browser (a script that watched for `pointercancel`,
   2026-12-23), but most are played by taps, long rounds are saved, and whether the page really reloads cannot be seen in
   headless Chromium. Comes back with a report from a real phone. #702.
