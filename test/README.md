@@ -4979,3 +4979,16 @@ to say it of every iPhone photo, because it could not read HEIC. `core` runs `<s
 (`exif_viewer.fixtures.json` says what is in them), on the same files cut off at 64 places and on 2,000 damaged ones. The part of that block between the
 two "shared" lines is the code of `tools/metadata_cleaner.html`; the suite fails when the two differ, so a change is made there and copied. `page` reads what
 the visitor is told, saves clean copies, a photo of several MB among them, and checks that they stand the way the original did.
+
+## Invisible Character Inspector
+
+```sh
+npm run test:invisible
+node test/invisible_character_inspector.mjs cases   # named suites; `page` needs Chromium (own server), the rest only Node
+```
+
+`invisible_character_inspector.mjs` holds the page to a promise with two sides: "Clean" harms no text, and nothing hidden gets away. The page used to judge
+every character by its number alone, which took families of emoji apart, broke Persian and Hindi words and wrote Russian half in Latin letters. Now each is judged
+where it stands. `languages` runs the names of all countries and languages in 58 languages, from Node's locale data, through the clean-up and wants them back
+unchanged; `emoji` does so with the emoji of the Emoji Search page. `cases` holds the other side: fake domains, Trojan Source, fillers in names, messages in tag characters, selectors
+and zero-width bits. A new exception for some language needs a case there that shows what it must not let through. `page` checks files in old encodings, undo and "Copied".

@@ -114,7 +114,7 @@ const PAGES = {
     text_to_speech: field('input[type=file]', 'a.txt', 'Müller aus Köln.'),
 };
 const OWN = {
-    code_diff: 'reads the bytes itself', markdown_table_generator: 'reads the bytes itself', invisible_character_inspector: 'being reworked on its own; it shows characters one by one',
+    code_diff: 'reads the bytes itself', markdown_table_generator: 'reads the bytes itself',
     favicon_generator: 'an SVG', image_converter: 'an SVG', image_resizer: 'an SVG', invoice_generator: 'its own backup', online_kanban_board: 'JSON boards, always UTF-8', pdf_compressor: 'text inside a PDF',
     paste_to_download: 'a Blob from the clipboard', pixel_art_animator: 'its own project file', todo_list: 'its own backup', virtual_art_gallery: 'its own file', push_mine: 'its own backup',
     bottom_of_the_sea: 'its own save', timberbound: 'its own save',
