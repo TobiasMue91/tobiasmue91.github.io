@@ -737,6 +737,19 @@ let clients = [], log = [];
     clients = m.clients; log = m.history;
   }
 })();
+// The page may be open in other tabs: what they saved is read again before every change, so none writes over another.
+let unsaved = false; // the browser had no room for the last change: what is on the page is newer than what is stored
+function pull() {
+  const c = store.get(KEY.clients), l = store.get(KEY.log);
+  if (unsaved || (c === null && l === null)) return;
+  const m = H.migrate(c, l); clients = m.clients; log = m.history;
+}
+addEventListener('storage', e => {
+  if (e.key !== null && e.key !== KEY.log && e.key !== KEY.clients) return;
+  if (e.key === null) { clients = []; log = []; } else pull();
+  if (!clients.some(c => String(c.id) === String(st.client))) st.client = '';
+  renderClients(); renderLog();
+});
 let draft = null;
 try { draft = JSON.parse(store.get(KEY.draft) || 'null'); } catch (e) { draft = null; }
 const fromUrl = H.fromQuery(location.search);
@@ -941,10 +954,11 @@ function addClient() {
   const name = $('newName').value.trim(), rp = H.parseMoney($('newRate').value, {cur: st.cur});
   if (!name) { $('h-new').textContent = 'Give the client a name.'; $('h-new').className = 'hint err'; $('newName').focus(); return; }
   if (rp.error || rp.empty || H.toNumber(rp.v) <= 0) { $('h-new').textContent = 'Type the client’s rate per hour, like 85.'; $('h-new').className = 'hint err'; $('newRate').focus(); return; }
+  pull();
   if (clients.some(c => c.name.toLowerCase() === name.toLowerCase())) { $('h-new').textContent = 'There is already a client called ' + name + '.'; $('h-new').className = 'hint err'; return; }
   const cur = rp.cur || st.cur;
   const c = {id: Date.now(), name, rate: H.toNumber(rp.v), cur};
-  clients.push(c); store.set(KEY.clients, JSON.stringify(clients));
+  clients.push(c); saveClients();
   st.client = String(c.id); st.cur = $('cur').value = cur; setRate(c.rate);
   $('newc').hidden = true; $('newName').value = '';
   renderClients(); leaveExample(); render(); renderLog(); persist();
@@ -1004,11 +1018,13 @@ $('save').addEventListener('click', () => {
   const r = last; if (!r || !r.ok) return;
   if (r.totalMinor === 0n && H.toNumber(r.hours) === 0) { toast('Nothing to save: the time is zero.'); return; }
   const e = H.entryFrom(r, {id: Date.now(), date: new Date().toISOString(), client: clientName() || 'No Client', notes: st.note.trim(), time: st.solve === 'hours' ? '' : st.time.trim()});
-  log.unshift(e); if (log.length > 100) log.length = 100;
+  pull(); log.unshift(e); if (log.length > 100) log.length = 100;
   saveLog(); st.note = F.note.value = ''; persist();
-  toast('Saved ' + H.money(BigInt(Math.round(e.total * 10 ** r.digits)), r.cur, LOCALE) + ' to the log.', 'Undo', () => { log = log.filter(x => x.id !== e.id); saveLog(); });
+  toast('Saved ' + H.money(BigInt(Math.round(e.total * 10 ** r.digits)), r.cur, LOCALE) + ' to the log.', 'Undo', () => { pull(); log = log.filter(x => x.id !== e.id); saveLog(); });
 });
-function saveLog() { if (!store.set(KEY.log, JSON.stringify(log))) toast('Your browser wouldn’t store the log (private mode?).'); renderLog(); }
+function saveLog() { unsaved = !store.set(KEY.log, JSON.stringify(log)); if (unsaved) toast('Your browser wouldn’t store the log (private mode?).'); renderLog(); }
+function putBack(entries, i) { pull(); log.splice(i, 0, ...entries.filter(e => !log.some(x => x.id === e.id))); if (log.length > 100) log.length = 100; saveLog(); }
+function saveClients() { unsaved = !store.set(KEY.clients, JSON.stringify(clients)); }
 const fmtMoney = (n, cur) => { const d = H.digitsOf(cur); return H.money(H.roundTo(H.fromDec(Number(n).toFixed(d)), d), cur, LOCALE); };
 function when(iso) {
   const d = new Date(iso), diff = Date.now() - d;
@@ -1047,7 +1063,7 @@ function renderLog() {
       const name = (e.client === 'No Client' ? 'entry' : e.client) + ' ' + fmtMoney(e.total, e.cur);
       b('Load', 'Load ' + name + ' into the calculator', () => loadEntry(e));
       b('Copy', 'Copy ' + name, () => copy(H.copyText(H.compute({solve: 'total', rate: String(e.rate), time: String(e.hours), tax: String(e.taxRate || 0), cur: e.cur || 'USD'}), {client: e.client, date: when(e.date), notes: e.notes, locale: LOCALE}), 'Entry copied.'));
-      b('Delete', 'Delete ' + name, () => { const i = log.indexOf(e); log.splice(i, 1); saveLog(); toast('Entry deleted.', 'Undo', () => { log.splice(i, 0, e); saveLog(); }); });
+      b('Delete', 'Delete ' + name, () => { pull(); const i = log.findIndex(x => x.id === e.id); if (i >= 0) log.splice(i, 1); saveLog(); toast('Entry deleted.', 'Undo', () => putBack([e], Math.max(i, 0))); });
       li.append(who, el('div', 'amt money', fmtMoney(e.total, e.cur)), calc, ops);
       if (e.notes && !anon) li.appendChild(el('div', 'note', e.notes));
       ul.appendChild(li);
@@ -1062,7 +1078,7 @@ function renderLog() {
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     });
     const clr = fb('Clear log…', () => {
-      if (clr.dataset.armed) { const old = log; log = []; saveLog(); toast('Log cleared.', 'Undo', () => { log = old; saveLog(); }); return; }
+      if (clr.dataset.armed) { pull(); const old = log; log = []; saveLog(); toast('Log cleared.', 'Undo', () => putBack(old, log.length)); return; }
       clr.dataset.armed = '1'; clr.textContent = 'Delete all ' + log.length + ' entries?'; clr.style.color = 'var(--err)';
       setTimeout(() => { if (clr.isConnected) { delete clr.dataset.armed; clr.textContent = 'Clear log…'; clr.style.color = ''; } }, 4000);
     });
@@ -1075,10 +1091,10 @@ function renderLog() {
       const chip = el('span', 'chip', c.name + ' · ' + fmtMoney(c.rate, c.cur) + '/h');
       const x = el('button', '', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Remove client ' + c.name);
       x.addEventListener('click', () => {
-        const i = clients.indexOf(c); clients.splice(i, 1); store.set(KEY.clients, JSON.stringify(clients));
+        pull(); const i = clients.findIndex(x => x.id === c.id); if (i >= 0) clients.splice(i, 1); saveClients();
         if (String(st.client) === String(c.id)) st.client = '';
         renderClients(); renderLog(); persist();
-        toast(c.name + ' removed. Saved entries keep the name.', 'Undo', () => { clients.splice(i, 0, c); store.set(KEY.clients, JSON.stringify(clients)); renderClients(); renderLog(); });
+        toast(c.name + ' removed. Saved entries keep the name.', 'Undo', () => { pull(); if (!clients.some(x => x.id === c.id)) clients.splice(Math.max(i, 0), 0, c); saveClients(); renderClients(); renderLog(); });
       });
       chip.appendChild(x); wrap.appendChild(chip);
     }

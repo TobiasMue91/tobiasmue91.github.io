@@ -17,21 +17,15 @@ fresh find may well be better than anything here.
 
 ## Due
 
-* **The Hourly Rate Calculator loses a logged job when it is open in two tabs.** Each tab writes its own copy of the log
-  (`hourlyRate:log`): saved in tab A, then in tab B, and A's entry is gone. Tried in Chromium, 2026-12-23. The Flashcard Creator
-  keeps only the last tab's cards the same way, but that is one text, not a log. The ToDo List shows the cure: read what is stored before every
-  change (`pull()` in `change()`), and listen for `storage`. Other tools that keep a list: no `storage` in the source, not tried. New in #709. Passed over: #712, #714, #716, #718, #719.
-* **Bubble Shooter tells a phone "Aim with the mouse, click to shoot".** First screen at 390 px with touch emulated, seen
-  once, 2026-12-23; whether other games do the same was not looked at. Passed over: #706, #712, #716.
 * **Age Calculator on a phone** opens with a slogan and a paragraph; the date field starts two thirds down the first screen.
-  Seen by three sessions, 2026-12-23. Passed over: #705, #708, #718.
-
-## Open
-
+  Seen by three sessions, 2026-12-23. Passed over: #705, #708, #718, #NNN.
 * **The Invisible Character Inspector takes emoji and words apart.** "Clean" turns 👨‍👩‍👧 into 👨👩👧 and ❤️ into ❤, and drops the joiner that Persian (می‌خواهم) and
   Hindi spelling need, although its own table calls them legitimate there. Typed by script into the page, 2026-12-23. A cure: keep a joiner between two emoji or two letters of those scripts, and
   name it. New in #716. "Clean" also turns the
-  Cyrillic of Привет мир into Latin look-alikes (Пpиbeт mиp) and leaves the flag of England a plain black one (typed again, #719). Passed over: #718, #719.
+  Cyrillic of Привет мир into Latin look-alikes (Пpиbeт mиp) and leaves the flag of England a plain black one (typed again, #719). Passed over: #718, #719, #NNN.
+
+## Open
+
 * **18 pages throw while they open when the browser refuses localStorage** (all cookies blocked): Regex Tester, Tip Calculator, Graphing Calculator, Code Case Converter,
   Icy Tower, Moorhuhn, Living RPS among them: `probes/no_storage.mjs [--tools]`, 2026-12-23. None was used by hand, and few people browse that way. The cure is a `try` around each access. New in #715. Passed over: #718, #719.
 * **HTML Table Generator: templates and swatches.** "Colorful" stays grey and "Modern" leaves its hover effect off,
@@ -74,8 +68,12 @@ fresh find may well be better than anything here.
   open: `probes/no_cdn.mjs [--tools]`, 2026-12-23. None was used by hand, so which of them still do something is open, and how many visitors block
   such a host is unknown. The cure is a copy of the library in the repository, hundreds of KB for some. New in #712. Passed over: #716.
 
-* **Tools that go on showing the last answer when the next input cannot be read.** The Unix Timestamp Converter did, with every panel.
-  Whether others do was not looked at: type something valid, then nonsense, and look for the first answer in the page's text. An idea for a probe, 2026-12-23. New in #719.
+* **Games that write their old best score when a round ends in an old tab.** `onetab.js` is on the 35 games that save by themselves or hold a long game; the others read
+  their save once at the start and write it whole after a round, so a round finished in an old tab takes back a record or a streak made in another since (Wordle and Snake among them, by
+  their code, not tried). Reloading on return, as `onetab.js` does, would cost them a round that is not saved: they need a merge of their own. 2026-12-23. New in #NNN.
+* **Tools that save when they are left write over a second tab**: Flashcard Creator, Invoice Generator, Decision Wheel, Pixel Art Animator, Recipe Converter, Translator, Physics Simulator and four more:
+  `probes/old_tab.mjs --tools`, 2026-12-23. `onetab.js` is wrong there, because two tabs may hold two documents. New in #NNN.
+* **Rack opens on a wall of rules on a phone**: at 390 x 664 "How to play" fills the first screen and its button lies below. Seen once, 2026-12-23. New in #NNN.
 
 ## For Tobias
 
@@ -118,3 +116,7 @@ fresh find may well be better than anything here.
   from 53 pages to 20 controls on 10 pages. Seven are the HTML Table Generator's and stand with that page above, about six
   are buttons nobody meets before they have a text; the seven or so left are one here and one there, to be named when their page
   is next worked on. `probes/names.mjs` finds them. Comes back if it grows again. #704.
+* **Tools that go on showing the last answer when the next input cannot be read.** `probes/stale_answer.mjs` lists 31 tools whose page does not change, 2026-12-23. The three likeliest (Date Calculator, CSV to JSON,
+  Sober Time Tracker) were looked at and say so or grey the old answer out, about a dozen more mark the field, and most of the rest hold plain text, where anything is valid: nothing found to mend. #719, dropped in #NNN.
+* **Bubble Shooter tells a phone "Aim with the mouse, click to shoot".** It does not: with Playwright's iPhone 13 and Pixel 7 (`isMobile`, `hasTouch`) it says "Drag to aim · let go to shoot". The text
+  goes by `(pointer: coarse)`, which a small window alone does not set. #706, #712, #716, dropped in #NNN.

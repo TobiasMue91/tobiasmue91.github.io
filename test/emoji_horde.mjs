@@ -579,7 +579,7 @@ async function page() {
   try { ({ chromium } = await import('playwright')); } catch (e) { try { ({ chromium } = await import('/opt/node22/lib/node_modules/playwright/index.mjs')); } catch (e2) { console.log('  skipped: playwright is not installed'); return; } }
   let browser;
   try { browser = await chromium.launch(); } catch (e) { console.log('  skipped: no Chromium'); return; }
-  const server = http.createServer((q, s) => { const own = q.url === '/quiet.js'; s.setHeader('content-type', own ? 'text/javascript' : 'text/html; charset=utf-8'); s.end(own ? readFileSync(join(HERE, '..', 'quiet.js')) : html); }); await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const server = http.createServer((q, s) => { const own = ['/quiet.js', '/onetab.js'].includes(q.url); s.setHeader('content-type', own ? 'text/javascript' : 'text/html; charset=utf-8'); s.end(own ? readFileSync(join(HERE, '..', q.url.slice(1))) : html); }); await new Promise(r => server.listen(0, '127.0.0.1', r));
   const url = `http://127.0.0.1:${server.address().port}/`;
   for (const [name, vp, mobile] of [['phone', { width: 390, height: 844 }, true], ['desktop', { width: 1280, height: 720 }, false]]) {
     const ctx = await browser.newContext({ viewport: vp, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: 1 }); const p = await ctx.newPage(), errs = [];
