@@ -25,6 +25,7 @@ const CDNJS = {
     'msgpack-lite': 'msgpack-lite/dist/msgpack.min.js',
     'turndown': 'turndown/dist/turndown.js',
     'tesseract.js': 'tesseract.js/dist/tesseract.min.js',
+    'fabric.js': 'fabric/dist/fabric.min.js',
     'pdf.js/pdf.min.js': 'pdfjs-dist/build/pdf.min.js',
     'pdf.js/pdf.worker.min.js': 'pdfjs-dist/build/pdf.worker.min.js'
 };

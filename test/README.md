@@ -1748,6 +1748,7 @@ npm run test:pdftoimage     # PDF to Image Converter suite (core in Node; browse
 npm run test:pdfsplitter    # PDF Splitter suite (plain Node; its inspect and split suites need pdf-lib installed)
 npm run test:pdf_page_rotator # Rotate PDF Pages suite (plain Node; write suites need pdf-lib and pdfjs-dist, poppler and pypdf optional)
 npm run test:pdfsign        # Sign PDF suite (core in Node; geometry/write need pdf-lib, pdfjs-dist and poppler; browser needs Chromium)
+npm run test:pdfeditor      # PDF Editor suite (needs Chromium, pdfjs-dist, fabric, pdf-lib and qpdf-wasm, poppler and pypdf)
 npm run test:cropper        # Image Cropper suite (plain Node, no server or browser)
 npm run test:wordexplainer  # Word Explainer suite (plain Node, no server or browser)
 npm run test:names          # Baby Name Generator suite (plain Node, no server or browser)
@@ -2567,6 +2568,14 @@ headless Chromium with the CDNs answered from node_modules (`npm i --no-save pdf
 drawing, dragging and resizing, text, dates, ticks, undo/redo, a two-page download checked with poppler, a reload that keeps the
 work, a remembered signature, password-locked and change-locked files (made with `pypdf`, skipped without it), the phone layout,
 and that no request but the libraries' and Google Fonts' leaves the page. Run it after touching the page.
+
+`test/pdf_editor.mjs` drives `tools/pdf_editor.html` (PDF Editor), whose promise is that the saved file is what was on the screen.
+It places things on the real page, saves, and measures with poppler where each colour of ink ended up, in points, against the
+canvas: new words over a white cover, pages with /Rotate or an offset CropBox, work on several pages with zooming in between,
+turned, stretched and non-Latin text, things moved together. pypdf then reads the file: filled answers are in the form's own
+fields, bookmarks survive, a deleted page leaves nothing behind. Locked files, a reload, and scrolling and dragging by finger
+follow. Install once with `npm i --no-save --ignore-scripts pdf-lib@1.17.1 pdfjs-dist@3.11.174 fabric@5.3.0
+@jspawn/qpdf-wasm@0.0.2` (cdnjs calls the same fabric build 5.3.1); `PDF_EDITOR_PAGE` runs the suite on another copy of the page.
 
 `test/pdf_page_rotator.mjs` runs the DOM-free `<script id="core">` block of `tools/pdf_page_rotator.html` (Rotate PDF Pages),
 whose promise is that the file it hands back opens with every page turned the way its thumbnail showed and is otherwise the same
@@ -4348,6 +4357,19 @@ every room card states a par, so both have to hold.
 | `rooms` | 24 rooms with unique names (saves are keyed by name) that parse, every channel drives a door, each room's stored solution wins in exactly par hours, and no hour is longer than H |
 | `par` | an exhaustive search over all hours at once (self i must do the same in every world it lives in) finds no way out in par - 1 hours; for par-2 rooms it also checks the same search does find par |
 
+## Image Converter
+
+```sh
+npm run test:image_converter             # or: node test/image_converter.mjs
+node test/image_converter.mjs core       # no browser
+```
+
+`image_converter.mjs` checks the DOM-free core of `tools/image_converter.html` (file types by their bytes, sizes as people
+write them, names, the search under a limit, SVG sizes, the ZIP read back by Python's `zipfile`) and then the page in
+Playwright's Chromium with its own server. Its main promise: a saved file is the format its name says. Safari's
+`canvas.toBlob` answers a request for WEBP with a PNG, so the page fetches libwebp there; the suite plays Safari by patching
+`toBlob`. libwebp comes from jsDelivr, or offline after `npm i --no-save @jsquash/webp@1.4.0`. Real Safari is not tested.
+
 ## Image Resizer
 
 ```sh
@@ -4815,6 +4837,8 @@ battle end: more mass wins, attacking beats sitting still, an army hit from all 
 It broke once with every other test green, because two fronts traded fighters for ever. The page part keeps old ladder counts, old
 links, the daily result in the format `daily.js` reads, and a battle through a reload.
 
+## Video Cutter
+
 ```sh
 npm run test:videocutter                   # or: node test/video_cutter.mjs
 node test/video_cutter.mjs pure copy       # named suites only
@@ -4824,3 +4848,16 @@ node test/video_cutter.mjs pure copy       # named suites only
 needs only Node, `copy` needs ffmpeg, `exact` and `page` need Chromium and a server on :8099 too. The clips carry their frame number in
 the picture and a beep in every second, so a cut is judged by what ffmpeg reads out of the saved file: which frames, how far apart,
 where the sound sits. `tools/mediabunny.js` is a build of the library's parts the page uses; `util/video_cutter/entry.js` says how to make it.
+
+## Text Compare & Code Diff Tool
+
+```sh
+npm run test:code_diff
+node test/code_diff.mjs fuzz cases   # named suites; `patch` needs git, `page` Chromium (own server)
+```
+
+`code_diff.mjs` runs the inline core of `tools/code_diff.html` in Node. For 5,000 random pairs under every option the rows must add up to
+both texts, and "no differences" must be said exactly when it is true; the patch must make git turn the old text into the new one. `cases`
+holds how a difference reads (which line stands beside which, whole numbers, look-alike letters, text wrapped elsewhere), `files` Word
+files and encodings, `speed` 100,000 lines. `page` goes through it in Chromium and watches that no text reaches a request, the address or
+localStorage (both texts are kept in sessionStorage, for a reload).
