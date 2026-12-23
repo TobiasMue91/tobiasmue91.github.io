@@ -121,6 +121,10 @@ Check these before calling a remade page done; each has now shipped broken in se
   starts afresh, and there must be a button to give a round up: a reload no longer does it. `test/half_played.mjs` shows how to check it.
   The same goes for what is made by hand on a tool (a table, a drawing, a document): `keep.js` keeps it with a few lines, its header says how,
   and the page gets an entry in `test/kept_work.mjs`. Not for signatures, passwords or text that only passes through.
+- **Browser shortcuts taken for the page's own keys.** A handler that asks only for `ArrowLeft` or `KeyD` also takes Alt+Left and Ctrl+D: on
+  48 pages the visitor could not go back, bookmark or reload, or Ctrl+F went fullscreen. A key handler on the window begins with
+  `if (e.ctrlKey || e.metaKey || e.altKey) return;`, after any Ctrl+Z of its own; keep Ctrl and Alt free of game controls, and let characters
+  typed with AltGr (`[`, `]`, `@`) through where the page uses them. `npm run test:shortcuts` checks every page.
 - **AI answers in the wrong language.** "Do not translate to English" got English motions answered in Italian (Argumentator),
   and a language rule in the middle of a list was ignored: German topics got English quotes (Quotosaurus). Name no other language
   in the prompt; let the reply's JSON name the language first, or say the rule again at the very end. Such a prompt is measured,
