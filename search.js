@@ -131,7 +131,7 @@
         sensitive_data_redactor: 'black out text in pdf, censor document, anonymize', seo_meta_tag_generator: 'open graph, serp preview',
         sleep_cycle_calculator: 'bedtime calculator, when should i go to bed', pdf_to_image_converter: 'save pdf pages as pictures', sleeve: 'mp3 tag editor, id3',
         sober_time_tracker: 'days sober, quit drinking, how many days have i been sober', sound_effect_generator: '8 bit sounds, sfxr', speed_reading_trainer: 'read faster',
-        sports_plan_generator: 'workout plan, training plan', subtitle_timing_shifter: 'srt sync, subtitle sync, subtitles out of sync',
+        sports_plan_generator: 'workout plan, training plan', subtitle_timing_shifter: 'srt sync, subtitle sync, subtitles out of sync, srt to vtt, vtt to srt, ass to srt, garbled subtitles',
         sudoku_solver: 'solve my sudoku', synonym_finder: 'thesaurus, another word for',
         temperature_converter: 'celsius to fahrenheit, fahrenheit to celsius, kelvin',
         text_to_speech: 'read text out loud', text_to_handwriting: 'fake handwriting, handwriting generator, handwritten homework', the_gap: 'attention test, focus test',
