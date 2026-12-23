@@ -32,6 +32,10 @@ prevents that on every page that loads it; a page with such fields and without i
 right after its viewport tag (copy it from `games/minesweeper.html`). Never write `maximum-scale=1` into the tag itself on
 a tool: on Android that takes pinch-zoom away. `npm run test:fieldzoom` checks every page.
 
+iPhones save photos as HEIC, which only Safari can read. `heic.js` (its header says how) hands a page such a photo as a JPEG, so every page
+with a field for photos loads `<script src="../heic.js" defer></script>` after its viewport tag and needs no HEIC code or
+message of its own; the field must be in the document. `npm run test:heic` checks every page.
+
 `index.html` + `arcade.js` are the catalogue front end. They fetch `data/games.json` and
 `data/tools.json` at runtime and render the cards, filters, search and daily pick — so a new page
 appears on the site only once it is in that JSON. The ranking lives in `search.js`, shared with `404.html`
