@@ -7,10 +7,11 @@ import {createServer} from 'http';
 import {mkdirSync, readFileSync, rmSync, writeFileSync} from 'fs';
 import {join} from 'path';
 import {REPO, playwright} from '../dot/film.mjs';
-import {BUILD} from './film.mjs';
+import {BUILD, PLAN} from './film.mjs';
 
-const plan = JSON.parse(readFileSync(join(REPO, 'util/quick/plan.json')));
+const plan = JSON.parse(readFileSync(join(REPO, 'util/quick', PLAN + '.json')));
 plan.length = plan.cuts.reduce((a, k) => a + k.secs, 0);
+const OUT = PLAN === 'plan' ? 'one_quick_thing' : PLAN, SOUND = PLAN === 'plan' ? 'soundtrack.wav' : PLAN + '.wav';
 const TYPES = {html: 'text/html', svg: 'image/svg+xml', json: 'application/json', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg'};
 const server = createServer((q, r) => {
     const path = decodeURIComponent(new URL(q.url, 'http://x').pathname);
@@ -21,7 +22,7 @@ const browser = await playwright().chromium.launch({args: ['--font-render-hintin
 async function open() {
     const page = await browser.newPage({viewport: {width: 1920, height: 1080}});
     page.on('pageerror', e => { console.error(e.message); process.exit(1); });
-    await page.goto(`http://127.0.0.1:${server.address().port}/util/quick/trailer.html`);
+    await page.goto(`http://127.0.0.1:${server.address().port}/util/quick/trailer.html?plan=${PLAN}`);
     await page.waitForFunction('window.ready');
     return page;
 }
@@ -41,8 +42,8 @@ if (at > 0) {
         while (next < total) { const from = next; next += 30; for (let n = from; n < Math.min(total, from + 30); n++) writeFileSync(join(dir, String(n).padStart(5, '0') + '.jpg'), await draw(page, n / plan.fps)); }
     }));
     console.log(`${total} frames in ${((Date.now() - began) / 1000).toFixed(0)} s`);
-    await new Promise((ok, no) => spawn('ffmpeg', ['-v', 'error', '-y', '-framerate', String(plan.fps), '-i', join(dir, '%05d.jpg'), '-i', join(BUILD, 'soundtrack.wav'), '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p',
-        '-c:v', 'libx264', '-crf', '21', '-preset', 'medium', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', join(BUILD, 'one_quick_thing.mp4')], {stdio: 'inherit'}).on('close', c => c ? no(new Error('ffmpeg ' + c)) : ok()));
-    console.log('build/one_quick_thing.mp4');
+    await new Promise((ok, no) => spawn('ffmpeg', ['-v', 'error', '-y', '-framerate', String(plan.fps), '-i', join(dir, '%05d.jpg'), '-i', join(BUILD, SOUND), '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p',
+        '-c:v', 'libx264', '-crf', '21', '-preset', 'medium', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', join(BUILD, OUT + '.mp4')], {stdio: 'inherit'}).on('close', c => c ? no(new Error('ffmpeg ' + c)) : ok()));
+    console.log(`build/${OUT}.mp4`);
 }
 await browser.close(); server.close();

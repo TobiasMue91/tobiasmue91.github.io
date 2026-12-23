@@ -15,8 +15,9 @@ const pic = src => new Promise(ok => { const i = new Image(); i.onload = () => o
 const min = s => { const [h, m] = s.split(':').map(Number); return (h < 12 ? h + 24 : h) * 60 + m; };
 
 async function boot() {
-    P = await (await fetch('plan.json')).json();
+    P = await (await fetch((new URLSearchParams(location.search).get('plan') || 'plan') + '.json')).json();
     for (const k of ['games', 'tools']) for (const e of await (await fetch(`../../data/${k}.json`)).json()) cat[e.url] = e;
+    for (const k of ['line', 'small']) P.address[k] = P.address[k].replace(/\{(games|tools)\}/g, (_, w) => Object.keys(cat).filter(u => u.startsWith(w + '/')).length);
     const short = await (await fetch('../../data/related.json')).json();
     // the cuts, and which tab each one opens
     let t = 0; const open = new Map(), others = Object.keys(cat).filter(u => !P.cuts.some(k => k.url === u));
@@ -47,6 +48,9 @@ function clockAt(t, i) {
     if (!k.jump && d < .35) return lerp(from, a, out(d / .35));
     return lerp(a, b, ease((d - .35) / Math.max(.01, k.secs - .5)));
 }
+// a cut with a `date` shows that month in place of the time, and gets there from the last one month by month
+const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '), month = s => { const [y, m] = s.split('-').map(Number); return y * 12 + m - 1; };
+function dateAt(t, i) { const k = P.cuts[i], b = month(k.date), a = i ? month(P.cuts[i - 1].date) : b, n = Math.round(lerp(a, b, out((t - k.t) / .6))); return `${MONTHS[n % 12]} ${Math.floor(n / 12)}`; }
 function tabStrip(t, i, m, light) {
     const k = P.cuts[i], [l, r] = sky(m), gr = g.createLinearGradient(0, 0, W, 0); gr.addColorStop(0, l); gr.addColorStop(1, r); g.fillStyle = gr; g.fillRect(0, 0, W, STRIP);
     const bar = mix('#23242e', '#fdfaf5', light), ink = light > .5 ? '#2a2a33' : '#f1eff5';
@@ -70,21 +74,22 @@ function tabStrip(t, i, m, light) {
     // the time
     const mm = Math.floor(m) % 1440, txt = String(Math.floor(mm / 60)).padStart(2, '0') + ':' + String(mm % 60).padStart(2, '0');
     g.font = `700 38px ${FONT}`; g.fontVariantNumeric = 'tabular-nums'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = light > .5 ? '#3a2a30' : '#fff';
-    [...txt].forEach((ch, j) => g.fillText(ch, W - 158 + [0, 25, 44, 63, 88][j] + 12, 31)); g.textAlign = 'left';
+    if (k.date) { g.font = `700 34px ${FONT}`; g.fillText(dateAt(t, i), W - 101, 31); }
+    else [...txt].forEach((ch, j) => g.fillText(ch, W - 158 + [0, 25, 44, 63, 88][j] + 12, 31)); g.textAlign = 'left';
     // the address
     g.fillStyle = bar; g.fillRect(0, STRIP, W, TOP - STRIP); const soft = light > .5 ? 'rgba(40,40,50,.55)' : 'rgba(255,255,255,.5)';
     g.strokeStyle = soft; g.lineWidth = 2.6; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(40, 75); g.lineTo(30, 85); g.lineTo(40, 95); g.moveTo(31, 85); g.lineTo(50, 85); g.moveTo(82, 75); g.lineTo(92, 85); g.lineTo(82, 95); g.moveTo(91, 85); g.lineTo(72, 85); g.stroke();
     g.beginPath(); g.arc(126, 85, 10, .6, 5.6); g.stroke(); g.beginPath(); g.moveTo(135, 73); g.lineTo(135, 81); g.lineTo(127, 81); g.stroke();
     rr(160, 65, W - 190, 39, 20); g.fillStyle = light > .5 ? '#ece7e0' : '#14151c'; g.fill();
     g.strokeStyle = soft; g.lineWidth = 2.2; g.beginPath(); g.arc(184, 81, 4.6, Math.PI, 0); g.stroke(); g.fillStyle = soft; rr(177, 82, 14, 10, 2); g.fill();
-    g.font = `500 21px ${FONT}`; g.fillStyle = ink; g.fillText('gptgames.dev', 204, 86); const wd = g.measureText('gptgames.dev').width;
+    g.font = `500 21px ${FONT}`; g.fillStyle = ink; const host = k.host || 'gptgames.dev'; g.fillText(host, 204, 86); const wd = g.measureText(host).width;
     if (k.url !== 'index.html') { g.fillStyle = soft; g.fillText('/' + k.url.replace(/\.html$/, '').replace('argumentator/argumentator', 'argumentator'), 204 + wd, 86); }
     return spots;
 }
 function subtitle(t) {
     const s = P.say.find(s => t >= s.t && t < s.t + s.secs); if (!s) return;
-    const a = Math.min(clamp((t - s.t) / .1), clamp((s.t + s.secs - t) / .1)), size = s.size || 46; g.save(); g.globalAlpha = a;
-    g.font = `600 ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; const w = g.measureText(s.text).width + size * 1.1, y = s.y || H - 92;
+    const a = Math.min(clamp((t - s.t) / .1), clamp((s.t + s.secs - t) / .1)), size = s.size || P.size || 46; g.save(); g.globalAlpha = a;
+    g.font = `600 ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; const w = g.measureText(s.text).width + size * 1.1, y = s.y || H - size * 2;
     rr(W / 2 - w / 2, y - size * .86, w, size * 1.72, 14); g.fillStyle = 'rgba(8,8,14,.82)'; g.fill(); g.fillStyle = '#fff'; g.fillText(s.text, W / 2, y + 2); g.restore();
 }
 function pointer(x, y, down) {
@@ -114,8 +119,8 @@ async function renderAt(t) {
     if (z > 0) {
         g.setTransform(1, 0, 0, 1, 0, 0); const v = clamp((t - E.at - E.secs) / .14); g.fillStyle = `rgba(16,15,24,${v})`; g.fillRect(0, 0, W, H);
         g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = v; g.fillStyle = '#fff'; g.font = `700 158px ${FONT}`; g.letterSpacing = '-5px'; g.fillText('gptgames.dev', W / 2, H / 2 - 40); g.letterSpacing = '0px';
-        const u = clamp((t - E.at - E.secs - .25) / .3); g.globalAlpha = u; g.fillStyle = '#ffc24a'; g.font = `600 46px ${FONT}`; g.fillText(E.line, W / 2, H / 2 + 92);
-        g.globalAlpha = u * .55; g.fillStyle = '#fff'; g.font = `500 25px ${FONT}`; g.fillText(E.small, W / 2, H - 84); g.textAlign = 'left'; g.globalAlpha = 1;
+        const u = clamp((t - E.at - E.secs - .25) / .3); g.globalAlpha = u; g.fillStyle = '#ffc24a'; g.font = `600 ${P.size || 46}px ${FONT}`; g.fillText(E.line, W / 2, H / 2 + 46 + (P.size || 46));
+        g.globalAlpha = u * .55; g.fillStyle = '#fff'; g.font = `500 ${P.size ? 40 : 25}px ${FONT}`; g.fillText(E.small, W / 2, H - 84); g.textAlign = 'left'; g.globalAlpha = 1;
         const f = clamp((t - (P.length - .5)) / .45); if (f) { g.fillStyle = `rgba(0,0,0,${f})`; g.fillRect(0, 0, W, H); }
     } else subtitle(t);
 }

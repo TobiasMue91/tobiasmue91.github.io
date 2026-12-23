@@ -3,9 +3,9 @@
 import {readFileSync, mkdirSync, writeFileSync} from 'fs';
 import {join} from 'path';
 import {REPO, playwright} from '../dot/film.mjs';
-import {BUILD, MS, open, wav} from './film.mjs';
+import {BUILD, MS, PLAN, open, wav} from './film.mjs';
 
-const plan = JSON.parse(readFileSync(join(REPO, 'util/quick/plan.json')));
+const plan = JSON.parse(readFileSync(join(REPO, 'util/quick', PLAN + '.json')));
 const browser = await playwright().chromium.launch({args: ['--autoplay-policy=no-user-gesture-required']});
 mkdirSync(BUILD, {recursive: true});
 await Promise.all(plan.music.map(async ({name, bars}, i) => {
