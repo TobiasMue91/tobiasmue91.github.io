@@ -51,6 +51,10 @@ the same to it. `npm run test:anytext` checks every page.
 An iPhone's silent switch mutes Web Audio. A tool that is there for its sound loads `<script src="../loud.js"></script>` (its header says how, and why games and
 mere clicks do not) after its viewport tag; an alarm asks for it only while it rings. `npm run test:loud` checks every tool.
 
+Many visitors read a page through Chrome's translator, which takes every text for prose: the I key became "Ich", JSON keys and CSS German words, `$1,580.17` on its own
+`1.580,17 €`. Put `translate="no"` (in a script `el.translate = false`) on what must stay as it is: words to type, letters and cards, code, the visitor's own text, output to copy,
+an amount that stands alone. Not on labels, and not on a word or amount inside a sentence, which it tears apart. `npm run test:translated` checks every page.
+
 `index.html` + `arcade.js` are the catalogue front end. They fetch `data/games.json` and
 `data/tools.json` at runtime and render the cards, filters, search and daily pick — so a new page
 appears on the site only once it is in that JSON. The ranking lives in `search.js`, shared with `404.html`
