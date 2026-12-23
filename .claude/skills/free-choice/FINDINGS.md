@@ -19,7 +19,7 @@ fresh find may well be better than anything here.
 
 * **A double tap may zoom the page on an iPhone in 35 games** whose first-screen buttons have no `touch-action` (Connect Four, Bingo,
   Mahjong Solitaire, Backgammon among them): `node .claude/skills/free-choice/probes/double_tap.mjs`, 2026-12-23. The zoom itself cannot be
-  seen in headless Chromium. Passed over: #708, #714, #NNN.
+  seen in headless Chromium. Passed over: #708, #714, #726.
 
 ## Open
 
@@ -80,14 +80,14 @@ fresh find may well be better than anything here.
 * **The Word Counter counts a sentence in Chinese, Japanese or Thai as one word**, because it splits at spaces, and says so. Read from its code and its suite (`猫!` is one
   word), 2026-12-23. `Intl.Segmenter` with `granularity: 'word'` would count them; it changes what the suite promises, and a word limit then means something else. New in #723.
 * **Emoji Finder finds nothing for "usa", "holland", "dutch", ":joy:", "1f600"** or a typing slip ("chrismas"); about 90 other everyday words out of 100 were answered well. Typed by script, 2026-12-23.
-  The cure is a few keywords, the short codes and the code point in its index. New in #723. Passed over: #NNN.
-* **The homepage finds nothing for "whiteboard", "secret santa" or "darts"**, which the site lacks (40 everyday queries, 2026-12-23; the others led somewhere sensible). That people look for them here is a guess. New in #723. Passed over: #NNN.
+  The cure is a few keywords, the short codes and the code point in its index. New in #723. Passed over: #726.
+* **The homepage finds nothing for "whiteboard", "secret santa" or "darts"**, which the site lacks (40 everyday queries, 2026-12-23; the others led somewhere sensible). That people look for them here is a guess. New in #723. Passed over: #726.
 * **Age Calculator: born on 29 February**, the next birthday is given as 28 February without a word on why; many keep 1 March. One tester, 2026-12-23. New in #723.
 * **Paste (Files) to Text takes no paste.** Ctrl+V on the page does nothing although it is named after it; adding a file throws away what was edited in the result; a second file of the same name from another
-  folder is left out with "Files already added"; the order can only be changed by a mouse drag. Tried by script, 2026-12-23. A remake; how many look for it is a guess. New in #NNN.
+  folder is left out with "Files already added"; the order can only be changed by a mouse drag. Tried by script, 2026-12-23. A remake; how many look for it is a guess. New in #726.
 * **Text files `anytext.js` still reads wrong**: DOS files other than Russian (browsers have no such code page), a lone word in Chinese or on an old Mac, and a few Polish, Hungarian or Russian DOS lines in an English browser
-  (39 of 40 unseen samples right there, 40 of 40 in the file's own language, 2026-12-23). A choice of alphabet on the page, as the Subtitle Timing Shifter has it, would settle those. New in #NNN.
-* **A decimal comma is read by every calculator** that was typed into (about 50 fields on 45 tools, `2.5` against `2,5`, German browser, 2026-12-23): nothing to do, listed so that nobody measures it again. #NNN.
+  (39 of 40 unseen samples right there, 40 of 40 in the file's own language, 2026-12-23). A choice of alphabet on the page, as the Subtitle Timing Shifter has it, would settle those. New in #726.
+* **A decimal comma is read by every calculator** that was typed into (about 50 fields on 45 tools, `2.5` against `2,5`, German browser, 2026-12-23): nothing to do, listed so that nobody measures it again. #726.
 * **A family tree too large for one sheet prints small.** The Family Tree Builder fits everybody on one page; from about 40 people on the dates are
   hard to read on A4. A print over several sheets is missing. Seen in the PDF, 2026-12-23. New in #721.
 
@@ -106,7 +106,7 @@ fresh find may well be better than anything here.
 ## Dropped
 
 * **The Voice Recorder saves no MP3.** It saves WAV, which every device plays, and the Audio Cutter, the first page suggested under it, makes an MP3 of a take: an encoder from another host in a second page brings too little.
-  Its export buttons lie low on a phone's first screen, but there is nothing to export before a recording. #705, #719, #720, dropped in #NNN.
+  Its export buttons lie low on a phone's first screen, but there is nothing to export before a recording. #705, #719, #720, dropped in #726.
 * **Bubble Shooter tells a phone "Aim with the mouse".** It does not: the page asks `(pointer: coarse)` and says "Drag to aim · let go to shoot". Headless Chromium sends
   a mouse move at (0, 0) of its own when a page opens, which flips it back; a real phone has no mouse to do so. Beware of that with every page that listens to `pointermove`. #706, #712, #716, dropped in #720.
 * **Dice Roller on a phone: "Roll Dice" shows its result off screen**, above the button. The chips above (d6, d20) roll in sight,
