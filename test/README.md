@@ -19,10 +19,12 @@ Tests for individual pages. Distinct from `util/`, which is the site-maintenance
 - `npm run test:prompt_injection` checks the Prompt Injection Sanitizer: the OWASP cheat sheet's attack types and examples, hidden Unicode against encoders written in the test, ordinary text, emoji and other scripts left alone (this site's own README and IDEAS.md among them), that the clean text is the input minus the cuts to the character, hostile and huge input, and in Chromium the copy, undo, files, old settings and that no request carries the text. Suites run by name: `node test/prompt_injection_sanitizer.mjs owasp calm`; only `page` needs the browser.
 - `npm run test:recipe_converter` checks the Recipe Converter core without dependencies: numbers as people paste them (fractions, ranges, decimal commas), scaling into measures a cook owns, counted nouns, cup-to-gram weights from King Arthur Baking's chart, °F/°C, pan sizes, servings lines, and a 15 000-line list.
 - `npm run test:mahjong` checks Mahjong Solitaire: stacks are sound, every deal can be cleared and is the same in a browser that sorts differently, shuffles and saves keep the table; in Chromium touch, undo, reload, one unfinished game per table, the way out of a stuck table, damaged saves (about ten seconds; `node test/mahjong_solitaire.mjs rules` skips the browser).
+- `npm run test:spider` checks Spider Solitaire: the rules, that a sample of the listed deals can still be won (`--all` for every one, many minutes), hints that never go in circles; in Chromium tap, drag, keys, undo, reload, a damaged save and a whole game to the finished web (about 20 seconds). Another shuffle or deal voids the page's lists of winnable deals: solve them again.
 - `npm run test:sunset_hoops` checks 3D rim and board contacts, seeded shooting positions, flick release position, slingshot power, jump timing, wind, spin, scoring and embedded court audio without a browser.
 - `npm run test:menagerie` runs the rules out of `games/menagerie.html` in Node, without a browser: a seed always breeds the same herd, broods by rank, genes in range, released animals, bodies that hold together and come to rest on all eleven lands, roofs that stop them, what each kind of foot is good at, and that selection crosses the first land. Run it after any change to the body, the muscles or a land; it takes about ten seconds.
 - `npm run test:video_to_gif` checks trim parsing, frame order, GIF timing, estimates and LZW round-trips without dependencies.
 - `npm run test:document_scanner` photographs a page with known marks through a pinhole camera written in the test and wants it back: corners, true proportions, paper format, white paper with its grey print and pale boxes still there, curled edges, which way up. Its fax code is read by a T.6 decoder written there, its PDF by a small parser; then Chromium: example, scan, dragging, undo, reload, size limit, card sheet, wrong and broken files, and that a scan sends nothing. `node test/document_scanner.mjs core` needs no browser (about 20 seconds).
+- `npm run test:jpg_to_pdf` checks that JPEGs and plain PNGs go into the PDF byte for byte, without Exif, that photos lie upright for all eight Exif orientations and every turn (Poppler's `pdftoppm` draws the PDFs; skipped without it), that the PDF is sound, and that size limits are kept. `node test/jpg_to_pdf.mjs browser` drives the page in Chromium and needs a server on 8099.
 - `npm run test:handwriting_to_font` draws the printed sheet with known letters, bends, shades and tilts it into a photo and checks that every letter comes back where it was drawn; then the TTF writer (tables, checksums, accents, alternates, kerning) and, in Chromium, writing on the pad, reload and download. `node test/handwriting_to_font.mjs read|font|browser` runs one part. With `pip install fonttools opentype-sanitizer uharfbuzz` (`PYTHON=path` picks the interpreter) the font also goes through those; without them that step says SKIPPED.
 
 Most pages in `games/` and `tools/` do not have tests and do not need them: they are small
@@ -4802,3 +4804,22 @@ about half a minute). It covers fuses, wind, climbing, taps on 1x to 3x screens,
 survives a reload with a shell in the air, the buttons on small phones, and matches between computers: they end, nobody
 stands idle, few shots hurt the shooter's own side, and hard beats easy. After changing a weapon or the computer, look at
 the table `node test/worms.mjs --bots` prints.
+
+## QR Code Generator
+
+```sh
+npm i --no-save zxing-wasm@3.1.6    # `page` is skipped without it; add qrcode@1.4.4 jsqr@1.4.0 to run offline
+npm run test:qr_generator           # or: node test/qr_generator.mjs core
+```
+
+`qr_generator.mjs` checks what goes into a code (`core`, plain Node: every printable character in a Wi-Fi name and password, links,
+numbers, vCards, mail) with the parser of the QR Code Reader page, and the PNG and SVG the page saves (`page`, Chromium, own server)
+with ZXing. It holds the badge to that: it may say "scannable" only where ZXing reads the same text. A test logo must not contain a QR
+code itself, as a screenshot of this page does: the reader finds that one instead.
+## Liquid War
+
+`npm run test:liquidwar` runs the rules out of `games/liquid_war.html` in Node, then plays the page in Chromium (it starts its own
+server; about half a minute). `node test/liquid_war.mjs rules` needs no browser, `page` only that. The rules part holds what makes a
+battle end: more mass wins, attacking beats sitting still, an army hit from all sides falls several times as fast as from the front.
+It broke once with every other test green, because two fronts traded fighters for ever. The page part keeps old ladder counts, old
+links, the daily result in the format `daily.js` reads, and a battle through a reload.

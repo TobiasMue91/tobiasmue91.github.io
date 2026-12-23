@@ -44,6 +44,11 @@ const until = (p, f, arg) => p.waitForFunction(f, arg, {timeout: 25000});
 const GAMES = {
     // the page of the exercises, there once the day's three sheets are done
     brain_training: async p => { await until(p, () => window.brain && brain.Paper.Q); await p.evaluate(() => { brain.S.days[brain.day] = {age: 34, parts: []}; brain.home(false); }); },
+    spider_solitaire: async p => {
+        await until(p, () => window.__spider && !__spider.busy);
+        await p.evaluate(async () => { const X = __spider; X.start(1, 4); while (X.busy) await new Promise(q => setTimeout(q, 30)); for (const m of X.K.search(X.S, {width: 14}).line) { while (X.busy) await new Promise(q => setTimeout(q, 15)); X.doMove(m); } });
+        await until(p, () => document.querySelector('#veil.on'));
+    },
     mahjong_solitaire: async p => {
         await until(p, () => window.__mahjong);
         await p.evaluate(() => { for (const m of Core.wayFrom(__mahjong.L, __mahjong.on, 3000)) __mahjong.take(...m); });
@@ -126,7 +131,7 @@ const ENDS = {
     jigsaw: ['checkWin', "document.getElementById('go').click()", 'setTimeout(checkWin, 2500)'],
     jump: ['showResults', 'startRun()', 'showResults(false)'],
     kurve: ['endRound', "['human', 'bot'].forEach((k, i) => joined.set(i, k)); go()", 'players[0].score = target + 2; players[1].score = 0; endRound()'],
-    liquid_war: ['finish', "turnDismissed = true; checkOrientation(); document.getElementById('playSkirmish').click()", 'finish(0)'],
+    liquid_war: ['finish', "document.getElementById('bPlay').click(); liquidWar.begin()", 'liquidWar.end(0)'],
     living_rps: ['finish', "choose(0)", 'finish(0)'],
     ludo: ['finish', '#newBtn', 'g.winner = 0; g.places = [0, 1, 2, 3].filter(s => g.seats[s]); finish()'],
     mastermind: ['showEnd', '', 'showEnd()'],

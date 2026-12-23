@@ -29,6 +29,7 @@ chess checkers reversi backgammon connect_four ludo
 tic_tac_toe_mp connect_four rock_paper_scissors_mp checkers alibi
 rock_paper_scissors rock_paper_scissors_mp living_rps
 solitaire freecell blackjack crazy_eights procession yahtzee bingo
+spider_solitaire solitaire freecell mahjong_solitaire
 mahjong_solitaire solitaire freecell memory_match jigsaw
 2048 suika tower_of_hanoi color_flood blockdrop
 color_flood lights_out nonogram minesweeper sudoku
@@ -108,6 +109,7 @@ online_signature_maker pdf_sign online_business_card_maker text_to_handwriting
 handwriting_to_font text_to_handwriting online_signature_maker font_pixel_preview sorts
 pdf_editor pdf_merger pdf_splitter pdf_page_rotator pdf_sign
 document_scanner pdf_merger pdf_sign image_to_text_converter pdf_compressor
+jpg_to_pdf pdf_merger document_scanner pdf_compressor pdf_to_image_converter
 pdf_compressor pdf_password_unlocker pdf_to_image_converter pdf_merger
 image_editor photo_filter_editor image_cropper image_resizer image_background_remover
 image_compressor image_resizer image_converter image_cropper
