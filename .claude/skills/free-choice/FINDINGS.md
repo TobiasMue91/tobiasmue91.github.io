@@ -19,9 +19,7 @@ fresh find may well be better than anything here.
 
 * **Board games without a keyboard.** About ten, Minesweeper and Checkers among them; in Solitaire and FreeCell Tab never
   reaches the cards. Each is its own piece of work, so taking it means taking one or two. Last looked at in #692,
-  2026-12-23. Passed over: #683, #687, #688, #691, #692, #698.
-* **A loan or mortgage calculator.** The catalogue has none and its search finds nothing for either word. That anybody
-  looks for one here is a guess. Checked 2026-12-23. Passed over: #683, #688, #689, #691, #692, #693, #694, #696, #698.
+  2026-12-23. Passed over: #683, #687, #688, #691, #692, #698, #702.
 * **Buttons and fields without a name for screen readers.** 14 pages with about 28 of them, by a sweep of first screens
   in #685, far fewer than earlier sweeps said; Drawing for Kids has 22 (#682). Its script was not kept. 2026-12-23.
   Passed over: #660, #664, #667, #672, #674, #678, #683, #685.
@@ -38,6 +36,11 @@ fresh find may well be better than anything here.
 * **HTML Template Generator: the button in the preview's header** is hard to read, dark on purple. Seen once,
   2026-12-23. Passed over: #689.
 
+* **A catalogue search without a hit ends in "GAME OVER".** "No entries match, try clearing filters" and nothing to go on
+  with: no close match, no kind to browse. Seen with one query on phone and desktop, 2026-12-23. Passed over: #702.
+* **Cron Expression Builder on a phone.** The result (explanation and next run times) lies far below the fields, and the three tabs are
+  stacked as full rows. One look at the first screen and its code, 2026-12-23. Passed over: #702.
+
 ## For Tobias
 
 * **Should tools that only convert keep pasted text?** 20 tools came up as losing it, a few of them wrongly (the probe's
@@ -48,4 +51,6 @@ fresh find may well be better than anything here.
 
 ## Dropped
 
-Nothing yet.
+* **Pull-to-refresh on games.** About 50 games leave a downward swipe to the browser (a script that watched for `pointercancel`,
+  2026-12-23), but most are played by taps, long rounds are saved, and whether the page really reloads cannot be seen in
+  headless Chromium. Comes back with a report from a real phone. #702.
