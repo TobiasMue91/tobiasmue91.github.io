@@ -7,7 +7,7 @@
 Errors: entries without a page, screenshot or description, doubled ids, links missing from sitemap.xml or
 sidebar.html (or left there after a page went), a <lastmod> that is not the entry's `updated` date, a
 canonical or og:url that is not the page's own www address, a missing og: tag, an og:image that does not exist, stale lists
-or counts from util/hub_pages.py, an `updated` without its time (util/touch.py fills it in from git). Pages in games/ and tools/ that no entry lists are only named.
+or counts from util/hub_pages.py, a script of the site's own that a page loads and that is not there, an `updated` without its time (util/touch.py fills it in from git). Pages in games/ and tools/ that no entry lists are only named.
 """
 import argparse
 import html
@@ -135,6 +135,11 @@ def check(entries):
         if not (ROOT / url).exists():
             errors.append(f'{where}: {url} does not exist')
             continue
+        for src in re.findall(r'<script\b[^>]*?\ssrc=["\']?([^"\'\s>?#]+)', read(url)):
+            if not re.match(r'[a-z]+:|//', src) and not re.search(r'[${}<\\]', src):
+                file = ROOT / src.lstrip('/') if src.startswith('/') else (ROOT / url).parent / src
+                if not file.exists():
+                    errors.append(f'{where}: loads {src}, which does not exist')
         page = head(read(url))
         errors += [f'{where}: no {t}' for t in OG if not meta(page, t)]
         for name in ('canonical', 'og:url'):

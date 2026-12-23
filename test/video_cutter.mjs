@@ -130,6 +130,14 @@ async function exact() {
     writeFileSync(at('live.webm'), await ff(...V(25), ...S, '-c:v', 'libvpx', '-deadline', 'realtime', '-cpu-used', 8, '-g', 100, '-b:v', '800k', '-c:a', 'libopus', '-live', 1, '-f', 'webm', '-'));
     const p = await page(); await give(p, at('live.webm')); check((await p.textContent('#facts')).startsWith('0:08 '), 'a recording without a length has one here', await p.textContent('#facts')); await mark(p, 'a', 3); await mark(p, 'z', 5); near(await p.evaluate(() => document.querySelector('#video').currentTime), 4.96, .03, 'and can be looked through'); await holds(await save(p, 'live'), 25, 3, 5, 'a recording without a length'); await p.context().close();
   });
+  jobs.push(async () => {     // a picture stored as RGB must not come out labelled as RGB
+    await ff('-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=25:d=4,format=gbrp', '-c:v', 'libvpx-vp9', '-deadline', 'realtime', '-cpu-used', 8, '-g', 100, at('rgb.webm')); const p = await page(); await give(p, at('rgb.webm')); await mark(p, 'a', 1); const f = await save(p, 'rgb');
+    check(!/gbr/.test(await probe(f, '-select_streams', 'v', '-show_entries', 'stream=color_space')), 'RGB: the label fits the picture'); const px = async (f, s) => [...await ff('-ss', s, '-i', f, '-frames:v', 1, '-vf', 'crop=8:8:150:40,scale=1:1:flags=area', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-')], a = await px(at('rgb.webm'), 2), b = await px(f, 1); check(a.every((x, i) => Math.abs(x - b[i]) < 14), 'RGB: the colours stay', J([a, b])); await p.context().close();
+  });
+  jobs.push(async () => {     // detail and movement: the second encoding must not be seen
+    await ff('-f', 'lavfi', '-i', 'testsrc2=s=1280x720:r=30:d=5', '-vf', 'noise=alls=10:allf=t', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-preset', 'veryfast', '-b:v', '5M', '-g', 300, at('q.mp4')); const p = await page(); await give(p, at('q.mp4')); await mark(p, 'a', 1); const f = await save(p, 'q');
+    const r = spawnSync('ffmpeg', ['-i', f, '-ss', '1', '-i', at('q.mp4'), '-lavfi', '[0:v]setpts=N/30/TB[a];[1:v]setpts=N/30/TB[b];[a][b]ssim', '-f', 'null', '-']).stderr.toString(), v = +(r.match(/All:([\d.]+)/) || [])[1]; check(v > .97, 'the picture stays as it was (SSIM)', v); await p.context().close();
+  });
   jobs.push(async () => {     // HDR (HLG, 10 bit): comes out as an ordinary video, not washed out to nothing
     await ff('-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=25:d=4', '-vf', 'format=yuv420p10le', '-c:v', 'libvpx-vp9', '-profile:v', 2, '-deadline', 'realtime', '-cpu-used', 8, '-g', 100, '-color_primaries', 'bt2020', '-color_trc', 'arib-std-b67', '-colorspace', 'bt2020nc', at('hdr.mp4'));
     const p = await page(); await give(p, at('hdr.mp4')); check((await p.textContent('#exactsay')).includes('HDR'), 'HDR is said'); await mark(p, 'a', 1); const f = await save(p, 'hdr');
@@ -138,18 +146,27 @@ async function exact() {
   await Promise.all([0, 1, 2].map(async () => { while (jobs.length) { const j = jobs.shift(); try { await j(); } catch (e) { check(false, 'exact: ' + e.message.slice(0, 300)); } } }));
 }
 
+/* No WebCodecs, as in Firefox on Android: a copy at once, and Exact through FFmpeg, which comes from the CDN; FFMPEG_CORE may name a
+   folder with ffmpeg-core.js and .wasm (npm pack @ffmpeg/core@0.12.10, dist/umd), so that no network is needed. */
+async function without() {
+  const c = await browser.newContext({acceptDownloads: true}), core = process.env.FFMPEG_CORE; if (core) await c.route('https://cdn.jsdelivr.net/**', r => { const n = r.request().url().split('/').pop(); r.fulfill({path: join(core, n), contentType: n.endsWith('wasm') ? 'application/wasm' : 'text/javascript', headers: {'access-control-allow-origin': '*'}}); });
+  await c.addInitScript(() => { for (const k of ['VideoEncoder', 'VideoDecoder', 'AudioEncoder', 'AudioDecoder']) delete globalThis[k]; }); const p = await c.newPage(); p.setDefaultTimeout(10000); p.on('pageerror', e => errors.push(e.message)); await p.goto(URL_); await give(p, at('p.mp4'));
+  check(await p.isChecked('#copy'), 'without WebCodecs a copy is offered first'); await p.waitForFunction(() => { const c = document.querySelector('#thumbs canvas:last-child'); return c.getContext('2d').getImageData(74, 64, 1, 1).data[3] > 0; }, {}, {timeout: 8000}).then(() => check(true), () => check(false, 'thumbnails without WebCodecs'));
+  await mark(p, 'a', 2.6); await mark(p, 'z', 5.4); await p.check('#exact'); check((await p.textContent('#exactsay')).includes('Slow'), 'Exact says that it is slow');
+  if (core) await holds(await save(p, 'wasm'), 25, 2.6, 5.4, 'exact through FFmpeg'); else console.log('  not run: exact through FFmpeg (set FFMPEG_CORE)'); await c.close();
+}
 async function pages() {
   await raw(8, 25); await Promise.all([ff(...V(25), ...S, ...X(50, 0), '-c:a', 'aac', at('p.mp4')), ff('-f', 'lavfi', '-i', 'testsrc2=s=1920x1080:r=30:d=20', '-c:v', 'libx264', '-preset', 'ultrafast', '-g', 300, at('long.mp4'))]);
   writeFileSync(at('old.avi'), Buffer.from('RIFF....AVI LIST')); await ff(...V(25), ...S, ...X(50, 0), '-c:a', 'aac', '-t', 2, at('second.mp4')); await ff(...V(25), '-c:v', 'libx265', '-x265-params', 'log-level=error:keyint=50', '-tag:v', 'hvc1', at('hevc.mp4'));
   const val = (p, id) => p.inputValue('#' + id), pic = p => p.evaluate(() => document.querySelector('#video').currentTime);
-  await Promise.all([async () => {
+  await Promise.all([without, async () => {
     const p = await page(); await give(p, at('p.mp4')); eq([await val(p, 'a'), await val(p, 'z')], ['0:00.00', '0:08.00'], 'the whole video is kept at first'); check((await p.textContent('#facts')).includes('25 fps'), 'the real frame rate', await p.textContent('#facts'));
     await mark(p, 'a', '0:03.31'); eq(await val(p, 'a'), '0:03.28', 'a time inside a frame goes to that frame'); check((await p.textContent('#copysay')).includes('1.3 s earlier, at 0:02.00'), 'the copy says where it starts', await p.textContent('#copysay'));
     await p.fill('#z', 'nonsense'); await p.press('#z', 'Enter'); check(await p.isVisible('#zbad') && await p.isDisabled('#save') && await p.inputValue('#z') === 'nonsense', 'a wrong time is explained, kept, and cannot be saved'); await p.fill('#z', '2'); await p.press('#z', 'Enter'); check((await p.textContent('#zbad')).includes('after the start'), 'an end before the start is explained'); await mark(p, 'z', '6,4 s'); eq(await val(p, 'z'), '0:06.40', 'decimal comma'); check(!await p.isVisible('#zbad'), 'the complaint goes');
     await p.click('h1'); await p.keyboard.press('Home'); await p.waitForTimeout(200); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(200); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(200); await p.keyboard.press('i'); await p.waitForTimeout(200); eq(await val(p, 'a'), '0:03.36', 'two frames on, then I');
     await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(200); await p.keyboard.press('o'); await p.waitForTimeout(200); eq([await val(p, 'a'), await val(p, 'z')], ['0:00.00', '0:03.36'], 'an end before the start moves the start away');
     await p.focus('#ge'); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(150); eq(await val(p, 'z'), '0:03.40', 'the handle by keyboard'); const l = await p.locator('#line').boundingBox(); await p.mouse.move(l.x + 4 + l.width * 3.4 / 8, l.y + 30); await p.mouse.down(); await p.mouse.move(l.x + 4 + l.width * .75, l.y + 30, {steps: 6}); await p.waitForTimeout(200); await p.mouse.up(); near(VC.seconds(await val(p, 'z')), 6, .1, 'dragging the end');
-    await p.mouse.click(l.x + l.width * .25, l.y + 30); await p.waitForTimeout(250); near(await pic(p), 2, .05, 'a click on the strip moves the picture');
+    await p.mouse.click(l.x + l.width * .25, l.y + 30); await p.waitForFunction(() => Math.abs(document.querySelector('#video').currentTime - 2) < .05, {}, {timeout: 3000}).catch(() => {}); near(await pic(p), 2, .05, 'a click on the strip moves the picture');
     await mark(p, 'a', 2); await p.click('#go'); await p.waitForTimeout(700); check(await pic(p) > 2.2, 'it plays from the start mark', await pic(p)); await p.waitForTimeout(3900); near(await pic(p), 6, .15, 'and stops at the end mark');
     const prevented = await p.evaluate(() => !document.body.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true}))); check(!prevented, 'Alt+Left still goes back');
     await mark(p, 'a', 2.6); await p.check('#copy'); check(await p.isVisible('#extra') && (await p.textContent('#size')).includes('0.60 s earlier'), 'what a copy takes along is shown'); check((await p.textContent('#exactsay')).includes('encoded again'), 'and Exact does not promise a copy it cannot make', await p.textContent('#exactsay')); await mark(p, 'a', 2); check((await p.textContent('#exactsay')).includes('nothing is lost'), 'which it does where it can'); check(!await p.isVisible('#format'), 'a copy keeps its container'); const f = await save(p, 'pg'); await holds(f, 25, 2, 6, 'copy through the page', {}); check((await p.textContent('#dsay')).includes('original quality'), 'the result says it is the original quality');
@@ -159,7 +176,7 @@ async function pages() {
     await p.context().close();
   }, async () => {
     const p = await page(); await give(p, at('long.mp4')); await mark(p, 'a', 1); await p.click('#save'); await p.waitForFunction(() => document.querySelector('#bar').value > .02, {}, {timeout: 20000}); await p.click('#stop'); await p.waitForSelector('#save:not([hidden])'); check(!await p.isVisible('#done') && !await p.isVisible('#problem') && await p.isEnabled('#save') && await p.isEnabled('#a'), 'Stop stops, without a complaint'); await mark(p, 'z', 1.5); await save(p, 'after'); check(await p.isVisible('#done'), 'and it can cut again');
-    await give(p, at('hevc.mp4')); await p.waitForTimeout(500); if (await p.isVisible('#blind')) { check(await p.isDisabled('#exact') && await p.isChecked('#copy'), 'a video the browser cannot show is cut by copying'); await mark(p, 'a', 4); const f = await save(p, 'blind'); eq((await frames(f)).slice(0, 2), [100, 101], 'and rightly'); }
+    await give(p, at('hevc.mp4')); await p.waitForTimeout(500); if (await p.isVisible('#blind')) { await mark(p, 'a', 1); check(await p.isChecked('#copy') && (await p.textContent('#exactsay')).includes('Slow'), 'a video the browser cannot show is copied unless one asks for more'); await mark(p, 'a', 4); const f = await save(p, 'blind'); eq((await frames(f)).slice(0, 2), [100, 101], 'and rightly'); }
     await p.context().close();
   }, async () => {
     for (const [w, h, name] of [[390, 760, 'upright'], [320, 568, 'small'], [780, 360, 'sideways']]) {
