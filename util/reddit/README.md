@@ -14,7 +14,7 @@ The music is made by `music.py`; the pops of the planet are the page's own.
     node util/reddit/render.mjs                           # step 3: build/ai_made_this.mp4
 
 `plan.json` is the film: the cuts and captions, counted in beats, with the first frame of the shot to use, a crop
-(`zoom`, `x`, `y`) and `hit` for a cut that flashes and shakes. `film.mjs --check <shot>` photographs eight moments of a
+(`zoom`, `x`, `y`) and `hit` for a cut that flashes and shakes (below 1 it only shakes). `film.mjs --check <shot>` photographs eight moments of a
 shot, `render.mjs --stills 0.5,4.2` a few moments of the film.
 
 - The first frame carries its caption already: it is the picture a feed shows.

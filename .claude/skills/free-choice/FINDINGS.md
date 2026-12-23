@@ -17,7 +17,13 @@ fresh find may well be better than anything here.
 
 ## Due
 
-Nothing at the moment.
+* **A catalogue search without a hit ends in "GAME OVER".** "No entries match, try clearing filters" and nothing to go on
+  with: no close match, no kind to browse. Of 71 everyday queries 18 ended there, all for things the site lacks (CV maker,
+  GPA, meme generator, collage, currency, whiteboard), by a script on `search.js`, 2026-12-23. Milder than it sounds: the
+  list under the field says so and links to all games and all tools; "GAME OVER" is only in the grid further down. Passed over: #702,
+  #705, #706, #707, #708, #709.
+* **The homepage forgets the place in a filtered list on a reload** and goes to the top of the results. Seen on phone and
+  desktop in #698, but cards open in a new tab, so few people meet it. Passed over: #698, #703, #704, #709.
 
 ## Open
 
@@ -28,36 +34,45 @@ Nothing at the moment.
 * **About 60 games suggest nothing when a round is over.** They have no `<related-pages>`: `grep -L related-pages
   games/*.html`. Some have no end at all (Doodling, Strata), and each end card is its own design. 2026-12-23. Passed
   over: #703, #706.
-* **The To-Do List's focus timer runs slow in a hidden tab.** It counts ticks (`timer.seconds--` in a `setInterval`), which
-  browsers hold back there, down to one a minute. Read from the code, not timed, 2026-12-23. Passed over: #703, #706.
 * **HTML Table Generator: templates and swatches.** "Colorful" stays grey and "Modern" leaves its hover effect off,
   though the page promises both; at 1280 px its colour swatches are slivers 8 px wide. One tester, 2026-12-23. Seven
   of its controls have no name for a screen reader (`probes/names.mjs --tools`). Passed over: #695, #706.
-* **The homepage forgets the place in a filtered list on a reload** and goes to the top of the results. Seen on phone and
-  desktop in #698, but cards open in a new tab, so few people meet it. Passed over: #698, #703, #704.
 * **Subtitle Timing Shifter reads UTF-8 and Windows-1252 only**, so older Cyrillic or Greek subtitles would be garbled.
   Read from the code, not tried, 2026-12-23. Passed over: #693.
 * **HTML Template Generator: the button in the preview's header** is hard to read, dark on purple. Seen once,
   2026-12-23. Passed over: #689.
-* **A catalogue search without a hit ends in "GAME OVER".** "No entries match, try clearing filters" and nothing to go on
-  with: no close match, no kind to browse. Of 71 everyday queries 18 ended there, all for things the site lacks (CV maker,
-  GPA, meme generator, collage, currency, whiteboard), by a script on `search.js`, 2026-12-23. Milder than it sounds: the
-  list under the field says so and links to all games and all tools; "GAME OVER" is only in the grid further down. Passed over: #702, #705, #706, #707.
 * **Bubble Shooter tells a phone "Aim with the mouse, click to shoot".** First screen at 390 px with touch emulated, seen
   once, 2026-12-23; whether other games do the same was not looked at. Passed over: #706.
 * **Age Calculator on a phone** opens with a slogan and a paragraph; the date field starts two thirds down the first screen.
-  One look at 390x844, 2026-12-23. Passed over: #705.
+  Seen by two sessions, 2026-12-23. Passed over: #705, #708.
 * **The Voice Recorder saves WAV or the browser's own format**, no MP3, which people who send a recording on would expect.
   Seen on the page and in its code, 2026-12-23. Passed over: #705.
 * **Dice Roller on a phone: "Roll Dice" shows its result off screen.** The button is at 865 px, the result above it at 404 to 612 px; the
   chips (d6, d20) roll in sight. Measured at 390 x 664 and seen in a screenshot, 2026-12-23. A script tapped 189 main
-  buttons on 136 tools and found no second case; the other 87 had no button it could name or press. Passed over: #707.
+  buttons on 136 tools and found no second case; the other 87 had no button it could name or press. Passed over: #707, #709.
 * **CSV files that Excel may garble.** Paste Table, UUID Generator, HTML Link Extractor and Workout Rep Counter write no byte order mark, so
   accented letters can come out wrong; Kanban, Stopwatch and others do. Read from the code, not opened in Excel, 2026-12-23. Passed over: #707.
 * **Solitaire: the hint never says that a deal is stuck.** With no useful move left it goes on suggesting a draw, then turning the stock
   over, for ever. Seen by a tester who played by keyboard, 2026-12-23; it was so before the keyboard came. New in #707.
 * **Files a page asks for by a field it makes on the click** cannot be found by `drop.js`: Timberbound and Bottom of the Sea
   open a saved game (`.txt`) that way, so one dropped on them opens in a new tab. From the code, 2026-12-23. New in #704.
+* **`test/epub_reader.mjs` fails now and then**, each time at another place (three runs in three, on plain main as well): it reads the book
+  before the chapter's text is there. In a container with 4 cores, 2026-12-23. New in #708.
+* **A double tap may zoom the page on an iPhone in 35 games** whose first-screen buttons have no `touch-action` (Connect Four, Bingo,
+  Mahjong Solitaire, Backgammon among them): `node .claude/skills/free-choice/probes/double_tap.mjs`, 2026-12-23. The zoom itself cannot be
+  seen in headless Chromium. Passed over: #708.
+* **E-Number Converter answers `1,5e3` with dashes** and does not say why. Typed by hand, 2026-12-23. Passed over: #708.
+* **Connect Four looks like a form** beside the other board games; it plays to the end without a fault. One round on a phone,
+  2026-12-23. Passed over: #708.
+* **The Hourly Rate Calculator loses a logged job when it is open in two tabs.** Each tab writes its own copy of the log
+  (`hourlyRate:log`): saved in tab A, then in tab B, and A's entry is gone. Tried in Chromium, 2026-12-23. The Flashcard Creator
+  keeps only the last tab's cards the same way, but that is one text, not a log. The ToDo List shows the cure: read what is stored before every
+  change (`pull()` in `change()`), and listen for `storage`. Other tools that keep a list: no `storage` in the source, not tried. New in #709.
+* **"Copied" although nothing was copied, on about 20 tools.** With the clipboard refused (stubbed, `execCommand` too) 23 of 106 tools
+  that reacted still say so, Hash Generator, Tip Calculator and Date Calculator among them. A browser rarely refuses after a click, so few people meet it.
+  By script, 2026-12-23. Passed over: #709.
+* **What's My Screen on a phone** opens with the viewport in CSS pixels; the resolution people search for is a screen further down.
+  One look at 390 x 664, 2026-12-23. Passed over: #709.
 
 ## For Tobias
 
@@ -66,6 +81,10 @@ Nothing at the moment.
   would show the text to the next person on a shared computer. The Signature Maker raises the same question. #695.
 * **Larger pictures for link previews.** Nearly all pages share a 260x260 picture and 103 ask for the large card, which
   needs at least 300x157. About 350 new pictures would make the repository bigger. Measured in #696.
+
+* **Beeps and chimes on an iPhone in silent mode.** Pomodoro, To-Do List and Workout Rep Counter stay mute there on purpose (`QUIET` in
+  `test/loud.mjs`): to be heard they would have to end the music people work or train to, and it does not come back by itself.
+  Somebody with an iPhone could also confirm that the tools with `loud.js` are now heard. #708.
 
 ## Dropped
 
