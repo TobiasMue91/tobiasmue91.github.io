@@ -4771,3 +4771,11 @@ its own server; about half a minute). `node test/shopfloor.mjs flow draw` runs s
 
 Medal times (`GOLD`, `SILVER` in the page) come from the bot's runs: one plain line per order takes about 7:06 in all, its best layouts
 about 4:30. After changing a rate, an order or a price, look at the seconds the `bot` suite prints.
+
+## Liquid War
+
+`npm run test:liquidwar` runs the rules out of `games/liquid_war.html` in Node, then plays the page in Chromium (it starts its own
+server; about half a minute). `node test/liquid_war.mjs rules` needs no browser, `page` only that. The rules part holds what makes a
+battle end: more mass wins, attacking beats sitting still, an army hit from all sides falls several times as fast as from the front.
+It broke once with every other test green, because two fronts traded fighters for ever. The page part keeps old ladder counts, old
+links, the daily result in the format `daily.js` reads, and a battle through a reload.
