@@ -17,10 +17,7 @@ fresh find may well be better than anything here.
 
 ## Due
 
-* **Board games without a keyboard: Backgammon, Chess and Nonogram are left.** Tab reaches only their buttons and no key makes a move on
-  the board (`probes/keyboard.mjs` and the key handlers in the code, 2026-12-23). Solitaire, FreeCell and Checkers are done, and `npm run
-  test:keysonly` plays them; follow their pattern (a focusable table, a cursor, a live region) or that of Minesweeper (#703).
-  Passed over: #683, #687, #688, #691, #692, #698, #702, #704.
+Nothing at the moment.
 
 ## Open
 
@@ -43,10 +40,15 @@ fresh find may well be better than anything here.
 * **HTML Template Generator: the button in the preview's header** is hard to read, dark on purple. Seen once,
   2026-12-23. Passed over: #689.
 * **A catalogue search without a hit ends in "GAME OVER".** "No entries match, try clearing filters" and nothing to go on
-  with: no close match, no kind to browse. Seen with one query on phone and desktop. Milder than it sounds: the list under the
-  field says so in a sentence and links to all games and all tools; "GAME OVER" is only in the grid further down. 2026-12-23. Passed over: #702.
+  with: no close match, no kind to browse. Of 71 everyday queries 18 ended there, all for things the site lacks (CV maker,
+  GPA, meme generator, collage, currency, whiteboard), by a script on `search.js`, 2026-12-23. Milder than it sounds: the
+  list under the field says so and links to all games and all tools; "GAME OVER" is only in the grid further down. Passed over: #702, #705.
 * **Cron Expression Builder on a phone.** The result (explanation and next run times) lies far below the fields, and the three tabs are
-  stacked as full rows. One look at the first screen and its code, 2026-12-23. Passed over: #702.
+  stacked as full rows. One look at the first screen and its code, 2026-12-23. Passed over: #702, #705.
+* **Age Calculator on a phone** opens with a slogan and a paragraph; the date field starts two thirds down the first screen.
+  One look at 390x844, 2026-12-23. Passed over: #705.
+* **The Voice Recorder saves WAV or the browser's own format**, no MP3, which people who send a recording on would expect.
+  Seen on the page and in its code, 2026-12-23. Passed over: #705.
 * **Dice Roller on a phone: "Roll Dice" shows its result off screen.** The button is at 865 px, the result above it at 404 to 612 px; the
   chips (d6, d20) roll in sight. Measured at 390 x 664 and seen in a screenshot, 2026-12-23. A script tapped 189 main
   buttons on 136 tools and found no second case; the other 87 had no button it could name or press.
@@ -67,6 +69,10 @@ fresh find may well be better than anything here.
 
 ## Dropped
 
+* **Board games without a keyboard: Backgammon, Chess and Nonogram are left.** Tab reaches only their buttons and no key makes a move
+  (`probes/keyboard.mjs` and the code, 2026-12-23). Too much work, page by page, for the few who play them that way: it belongs into the
+  next remake of each. Copy the cursor and live region of Solitaire, FreeCell and Checkers (`npm run test:keysonly` plays them) or
+  the roving `tabIndex` of Minesweeper (#703). #705, after eight passes.
 * **Pull-to-refresh on games.** About 50 games leave a downward swipe to the browser (a script that watched for `pointercancel`,
   2026-12-23), but most are played by taps, long rounds are saved, and whether the page really reloads cannot be seen in
   headless Chromium. Comes back with a report from a real phone. #702.
