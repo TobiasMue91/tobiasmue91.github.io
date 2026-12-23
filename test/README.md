@@ -4793,3 +4793,11 @@ about half a minute). It covers fuses, wind, climbing, taps on 1x to 3x screens,
 survives a reload with a shell in the air, the buttons on small phones, and matches between computers: they end, nobody
 stands idle, few shots hurt the shooter's own side, and hard beats easy. After changing a weapon or the computer, look at
 the table `node test/worms.mjs --bots` prints.
+
+## Liquid War
+
+`npm run test:liquidwar` runs the rules out of `games/liquid_war.html` in Node, then plays the page in Chromium (it starts its own
+server; about half a minute). `node test/liquid_war.mjs rules` needs no browser, `page` only that. The rules part holds what makes a
+battle end: more mass wins, attacking beats sitting still, an army hit from all sides falls several times as fast as from the front.
+It broke once with every other test green, because two fronts traded fighters for ever. The page part keeps old ladder counts, old
+links, the daily result in the format `daily.js` reads, and a battle through a reload.
