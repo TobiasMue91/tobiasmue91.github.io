@@ -3381,6 +3381,19 @@ Goertzel filter, independently of the synth code.
 | `misc` | file names, durations as text, share links round-tripping and clamping bad values |
 | `page` | in Chromium at phone size: the example on arrival with Play on screen, counts while typing, the error state and its fix, silent characters named and Привет → privet, Download giving a RIFF/WAVE file named after the text, Play and Stop, text and sound over a reload, a share link opened and then not overriding later edits, Copy link, a 560,000-character paste, no console errors and no request leaving the site |
 
+## Temperature Converter
+
+```sh
+npm run test:temperature                             # or: node test/temperature_converter.mjs
+node test/temperature_converter.mjs vectors input    # named suites only
+```
+
+`temperature_converter.mjs` runs the `<script id="core">` block of `tools/temperature_converter.html` in Node's `vm`: the
+fixed points of all six scales in every direction, the working shown next to each answer, the ways people write numbers
+(`1,5`, `1.234,5`, `350F`, `−40`) and what is refused, numbers that read back as printed, and the slider's mapping. `page`
+drives it in Chromium with a server of its own: it opens at the top with the answer on a phone's first screen, picking a
+scale keeps the number, a wrong entry leaves no old result standing, Ctrl+C is left alone, and saves of the old page are kept.
+
 ## Roman Numeral Converter
 
 ```sh
