@@ -4357,6 +4357,19 @@ every room card states a par, so both have to hold.
 | `rooms` | 24 rooms with unique names (saves are keyed by name) that parse, every channel drives a door, each room's stored solution wins in exactly par hours, and no hour is longer than H |
 | `par` | an exhaustive search over all hours at once (self i must do the same in every world it lives in) finds no way out in par - 1 hours; for par-2 rooms it also checks the same search does find par |
 
+## Image Converter
+
+```sh
+npm run test:image_converter             # or: node test/image_converter.mjs
+node test/image_converter.mjs core       # no browser
+```
+
+`image_converter.mjs` checks the DOM-free core of `tools/image_converter.html` (file types by their bytes, sizes as people
+write them, names, the search under a limit, SVG sizes, the ZIP read back by Python's `zipfile`) and then the page in
+Playwright's Chromium with its own server. Its main promise: a saved file is the format its name says. Safari's
+`canvas.toBlob` answers a request for WEBP with a PNG, so the page fetches libwebp there; the suite plays Safari by patching
+`toBlob`. libwebp comes from jsDelivr, or offline after `npm i --no-save @jsquash/webp@1.4.0`. Real Safari is not tested.
+
 ## Image Resizer
 
 ```sh
