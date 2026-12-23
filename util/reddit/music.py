@@ -169,7 +169,7 @@ d *= np.minimum(1, (len(d) - np.arange(len(d))) / 2000)[:, None]
 for i in (0, 1):
     put(mix, d[:, i], M['calm'][0], .9, -1 if i == 0 else 1)
 mix = np.tanh(mix * 1.05)
-mix *= .89 / np.abs(mix).max()
+mix *= .5 / np.abs(mix).max()                             # about -12 LUFS; full scale would be -7 and clip once encoded
 fade = int(.5 * R)
 mix[-fade:] *= np.linspace(1, 0, fade)[:, None]
 (HERE / 'build').mkdir(exist_ok=True)
