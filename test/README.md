@@ -4683,6 +4683,20 @@ payments settle everybody and cannot be fewer (3,000 balance sets against an exh
 are read with either decimal separator, that a pasted chat or table is read right or listed as left out, never guessed at
 silently, and that a link survives the round trip and hostile content. `page` drives the real page at phone size.
 
+## Loan and Mortgage Calculator
+
+```sh
+npx http-server -p 8099                  # only the `page` suite needs it, and Chromium
+npm run test:loan                        # or: node test/loan_calculator.mjs
+node test/loan_calculator.mjs known typed     # named suites only
+```
+
+`loan_calculator.mjs` evaluates the `<script id="core">` block of `tools/loan_calculator.html`. It promises that payments
+agree with published figures (a US Closing Disclosure sample, a Canadian mortgage table, the usual textbook loans) and, for 1,500 random
+loans, with exact fractions to the cent; that every line of 4,000 random schedules adds up and nothing is owed at the end, with and
+without extra payments; that rate, time and amount each lead back to the payment; and that amounts, rates and times are
+read with either decimal separator or refused, never misread silently. `page` drives the real page at phone size in American, German and Japanese browsers.
+
 ## Online Video Editor
 
 ```sh
@@ -4814,6 +4828,20 @@ JSON, wrapped lines), shows JSON exactly as it was written, draws the line at `e
 algorithm against Node's own crypto and the vectors in `jwt_decoder.vectors.json`: the worked examples of RFC 7515, 7520 and 8037, public
 keys only, and a certificate made with openssl. `contract` holds what the page before the remake could do. The `page` suite goes through it at
 phone size and watches that no token reaches a server, the address or, unasked, localStorage.
+
+## Image to Text Converter
+
+```sh
+npm run test:imagetotext
+node test/image_to_text_converter.mjs core   # plain Node; `read` and `page` need Chromium and the engine from cdn.jsdelivr.net
+```
+
+`image_to_text_converter.mjs` tests what `tools/image_to_text_converter.html` puts around Tesseract. `core`: shadows evened out, tilt and
+sideways pages found, long screenshots cut only between lines, prose columns told from receipts and bank statements, no word dropped
+silently, marks that follow every edit, the language of a text. `read` draws eight awkward pictures and wants 95 to 98% of the signs
+right; it also reads the page's built-in example again, so the example never promises more than the page does. `page` goes through
+checking a word, a language noticed by itself, framing a part, a missing engine and a broken file. The example is a picture and the words read
+in it, both inline. After a change to the reading that alters it, take the new words from `optical.page().lines`.
 
 ## Compost Mortem (Worms)
 

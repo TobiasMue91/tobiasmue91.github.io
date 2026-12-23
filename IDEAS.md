@@ -244,6 +244,11 @@ one common ranking throws every dealt state away; keeping the best few *for each
 two suits and 352 of 800 with four, and a mutable cache on columns that are never changed made it five times faster. **Fill a picture from the side the
 board leaves free**: the web behind the cards was first spun from the top, where the columns hid it until the game was over.
 
+Filled since: **a loan and mortgage calculator**, by `tools/loan_calculator.html`, handed on by more than eight free choices because nobody
+could show demand; the catalogue search's own list had it as missing. Two things generalise. **Compare money with exact fractions, not with a second
+floating-point formula**: BigInt fractions settled every half cent, and only then could the schedule's rounding be judged. **An iPhone's number pad has no
+letters**: "22 years 4 months" was read perfectly and could not be typed there, so whatever a field accepts needs a way with digits alone.
+
 Filled since: **an online video editor**, by `tools/online_video_editor.html`, without ffmpeg.wasm: WebCodecs decodes and
 encodes, the page reads and writes the containers itself. Three things generalise. Put the whole timeline on frames of the
 project and sample a source in the *middle* of a frame, and no picture is doubled or skipped at a cut. Test with clips that
