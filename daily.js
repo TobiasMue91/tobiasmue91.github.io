@@ -132,6 +132,10 @@
             const o = s.json('gptgames.freecell.v2'), t = (o.doneDays || {})[day];
             return t != null ? done(clock(t)) : null;
         }},
+        {id: 'mahjong_solitaire', name: 'Mahjong Solitaire', group: 'table', link: () => '?daily', read(s, day) {
+            const o = s.json('smallhours.v1'), d = (o.days || {})[day], g = o.daily;
+            return d ? done(clock(d.t)) : g && g.day === day && g.log && g.log.length ? open(s1(g.log.length, 'move')) : null;
+        }},
         {id: 'bingo', name: 'Bingo', group: 'table', read(s, day) {
             const v = s.get('eyesdown-daily-' + num(day));
             return v != null ? done(s1(+v, 'point')) : null;
@@ -205,7 +209,7 @@
         word: ['wordle', 'word_search', 'hangman'],
         logic: ['mastermind', 'color_flood', 'number_guess', 'lumenwright', 'glyphgate', 'nonogram', 'escape_the_maze'],
         wits: ['color_guessing_game', 'who_wants_to_be_a_millionaire', 'two_truths_one_lie', 'family_feud', 'brain_training'],
-        table: ['nine_holes', 'yahtzee', 'freecell', 'bingo', 'sunset_hoops', 'curling'],
+        table: ['nine_holes', 'yahtzee', 'freecell', 'bingo', 'sunset_hoops', 'curling', 'mahjong_solitaire'],
         arcade: ['2048', 'bubble_shooter', 'flappy_bird', 'emoji_puzzle_mania', 'blockdrop', 'duck_hunt', 'redshift', 'simon_says']
     };
     const number = day => between(FIRST, day) + 1;

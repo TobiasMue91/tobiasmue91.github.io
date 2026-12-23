@@ -29,6 +29,7 @@ chess checkers reversi backgammon connect_four ludo
 tic_tac_toe_mp connect_four rock_paper_scissors_mp checkers alibi
 rock_paper_scissors rock_paper_scissors_mp living_rps
 solitaire freecell blackjack crazy_eights procession yahtzee bingo
+mahjong_solitaire solitaire freecell memory_match jigsaw
 2048 suika tower_of_hanoi color_flood blockdrop
 color_flood lights_out nonogram minesweeper sudoku
 mastermind number_guess sudoku nonogram glyphgate five_rungs wordle
