@@ -47,6 +47,12 @@ const STAND_INS = [
 
 // make: work done as a visitor does it. see: what the visitor then sees, output included.
 const PAGES = {
+    sudoku_solver: {
+        async make(p) { await p.locator('.c').first().click(); for (const k of '53') await p.click(`#pad button:text-is("${k}")`); await p.click('#pad [aria-label="Next square"]'); await p.click('#pad button:text-is("7")'); },
+        see: () => [[...document.querySelectorAll('.c')].map(e => e.textContent || '.').join(''), document.getElementById('say').textContent],
+        has: s => s[0].startsWith('53.7.') && s[1].startsWith('3 clues'),
+        damaged: {v: '5'.repeat(80), k: '1'.repeat(80), at: 0, view: '', ex: false}
+    },
     loan_calculator: {
         async make(p) { await p.fill('#amount', '180000'); await p.fill('#rate', '3.9'); await p.click('#more summary'); await p.fill('#xm', '150'); },
         see: () => [document.getElementById('amount').value.replace(/\D/g, ''), document.getElementById('big').textContent, document.getElementById('facts').textContent],

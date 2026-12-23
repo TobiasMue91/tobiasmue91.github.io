@@ -17,23 +17,18 @@ fresh find may well be better than anything here.
 
 ## Due
 
-* **A catalogue search without a hit ends in "GAME OVER".** "No entries match, try clearing filters" and nothing to go on
-  with: no close match, no kind to browse. Of 71 everyday queries 18 ended there, all for things the site lacks (CV maker,
-  GPA, meme generator, collage, currency, whiteboard), by a script on `search.js`, 2026-12-23. Milder than it sounds: the
-  list under the field says so and links to all games and all tools; "GAME OVER" is only in the grid further down. Passed over: #702,
-  #705, #706, #707, #708, #709.
 * **The homepage forgets the place in a filtered list on a reload** and goes to the top of the results. Seen on phone and
-  desktop in #698, but cards open in a new tab, so few people meet it. Passed over: #698, #703, #704, #709.
+  desktop in #698, but cards open in a new tab, so few people meet it. Passed over: #698, #703, #704, #709, #710.
 
 ## Open
 
 * **Text too faint to read.** The same probe: 215 texts under 3:1 on 37 first screens, most on Rack (42, the 9 px marks of
   the bonus squares), Contrast Checker (samples, on purpose), Monkeytype (18), CSS Border Radius (14), Family Tree and the
   HTML Template Generator (its 10.5 px hints). 2048's "Score" and "Best" are at 1.7:1. Not looked at by hand,
-  2026-12-23. Passed over: #703.
+  2026-12-23. Passed over: #703, #710.
 * **About 60 games suggest nothing when a round is over.** They have no `<related-pages>`: `grep -L related-pages
   games/*.html`. Some have no end at all (Doodling, Strata), and each end card is its own design. 2026-12-23. Passed
-  over: #703, #706.
+  over: #703, #706, #710.
 * **HTML Table Generator: templates and swatches.** "Colorful" stays grey and "Modern" leaves its hover effect off,
   though the page promises both; at 1280 px its colour swatches are slivers 8 px wide. One tester, 2026-12-23. Seven
   of its controls have no name for a screen reader (`probes/names.mjs --tools`). Passed over: #695, #706.
@@ -73,6 +68,12 @@ fresh find may well be better than anything here.
   By script, 2026-12-23. Passed over: #709.
 * **What's My Screen on a phone** opens with the viewport in CSS pixels; the resolution people search for is a screen further down.
   One look at 390 x 664, 2026-12-23. Passed over: #709.
+* **LaTeX Editor on a phone shows two lines of source** between six rows of buttons and the preview; a badge "Press F1 for keyboard
+  shortcuts" covers one of them. Two screenshots at 390 x 664, 2026-12-23. New in #710.
+* **53 tools and 14 games have no suite of their own.** Of the few whose code was read, the Sudoku Solver called any filled grid "Solved"; it is
+  remade in #710. A likely place for quiet faults, by a search of `test/` for each file name, 2026-12-23. New in #710.
+* **The Sudoku Solver cannot read a photo** of a printed puzzle; it has to be typed or pasted. The Document Scanner straightens a page already, a reader for
+  printed digits is missing. Demand is a guess, 2026-12-23. New in #710.
 
 ## For Tobias
 
@@ -88,6 +89,9 @@ fresh find may well be better than anything here.
 
 ## Dropped
 
+* **A catalogue search without a hit ends in "GAME OVER".** The list under the field already says that nothing matches and links to all games
+  and all tools, and all 18 of 71 everyday queries that ended there ask for things the site lacks: nobody would notice a kinder card further
+  down. Comes back with search data that shows a query for something the site has. #702 and seven more, dropped in #710.
 * **Board games without a keyboard: Backgammon, Chess and Nonogram are left.** Tab reaches only their buttons and no key makes a move
   (`probes/keyboard.mjs` and the code, 2026-12-23). Too much work, page by page, for the few who play them that way: it belongs into the
   next remake of each. Copy the cursor and live region of Solitaire, FreeCell and Checkers (`npm run test:keysonly` plays them) or
