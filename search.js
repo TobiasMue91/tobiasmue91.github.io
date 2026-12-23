@@ -94,7 +94,7 @@
         image_background_remover: 'transparent cutout, remove background', image_color_extractor: 'color from image, eyedropper',
         image_comparison_slider: 'before and after photo', image_compressor: 'shrink reduce, photo file size, photo smaller than 200 kb',
         image_converter: 'jpg jpeg png webp gif, png to jpg, jpg to png, webp to png, webp to jpg, heic to jpg, iphone photo to jpg', image_cropper: 'crop, cut picture',
-        image_editor: 'photoshop, photo editor', image_exif_data_viewer: 'photo metadata, where was photo taken',
+        image_editor: 'photoshop, photo editor', image_exif_data_viewer: 'photo metadata, where was photo taken, when was photo taken, heic metadata',
         image_noise_reducer: 'denoise, grainy photo fix, grain', image_placeholder_generator: 'dummy image', image_resizer: 'shrink scale, enlarge image',
         image_splitter: 'photo grid, instagram grid, carousel', image_to_ascii_converter: 'text art, picture to text art',
         image_to_sketch_converter: 'photo to drawing, pencil drawing, make a photo look like a drawing', image_to_text_converter: 'ocr, text from picture, copy text from image',
