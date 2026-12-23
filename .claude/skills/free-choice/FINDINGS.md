@@ -17,31 +17,30 @@ fresh find may well be better than anything here.
 
 ## Due
 
-(nothing at the moment)
+* **The Hourly Rate Calculator loses a logged job when it is open in two tabs.** Each tab writes its own copy of the log
+  (`hourlyRate:log`): saved in tab A, then in tab B, and A's entry is gone. Tried in Chromium, 2026-12-23. The Flashcard Creator
+  keeps only the last tab's cards the same way, but that is one text, not a log. The ToDo List shows the cure: read what is stored before every
+  change (`pull()` in `change()`), and listen for `storage`. Other tools that keep a list: no `storage` in the source, not tried. New in #709. Passed over: #712, #714, #716, #718, #719.
+* **Bubble Shooter tells a phone "Aim with the mouse, click to shoot".** First screen at 390 px with touch emulated, seen
+  once, 2026-12-23; whether other games do the same was not looked at. Passed over: #706, #712, #716.
+* **Age Calculator on a phone** opens with a slogan and a paragraph; the date field starts two thirds down the first screen.
+  Seen by three sessions, 2026-12-23. Passed over: #705, #708, #718.
 
 ## Open
 
 * **The Invisible Character Inspector takes emoji and words apart.** "Clean" turns 👨‍👩‍👧 into 👨👩👧 and ❤️ into ❤, and drops the joiner that Persian (می‌خواهم) and
   Hindi spelling need, although its own table calls them legitimate there. Typed by script into the page, 2026-12-23. A cure: keep a joiner between two emoji or two letters of those scripts, and
-  name it. New in #716. Passed over: #718.
-* **The Unix Timestamp Converter reads 30 February as 1 March** (`2024-02-30`) without a word, and does not read `Dec 25 2026 5pm`.
-  `31/04/2024` becomes 1 May and `2026-12-23 25:00` one o'clock the next day. Typed by script, 2026-12-23. New in #716. Passed over: #718.
+  name it. New in #716. "Clean" also turns the
+  Cyrillic of Привет мир into Latin look-alikes (Пpиbeт mиp) and leaves the flag of England a plain black one (typed again, #719). Passed over: #718, #719.
 * **18 pages throw while they open when the browser refuses localStorage** (all cookies blocked): Regex Tester, Tip Calculator, Graphing Calculator, Code Case Converter,
-  Icy Tower, Moorhuhn, Living RPS among them: `probes/no_storage.mjs [--tools]`, 2026-12-23. None was used by hand, and few people browse that way. The cure is a `try` around each access. New in #715. Passed over: #718.
+  Icy Tower, Moorhuhn, Living RPS among them: `probes/no_storage.mjs [--tools]`, 2026-12-23. None was used by hand, and few people browse that way. The cure is a `try` around each access. New in #715. Passed over: #718, #719.
 * **HTML Table Generator: templates and swatches.** "Colorful" stays grey and "Modern" leaves its hover effect off,
   though the page promises both; at 1280 px its colour swatches are slivers 8 px wide. One tester, 2026-12-23. Seven
   of its controls have no name for a screen reader (`probes/names.mjs --tools`). Passed over: #695, #706.
 * **HTML Template Generator: the button in the preview's header** is hard to read, dark on purple. Seen once,
   2026-12-23. Passed over: #689.
-* **Bubble Shooter tells a phone "Aim with the mouse, click to shoot".** First screen at 390 px with touch emulated, seen
-  once, 2026-12-23; whether other games do the same was not looked at. Passed over: #706, #712, #716.
-* **Age Calculator on a phone** opens with a slogan and a paragraph; the date field starts two thirds down the first screen.
-  Seen by three sessions, 2026-12-23. Passed over: #705, #708, #718.
 * **The Voice Recorder saves WAV or the browser's own format**, no MP3, which people who send a recording on would expect.
-  Seen on the page and in its code, 2026-12-23. Passed over: #705.
-* **Dice Roller on a phone: "Roll Dice" shows its result off screen.** The button is at 865 px, the result above it at 404 to 612 px; the
-  chips (d6, d20) roll in sight. Measured at 390 x 664 and seen in a screenshot, 2026-12-23. A script tapped 189 main
-  buttons on 136 tools and found no second case; the other 87 had no button it could name or press. Passed over: #707, #709, #712.
+  Seen on the page and in its code, 2026-12-23. Passed over: #705, #719.
 * **CSV files that Excel may garble.** Paste Table, UUID Generator, HTML Link Extractor and Workout Rep Counter write no byte order mark, so
   accented letters can come out wrong; Kanban, Stopwatch and others do. Read from the code, not opened in Excel, 2026-12-23. Passed over: #707.
 * **Solitaire: the hint never says that a deal is stuck.** With no useful move left it goes on suggesting a draw, then turning the stock
@@ -56,10 +55,6 @@ fresh find may well be better than anything here.
 * **E-Number Converter answers `1,5e3` with dashes** and does not say why. Typed by hand, 2026-12-23. Passed over: #708.
 * **Connect Four looks like a form** beside the other board games; it plays to the end without a fault. One round on a phone,
   2026-12-23. Passed over: #708.
-* **The Hourly Rate Calculator loses a logged job when it is open in two tabs.** Each tab writes its own copy of the log
-  (`hourlyRate:log`): saved in tab A, then in tab B, and A's entry is gone. Tried in Chromium, 2026-12-23. The Flashcard Creator
-  keeps only the last tab's cards the same way, but that is one text, not a log. The ToDo List shows the cure: read what is stored before every
-  change (`pull()` in `change()`), and listen for `storage`. Other tools that keep a list: no `storage` in the source, not tried. New in #709. Passed over: #712, #714, #716, #718.
 * **"Copied" although nothing was copied, on about 20 tools.** With the clipboard refused (stubbed, `execCommand` too) 23 of 106 tools
   that reacted still say so, Hash Generator, Tip Calculator and Date Calculator among them. A browser rarely refuses after a click, so few people meet it.
   By script, 2026-12-23. Passed over: #709.
@@ -69,7 +64,7 @@ fresh find may well be better than anything here.
   shortcuts" covers one of them. Two screenshots at 390 x 664, 2026-12-23. New in #710.
 * **About 50 tools and 14 games have no suite of their own.** Of the few whose code was read, the Sudoku Solver called any filled grid "Solved" (remade in
   #710), the EXIF Viewer called iPhone photos with a GPS position clean (#714), the Markdown Table Generator tore cells apart (#715), and the Subtitle Timing Shifter lost the first lines
-  on -5 s, +5 s (#716): doing a step and then its opposite is a quick way to look. A likely place for quiet faults, by a search of `test/` for each file name, 2026-12-23. New in #710. Passed over: #712, #715. The File Type Identifier named 22 of
+  on -5 s, +5 s (#716), the Unix Timestamp Converter read 30 February as 1 March and dropped "5:00 PM" (#719): doing a step and then its opposite is a quick way to look. A likely place for quiet faults, by a search of `test/` for each file name, 2026-12-23. New in #710. Passed over: #712, #715. The File Type Identifier named 22 of
   24 made-up files right (the two misses were stubs), #715.
 * **The Sudoku Solver cannot read a photo** of a printed puzzle; it has to be typed or pasted. The Document Scanner straightens a page already, a reader for
   printed digits is missing. Demand is a guess, 2026-12-23. New in #710.
@@ -78,6 +73,9 @@ fresh find may well be better than anything here.
   Family Tree, HTML Table Generator, Image Noise Reducer, LaTeX Editor, PDF Editor, PHP Minifier and Timberbound throw while they
   open: `probes/no_cdn.mjs [--tools]`, 2026-12-23. None was used by hand, so which of them still do something is open, and how many visitors block
   such a host is unknown. The cure is a copy of the library in the repository, hundreds of KB for some. New in #712. Passed over: #716.
+
+* **Tools that go on showing the last answer when the next input cannot be read.** The Unix Timestamp Converter did, with every panel.
+  Whether others do was not looked at: type something valid, then nonsense, and look for the first answer in the page's text. An idea for a probe, 2026-12-23. New in #719.
 
 ## For Tobias
 
@@ -93,6 +91,8 @@ fresh find may well be better than anything here.
 
 ## Dropped
 
+* **Dice Roller on a phone: "Roll Dice" shows its result off screen**, above the button. The chips above (d6, d20) roll in sight,
+  and no other of 136 tools had the fault: nobody would notice much. #707, #709, #712, dropped in #719.
 * **End cards without a way on: what is left after 25 more games got one in #718.** The others have no end of a round (Doodling, Strata, Deep Miner, Bouncing Balls), an end
   that is only a button on the board (Simon Says, Scatter, Topple), cards between two levels (Tower of Hanoi, Sprocket, Memory Match), a rest between sets (Push Mine), a cat as
   player whose paws would open the links (Animals), a finale many hours in (Firefly Jar, Lanternwind), or no room: Hangman's verdict fills the place of its keys and its daily
