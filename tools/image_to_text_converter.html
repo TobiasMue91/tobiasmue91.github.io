@@ -43,6 +43,8 @@
         .b.go:hover{filter:brightness(1.1)}
         .b.small{min-height:40px;padding:0 12px;font-size:15px}
         .b[aria-pressed=true]{background:var(--ink);color:var(--sheet);border-color:var(--ink)}
+        .b:disabled{opacity:.45;cursor:default}
+        .example #save,.example #copy{display:none}
         .icon{width:44px;padding:0}
         .link{border:0;background:none;padding:8px 2px;color:var(--act);text-decoration:underline;text-underline-offset:3px}
 
@@ -55,14 +57,16 @@
         .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
         body.drop::after{content:'Drop to read';position:fixed;inset:12px;border:3px dashed var(--act);border-radius:16px;background:color-mix(in srgb,var(--desk) 85%,transparent);display:grid;place-items:center;font-size:28px;font-weight:700;z-index:50}
 
-        .strip{display:flex;gap:8px;overflow-x:auto;padding:3px 3px 11px;margin:0 -3px;align-items:center}
+        .strip{display:flex;gap:10px;margin:0 -3px 8px;align-items:center}
+        .strip div{display:flex;gap:8px;overflow-x:auto;padding:3px 3px 5px;min-width:0}
+        .strip .few{flex-wrap:wrap}
         .strip button.pg{flex:none;min-width:48px;height:44px;border:1px solid var(--line);border-radius:8px;background:var(--sheet);padding:0 12px;display:flex;gap:6px;align-items:center;max-width:210px}
         .pg span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         .pg i{white-space:nowrap;font-style:normal;color:var(--soft);font-size:13px}
         .pg.bad i{color:var(--bad)}
         .pg[aria-current=true]{border-color:var(--act);box-shadow:inset 0 0 0 1px var(--act);font-weight:700}
 
-        .clear{flex:none;position:sticky;right:0;background:var(--desk);padding:10px 4px 10px 12px}
+        .clear{flex:none}
         .example .intake{background:var(--sheet);border:2px dashed var(--line);border-radius:12px;padding:20px}
         .example .intake .go{min-height:52px;padding:0 24px;font-size:18px}
 
@@ -78,6 +82,7 @@
         .view canvas{display:block;max-width:100%;height:auto}
         #over{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
         .parting #over{cursor:crosshair;touch-action:none}
+        .hintbar{margin:0;padding:10px 14px;font-weight:700;background:color-mix(in srgb,var(--mark) 22%,var(--sheet))}
         .under{display:flex;flex-wrap:wrap;gap:8px;padding:9px 12px;border-top:1px solid var(--line);align-items:center}
         details{border-top:1px solid var(--line)}
         summary{padding:11px 14px;cursor:pointer;color:var(--soft)}
@@ -103,6 +108,7 @@
         .text{position:relative;height:300px;min-height:200px;max-height:62vh}
         .text textarea,.text .back{position:absolute;inset:0;width:100%;height:100%;margin:0;border:0;padding:14px 16px;font:400 17px/1.55 'Atkinson Hyperlegible',system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:break-word;tab-size:var(--tab,40px);overflow-y:scroll;letter-spacing:normal;text-align:start;scrollbar-width:thin}
         .text textarea{background:none;color:var(--ink);resize:none;outline-offset:-3px;border-radius:0}
+        .wide textarea,.wide .back{white-space:pre;overflow-x:scroll}
         .text .back{color:transparent;pointer-events:none}
         @supports (-webkit-touch-callout:none){.text .back{padding-inline:19px}}
         mark{background:var(--mark);color:transparent;border-radius:3px;box-shadow:0 0 0 1px var(--mark)}
@@ -160,11 +166,11 @@
 
     <main class="work" id="work">
         <section class="pane" aria-label="Picture">
+            <p class="hintbar" id="partHint" role="status" hidden>Drag a frame over the words you want.</p>
             <div class="view" id="view" tabindex="-1"><div><canvas id="pic" role="img" aria-label="The picture being read"></canvas><canvas id="over" aria-hidden="true"></canvas></div></div>
             <div class="under">
                 <button class="b small" id="part" aria-pressed="false">Read only a part</button>
                 <button class="b small" id="turn">Rotate right</button>
-                <span id="partHint" hidden>Drag a frame over the words you want.</span>
             </div>
             <details id="more">
                 <summary>Hard to read? Adjust the picture</summary>
@@ -409,6 +415,33 @@ const Reader = (() => {
         }).filter(Boolean);
     }
 
+    /* Rows of cells: which column does each word belong to? Judged over all rows together, so that an empty cell stays
+       empty instead of pulling its neighbours to the left. Gives every word of a table a column number. */
+    function cells(ls, size) {
+        const split = l => l.words.reduce((a, w, k) => { if (k && w.x0 - l.words[k - 1].x1 <= size * 1.4) a.at(-1).push(w); else a.push([w]); return a; }, []);
+        const col = new Map();
+        let run = [];
+        const finish = () => {
+            const rows = run.map(split), many = rows.filter(r => r.length > 1);
+            run = [];
+            if (many.length < 2) return;
+            const cols = [];
+            for (const [a, b] of many.flat().map(q => [q[0].x0, q.at(-1).x1]).sort((p, q) => p[0] - q[0])) if (cols.length && a < cols.at(-1)[1] + size * .2) cols.at(-1)[1] = Math.max(cols.at(-1)[1], b); else cols.push([a, b]);
+            if (cols.length < median(many.map(r => r.length))) return; // the cells run into each other: no grid
+            for (const r of rows) for (const cell of r) {
+                const mid = (cell[0].x0 + cell.at(-1).x1) / 2, n = r.length < 2 && cell[0].x0 < cols[0][1] ? 0 : cols.reduce((best, k, i) => Math.abs(mid - (k[0] + k[1]) / 2) - (mid >= k[0] && mid <= k[1] ? 9e9 : 0) < best[0] ? [Math.abs(mid - (k[0] + k[1]) / 2) - (mid >= k[0] && mid <= k[1] ? 9e9 : 0), i] : best, [Infinity, 0])[1];
+                for (const w of cell) col.set(w, n);
+            }
+        };
+        ls.forEach((l, i) => {
+            const p = ls[i - 1], one = split(l).length < 2;
+            if (p && (p.part !== l.part || l.y0 - p.y1 > size * 4 || one && split(p).length < 2)) finish();
+            run.push(l);
+        });
+        finish();
+        return col;
+    }
+
     /* Lines of words to text. `rows`: every line of the picture stays a line. Otherwise lines that only broke because the
        paper ended are joined, words cut in two are mended, and paragraphs keep a line between them.
        Returns the text and where in it each word stands. */
@@ -419,24 +452,30 @@ const Reader = (() => {
         const size = median(ls.map(l => l.y1 - l.y0)) || 1;
         // a blank line is a gap clearly larger than the usual one
         const usual = median(ls.slice(1).map((l, i) => l.y0 - ls[i].y1).filter(g => g > 0 && g < size * 3)), apart = Math.max(size * .9, usual * 1.7);
+        const col = opt.tabs ? cells(ls, size) : new Map();
+        const edge = {}, gaps = l => l.words.some((w, k) => k && w.x0 - l.words[k - 1].x1 > size * 1.4);
+        for (const l of ls) edge[l.part] = Math.max(edge[l.part] || 0, l.x1);
         ls.forEach((l, i) => {
             const p = ls[i - 1];
             if (p) {
                 const gap = l.y0 - p.y1, newPart = l.part !== p.part;
                 const far = newPart || gap > apart;
-                const wide = p.right || p.x1, full = p.x1 > (p.left || 0) + (wide - (p.left || 0)) * .8;
+                // the line broke because the next word had no room; a row of cells ends where it ends
+                const full = p.x1 + size * .35 + l.words[0].x1 - l.words[0].x0 > edge[p.part] - size * .5 && !gaps(p) && !gaps(l);
                 const last = p.words.at(-1).text, first = l.words[0].text;
                 const item = /^([-–•*▪◦]|\(?\d{1,3}[.)]|[a-z]\))$/i.test(first);
-                if (!opt.join || far || !full || item || p.words.length < 4) text += far && !(newPart && gap < 0 && opt.join && !/[.!?:"”)]$/.test(last)) ? '\n\n' : opt.join && newPart ? ' ' : '\n';
+                if (!opt.join || far || !full || item || p.words.length < 3) text += far && !(newPart && gap < 0 && opt.join && !opt.framed && !/[.!?:"”)]$/.test(last)) ? '\n\n' : opt.join && newPart ? ' ' : '\n';
                 else if (/\p{L}[-‐]$/u.test(last) && /^\p{Ll}/u.test(first)) { text = text.slice(0, -1); spots.at(-1).end--; }
                 else text += /[\u3040-\u30ff\u4e00-\u9fff]$/.test(last) ? '' : ' ';
             }
+            if (col.get(l.words[0]) > 0) text += '\t'.repeat(col.get(l.words[0]));
             l.words.forEach((q, k) => {
                 let cell = false;
                 if (k) {
                     const b = l.words[k - 1], cjk = /[\u3040-\u30ff\u4e00-\u9fff]$/.test(b.text) && /^[\u3040-\u30ff\u4e00-\u9fff]/.test(q.text);
-                    cell = opt.tabs && q.x0 - b.x1 > size * 1.4;
-                    text += cell ? '\t' : cjk && q.x0 - b.x1 < size * .5 ? '' : ' ';
+                    const jump = col.has(q) ? col.get(q) - col.get(b) : opt.tabs && q.x0 - b.x1 > size * 1.4 ? 1 : 0;
+                    cell = jump > 0;
+                    text += cell ? '\t'.repeat(jump) : cjk && q.x0 - b.x1 < size * .5 ? '' : ' ';
                 }
                 spots.push({start: text.length, end: text.length + q.text.length, conf: q.conf, word: q, tab: cell || !k});
                 text += q.text;
@@ -593,11 +632,11 @@ const Reader = (() => {
         engine = {lang, w};
         return w;
     }
-    let share = {from: 0, to: 1};
+    let share = {from: 0, to: 1}, reading = 'eng';
     function heard(m) {
         if (!running) return;
         if (m.status === 'recognizing text') progress(share.from + (share.to - share.from) * m.progress);
-        else if (/traineddata/.test(m.status)) say(`Loading ${LANGS[langSel.value][0]} (only the first time)…`);
+        else if (/traineddata/.test(m.status)) say(`Loading ${nameOf(reading)} (only the first time)…`);
     }
     const surely = lines => { let a = 0, n = 0; for (const l of lines) for (const q of l.words) { a += q.conf * q.text.length; n += q.text.length; } return n ? a / n : 0; };
 
@@ -630,8 +669,9 @@ const Reader = (() => {
         let turn = p.turn;
         if (!p.fixed && !p.part) turn = tilt.turned ? 270 : 0;
 
-        say(LANGS[langSel.value][0] === 'English' ? 'Getting ready to read…' : `Getting ready to read ${LANGS[langSel.value][0]}…`);
-        const eng = await getEngine(langSel.value, my);
+        const lang = reading = langOf(p);
+        say(lang === 'eng' ? 'Getting ready to read…' : `Getting ready to read ${nameOf(lang)}…`);
+        const eng = await getEngine(lang, my);
         await eng.setParameters({tessedit_pageseg_mode: '6', user_defined_dpi: '200', tessedit_char_whitelist: $('digits').checked ? '0123456789.,:;-+/%()€$£ ' : ''});
         if (my !== job) throw new Error('stop');
 
@@ -702,7 +742,7 @@ const Reader = (() => {
     }
 
     function write(p) {
-        const c = Reader.compose(p.lines || [], {join: $('join').checked, tabs: !$('join').checked});
+        const c = Reader.compose(p.lines || [], {join: $('join').checked, tabs: !$('join').checked, framed: !!p.whole});
         p.text = c.text;
         p.spots = c.spots.filter((s, i) => Reader.doubtful(s, i, c.spots) && !s.word.ok);
         p.all = c.spots;
@@ -717,10 +757,20 @@ const Reader = (() => {
         for (;;) {
             const p = pages.find(q => q.state === 'wait');
             if (!p || my !== job) break;
-            p.state = 'busy'; p.whole = null; progress(0); say('Opening the picture…'); show();
+            p.state = 'busy'; p.whole = null; p.shown = false; progress(0); say('Opening the picture…'); show();
             try {
                 await read(p, my);
-                write(p); p.state = 'done';
+                write(p);
+                // German read as English: read it as German at once, and say so. The choice above stays as it was.
+                const better = !p.asked && !p.lang && !p.guess && offers(p);
+                if (better) {
+                    const old = {lines: p.lines, sure: p.sure, turn: p.turn, angle: p.angle, empty: p.empty};
+                    p.lang = better; p.fixed = true;
+                    try { await read(p, my); } finally { p.fixed = false; }
+                    if (p.sure < old.sure - 3) Object.assign(p, old, {lang: null, asked: true});
+                    write(p);
+                }
+                p.state = 'done';
             } catch (e) {
                 if (my !== job) return;
                 p.state = 'bad';
@@ -809,12 +859,13 @@ const Reader = (() => {
         const el = $('strip');
         el.hidden = pages.length < 2;
         if (el.hidden) { el.replaceChildren(); return; }
-        el.replaceChildren(...pages.map((p, i) => {
+        const row = Object.assign(document.createElement('div'), {className: pages.length < 5 ? 'few' : ''}), x = el.firstElementChild?.scrollLeft || 0;
+        row.append(...pages.map((p, i) => {
             const b = document.createElement('button'), s = document.createElement('span'), t = document.createElement('i');
             b.className = 'pg' + (p.state === 'bad' ? ' bad' : ''); b.title = p.name;
             b.setAttribute('aria-current', i === at);
             s.textContent = pages.length > 6 || /, page \d+$/.test(p.name) ? `Page ${i + 1}` : p.name;
-            t.textContent = p.state === 'done' ? (p.empty ? 'no text' : p.sure < 65 ? 'unsure' : p.spots.length ? `${p.spots.length} to check` : 'read') : p.state === 'busy' ? '…' : p.state === 'bad' ? 'not read' : 'waits';
+            t.textContent = p.state === 'done' ? (p.empty || vague(p) ? 'no text' : p.sure < 65 ? 'unsure' : p.spots.length ? `${p.spots.length} to check` : 'read') : p.state === 'busy' ? '…' : p.state === 'bad' ? 'not read' : 'waits';
             b.append(s, t);
             b.onclick = () => { at = i; spot = page().spots.length ? 0 : -1; endPart(); show(true); };
             return b;
@@ -822,10 +873,11 @@ const Reader = (() => {
         const c = document.createElement('button');
         c.className = 'link clear'; c.textContent = 'Clear all';
         c.onclick = () => { stop(); const was = pages; pages = []; example = true; startExample(); toast('Cleared.', 'Undo', () => { pages = was; for (const p of pages) if (p.state === 'busy') p.state = 'wait'; example = false; at = 0; show(true); run(); }); };
-        el.append(c);
+        el.replaceChildren(row, c); row.scrollLeft = x;
     }
 
-    const offers = p => { const l = !p.printed && !example && Reader.language(p.text); return l && !langSel.value.split('+').includes(l) ? l : null; };
+    const vague = p => p.state === 'done' && !p.empty && p.sure < 50 && !p.shown; // a guess through and through
+    const offers = p => { const l = !p.printed && !example && Reader.language(p.text); return l && !langOf(p).split('+').includes(l) ? l : null; };
     function show(redraw) {
         const p = page();
         if (!p) return;
@@ -847,19 +899,19 @@ const Reader = (() => {
             if (p.why === 'net' || p.why === 'stopped') button('Read it', () => { for (const q of pages) if (q.state === 'bad' && (q.why === 'net' || q.why === 'stopped')) q.state = 'wait'; run(); });
             if (p.why === 'locked') button('PDF Password Unlocker', () => open('pdf_password_unlocker.html', '_blank'));
         } else if (done) {
-            const seems = offers(p);
             if (p.empty) { st.className = 'state err'; note = 'No text found. If there is some, frame it with “Read only a part”, or choose its language above.'; }
-            else if (seems && !p.asked) { note = `This looks like ${LANGS[seems][0]}, but was read as ${LANGS[langSel.value][0]}.`; button(`Read as ${LANGS[seems][0]}`, () => { langSel.value = seems; langSel.onchange(); }); }
-            else if (p.sure < 65) { st.className = 'state err'; note = `Much of this is a guess. Is the text in ${LANGS[langSel.value][0]}? A sharper, closer photo helps. Handwriting cannot be read.`; }
+            else if (vague(p)) { st.className = 'state err'; note = `No print could be read here. Handwriting cannot be read; for print, try a sharper, closer photo, or check that the text is in ${nameOf(langOf(p))}.`; button('Show the guess', () => { p.shown = true; show(); }); }
+            else if (p.lang && p.lang !== langSel.value) { note = `This looked like ${nameOf(p.lang)}, so it was read as ${nameOf(p.lang)}.`; button(`Read as ${nameOf(langSel.value)}`, () => { p.lang = null; p.asked = true; again([p]); }); }
+            else if (p.sure < 65) { st.className = 'state err'; note = `Much of this is a guess. Is the text in ${nameOf(langOf(p))}? A sharper, closer photo helps. Handwriting cannot be read.`; }
             else if (p.printed) note = 'This page holds its own text, so nothing had to be guessed.';
         }
         st.hidden = !note;
         if (note) say(note);
         const out = $('out');
-        out.readOnly = !done;
-        if (done || p.state === 'bad') { if (out.value !== p.text) out.value = p.text; } else if (!p.before) out.value = '';
-        for (const id of ['copy', 'save']) $(id).disabled = !done;
-        const ready = pages.filter(q => q.state === 'done' && q.text);
+        out.readOnly = !done || vague(p);
+        if (done || p.state === 'bad') { const t = vague(p) ? '' : p.text; if (out.value !== t) out.value = t; } else if (!p.before) out.value = '';
+        for (const id of ['copy', 'save']) $(id).disabled = !done || vague(p);
+        const ready = pages.filter(q => q.state === 'done' && q.text && !vague(q));
         $('copyAll').hidden = ready.length < 2;
         document.body.classList.toggle('many', ready.length > 1);
         $('copyAll').textContent = `Copy all ${ready.length} pages`;
@@ -867,12 +919,12 @@ const Reader = (() => {
         $('copy').classList.toggle('go', !example);
         document.body.classList.toggle('example', example);
         marks(); check(); stats();
-        if (redraw) picture();
+        if (redraw) { hot = null; picture(); }
     }
 
     function stats() {
         const p = page();
-        if (p.state !== 'done') { $('stats').textContent = ''; return; }
+        if (p.state !== 'done' || vague(p)) { $('stats').textContent = ''; return; }
         const n = (p.text.match(/\S+/g) || []).length, l = p.text.split('\n').filter(s => s.trim()).length;
         $('stats').textContent = `${n} ${n === 1 ? 'word' : 'words'}, ${[...p.text].length} characters, ${l} ${l === 1 ? 'line' : 'lines'}`;
         $('stats').title = p.printed ? '' : `The engine is ${Math.round(p.sure)}% sure on average`;
@@ -881,21 +933,26 @@ const Reader = (() => {
     // Cells of a table stand under each other if they fit: the tab is as wide as the widest cell
     function cells(text) {
         const g = cells.g ||= document.createElement('canvas').getContext('2d'), rows = text.includes('\t') ? text.split('\n').filter(l => l.includes('\t')).slice(0, 400).map(l => l.split('\t')) : [];
-        let tab = 40;
+        let tab = 40, sideways = false;
         if (rows.length) {
             g.font = "17px 'Atkinson Hyperlegible', system-ui, sans-serif";
             const wide = Math.max(...rows.flatMap(r => r.slice(0, -1).map(c => g.measureText(c).width))) + 18, last = Math.max(...rows.map(r => (r.length - 1) * wide + g.measureText(r.at(-1)).width));
-            if (last < $('out').clientWidth - 34) tab = Math.ceil(wide);
+            tab = Math.ceil(wide);
+            // a table too wide for the field is pushed sideways, not broken; if it is only a small part of the text, that wraps
+            sideways = last > $('out').clientWidth - 34 && rows.length * 2 > text.split('\n').filter(l => l.trim()).length;
+            if (last > $('out').clientWidth - 34 && !sideways) tab = 40;
         }
+        $('out').parentNode.classList.toggle('wide', sideways);
         $('out').parentNode.style.setProperty('--tab', tab + 'px');
     }
     // the field is as tall as its text, up to a point (CSS)
-    function tallness(back) { const r = document.createRange(); r.selectNodeContents(back); return Math.ceil(r.getBoundingClientRect().height) + 34; }
+    function tallness(back) { const r = document.createRange(); r.selectNodeContents(back); return Math.ceil(r.getBoundingClientRect().height) + ($('out').parentNode.classList.contains('wide') ? 52 : 34); }
 
     // The yellow marks lie behind the text field, letter over letter
     function marks() {
         const p = page(), back = $('back'), out = [];
         let i = 0;
+        if (vague(p)) { back.replaceChildren(); $('back').parentNode.style.height = '200px'; return; }
         if (p.state === 'done') p.spots.forEach((s, n) => {
             out.push(p.text.slice(i, s.start));
             const m = document.createElement('mark'); m.textContent = p.text.slice(s.start, s.end);
@@ -906,14 +963,14 @@ const Reader = (() => {
         back.replaceChildren(...out);
         cells(p.text);
         $('back').parentNode.style.height = Math.max(200, back.firstChild ? tallness(back) : 0) + 'px';
-        back.scrollTop = $('out').scrollTop;
+        back.scrollTop = $('out').scrollTop; back.scrollLeft = $('out').scrollLeft;
     }
-    $('out').addEventListener('scroll', () => { $('back').scrollTop = $('out').scrollTop; }, {passive: true});
+    $('out').addEventListener('scroll', () => { $('back').scrollTop = $('out').scrollTop; $('back').scrollLeft = $('out').scrollLeft; }, {passive: true});
 
     function check() {
         const p = page(), s = p.state === 'done' && p.spots[spot];
         $('check').hidden = true;
-        if (!s || offers(p) && !p.asked) return; // the right language first, it mends most of them
+        if (!s) return;
         if (p.sure < 65) return; // most of it is a guess: the note says so, word by word would be mockery
         const n = p.spots.length;
         $('check').hidden = false;
@@ -961,7 +1018,7 @@ const Reader = (() => {
         g.clearRect(0, 0, W, H);
         const b = dragBox || p.part;
         if (b) { g.fillStyle = 'rgba(12,18,26,.55)'; g.fillRect(0, 0, W, H); g.clearRect(b[0] * W, b[1] * H, (b[2] - b[0]) * W, (b[3] - b[1]) * H); }
-        if (p.state !== 'done' || parting) return;
+        if (p.state !== 'done' || parting || vague(p)) return;
         const box = (q, pad) => [q.x0 * W - pad * u, q.y0 * W - pad * u, (q.x1 - q.x0) * W + 2 * pad * u, (q.y1 - q.y0) * W + 2 * pad * u];
         g.globalCompositeOperation = 'source-over';
         g.fillStyle = 'rgba(255,214,51,.42)';
@@ -1013,7 +1070,7 @@ const Reader = (() => {
         if (spot >= p.spots.length) spot = p.spots.length ? 0 : -1;
         if (typing) $('word').blur();
         strip(); marks(); check(); overlay();
-        if (spot < 0) toast('All marked words checked. Names and figures deserve a last look.');
+        if (spot < 0) toast('Marked words done. Give names and figures a last look.');
         else if (typing) { $('word').focus({preventScroll: true}); $('word').select(); }
     };
     // a stain that was read as a word: out of the text, with the space or the empty line it leaves
@@ -1022,12 +1079,12 @@ const Reader = (() => {
         if (!s) return;
         const alone = (s.start === 0 || t[s.start - 1] === '\n') && (s.end === t.length || t[s.end] === '\n');
         const from = alone && s.start ? s.start - 1 : /[ \t]/.test(t[s.start - 1] || '') ? s.start - 1 : s.start, to = from === s.start && /\s/.test(t[s.end] || '') ? s.end + 1 : s.end;
-        for (const l of p.lines) l.words = l.words.filter(w => w !== s.word);
-        const word = t.slice(s.start, s.end), was = p.edited;
+        const was = p.edited, back = {text: t, spots: p.spots.map(q => ({...q})), all: p.all.map(q => ({...q})), lines: p.lines.map(l => ({...l})), edited: was}, n = spot;
         change(t.slice(0, from) + t.slice(to)); p.edited = was;
-        p.spots = p.spots.filter(q => q !== s); if (spot >= p.spots.length) spot = p.spots.length ? 0 : -1;
-        $('word').blur(); show();
-        toast(`Removed “${word}”.`);
+        p.lines = p.lines.map(l => ({...l, words: l.words.filter(w => w !== s.word)}));
+        p.spots = p.spots.filter(q => q.word !== s.word); if (spot >= p.spots.length) spot = p.spots.length ? 0 : -1;
+        hot = null; $('word').blur(); show(); overlay();
+        toast('Removed.', 'Undo', () => { Object.assign(p, back); spot = n; show(); overlay(); });
     };
     $('out').addEventListener('input', () => { change($('out').value); hot = null; marks(); strip(); check(); stats(); overlay(); });
     // where the caret stands, the word lights up in the picture
@@ -1082,7 +1139,7 @@ const Reader = (() => {
     };
     $('over').addEventListener('pointerup', drop);
     $('over').addEventListener('pointercancel', () => { from = null; dragBox = null; overlay(); });
-    $('turn').onclick = () => { const p = page(); p.turn = (p.turn + 90) % 360; p.fixed = true; p.part = null; endPart(); sheet = null; p.lines = null; p.text = ''; p.spots = []; p.all = []; p.before = false; again([p]); picture(); };
+    $('turn').onclick = () => { const p = page(); p.turn = (p.turn + 90) % 360; p.fixed = true; p.part = null; endPart(); sheet = null; p.lines = null; p.text = ''; p.spots = []; p.all = []; p.before = false; p.lang = null; again([p]); picture(); };
 
     let wait;
     const later = () => { clearTimeout(wait); wait = setTimeout(() => again([page()]), 450); };
@@ -1090,7 +1147,8 @@ const Reader = (() => {
     $('invert').onchange = $('digits').onchange = later;
     $('reset').onclick = () => { for (const id of ['contrast', 'brightness', 'threshold']) { $(id).value = 0; $(id + 'Out').textContent = id === 'threshold' ? 'off' : '0'; } $('invert').checked = $('digits').checked = false; later(); };
 
-    langSel.onchange = () => { store.set('optical-lang', langSel.value); if (!example) again(pages.filter(p => !p.printed && p.why !== 'locked')); };
+    const nameOf = l => LANGS[l][0], langOf = p => p.lang || langSel.value;
+    langSel.onchange = () => { for (const p of pages) { p.lang = null; p.asked = false; } store.set('optical-lang', langSel.value); if (!example) again(pages.filter(p => !p.printed && p.why !== 'locked')); };
     $('join').checked = store.get('optical-join') === '1';
     $('join').onchange = () => {
         store.set('optical-join', $('join').checked ? '1' : '0');
@@ -1113,7 +1171,7 @@ const Reader = (() => {
     addEventListener('drop', e => { over = 0; document.body.classList.remove('drop'); if (e.dataTransfer?.files.length) { e.preventDefault(); take(e.dataTransfer.files); } });
     addEventListener('paste', e => { const f = [...e.clipboardData?.files || []]; if (f.length) { e.preventDefault(); take(f); } });
 
-    const allText = () => pages.filter(p => p.state === 'done' && p.text).map(p => p.text.trim()).join('\n\n');
+    const allText = () => pages.filter(p => p.state === 'done' && p.text && !vague(p)).map(p => p.text.trim()).join('\n\n');
     async function copy(text, note) {
         try { await navigator.clipboard.writeText(text); } catch (e) {
             const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select();

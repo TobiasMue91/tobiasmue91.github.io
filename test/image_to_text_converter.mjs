@@ -91,7 +91,11 @@ const SUITES = {
         // text
         const t = (rows, o) => Reader.compose(full(rows), o).text;
         eq(t(['Total EUR        15.50', 'Cash             20.00'], {tabs: true}), 'Total EUR\t15.50\nCash\t20.00', 'cells are parted by tabs, for a spreadsheet');
+        eq(t(['Date    Text          No     Out      In     Balance', '1 Jul   Balance                              914.15', '2 Jul   Cheque        4987   36.07           878.08', '3 Jul   Deposit                      32.50   910.58'], {tabs: true}).split('\n').map(l => l.split('\t')),
+            [['Date', 'Text', 'No', 'Out', 'In', 'Balance'], ['1 Jul', 'Balance', '', '', '', '914.15'], ['2 Jul', 'Cheque', '4987', '36.07', '', '878.08'], ['3 Jul', 'Deposit', '', '', '32.50', '910.58']], 'an empty cell stays empty, so amounts keep their column');
         eq(t(['The committee met on Tues-', 'day to talk about the new', 'roof.'], {join: true}), 'The committee met on Tuesday to talk about the new roof.', 'joined lines, a word cut in two mended');
+        eq(t(['Gardeners can help by', 'leaving seed heads', 'standing. Fresh water', 'matters.'], {join: true}).split('\n').length, 1, 'ragged lines are one paragraph');
+        eq(t(['2 x Flat white      7.80', '1 x Croissant       3.20', 'Total EUR          11.00'], {join: true}).split('\n').length, 3, 'rows of a receipt are never joined');
         eq(t(['The committee met on Tues-', 'day']), 'The committee met on Tues-\nday', 'as in the picture, nothing is mended');
         eq(t(['- bring the blue folder along', '- water all of the plants', '1. a third thing to do'], {join: true}).split('\n').length, 3, 'a list stays a list');
         const para = full(['First part of the text ends here.', 'Second one.']); para[1].y0 += 40; para[1].y1 += 40;
@@ -195,26 +199,30 @@ const SUITES = {
                         check((await out(p)).includes('password:\nIl0ve-Tea\nThank'), 'what is typed beside the picture goes into the text', await out(p));
                         await p.press('#word', 'Enter'); check(await p.isHidden('#check'), 'checked, and gone');
                         await p.check('#join'); check((await out(p)).includes('Il0ve-Tea'), 'joining the lines keeps the correction'); await p.uncheck('#join');
-                        await p.click('#copy'); check((await p.evaluate(() => navigator.clipboard.readText())).includes('2 Flat white\t7.80'), 'copied, columns parted by tabs');
-                        await p.evaluate(() => { const o = document.getElementById('out'), i = o.value.indexOf('Table 11'); o.focus(); o.setSelectionRange(i, i + 8); });
-                        await p.waitForTimeout(100); eq(await p.textContent('#copy'), 'Copy selection', 'a selection is offered'); await p.click('#copy');
-                        eq(await p.evaluate(() => navigator.clipboard.readText()), 'Table 11', 'and only that is copied');
                         await p.reload(); await p.click('#drop'); check((await out(p)).includes('0.3\t4.50'), 'a stray sign can be removed', await out(p));
+                        await p.click('#toast button'); check((await out(p)).includes('0.3 1\t4.50'), 'and put back', await out(p));
                         await p.context().close();
                     })(),
                     (async () => {
                         const p = await open();
                         await give(p, ['g.png', await shot(box('Bitte beachten Sie: Die Straße zum Bäcker ist wegen Bauarbeiten gesperrt. Für Rückfragen sind wir außer sonntags für Sie da.', 22), 900)]);
-                        check(/looks like German/.test(await note(p)), 'German read as English is noticed', await note(p)); check(await p.isHidden('#check'), 'the language comes before single words');
+                        check(/looked like German/.test(await note(p)) && /Straße zum Bäcker/.test(await out(p)), 'German is noticed on an English phone and read as German', await note(p) + await out(p));
+                        eq(await p.locator('#lang').inputValue(), 'eng', 'the language chosen stays as it was');
                         await p.click('#stateDo'); await p.waitForTimeout(100); await settled(p);
-                        check(/Straße zum Bäcker/.test(await out(p)), 'and read as German with one tap', await out(p));
-                        eq(await p.evaluate(() => localStorage['optical-lang']), 'deu', 'the choice is remembered');
+                        check(!/Straße/.test(await out(p)), 'and as English again, if one insists', await out(p));
+                        const scrawl = await easel.evaluate(() => { const c = document.createElement('canvas'); c.width = 700; c.height = 400; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 700, 400); g.lineWidth = 6; let s = 5; const r = () => (s = s * 48271 % 2147483647) / 2147483647; for (let i = 0; i < 26; i++) { g.beginPath(); g.moveTo(r() * 700, r() * 400); g.bezierCurveTo(r() * 700, r() * 400, r() * 700, r() * 400, r() * 700, r() * 400); g.stroke(); } return c.toDataURL().split(',')[1]; });
+                        await give(p, ['scrawl.png', Buffer.from(scrawl, 'base64')]);
+                        eq(await out(p), '', 'a scrawl is not handed out as text'); check(/No (print|text)/.test(await note(p)), 'it says so', await note(p));
                         await p.context().close();
                     })(),
                     (async () => {
                         const p = await open({viewport: {width: 1280, height: 800}, isMobile: false, hasTouch: false});
                         await give(p, ['t.png', table]); await p.waitForTimeout(400);
                         eq((await out(p)).trim(), 'Item\tCount\tPrice\nBlue paint\t12\t48.00\nWood screws\t250\t9.75\nMasking tape\t3\t6.30', 'a table keeps rows and cells');
+                        await p.click('#copy'); check((await p.evaluate(() => navigator.clipboard.readText())).includes('Wood screws\t250\t9.75'), 'copied with its tabs');
+                        await p.evaluate(() => { const o = document.getElementById('out'), i = o.value.indexOf('Blue paint'); o.focus(); o.setSelectionRange(i, i + 10); });
+                        await p.waitForTimeout(100); eq(await p.textContent('#copy'), 'Copy selection', 'a selection is offered'); await p.click('#copy');
+                        eq(await p.evaluate(() => navigator.clipboard.readText()), 'Blue paint', 'and only that is copied');
                         await p.click('#part'); const r = await p.locator('#over').boundingBox();
                         await p.mouse.move(r.x + 5, r.y + r.height * .3); await p.mouse.down(); await p.mouse.move(r.x + r.width * .45, r.y + r.height * .7, {steps: 3}); await p.mouse.up();
                         await p.waitForTimeout(100); await settled(p); eq((await out(p)).trim(), 'Blue paint\nWood screws', 'only the framed part');
