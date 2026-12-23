@@ -44,6 +44,11 @@ const until = (p, f, arg) => p.waitForFunction(f, arg, {timeout: 25000});
 const GAMES = {
     // the page of the exercises, there once the day's three sheets are done
     brain_training: async p => { await until(p, () => window.brain && brain.Paper.Q); await p.evaluate(() => { brain.S.days[brain.day] = {age: 34, parts: []}; brain.home(false); }); },
+    mahjong_solitaire: async p => {
+        await until(p, () => window.__mahjong);
+        await p.evaluate(() => { for (const m of Core.wayFrom(__mahjong.L, __mahjong.on, 3000)) __mahjong.take(...m); });
+        await until(p, () => document.querySelector('#end.on'));
+    },
     // a toy without an end: the links are in the dialog for a new land
     watershed: async p => { await until(p, () => window.watershed && watershed.cam.basis); await p.evaluate(() => document.querySelector('#bMore').click()); },
     '2048': async p => {
@@ -253,7 +258,7 @@ async function pages() {
                 await p.mouse.move(150, 300); await p.mouse.wheel(300, 0); await p.waitForTimeout(120);
                 ok(!await p.evaluate(() => scrollX), what + ': no sideways scrolling');
                 await last.scrollIntoViewIfNeeded();
-                await Promise.all([p.waitForURL(u => !u.pathname.includes(id), {timeout: 20000, waitUntil: 'commit'}), last.click()]);
+                await Promise.all([p.waitForURL(u => !u.pathname.includes('/' + id + '.html'), {timeout: 20000, waitUntil: 'commit'}), last.click()]);
                 ok(true, what);
                 if (view === 'phone') {
                     // the same page without the file: no gap, no error

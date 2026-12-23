@@ -230,6 +230,14 @@ chain and reading the per-machine idle times: a roller idle 107 of 120 seconds w
 fed was starved 60 seconds is a contradiction, and contradictions in instrumentation are where the
 bugs are.
 
+Filled since: **mahjong solitaire**, by `games/mahjong_solitaire.html`, chosen because the catalogue search's own list of everyday
+queries had it down as missing. Three things generalise. **Never sort seeded things with a random comparator** (`sort(() => r() - .5)`,
+or a score that calls `r()` inside the comparison): the order then depends on how the engine sorts. In Chrome
+itself 95 of 750 repeated deals came out different from the first, while Node showed none; draw one number per item first, then sort by it.
+**Look at every layout as a silhouette before it ships**: a pinwheel of tiles, harmless as a list of coordinates, was a swastika in the
+menu's thumbnail, and only a critic who had not drawn it saw that. **Soft light and shadow are cheap when painted small**: shadow and light
+maps a tenth of the size, stretched over the canvas, are both softer and faster than blurs, and work where `ctx.filter` does not.
+
 Filled since: **an online video editor**, by `tools/online_video_editor.html`, without ffmpeg.wasm: WebCodecs decodes and
 encodes, the page reads and writes the containers itself. Three things generalise. Put the whole timeline on frames of the
 project and sample a source in the *middle* of a frame, and no picture is doubled or skipped at a cut. Test with clips that
