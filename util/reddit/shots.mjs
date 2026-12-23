@@ -11,9 +11,9 @@ const box = (world, scene, more = {}) => ({url: 'games/contents_may_vary.html', 
 const KEY = (code, at) => `if(n===${at})dispatchEvent(new KeyboardEvent('keydown',{code:'${code}',key:'${code}',bubbles:true}))`;
 
 export default {
-    // the anthology: a snowball fight, a yeti, a dragon, a haunted house, a stadium, a sourdough, a shop channel that cuts the moon
-    cata: box('flurry', 'scene=cata'), yeti: box('flurry', 'scene=yeti'), dragon: box('warren', 'scene=dragon'), ghost: box('guests', 'at=20'), lawn: box('lawn', 'at=31'),
-    starter: box('starter', 'at=30'), moon: box('warren', 'scene=crowd'), panes: box('panes', 'at=15'),
+    // the anthology: a snowball fight, a yeti, a haunted house, a sourdough, a shop channel that cuts the moon
+    cata: box('flurry', 'scene=cata'), yeti: box('flurry', 'scene=yeti'), ghost: box('guests', 'at=20'),
+    starter: box('starter', 'at=30'), moon: box('warren', 'scene=crowd'),
     lantern: {url: 'games/lanternwind.html', settle: 5000, len: 54, warm: 100, dpr: 1, half: 3, css: '#hud,.hud{opacity:0!important}', start: p => p.evaluate(() => __lw.startGame()),
         bot: "if(n===-100){const b=__lw.beacons[0],q=b.pos||b;__lw.setMode('play');__lw.setTod(.42);__lw.teleport(q.x+130,q.y+34,q.z+130,Math.PI/4);__lw.ignite(0)}"},
     race: {url: 'games/blind_crest.html', len: 100, warm: 700, start: async p => { await p.getByRole('button', {name: /^start/i}).first().click(); await p.waitForTimeout(500); }, bot: KEY('ArrowUp', -700)},
@@ -28,4 +28,9 @@ export default {
         act: async (n, p) => { if (n === -140) await p.evaluate(() => launchBall()); const [x, y] = await p.evaluate(() => { const r = elements.gameBoard.getBoundingClientRect(); return [r.left + ball.x, r.top + r.height * .8]; }); await p.mouse.move(x + 24 * Math.sin(n / 17), y); }},
     bo26: again('breakout', 60, {zoom: 1.5, warm: 900}),
     editor: {url: 'tools/online_video_editor.html', len: 60, warm: 20, start: async p => { await p.evaluate(() => document.getElementById('sample').click()); await p.waitForTimeout(9000); }, act: async (n, p) => { await p.keyboard.press('ArrowRight'); await p.waitForTimeout(120); }},
+    pool: again('pool', 60), void: {...again('void', 60), wait: 'T>1500'}, blobby: again('blobby', 90), curling: again('curling', 60), holes: again('nine_holes', 90), bubbles: again('bubbles', 90), pinball: again('pinball', 60),
+    liquid: {url: 'games/liquid_war.html', len: 60, warm: 300, start: async p => { await p.getByRole('button', {name: /^play/i}).first().click(); }, bot: "if(n%20===0){const c=document.querySelector('canvas');for(const t of ['pointermove','pointerdown'])c.dispatchEvent(new PointerEvent(t,{bubbles:true,clientX:760+90*Math.sin(n/60),clientY:360+120*Math.cos(n/45),pointerId:1,pointerType:'mouse'}))}"},
+    glow: {url: 'games/chain_reaction.html', len: 90, warm: 160, start: async p => { await p.getByText('Free dive').click(); await p.waitForTimeout(500); }, act: async (n, p) => { if (n === -60) await p.mouse.click(640, 360); }},
+    missile: {url: 'games/missile_command.html', len: 90, warm: 500, start: async p => { await p.mouse.click(640, 300); await p.waitForTimeout(300); }, act: async (n, p) => { if (n % 24 === 0) await p.mouse.click(200 + (n + 500) * 7 % 880, 200 + (n + 500) * 3 % 160); }},
+    miner: {url: 'games/deep_miner.html', len: 60, warm: 240, start: async p => { await p.getByRole('button', {name: /^dig/i}).first().click(); await p.waitForTimeout(500); }, bot: KEY('ArrowDown', -240)},
 };

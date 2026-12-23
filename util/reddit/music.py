@@ -162,12 +162,15 @@ for q in range(M['drop'][0] + 8, M['drop'][1], 8):
 
 mix = drums + fx + tonal * duck[:, None]
 # the popping of the planet
-c = next(c for c in plan['cuts'] if c['shot'] == 'planet')
-rate, d = wavfile.read(HERE / '../quick/build/shots/planet/sound.wav')
-d = d.astype(float)[int(c['from'] / 60 * R):][:int(c['beats'] * B * R)] / 32768
-d *= np.minimum(1, (len(d) - np.arange(len(d))) / 2000)[:, None]
-for i in (0, 1):
-    put(mix, d[:, i], M['calm'][0], .9, -1 if i == 0 else 1)
+rate, sound = wavfile.read(HERE / '../quick/build/shots/planet/sound.wav')
+at = 0
+for c in plan['cuts']:
+    if c['shot'] == 'planet':
+        d = sound.astype(float)[int(c['from'] / 60 * R):][:int(c['beats'] * B * R)] / 32768
+        d *= np.minimum(1, np.minimum(np.arange(len(d)) / 400, (len(d) - np.arange(len(d))) / 2000))[:, None]
+        for i in (0, 1):
+            put(mix, d[:, i], at, .9, 2 * i - 1)
+    at += c['beats']
 mix = np.tanh(mix * 1.05)
 mix *= .5 / np.abs(mix).max()                             # about -12 LUFS; full scale would be -7 and clip once encoded
 fade = int(.5 * R)
