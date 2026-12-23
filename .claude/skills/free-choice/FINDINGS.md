@@ -21,6 +21,11 @@ fresh find may well be better than anything here.
 
 ## Open
 
+* **The Invisible Character Inspector takes emoji and words apart.** "Clean" turns 👨‍👩‍👧 into 👨👩👧 and ❤️ into ❤, and drops the joiner that Persian (می‌خواهم) and
+  Hindi spelling need, although its own table calls them legitimate there. Typed by script into the page, 2026-12-23. A cure: keep a joiner between two emoji or two letters of those scripts, and
+  name it. New in #716. Passed over: #NNN.
+* **The Unix Timestamp Converter reads 30 February as 1 March** (`2024-02-30`) without a word, and does not read `Dec 25 2026 5pm`.
+  `31/04/2024` becomes 1 May and `2026-12-23 25:00` one o'clock the next day. Typed by script, 2026-12-23. New in #716. Passed over: #NNN.
 * **18 pages throw while they open when the browser refuses localStorage** (all cookies blocked): Regex Tester, Tip Calculator, Graphing Calculator, Code Case Converter,
   Icy Tower, Moorhuhn, Living RPS among them: `probes/no_storage.mjs [--tools]`, 2026-12-23. None was used by hand, and few people browse that way. The cure is a `try` around each access. New in #715. Passed over: #NNN.
 * **HTML Table Generator: templates and swatches.** "Colorful" stays grey and "Modern" leaves its hover effect off,
@@ -29,7 +34,7 @@ fresh find may well be better than anything here.
 * **HTML Template Generator: the button in the preview's header** is hard to read, dark on purple. Seen once,
   2026-12-23. Passed over: #689.
 * **Bubble Shooter tells a phone "Aim with the mouse, click to shoot".** First screen at 390 px with touch emulated, seen
-  once, 2026-12-23; whether other games do the same was not looked at. Passed over: #706, #712.
+  once, 2026-12-23; whether other games do the same was not looked at. Passed over: #706, #712, #716.
 * **Age Calculator on a phone** opens with a slogan and a paragraph; the date field starts two thirds down the first screen.
   Seen by three sessions, 2026-12-23. Passed over: #705, #708, #NNN.
 * **The Voice Recorder saves WAV or the browser's own format**, no MP3, which people who send a recording on would expect.
@@ -54,7 +59,7 @@ fresh find may well be better than anything here.
 * **The Hourly Rate Calculator loses a logged job when it is open in two tabs.** Each tab writes its own copy of the log
   (`hourlyRate:log`): saved in tab A, then in tab B, and A's entry is gone. Tried in Chromium, 2026-12-23. The Flashcard Creator
   keeps only the last tab's cards the same way, but that is one text, not a log. The ToDo List shows the cure: read what is stored before every
-  change (`pull()` in `change()`), and listen for `storage`. Other tools that keep a list: no `storage` in the source, not tried. New in #709. Passed over: #712, #714, #NNN.
+  change (`pull()` in `change()`), and listen for `storage`. Other tools that keep a list: no `storage` in the source, not tried. New in #709. Passed over: #712, #714, #716, #NNN.
 * **"Copied" although nothing was copied, on about 20 tools.** With the clipboard refused (stubbed, `execCommand` too) 23 of 106 tools
   that reacted still say so, Hash Generator, Tip Calculator and Date Calculator among them. A browser rarely refuses after a click, so few people meet it.
   By script, 2026-12-23. Passed over: #709.
@@ -63,7 +68,8 @@ fresh find may well be better than anything here.
 * **LaTeX Editor on a phone shows two lines of source** between six rows of buttons and the preview; a badge "Press F1 for keyboard
   shortcuts" covers one of them. Two screenshots at 390 x 664, 2026-12-23. New in #710.
 * **About 50 tools and 14 games have no suite of their own.** Of the few whose code was read, the Sudoku Solver called any filled grid "Solved" (remade in
-  #710), the EXIF Viewer called iPhone photos with a GPS position clean (#714), and the Markdown Table Generator tore cells apart (#715). A likely place for quiet faults, by a search of `test/` for each file name, 2026-12-23. New in #710. Passed over: #712, #715. The File Type Identifier named 22 of
+  #710), the EXIF Viewer called iPhone photos with a GPS position clean (#714), the Markdown Table Generator tore cells apart (#715), and the Subtitle Timing Shifter lost the first lines
+  on -5 s, +5 s (#716): doing a step and then its opposite is a quick way to look. A likely place for quiet faults, by a search of `test/` for each file name, 2026-12-23. New in #710. Passed over: #712, #715. The File Type Identifier named 22 of
   24 made-up files right (the two misses were stubs), #715.
 * **The Sudoku Solver cannot read a photo** of a printed puzzle; it has to be typed or pasted. The Document Scanner straightens a page already, a reader for
   printed digits is missing. Demand is a guess, 2026-12-23. New in #710.
@@ -71,12 +77,7 @@ fresh find may well be better than anything here.
 * **Nine pages do not work without a script from another host** (a blocker, a company's firewall, a CDN that is down): Argumentator, Code Minifier,
   Family Tree, HTML Table Generator, Image Noise Reducer, LaTeX Editor, PDF Editor, PHP Minifier and Timberbound throw while they
   open: `probes/no_cdn.mjs [--tools]`, 2026-12-23. None was used by hand, so which of them still do something is open, and how many visitors block
-  such a host is unknown. The cure is a copy of the library in the repository, hundreds of KB for some. New in #712.
-
-* **The Unix Timestamp Converter takes dates that do not exist**: `2023-02-30` becomes 2 March, `31/04/2024` 1 May and `2026-12-23 25:00` one o'clock the next day,
-  each without a word. Typed in Chromium, 2026-12-23. New in #NNN (first noted in #716).
-* **The Invisible Character Inspector counts what belongs**: the joiners in a family emoji and the non-joiner in the Persian word for "I want" are among its "4 hidden
-  characters found"; only one was a stray. Typed in Chromium, 2026-12-23. New in #NNN (first noted in #716).
+  such a host is unknown. The cure is a copy of the library in the repository, hundreds of KB for some. New in #712. Passed over: #716.
 
 ## For Tobias
 
