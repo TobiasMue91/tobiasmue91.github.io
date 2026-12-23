@@ -23,9 +23,9 @@ Nothing at the moment.
 
 * **Emoji Search knows English only**: "lachen" and "corazon" find nothing. Typed, 2026-12-23; the page promises no other language, and the names would be a large file. New in #724.
 * **Number to Words refuses "$5", "1/2" and Arabic digits** with "Please enter a valid number". Typed, 2026-12-23. New in #724.
-* **Space Invaders on an upright phone** plays in under a third of the screen, the rest is black. Played for half a minute, 2026-12-23. New in #724. Passed over: #NNN.
+* **Space Invaders on an upright phone** plays in under a third of the screen, the rest is black. Played for half a minute, 2026-12-23. New in #724. Passed over: #727.
 * **18 pages throw while they open when the browser refuses localStorage** (all cookies blocked): Regex Tester, Tip Calculator, Graphing Calculator, Code Case Converter,
-  Icy Tower, Moorhuhn, Living RPS among them: `probes/no_storage.mjs [--tools]`, 2026-12-23. None was used by hand, and few people browse that way. The cure is a `try` around each access. New in #715. Passed over: #718, #719, #NNN.
+  Icy Tower, Moorhuhn, Living RPS among them: `probes/no_storage.mjs [--tools]`, 2026-12-23. None was used by hand, and few people browse that way. The cure is a `try` around each access. New in #715. Passed over: #718, #719, #727.
 * **HTML Table Generator: templates and swatches.** "Colorful" stays grey and "Modern" leaves its hover effect off,
   though the page promises both; at 1280 px its colour swatches are slivers 8 px wide. One tester, 2026-12-23. Seven
   of its controls have no name for a screen reader (`probes/names.mjs --tools`). Passed over: #695, #706.
@@ -40,7 +40,7 @@ Nothing at the moment.
 * **Text to Handwriting saves many pages as one PNG after another**, no PDF, and on a phone the written page starts about 1,250 px down. Five pages of
   text, seen once, 2026-12-23. New in #720.
 * **HTML Entity Converter converts only on a button**, "Convert in real-time" is off, and on a phone the result lies at the lower edge of the first screen. Typed by hand, 2026-12-23. New in #720.
-* **The catalogue has no CV or resume builder**; the search finds nothing for it. That people look for one here is a guess. 2026-12-23. New in #720. Passed over: #724, #NNN.
+* **The catalogue has no CV or resume builder**; the search finds nothing for it. That people look for one here is a guess. 2026-12-23. New in #720. Passed over: #724, #727.
 * **Files a page asks for by a field it makes on the click** cannot be found by `drop.js`: Timberbound and Bottom of the Sea
   open a saved game (`.txt`) that way, so one dropped on them opens in a new tab. From the code, 2026-12-23. New in #704.
 * **`test/epub_reader.mjs` fails now and then**, each time at another place (three runs in three, on plain main as well): it reads the book
@@ -64,7 +64,7 @@ Nothing at the moment.
 
 * **Eight pages do not work without a script from another host** (a blocker, a company's firewall, a CDN that is down): Argumentator, Code Minifier, HTML Table Generator, Image Noise Reducer, LaTeX Editor, PDF Editor, PHP Minifier and Timberbound throw while they
   open: `probes/no_cdn.mjs [--tools]`, 2026-12-23. None was used by hand, so which of them still do something is open, and how many visitors block
-  such a host is unknown. The cure is a copy of the library in the repository, hundreds of KB for some. New in #712. Passed over: #716, #721, #NNN.
+  such a host is unknown. The cure is a copy of the library in the repository, hundreds of KB for some. New in #712. Passed over: #716, #721, #727.
 
 * **Games that write their old best score when a round ends in an old tab.** `onetab.js` is on the 35 games that save by themselves or hold a long game; the others read
   their save once at the start and write it whole after a round, so a round finished in an old tab takes back a record or a streak made in another since (Wordle and Snake among them, by
@@ -78,7 +78,7 @@ Nothing at the moment.
 * **The Word Counter counts a sentence in Chinese, Japanese or Thai as one word**, because it splits at spaces, and says so. Read from its code and its suite (`猫!` is one
   word), 2026-12-23. `Intl.Segmenter` with `granularity: 'word'` would count them; it changes what the suite promises, and a word limit then means something else. New in #723.
 * **Emoji Finder finds nothing for "usa", "holland", "dutch", ":joy:", "1f600"** or a typing slip ("chrismas"); about 90 other everyday words out of 100 were answered well. Typed by script, 2026-12-23.
-  The cure is a few keywords, the short codes and the code point in its index. New in #723. Passed over: #726, #NNN.
+  The cure is a few keywords, the short codes and the code point in its index. New in #723. Passed over: #726, #727.
 * **The homepage finds nothing for "whiteboard", "secret santa" or "darts"**, which the site lacks (40 everyday queries, 2026-12-23; the others led somewhere sensible). That people look for them here is a guess. New in #723. Passed over: #726.
 * **Age Calculator: born on 29 February**, the next birthday is given as 28 February without a word on why; many keep 1 March. One tester, 2026-12-23. New in #723.
 * **Paste (Files) to Text takes no paste.** Ctrl+V on the page does nothing although it is named after it; adding a file throws away what was edited in the result; a second file of the same name from another
@@ -89,9 +89,9 @@ Nothing at the moment.
 * **A family tree too large for one sheet prints small.** The Family Tree Builder fits everybody on one page; from about 40 people on the dates are
   hard to read on A4. A print over several sheets is missing. Seen in the PDF, 2026-12-23. New in #721.
 * **The AI pages answer for a proxy that is busy, silent or broken.** All 26 calls to the Worker have a time limit, say what went wrong and keep the text (from their code, 2026-12-23): nothing to do,
-  listed so that nobody looks again. And every page opened with the clock on New Year's Day: no new error, no "NaN". #NNN.
-* **What the browser's translator still spoils.** The marks of #NNN were set from first screens in German, with a look at four card games in Spanish, French, Russian and Japanese; text that comes up later in a game or tool was
-  marked only where its container was known. Arabic and Persian, which may change digits, were not tried. `probes/translated.mjs --to=ar id ...`. New in #NNN.
+  listed so that nobody looks again. And every page opened with the clock on New Year's Day: no new error, no "NaN". #727.
+* **What the browser's translator still spoils.** The marks of #727 were set from first screens in German, with a look at four card games in Spanish, French, Russian and Japanese; text that comes up later in a game or tool was
+  marked only where its container was known. Arabic and Persian, which may change digits, were not tried. `probes/translated.mjs --to=ar id ...`. New in #727.
 
 ## For Tobias
 
@@ -109,7 +109,7 @@ Nothing at the moment.
 
 * **A double tap may zoom the page on an iPhone in 35 games** without `touch-action`. WebKit's own post on it (webkit.org/blog/5610, "More Responsive Tapping on iOS") says that a page with
   `width=device-width`, as all of them are, has double-tap zoom switched off while it stands at its initial scale; what is left is a page somebody has already zoomed by hand. The post is from 2015 and no
-  iPhone was at hand, so a report from a real phone brings it back: `probes/double_tap.mjs` lists the pages. #708, #714, #726, dropped in #NNN.
+  iPhone was at hand, so a report from a real phone brings it back: `probes/double_tap.mjs` lists the pages. #708, #714, #726, dropped in #727.
 
 * **The Voice Recorder saves no MP3.** It saves WAV, which every device plays, and the Audio Cutter, the first page suggested under it, makes an MP3 of a take: an encoder from another host in a second page brings too little.
   Its export buttons lie low on a phone's first screen, but there is nothing to export before a recording. #705, #719, #720, dropped in #726.
