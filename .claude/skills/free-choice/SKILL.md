@@ -31,6 +31,8 @@ The list is there to widen your view, not to choose from. Something that is not 
    * The files each open PR changes: `gh api 'repos/TobiasMue91/tobiasmue91.github.io/pulls/<n>/files?per_page=100' --jq '.[].filename'`.
    * `python util/claim.py --topic --list`, and for pages `python util/claim.py --list | grep 'claimed '`,
      then the same with `--tools`.
+   * `FINDINGS.md` beside this file: what earlier free choices saw, how they know it, and what is *Due*.
+     Its scripts are in `probes/`.
    Whatever an open PR or a live claim covers is not available.
 2. LOOK AT THE SITE, NOT ONLY AT THE REPO. Serve it and use it in headless Chromium as a stranger, at
    phone and desktop size: arrive on the homepage and look for something; land straight on two or
@@ -47,12 +49,20 @@ The list is there to widen your view, not to choose from. Something that is not 
    others run beside it, or is cut off by a time limit, proves nothing: run it again alone. A font or
    an API that does not load may only be this container's network. And look in the open PRs
    whether it is mended already.
-   This is a look around, not an audit. Stop once you have enough to choose from.
+   What FINDINGS.md holds is already known: do not search for it or measure it again now, spend the
+   time on what nobody has looked at. This is a look around, not an audit. Stop once you have enough
+   to choose from.
 3. MAKE A SHORTLIST of five to eight candidates from at least four different kinds of work, at least
    one of which you did not have in mind before step 2. For each, one line on who is better off and
    how they would notice, what you saw that says so, and what could go wrong. Without exports nobody
-   knows how many visitors a page has: call a guess a guess.
-4. CHOOSE ONE. Take the one whose benefit is largest for the people it reaches and best supported by
+   knows how many visitors a page has: call a guess a guess. Everything *Due* in FINDINGS.md that is
+   available is on the list too, on top of the five to eight. Write the list down now, before you
+   choose; the PR shows it as it was.
+4. CHOOSE ONE. Settle at least one *Due* finding: it is your choice, or it goes to *Dropped* with the
+   reason in one line. "Something else was better today" is not a reason; "nobody would notice" or
+   "too much work for what it brings" is. If your choice comes from FINDINGS.md, check that it is
+   still so.
+   Take the one whose benefit is largest for the people it reaches and best supported by
    what you saw, at a size you can finish properly in this session. Before you settle, check
    yourself:
    * A new page and a big remake are what comes to mind first, and they have skills of their own.
@@ -85,16 +95,21 @@ The list is there to widen your view, not to choose from. Something that is not 
      effects, and mend what that shows.
    If the work turns out not to be worth shipping, say so and take the next candidate; do not
    polish it into a PR.
-7. FINISH as CLAUDE.md describes: run the suites that cover what you changed and the checks from
-   step 2 again, `touch.py` for changed pages, and update whatever text now says something untrue.
+7. FINISH as CLAUDE.md describes. Bring FINDINGS.md up to date in the same PR (its head says how): your
+   PR number at what you passed over (push that once the PR is open), new finds with their evidence,
+   mended ones out, a script worth keeping into `probes/`. Then run the suites that
+   cover what you changed and the checks from step 2 again, `touch.py` for changed pages, and update whatever text now says something untrue.
    Commit, push and open a PR. Its description contains these two lines, each on one line, spelled
    exactly so and without the backticks, because the next session finds them by how they start:
 
    `Free choice: <kind of work> - <what it is, in a sentence>`
    `Left for later: <the best two or three candidates you did not take, with the reason for each>`
 
-   Above them: what is different for whom, why this and why now, what you saw that led to it, and
-   before and after. Then tell me the same in a few sentences, with what you are least sure of.
+   Above them: what is different for whom, why this and why now, what you saw that led to it, before
+   and after, and a section `## Shortlist` with the list from step 3: a table with the candidate, its
+   kind of work, what you saw, and why it was or was not taken. Name there as well what of step 2 you
+   did not do. A list made up afterwards is worse than none: then say that there was none.
+   Then tell me the same in a few sentences, with what you are least sure of.
 
 LIMITS
 These hold even though the choice is free:
