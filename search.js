@@ -70,7 +70,7 @@
         bmi_calculator: 'body mass index, am i overweight', calculator: 'calc, fraction calculator, sin cos tan, math, maths',
         character_map_explorer: 'special characters, symbols, copy paste symbols, unicode', chord_identifier: 'guitar chord finder, chord finder, what chord am i playing',
         clock: 'alarm clock, world time, what time is it', code_case_converter: 'camel case, snake case',
-        code_diff: 'compare two texts, text compare, compare, diff', code_minifier: 'javascript minifier, css minifier',
+        code_diff: 'compare two texts, text compare, compare, diff, diff checker, compare files, compare word documents, compare contracts', code_minifier: 'javascript minifier, css minifier',
         color_blindness_simulator: 'colorblind', color_picker: 'what colour is this, color code, html color',
         cps_test: 'click speed test, clicks per second, how fast can i click', cron_expression_builder: 'crontab, cron job',
         daily_quote_generator: 'inspirational quotes, quote of the day, motivational quotes, famous quotes',

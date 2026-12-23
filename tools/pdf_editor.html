@@ -1422,6 +1422,119 @@
                 padding: 14px
             }
         }
+        /* The file's own form fields, real inputs over the page */
+        .fields {
+            position: absolute;
+            inset: 0;
+            pointer-events: none
+        }
+
+        .ff {
+            position: absolute;
+            pointer-events: auto;
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0 2px;
+            border: 1px solid #93b4f5;
+            border-radius: 1px;
+            background: #eaf1ff;
+            color: #111827;
+            font-family: Helvetica, Arial, sans-serif;
+            resize: none
+        }
+
+        .ff[type=checkbox], .ff[type=radio] {
+            appearance: none;
+            padding: 0
+        }
+
+        .ff[type=checkbox]:checked {
+            background: #eaf1ff linear-gradient(#111827, #111827) center / 60% 60% no-repeat
+        }
+
+        .ff[type=radio]:checked {
+            background: #eaf1ff radial-gradient(circle, #111827 38%, transparent 42%)
+        }
+
+        .ff.empty {
+            background: rgba(59, 130, 246, .12)
+        }
+
+        .ff:focus {
+            outline: 2px solid var(--blue);
+            background: #fff
+        }
+
+        .placing .ff {
+            pointer-events: none
+        }
+
+        .prop-row input[type=range] {
+            min-width: 0;
+            flex: 1
+        }
+
+        .prop-note {
+            font-size: 12px;
+            color: var(--mut);
+            margin: 8px 0
+        }
+
+        .prop-note a {
+            color: var(--blue)
+        }
+
+        #pw-input {
+            width: 100%;
+            margin-top: 10px;
+            padding: 9px 10px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 16px
+        }
+
+        #pw-error {
+            min-height: 20px;
+            margin-top: 6px;
+            color: var(--red)
+        }
+
+        .org-tile-foot {
+            flex-wrap: wrap;
+            justify-content: center
+        }
+
+        .org-page-num {
+            flex: 0 0 100%;
+            text-align: center
+        }
+
+        .org-act {
+            width: 23px
+        }
+
+        @media (pointer: coarse) {
+            .org-grid {
+                grid-template-columns: repeat(auto-fill, minmax(150px, 1fr))
+            }
+
+            .org-actions {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                width: 100%
+            }
+
+            .org-act {
+                width: auto;
+                height: 38px
+            }
+        }
+
+        .org-act:disabled {
+            opacity: .3;
+            cursor: default
+        }
+
         /* A phone: the zoom sits above the tools, and the help button stays on the screen */
         @media (max-width: 720px) {
             #header {
@@ -1435,6 +1548,23 @@
 
             #header .header-btn {
                 padding: 6px 10px
+            }
+
+            #toast-container, #props-panel {
+                bottom: 104px
+            }
+
+            #toast-container {
+                width: 90%
+            }
+
+            .has-doc #header h1 {
+                display: none
+            }
+
+            #canvas-scroll-area {
+                margin: 52px auto 84px;
+                padding: 0 8px 8px
             }
 
             .zoom-controls {
@@ -1489,6 +1619,11 @@
                 <line x1="12" y1="15" x2="12" y2="3"/>
             </svg>
             <span class="lbl">Download</span></button>
+        <button class="header-btn btn-secondary" id="btn-close" aria-label="Close this file" title="Close this file" disabled onclick="closeFile()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M6 6l12 12M18 6L6 18"/>
+            </svg>
+            <span class="lbl">Close</span></button>
         <div class="header-spacer"></div>
         <button class="tool-btn" aria-label="Shortcuts" data-tooltip="Shortcuts (?)" onclick="showCheat()" style="width:34px;height:34px">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1681,6 +1816,22 @@
     </div>
 </div>
 
+<!-- Password modal -->
+<div class="modal-overlay" id="pw-modal">
+    <form class="modal" onsubmit="event.preventDefault(); if (pwDone) pwDone(document.getElementById('pw-input').value)">
+        <div class="modal-head"><h3>Password needed</h3></div>
+        <div class="modal-body">
+            <label for="pw-input" id="pw-text"></label>
+            <input type="password" id="pw-input" autocomplete="off">
+            <div id="pw-error" role="alert"></div>
+        </div>
+        <div class="modal-foot">
+            <button type="button" class="header-btn btn-secondary" onclick="hideModal('pw-modal')">Cancel</button>
+            <button class="header-btn btn-primary">Open</button>
+        </div>
+    </form>
+</div>
+
 <!-- Blank PDF modal -->
 <div class="modal-overlay" id="blank-modal">
     <div class="modal">
@@ -1816,12 +1967,15 @@
     // ===================== STATE =====================
     // Page identity is by stable pid (never array index).
     //  S.pageOrder  : [pid,...]  source of truth for sequence
-    //  S.pages[pid] : {docId, srcIndex, rotation, blankSize?}  blankSize=[w,h] when synthetic
-    //  S.annots[pid]: serialized fabric objects (scale-correct, stored at S.scale-of-save)
+    //  S.pages[pid] : {docId, srcIndex, rotation, view}  rotation starts at the page's own /Rotate;
+    //                 view=[x0,y0,x1,y1] is its visible box in PDF space (CropBox)
+    //  S.annots[pid]: serialized fabric objects, always in points on the page as shown (scale 1), whatever the zoom
     //  S.dims[pid]  : {width,height} unrotated PDF-unit page size
     //  S.docs[docId]: {pdfjs, bytes}  parsed source documents (pdfjs doc + raw bytes for pdf-lib)
+    //  S.forms[docId]: {annotationId: value} what was filled into the file's own form fields
+    //  S.shownPid   : the page whose objects are on the canvas right now, null while it is being drawn
     const S = {
-        docs: {}, docSeq: 0, pageSeq: 0,
+        docs: {}, docSeq: 0, pageSeq: 0, forms: {}, name: '', dirty: false, shownPid: null,
         pageOrder: [], pages: {}, annots: {}, dims: {},
         curPid: null, scale: 1.5, minScale: .25, maxScale: 4, scaleStep: .25,
         activeTool: 'select', fabricCanvas: null, isRendering: false,
@@ -1830,6 +1984,10 @@
         // signature session memory (in-memory only — never persisted)
         savedSig: null, sigMode: 'draw', sigFont: 'Dancing Script'
     };
+    const PDFJS_FILES = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/';
+    // Helvetica is what the saved file uses, so the screen shows it (or Arial and Liberation, which are as wide)
+    const TEXT_FONT = "Helvetica, Arial, 'Liberation Sans', sans-serif";
+    fabric.Object.NUM_FRACTION_DIGITS = 8;   // fabric keeps two, which shrinks or grows a scaled picture by some percent
     const PAGE_SIZES = {a4: [595.28, 841.89], letter: [612, 792], legal: [612, 1008]};
 
     // ===================== DOM =====================
@@ -1842,6 +2000,7 @@
         zoomLevel: document.getElementById('zoom-level'),
         btnDownload: document.getElementById('btn-download'),
         btnOrganize: document.getElementById('btn-organize'),
+        btnClose: document.getElementById('btn-close'),
         propsPanel: document.getElementById('props-panel'),
         propsContent: document.getElementById('props-content'),
         loadingOverlay: document.getElementById('loading-overlay'),
@@ -1880,6 +2039,7 @@
     function hideModal(id) {
         document.getElementById(id).classList.remove('visible');
         if (id === 'sign-modal') stopPad();
+        if (id === 'pw-modal' && pwDone) pwDone(null);
     }
 
     function pickUpload() {
@@ -1906,6 +2066,7 @@
             selection: true,
             preserveObjectStacking: true,
             stopContextMenu: true,
+            allowTouchScrolling: true,
             fireRightClick: false
         });
         const fc = S.fabricCanvas;
@@ -1913,8 +2074,34 @@
         fc.on('selection:updated', updateProps);
         fc.on('selection:cleared', hideProps);
         fc.on('mouse:down', handleCanvasClick);
+        fc.on('mouse:up', () => {   // a new text can be typed into straight away (iPhones open the keyboard only when the finger lifts)
+            const t = newText;
+            newText = null;
+            if (!t || !t.canvas) return;
+            t.enterEditing();
+            t.selectAll();
+        });
+        fc.on('text:editing:entered', updateUndoButtons);
+        fc.on('text:changed', persistSoon);
+        fc.on('text:editing:exited', e => {
+            if (!e.target.text.trim()) {
+                S.suppressHistory = true;
+                fc.remove(e.target);
+                S.suppressHistory = false;
+            }
+            pushHistory();
+        });
+        // A finger on the page scrolls it, a finger on an object moves the object: fabric would take every touch
+        fc.wrapperEl.addEventListener('touchstart', e => {
+            if (S.activeTool === 'select' && e.target === fc.upperCanvasEl && !fc.findTarget(e)) e.stopPropagation();
+        }, {capture: true, passive: true});
         // history: snapshot AFTER object add (incl. freehand path), move/modify, remove
+        const finger = matchMedia('(pointer: coarse)').matches;
         fc.on('object:added', e => {
+            // handles stand clear of small words, or a finger that wants to move them stretches them
+            e.target.padding = finger ? 16 : 5;
+            if (e.target.type === 'i-text') e.target.setControlsVisibility({mt: false, mb: false, ml: false, mr: false});
+            e.target.setCoords();
             if (!S.suppressHistory) pushHistory();
         });
         fc.on('object:modified', e => {
@@ -1927,18 +2114,101 @@
     }
 
     // ===================== FILE LOADING =====================
-    async function parseDoc(bytes) {
+    const openPdf = (bytes, password) => pdfjsLib.getDocument({
+        data: bytes.slice(), password, isEvalSupported: false,
+        cMapUrl: PDFJS_FILES + 'cmaps/', cMapPacked: true, standardFontDataUrl: PDFJS_FILES + 'standard_fonts/'
+    }).promise;
+
+    async function parseDoc(bytes, name) {
+        let password, pdfjs;
+        while (!pdfjs) {
+            try {
+                pdfjs = await openPdf(bytes, password);
+            } catch (e) {
+                if (e.name !== 'PasswordException') throw e;
+                const wasLoading = D.loadingText.textContent;
+                loading(false);
+                password = await askPassword(name, password !== undefined);
+                if (password === null) throw Object.assign(Error('cancelled'), {cancelled: true});
+                loading(true, wasLoading);
+            }
+        }
+        // pdf-lib cannot read an encrypted file (it would write the pages out as noise), so qpdf decrypts it first
+        const info = (await pdfjs.getMetadata().catch(() => ({}))).info || {};
+        if (password !== undefined || info.EncryptFilterName) {
+            await pdfjs.destroy();
+            bytes = await decrypt(bytes, password || '');
+            pdfjs = await openPdf(bytes);
+            toast('This file was locked. The copy you download will not be.', 'info');
+        }
         const docId = nextDocId();
-        const pdfjs = await pdfjsLib.getDocument({data: bytes.slice()}).promise;
         S.docs[docId] = {pdfjs, bytes};
         return {docId, pdfjs};
     }
+
+    async function addDocPages(docId, pdfjs) {
+        const pids = [];
+        for (let i = 1; i <= pdfjs.numPages; i++) {
+            const pid = nextPid();
+            const p = await pdfjs.getPage(i);
+            const vp = p.getViewport({scale: 1, rotation: 0});
+            S.pages[pid] = {docId, srcIndex: i - 1, rotation: p.rotate, view: p.view.slice()};
+            S.dims[pid] = {width: vp.width, height: vp.height};
+            pids.push(pid);
+        }
+        return pids;
+    }
+
+    let pwDone = null;
+
+    function askPassword(name, wrong) {
+        document.getElementById('pw-text').textContent = '“' + (name || 'This PDF') + '” is locked. Its password stays on this device.';
+        document.getElementById('pw-error').textContent = wrong ? 'That password did not open it.' : '';
+        const inp = document.getElementById('pw-input');
+        inp.value = '';
+        showModal('pw-modal');
+        inp.focus();
+        return new Promise(res => pwDone = v => {
+            pwDone = null;
+            hideModal('pw-modal');
+            res(v);
+        });
+    }
+
+    function decrypt(bytes, password) {
+        const src = `onmessage = async e => {
+            let err = '';
+            try {
+                console.log = () => {}; console.warn = l => err = String(l);
+                const base = 'https://cdn.jsdelivr.net/npm/@jspawn/qpdf-wasm@0.0.2/';
+                importScripts(base + 'qpdf.js');
+                const q = await Module({locateFile: n => base + n});
+                q.FS.writeFile('in.pdf', e.data.bytes);
+                const code = q.callMain(['--password=' + e.data.password, '--decrypt', 'in.pdf', 'out.pdf']);
+                if (code !== 0 && code !== 3) throw Error(err || 'code ' + code);
+                const out = q.FS.readFile('out.pdf');
+                postMessage({out}, [out.buffer]);
+            } catch (x) { postMessage({error: String(x.message || x)}); }
+        }`;
+        const url = URL.createObjectURL(new Blob([src], {type: 'text/javascript'}));
+        const w = new Worker(url);
+        return new Promise((res, rej) => {
+            w.onmessage = e => e.data.out ? res(e.data.out) : rej(Error('Could not unlock: ' + e.data.error));
+            w.onerror = e => rej(Error('Could not unlock: ' + e.message));
+            w.postMessage({bytes, password});
+        }).finally(() => {
+            w.terminate();
+            URL.revokeObjectURL(url);
+        });
+    }
+
+    const mayReplace = () => !S.dirty || confirm('Changes you have not downloaded will be lost. Go on?');
 
     async function handleFileUpload(e) {
         const file = e.target.files[0];
         if (!file) return;
         e.target.value = '';
-        await loadInitialFile(file);
+        if (mayReplace()) await loadInitialFile(file);
     }
 
     async function loadInitialFile(file) {
@@ -1954,39 +2224,68 @@
         try {
             loading(true, 'Loading PDF…');
             const bytes = new Uint8Array(await file.arrayBuffer());
-            const {docId, pdfjs} = await parseDoc(bytes);
-            // reset document model
-            S.pageOrder = [];
-            S.pages = {};
-            S.annots = {};
-            S.dims = {};
-            S.undoStacks = {};
-            S.redoStacks = {};
-            for (let i = 1; i <= pdfjs.numPages; i++) {
-                const pid = nextPid();
-                const p = await pdfjs.getPage(i);
-                const vp = p.getViewport({scale: 1});
-                S.pageOrder.push(pid);
-                S.pages[pid] = {docId, srcIndex: i - 1, rotation: 0};
-                S.dims[pid] = {width: vp.width, height: vp.height};
+            const old = S.docs;
+            S.docs = {};
+            let parsed;
+            try {
+                parsed = await parseDoc(bytes, file.name);
+            } catch (e) {
+                S.docs = old;
+                throw e;
             }
+            const {docId, pdfjs} = parsed;
+            Object.values(old).forEach(d => d.pdfjs.destroy());
+            // reset document model
+            resetModel(file.name);
+            S.pageOrder = await addDocPages(docId, pdfjs);
             enterEditor();
             S.curPid = S.pageOrder[0];
-            initFabric();
-            await renderPage();
-            await renderThumbs();
-            updatePageInfo();
-            updateUndoButtons();
+            await showDocument();
+            persistSoon(false);
             toast('PDF loaded — ' + pdfjs.numPages + ' page' + (pdfjs.numPages > 1 ? 's' : ''), 'success');
         } catch (err) {
+            if (err.cancelled) return;
             console.error('PDF load error:', err);
-            toast('Failed to load PDF. The file may be corrupted.', 'error');
+            toast(/unlock/.test(err.message) ? err.message : 'Failed to load PDF. The file may be corrupted.', 'error');
         } finally {
             loading(false);
         }
     }
 
+    function resetModel(name) {
+        organizing(false);
+        S.pageOrder = [];
+        S.pages = {};
+        S.annots = {};
+        S.dims = {};
+        S.forms = {};
+        S.undoStacks = {};
+        S.redoStacks = {};
+        S.name = name;
+        S.dirty = false;
+        S.shownPid = null;
+    }
+
+    async function showDocument() {
+        initFabric();
+        S.scale = Math.min(1.5, fitScale());
+        D.zoomLevel.textContent = Math.round(S.scale * 100) + '%';
+        setTool('select');
+        await renderPage();
+        await renderThumbs();
+        updatePageInfo();
+        updateUndoButtons();
+    }
+
+    function closeFile() {
+        if (!mayReplace()) return;
+        resetToEmpty();
+        forgetSession();
+    }
+
     function enterEditor() {
+        document.body.classList.add('has-doc');
+        D.btnClose.disabled = false;
         D.placeholder.style.display = 'none';
         D.scrollArea.style.display = 'block';
         D.btnDownload.disabled = false;
@@ -1994,14 +2293,12 @@
     }
 
     function resetToEmpty() {
-        S.pageOrder = [];
-        S.pages = {};
-        S.annots = {};
-        S.dims = {};
+        Object.values(S.docs).forEach(d => d.pdfjs.destroy());
+        resetModel('');
         S.docs = {};
         S.curPid = null;
-        S.undoStacks = {};
-        S.redoStacks = {};
+        document.body.classList.remove('has-doc');
+        D.btnClose.disabled = true;
         if (S.fabricCanvas) {
             S.fabricCanvas.dispose();
             S.fabricCanvas = null;
@@ -2041,23 +2338,12 @@
             doc.addPage([w, h]);
             const bytes = await doc.save();
             const {docId, pdfjs} = await parseDoc(bytes);
-            S.pageOrder = [];
-            S.pages = {};
-            S.annots = {};
-            S.dims = {};
-            S.undoStacks = {};
-            S.redoStacks = {};
-            const pid = nextPid();
-            S.pageOrder.push(pid);
-            S.pages[pid] = {docId, srcIndex: 0, rotation: 0};
-            S.dims[pid] = {width: w, height: h};
+            resetModel('blank.pdf');
+            S.pageOrder = await addDocPages(docId, pdfjs);
             enterEditor();
-            S.curPid = pid;
-            initFabric();
-            await renderPage();
-            await renderThumbs();
-            updatePageInfo();
-            updateUndoButtons();
+            S.curPid = S.pageOrder[0];
+            await showDocument();
+            persistSoon(false);
             toast('Blank PDF created', 'success');
         } catch (err) {
             console.error(err);
@@ -2079,21 +2365,22 @@
             const page = await doc.pdfjs.getPage(meta.srcIndex + 1);
             const vp = page.getViewport({scale: S.scale, rotation: meta.rotation});
             const w = Math.floor(vp.width), h = Math.floor(vp.height);
+            // as sharp as the screen, but never a canvas larger than a phone can hold
+            const q = Math.min(window.devicePixelRatio || 1, 3, Math.sqrt(12e6 / (w * h)));
+            fabric.devicePixelRatio = q;
+            const sharp = page.getViewport({scale: S.scale * Math.max(q, 1), rotation: meta.rotation});
             const off = document.createElement('canvas');
-            off.width = w;
-            off.height = h;
-            await page.render({canvasContext: off.getContext('2d'), viewport: vp}).promise;
-            const url = off.toDataURL('image/png');
+            off.width = Math.floor(sharp.width);
+            off.height = Math.floor(sharp.height);
+            await page.render({canvasContext: off.getContext('2d'), viewport: sharp, annotationMode: pdfjsLib.AnnotationMode.ENABLE_STORAGE}).promise;
             S.fabricCanvas.setDimensions({width: w, height: h});
-            await new Promise(r => {
-                fabric.Image.fromURL(url, img => {
-                    S.fabricCanvas.setBackgroundImage(img, () => {
-                        S.fabricCanvas.renderAll();
-                        r();
-                    }, {scaleX: 1, scaleY: 1});
-                });
-            });
+            await new Promise(r => S.fabricCanvas.setBackgroundImage(new fabric.Image(off, {
+                left: 0, top: 0, originX: 'left', originY: 'top', scaleX: w / off.width, scaleY: h / off.height
+            }), r));
+            S.fabricCanvas.renderAll();
+            await placeFields(page, meta.docId, vp);
             await restoreAnnotations(pid);
+            S.shownPid = pid;
         } catch (err) {
             console.error('Render error:', err);
             toast('Failed to render page.', 'error');
@@ -2105,22 +2392,122 @@
     // ===================== ANNOTATION SERIALIZE / RESTORE =====================
     const SER_PROPS = ['selectable', 'evented', 'editable', 'strokeUniform', 'rxPad', 'bgPadding', 'isWhiteout'];
 
+    // Scale serialized objects in place. Everything kept (annotations, undo steps) is at scale 1.
+    function scaleObjects(list, r) {
+        list.forEach(o => {
+            o.left *= r;
+            o.top *= r;
+            if (o.type === 'i-text' || o.type === 'text' || o.type === 'textbox') {
+                o.fontSize *= r;
+                return;
+            }
+            o.scaleX *= r;
+            o.scaleY *= r;
+            if (o.strokeUniform && o.strokeWidth) o.strokeWidth *= r;   // otherwise the stroke is scaled with the object
+        });
+        return list;
+    }
+
+    // _toObjects gives a place on the page even for things selected together, which know only their place in the group
+    const currentObjects = () => scaleObjects(S.fabricCanvas._toObjects('toObject', SER_PROPS), 1 / S.scale);
+
     function saveAnnotations() {
-        if (!S.fabricCanvas || !S.curPid) return;
-        const objs = S.fabricCanvas.getObjects();
-        if (objs.length > 0) S.annots[S.curPid] = objs.map(o => o.toObject(SER_PROPS));
+        if (!S.fabricCanvas || !S.curPid || S.shownPid !== S.curPid || S.suppressHistory) return;
+        const objs = currentObjects();
+        if (objs.length > 0) S.annots[S.curPid] = objs;
         else delete S.annots[S.curPid];
         updateThumbBadges();
+    }
+
+    function clearCanvas() {
+        S.suppressHistory = true;
+        S.shownPid = null;
+        S.fabricCanvas.clear();
+        S.suppressHistory = false;
     }
 
     async function restoreAnnotations(pid) {
         const d = S.annots[pid];
         if (!d || !d.length) return;
-        const objs = await enliven(d);
+        const objs = await enliven(scaleObjects(JSON.parse(JSON.stringify(d)), S.scale));
         S.suppressHistory = true;
         objs.forEach(o => S.fabricCanvas.add(o));
         S.suppressHistory = false;
         S.fabricCanvas.renderAll();
+    }
+
+    // ===================== FORM FIELDS =====================
+    // The file's own fields as real inputs over the page. Values go into pdf.js's annotation storage, which writes them
+    // into the file (saveDocument), so it stays a form.
+    async function placeFields(page, docId, vp) {
+        const wrap = S.fabricCanvas.wrapperEl;
+        wrap.querySelector('.fields')?.remove();
+        const fields = (await page.getAnnotations()).filter(a => a.subtype === 'Widget' && !a.readOnly && !(a.annotationFlags & 34)
+            && (a.fieldType === 'Tx' || a.fieldType === 'Ch' || a.checkBox || a.radioButton));
+        if (!fields.length) return;
+        const layer = document.createElement('div');
+        layer.className = 'fields';
+        const vals = S.forms[docId] || {};
+        for (const a of fields) {
+            const r = vp.convertToViewportRectangle(a.rect);
+            const w = Math.abs(r[2] - r[0]), h = Math.abs(r[3] - r[1]);
+            const val = a.id in vals ? vals[a.id] : a.fieldValue;
+            let el;
+            if (a.fieldType === 'Tx') {
+                el = document.createElement(a.multiLine ? 'textarea' : 'input');
+                if (!a.multiLine) el.type = a.password ? 'password' : 'text';
+                el.value = val ?? '';
+                if (a.maxLen) el.maxLength = a.maxLen;
+                el.autocomplete = 'off';
+                el.style.textAlign = ['left', 'center', 'right'][a.textAlignment] || 'left';
+            } else if (a.fieldType === 'Ch') {
+                el = document.createElement('select');
+                el.multiple = !!a.multiSelect;
+                const chosen = [].concat(val ?? []);
+                if (!a.multiSelect && !chosen.some(v => a.options.some(o => o.exportValue === v))) el.add(new Option(chosen[0] || '', chosen[0] || ''));
+                for (const o of a.options) el.add(new Option(o.displayValue, o.exportValue, false, chosen.includes(o.exportValue)));
+                if (!a.combo && !a.multiSelect) el.size = Math.max(2, a.options.length);
+            } else {
+                el = document.createElement('input');
+                el.type = a.radioButton ? 'radio' : 'checkbox';
+                if (a.radioButton) el.name = docId + a.fieldName;
+                el.checked = a.id in vals ? !!vals[a.id] : a.fieldValue === (a.radioButton ? a.buttonValue : a.exportValue);
+            }
+            el.classList.add('ff');
+            el.dataset.id = a.id;
+            el.setAttribute('aria-label', (a.alternativeText || a.fieldName) + (a.radioButton ? ': ' + a.buttonValue : ''));
+            const size = a.defaultAppearanceData?.fontSize || Math.min(12, h / S.scale * .7);
+            Object.assign(el.style, {left: Math.min(r[0], r[2]) + 'px', top: Math.min(r[1], r[3]) + 'px', width: w + 'px', height: h + 'px', fontSize: size * S.scale + 'px'});
+            const see = () => el.classList.toggle('empty', a.fieldType === 'Tx' && !el.value && !a.fieldValue);
+            see();
+            el.addEventListener(a.fieldType === 'Tx' ? 'input' : 'change', () => {
+                see();
+                setField(docId, a, el);
+            });
+            layer.append(el);
+        }
+        wrap.append(layer);
+    }
+
+    async function setField(docId, a, el) {
+        const doc = S.docs[docId].pdfjs, vals = S.forms[docId] = S.forms[docId] || {};
+        const put = (id, value) => {
+            vals[id] = value;
+            doc.annotationStorage.setValue(id, {value});
+        };
+        const button = a.checkBox || a.radioButton;
+        const value = button ? el.checked : el.multiple ? [...el.selectedOptions].map(o => o.value) : el.value;
+        put(a.id, value);
+        persistSoon();
+        // the same field can stand in several places; of several buttons under one name only one is on
+        const twins = ((await doc.getFieldObjects()) || {})[a.fieldName] || [];
+        for (const t of twins) {
+            if (!t.id || t.id === a.id || (button && !value)) continue;
+            const same = !button || (a.checkBox && t.exportValues === a.exportValue);
+            put(t.id, button ? same : value);
+            const other = S.fabricCanvas?.wrapperEl.querySelector('.ff[data-id="' + t.id + '"]');
+            if (other) button ? other.checked = same : other.value = value;
+        }
     }
 
     function enliven(data) {
@@ -2136,10 +2523,9 @@
     // ===================== PAGE NAV (sidebar) =====================
     async function switchPage(pid) {
         if (!pid || pid === S.curPid || S.isRendering) return;
+        commitText();
         saveAnnotations();
-        S.suppressHistory = true;
-        S.fabricCanvas.clear();
-        S.suppressHistory = false;
+        clearCanvas();
         S.curPid = pid;
         await renderPage();
         updatePageInfo();
@@ -2210,7 +2596,7 @@
             const c = document.createElement('canvas');
             c.width = Math.floor(vp.width);
             c.height = Math.floor(vp.height);
-            await p.render({canvasContext: c.getContext('2d'), viewport: vp}).promise;
+            await p.render({canvasContext: c.getContext('2d'), viewport: vp, annotationMode: pdfjsLib.AnnotationMode.ENABLE_STORAGE}).promise;
             const skel = wrap.querySelector('.thumb-skel');
             if (skel) skel.replaceWith(c);
         } catch (e) {
@@ -2229,18 +2615,15 @@
 
     async function setZoom(ns) {
         ns = Math.round(ns * 100) / 100;
-        if (ns < S.minScale || ns > S.maxScale || !S.curPid || S.isRendering) return;
-        const ratio = ns / S.scale;
+        if (ns < S.minScale || ns > S.maxScale || !S.curPid || S.isRendering || S.suppressHistory || D.organizer.classList.contains('visible')) return;
         const c = D.canvasContainer;
         const sx = c.scrollWidth > c.clientWidth ? c.scrollLeft / (c.scrollWidth - c.clientWidth) : 0;
         const sy = c.scrollHeight > c.clientHeight ? c.scrollTop / (c.scrollHeight - c.clientHeight) : 0;
+        commitText();
         saveAnnotations();
-        scaleStoredAnnots(S.curPid, ratio);
         S.scale = ns;
         D.zoomLevel.textContent = Math.round(ns * 100) + '%';
-        S.suppressHistory = true;
-        S.fabricCanvas.clear();
-        S.suppressHistory = false;
+        clearCanvas();
         await renderPage();
         requestAnimationFrame(() => {
             c.scrollLeft = sx * (c.scrollWidth - c.clientWidth);
@@ -2248,50 +2631,21 @@
         });
     }
 
-    // Scale serialized annotations in place (kept aligned to render scale).
-    function scaleStoredAnnots(pid, r) {
-        const d = S.annots[pid];
-        if (!d) return;
-        d.forEach(o => {
-            if (o.left != null) o.left *= r;
-            if (o.top != null) o.top *= r;
-            if (o.scaleX != null) o.scaleX *= r;
-            if (o.scaleY != null) o.scaleY *= r;
-            if (o.strokeWidth != null) o.strokeWidth *= r;
-            if (o.type === 'line') {
-                if (o.x1 != null) {
-                    o.x1 *= r;
-                    o.y1 *= r;
-                    o.x2 *= r;
-                    o.y2 *= r;
-                }
-            }
-            if (o.type === 'i-text' || o.type === 'text' || o.type === 'textbox') {
-                if (o.fontSize != null) o.fontSize *= r;
-                o.scaleX = (o.scaleX || r) / r;
-                o.scaleY = (o.scaleY || r) / r;
-            }
-        });
+    // the zoom at which the current page fills the width, or fits whole
+    function fitScale(whole) {
+        const d = S.dims[S.curPid], turned = S.pages[S.curPid].rotation % 180 !== 0;
+        const w = turned ? d.height : d.width, h = turned ? d.width : d.height;
+        const gap = window.innerWidth <= 720 ? 16 : 64;
+        const s = Math.min((D.canvasContainer.clientWidth - gap) / w, whole ? (D.canvasContainer.clientHeight - gap) / h : Infinity);
+        return Math.min(S.maxScale, Math.max(S.minScale, Math.floor(s * 100) / 100));
     }
 
     async function fitWidth() {
-        if (!S.curPid) return;
-        const m = S.pages[S.curPid];
-        const dim = S.dims[S.curPid];
-        const rot = m.rotation % 180 !== 0;
-        const baseW = rot ? dim.height : dim.width;
-        const avail = D.canvasContainer.clientWidth - 96;
-        await setZoom(avail / baseW);
+        if (S.curPid) await setZoom(fitScale());
     }
 
     async function fitPage() {
-        if (!S.curPid) return;
-        const m = S.pages[S.curPid];
-        const dim = S.dims[S.curPid];
-        const rot = m.rotation % 180 !== 0;
-        const baseW = rot ? dim.height : dim.width, baseH = rot ? dim.width : dim.height;
-        const availW = D.canvasContainer.clientWidth - 96, availH = D.canvasContainer.clientHeight - 96;
-        await setZoom(Math.min(availW / baseW, availH / baseH));
+        if (S.curPid) await setZoom(fitScale(true));
     }
 
     D.canvasContainer.addEventListener('wheel', e => {
@@ -2312,6 +2666,8 @@
         if (!S.fabricCanvas) return;
         const fc = S.fabricCanvas;
         fc.isDrawingMode = (tool === 'draw');
+        fc.skipTargetFind = (tool !== 'select');   // a tool works on top of what is there already
+        D.scrollArea.classList.toggle('placing', tool !== 'select');
         fc.selection = (tool === 'select');
         if (tool === 'draw') {
             fc.freeDrawingBrush.width = 2 * S.scale;
@@ -2332,9 +2688,14 @@
     }
 
     // ===================== CANVAS CLICK (place objects) =====================
+    let newText = null;
+
     function handleCanvasClick(opt) {
+        if (S.activeTool === 'select' && !opt.target && !S.hinted) {
+            S.hinted = true;
+            toast('To change printed words, cover them with Whiteout, then type on top with Text.');
+        }
         if (!S.fabricCanvas || S.activeTool === 'select' || S.activeTool === 'draw') return;
-        if (opt.target) return;
         const ptr = S.fabricCanvas.getPointer(opt.e);
         const x = ptr.x, y = ptr.y, s = S.scale;
         let obj = null;
@@ -2344,7 +2705,7 @@
                     left: x,
                     top: y,
                     fontSize: 16 * s,
-                    fontFamily: "'Inter',-apple-system,sans-serif",
+                    fontFamily: TEXT_FONT,
                     fill: '#1f2937',
                     editable: true,
                     opacity: 1
@@ -2414,10 +2775,15 @@
                 return;
         }
         if (obj) {
+            const isText = obj.type === 'i-text';   // placing and typing are one step, taken when the typing ends
+            S.suppressHistory = isText;
             S.fabricCanvas.add(obj);
+            S.suppressHistory = false;
+            if (isText) persistSoon();
             S.fabricCanvas.setActiveObject(obj);
             S.fabricCanvas.renderAll();
             setTool('select');
+            if (isText) newText = obj;
         }
     }
 
@@ -2464,14 +2830,14 @@
         const isPath = o.type === 'path';
         if (isText) {
             h += pr('Color', '<input type="color" value="' + hex(o.fill || '#000') + '" onchange="setProp(\'fill\',this.value)">');
-            h += pr('Size', '<input type="number" value="' + Math.round(o.fontSize) + '" min="1" max="999" style="width:60px" onchange="setProp(\'fontSize\',parseInt(this.value))">');
+            h += pr('Size', '<input type="number" value="' + Math.round(o.fontSize / S.scale * 10) / 10 + '" min="1" max="999" step="any" style="width:60px" onchange="setProp(\'fontSize\',(parseFloat(this.value)||16)*S.scale)">');
             const hasBg = o.backgroundColor && o.backgroundColor !== '';
             h += pr('Backdrop', '<label class="prop-toggle"><input type="checkbox" ' + (hasBg ? 'checked' : '') + ' onchange="toggleTextBg(this.checked)"> fill</label>');
             if (hasBg) h += pr('Fill', '<input type="color" value="' + hex(o.backgroundColor) + '" onchange="setProp(\'backgroundColor\',this.value)">');
         }
         if (isShape || isPath) {
             if (o.stroke) h += pr('Stroke', '<input type="color" value="' + hex(o.stroke || '#000') + '" onchange="setProp(\'stroke\',this.value)">');
-            if (o.strokeWidth != null && o.stroke) h += pr('Width', '<input type="number" value="' + Math.round(o.strokeWidth || 1) + '" min="1" max="50" style="width:60px" onchange="setProp(\'strokeWidth\',parseInt(this.value))">');
+            if (o.strokeWidth != null && o.stroke) h += pr('Width', '<input type="number" value="' + Math.round(o.strokeWidth * (o.strokeUniform ? 1 : o.scaleX) / S.scale * 10) / 10 + '" min="0.5" max="50" step="any" style="width:60px" onchange="setProp(\'strokeWidth\',(parseFloat(this.value)||1)*S.scale/' + (o.strokeUniform ? 1 : o.scaleX) + ')">');
             if (!isPath && o.type !== 'line') {
                 const hasFill = o.fill && o.fill !== '';
                 h += pr('Fill', '<label class="prop-toggle"><input type="checkbox" ' + (hasFill ? 'checked' : '') + ' onchange="toggleFill(this.checked)"> on</label>');
@@ -2480,7 +2846,8 @@
         }
         if (isPath) h += pr('Color', '<input type="color" value="' + hex(o.stroke || '#000') + '" onchange="setProp(\'stroke\',this.value)">');
         const ov = Math.round((o.opacity || 1) * 100);
-        h += pr('Opacity', '<input type="range" min="5" max="100" value="' + ov + '" oninput="setOpacity(this.value)"><span class="range-val">' + ov + '%</span>');
+        h += pr('Opacity', '<input type="range" min="5" max="100" value="' + ov + '" oninput="setOpacity(this.value)" onchange="pushHistory()"><span class="range-val">' + ov + '%</span>');
+        if (o.isWhiteout || (isText && o.backgroundColor)) h += '<p class="prop-note">This covers the words; they stay in the file. To remove them for good use the <a href="sensitive_data_redactor.html" target="_blank">Redactor</a>.</p>';
         D.propsContent.innerHTML = h;
         D.propsPanel.classList.add('visible');
     }
@@ -2531,8 +2898,12 @@
     function deleteSelected() {
         const o = S.fabricCanvas.getActiveObject();
         if (!o) return;
-        S.fabricCanvas.remove(o);
+        const all = S.fabricCanvas.getActiveObjects();
         S.fabricCanvas.discardActiveObject();
+        S.suppressHistory = true;
+        S.fabricCanvas.remove(...all);
+        S.suppressHistory = false;
+        pushHistory();
         S.fabricCanvas.renderAll();
         hideProps();
     }
@@ -2557,7 +2928,7 @@
     }
 
     function snapshot() {
-        return JSON.stringify(S.fabricCanvas.getObjects().map(o => o.toObject(SER_PROPS)));
+        return JSON.stringify(currentObjects());
     }
 
     function pushHistory() {
@@ -2570,6 +2941,7 @@
         S.redoStacks[S.curPid] = [];
         saveAnnotations();
         updateUndoButtons();
+        persistSoon();
     }
 
     // seed initial empty snapshot when a page first becomes active for editing
@@ -2579,21 +2951,33 @@
     }
 
     async function applySnapshot(json) {
+        S.fabricCanvas.discardActiveObject();
         S.suppressHistory = true;
         // remove only annotation objects — NOT the page background image (clear() would wipe it)
         S.fabricCanvas.getObjects().slice().forEach(o => S.fabricCanvas.remove(o));
         const data = JSON.parse(json);
         if (data.length) {
-            const objs = await enliven(data);
+            const objs = await enliven(scaleObjects(data, S.scale));
             objs.forEach(o => S.fabricCanvas.add(o));
         }
         S.fabricCanvas.renderAll();
         S.suppressHistory = false;
         saveAnnotations();
+        persistSoon();
     }
 
+    // words still being typed count as done before anything else happens
+    function commitText() {
+        const o = S.fabricCanvas && S.fabricCanvas.getActiveObject();
+        if (o && o.isEditing) o.exitEditing();
+    }
+
+    // not while the page is being drawn or another step is being put back, or things would be there twice
+    const canStep = () => S.fabricCanvas && S.shownPid && !S.isRendering && !S.suppressHistory;
+
     async function undo() {
-        if (!S.fabricCanvas) return;
+        if (!canStep()) return;
+        commitText();
         const u = curUndo();
         if (u.length <= 1) {
             return;
@@ -2606,7 +2990,8 @@
     }
 
     async function redo() {
-        if (!S.fabricCanvas) return;
+        if (!canStep()) return;
+        commitText();
         const r = curRedo();
         if (!r.length) return;
         const snap = r.pop();
@@ -2618,7 +3003,7 @@
 
     function updateUndoButtons() {
         ensureBaseSnapshot();
-        document.getElementById('btn-undo').disabled = (curUndo().length <= 1);
+        document.getElementById('btn-undo').disabled = (curUndo().length <= 1 && !S.fabricCanvas?.getActiveObject()?.isEditing);
         document.getElementById('btn-redo').disabled = (curRedo().length === 0);
     }
 
@@ -2628,19 +3013,28 @@
 
     function openOrganizer() {
         if (!S.pageOrder.length) return;
+        commitText();
         saveAnnotations();
         orgSelected.clear();
         updateOrgSelCount();
-        D.organizer.classList.add('visible');
+        S.shownPid = null;   // the canvas is out of sight, and pages may go: nothing is read from it until it is drawn again
+        organizing(true);
         buildOrgGrid();
+        persistSoon(S.dirty);
+    }
+
+    // while the pages are being organized nothing behind them can be worked on
+    function organizing(on) {
+        D.organizer.classList.toggle('visible', on);
+        document.getElementById('toolbar').inert = D.sidebar.inert = document.querySelector('.zoom-controls').inert = on;
+        if (on) hideProps();
     }
 
     function closeOrganizer() {
-        D.organizer.classList.remove('visible');
+        organizing(false);
         // current page may have been removed; pick a valid one
         if (!S.pageOrder.includes(S.curPid)) S.curPid = S.pageOrder[0] || null;
         if (!S.curPid) {
-            D.organizer.classList.remove('visible');
             resyncAfterOrg();
             return;
         }
@@ -2652,9 +3046,7 @@
             return;
         }
         await renderThumbs();
-        S.suppressHistory = true;
-        if (S.fabricCanvas) S.fabricCanvas.clear();
-        S.suppressHistory = false;
+        clearCanvas();
         await renderPage();
         updatePageInfo();
         updateActiveThumb();
@@ -2662,6 +3054,7 @@
     }
 
     function buildOrgGrid() {
+        updatePageInfo();
         D.orgGrid.innerHTML = '';
         if (orgObserver) orgObserver.disconnect();
         orgObserver = new IntersectionObserver(ents => {
@@ -2684,6 +3077,8 @@
       <div class="org-tile-foot">
         <span class="org-page-num">${i + 1}</span>
         <div class="org-actions">
+          <button class="org-act" title="Move earlier" data-act="prev"${i ? '' : ' disabled'}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+          <button class="org-act" title="Move later" data-act="next"${i < S.pageOrder.length - 1 ? '' : ' disabled'}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
           <button class="org-act" title="Rotate left" data-act="rotL"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M3 13a9 9 0 1 0 3-7.7L3 8"/></svg></button>
           <button class="org-act" title="Rotate right" data-act="rotR"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M21 13a9 9 0 1 1-3-7.7L21 8"/></svg></button>
           <button class="org-act" title="Duplicate" data-act="dup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button>
@@ -2710,7 +3105,7 @@
             const c = document.createElement('canvas');
             c.width = Math.floor(vp.width);
             c.height = Math.floor(vp.height);
-            await p.render({canvasContext: c.getContext('2d'), viewport: vp}).promise;
+            await p.render({canvasContext: c.getContext('2d'), viewport: vp, annotationMode: pdfjsLib.AnnotationMode.ENABLE_STORAGE}).promise;
             const skel = tile.querySelector('.org-skel');
             if (skel) skel.replaceWith(c);
         } catch (e) {
@@ -2785,6 +3180,7 @@
         if (after) to += 1;
         S.pageOrder.splice(to, 0, dragPid);
         buildOrgGrid();
+        persistSoon();
     }
 
     function toggleOrgSelect(pid, tile) {
@@ -2806,15 +3202,39 @@
 
     function orgAction(act, pid) {
         if (act === 'rotL') {
-            S.pages[pid].rotation = (S.pages[pid].rotation + 270) % 360;
+            turnPage(pid, 3);
             rotatePreview(pid);
         } else if (act === 'rotR') {
-            S.pages[pid].rotation = (S.pages[pid].rotation + 90) % 360;
+            turnPage(pid, 1);
             rotatePreview(pid);
         } else if (act === 'dup') {
             duplicatePage(pid);
+        } else if (act === 'prev' || act === 'next') {
+            const i = idx(pid), j = i + (act === 'next' ? 1 : -1);
+            if (j < 0 || j >= S.pageOrder.length) return;
+            S.pageOrder.splice(j, 0, S.pageOrder.splice(i, 1)[0]);
+            const at = D.orgGrid.scrollTop;
+            buildOrgGrid();
+            D.orgGrid.scrollTop = at;
+            D.orgGrid.children[j].querySelector('[data-act=' + act + ']').focus({preventScroll: true});
         } else if (act === 'del') {
             deletePage(pid);
+        }
+        persistSoon();
+    }
+
+    // quarter turns to the right; what was put on the page turns with it, undo steps included
+    function turnPage(pid, quarters) {
+        const m = S.pages[pid], d = S.dims[pid];
+        for (let i = 0; i < quarters; i++) {
+            const height = m.rotation % 180 ? d.width : d.height;
+            const turn = list => {
+                list.forEach(o => [o.left, o.top, o.angle] = [height - o.top, o.left, ((o.angle || 0) + 90) % 360]);
+                return list;
+            };
+            if (S.annots[pid]) turn(S.annots[pid]);
+            for (const st of [S.undoStacks[pid], S.redoStacks[pid]]) st?.forEach((x, k) => st[k] = JSON.stringify(turn(JSON.parse(x))));
+            m.rotation = (m.rotation + 90) % 360;
         }
     }
 
@@ -2830,7 +3250,7 @@
     function duplicatePage(pid) {
         const meta = S.pages[pid];
         const newPid = nextPid();
-        S.pages[newPid] = {docId: meta.docId, srcIndex: meta.srcIndex, rotation: meta.rotation};
+        S.pages[newPid] = {...meta};
         S.dims[newPid] = {...S.dims[pid]};
         // duplicate annotations too (deep copy of serialized)
         if (S.annots[pid] && S.annots[pid].length) S.annots[newPid] = JSON.parse(JSON.stringify(S.annots[pid]));
@@ -2864,17 +3284,15 @@
         // try to mirror an existing page's dimensions for consistency
         if (S.pageOrder.length) {
             const d = S.dims[S.pageOrder[0]];
-            if (d) size = [d.width, d.height];
+            if (d) size = S.pages[S.pageOrder[0]].rotation % 180 ? [d.height, d.width] : [d.width, d.height];
         }
         try {
             loading(true, 'Adding blank page…');
             const doc = await PDFLib.PDFDocument.create();
             doc.addPage(size);
             const bytes = await doc.save();
-            const {docId} = await parseDoc(bytes);
-            const pid = nextPid();
-            S.pages[pid] = {docId, srcIndex: 0, rotation: 0};
-            S.dims[pid] = {width: size[0], height: size[1]};
+            const {docId, pdfjs} = await parseDoc(bytes);
+            const [pid] = await addDocPages(docId, pdfjs);
             // insert after last selected, else at end
             let insertAt = S.pageOrder.length;
             if (orgSelected.size) {
@@ -2886,6 +3304,7 @@
             }
             S.pageOrder.splice(insertAt, 0, pid);
             buildOrgGrid();
+            persistSoon();
             toast('Blank page added', 'info');
         } catch (e) {
             console.error(e);
@@ -2910,7 +3329,7 @@
         try {
             loading(true, 'Adding pages…');
             const bytes = new Uint8Array(await file.arrayBuffer());
-            const {docId, pdfjs} = await parseDoc(bytes);
+            const {docId, pdfjs} = await parseDoc(bytes, file.name);
             // insert position: after last selected page, else at end
             let insertAt = S.pageOrder.length;
             if (orgSelected.size) {
@@ -2920,21 +3339,15 @@
                 });
                 insertAt = maxI + 1;
             }
-            const newPids = [];
-            for (let i = 1; i <= pdfjs.numPages; i++) {
-                const pid = nextPid();
-                const p = await pdfjs.getPage(i);
-                const vp = p.getViewport({scale: 1});
-                S.pages[pid] = {docId, srcIndex: i - 1, rotation: 0};
-                S.dims[pid] = {width: vp.width, height: vp.height};
-                newPids.push(pid);
-            }
+            const newPids = await addDocPages(docId, pdfjs);
             S.pageOrder.splice(insertAt, 0, ...newPids);
+            persistSoon();
             if (D.organizer.classList.contains('visible')) buildOrgGrid();
             toast('Added ' + pdfjs.numPages + ' page' + (pdfjs.numPages > 1 ? 's' : ''), 'success');
         } catch (err) {
+            if (err.cancelled) return;
             console.error(err);
-            toast('Failed to add PDF. It may be corrupted.', 'error');
+            toast(/unlock/.test(err.message) ? err.message : 'Failed to add PDF. It may be corrupted.', 'error');
         } finally {
             loading(false);
         }
@@ -3169,9 +3582,12 @@
 
     function placeSignatureImage(sig) {
         fabric.Image.fromURL(sig.url, img => {
-            const targetW = Math.min(220 * S.scale, S.fabricCanvas.getWidth() * .5);
+            // in the middle of what is in view
+            const box = S.fabricCanvas.upperCanvasEl.getBoundingClientRect(), win = D.canvasContainer.getBoundingClientRect();
+            const mid = (a0, a1, b0, b1) => (Math.max(a0, b0) + Math.min(a1, b1)) / 2 - a0;
+            const targetW = Math.min(160 * S.scale, S.fabricCanvas.getWidth() * .4, win.width * .6);
             const sf = targetW / sig.w;
-            const cx = S.fabricCanvas.getWidth() / 2, cy = S.fabricCanvas.getHeight() / 2;
+            const cx = mid(box.left, box.right, win.left, win.right), cy = mid(box.top, box.bottom, win.top, win.bottom);
             img.set({left: cx - (sig.w * sf) / 2, top: cy - (sig.h * sf) / 2, scaleX: sf, scaleY: sf, opacity: 1});
             S.fabricCanvas.add(img);
             S.fabricCanvas.setActiveObject(img);
@@ -3181,7 +3597,6 @@
     }
 
     // ===================== EXPORT =====================
-    // Compose final document: page order + rotation + insert/merge + delete + vector text + raster overlay.
     function hexToRgbNorm(h) {
         h = hex(h);
         return {
@@ -3226,144 +3641,225 @@
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
-        URL.revokeObjectURL(url);
+        setTimeout(() => URL.revokeObjectURL(url), 60000);   // Safari starts the download late
     }
 
-    // Build output for a given ordered list of pids.
-    async function composePdf(pids) {
-        const out = await PDFLib.PDFDocument.create();
-        const helv = await out.embedFont(PDFLib.StandardFonts.Helvetica);
-        const helvB = await out.embedFont(PDFLib.StandardFonts.HelveticaBold);
-        // cache loaded source pdf-lib docs by docId
-        const libCache = {};
+    // Points on the page as shown (x right, y down, from its top left corner) -> PDF space, for a visible box and /Rotate.
+    function shownToPdf([x0, y0, x1, y1], rot) {
+        return rot === 90 ? [0, 1, 1, 0, x0, y0] : rot === 180 ? [-1, 0, 0, 1, x1, y0]
+            : rot === 270 ? [0, -1, -1, 0, x1, y1] : [1, 0, 0, -1, x0, y1];
+    }
 
-        async function getLib(docId) {
-            if (libCache[docId]) return libCache[docId];
-            const d = await PDFLib.PDFDocument.load(S.docs[docId].bytes, {ignoreEncryption: true});
-            libCache[docId] = d;
-            return d;
-        }
+    const N = name => PDFLib.PDFName.of(name);
 
-        for (const pid of pids) {
-            const meta = S.pages[pid];
-            const dim = S.dims[pid];
-            // copy the base page (preserves original vector content) and apply its /Rotate
-            const srcLib = await getLib(meta.docId);
-            const [copied] = await out.copyPages(srcLib, [meta.srcIndex]);
-            const page = out.addPage(copied);
-            const pageW = page.getWidth(), pageH = page.getHeight(); // UNROTATED media box
-            const rot = ((meta.rotation % 360) + 360) % 360;
-            // rotated-canvas dimensions in PDF units (what the user sees / annotates against)
-            const rotned = (rot === 90 || rot === 270);
-            const rw = rotned ? pageH : pageW, rh = rotned ? pageW : pageH;
-            const stored = S.annots[pid];
-            if (stored && stored.length) {
-                const ratio = 1 / S.scale;
-                const objData = JSON.parse(JSON.stringify(stored));
-                const textObjs = [], rasterObjs = [];
-                objData.forEach(o => {
-                    if (o.left != null) o.left *= ratio;
-                    if (o.top != null) o.top *= ratio;
-                    if (o.scaleX != null) o.scaleX *= ratio;
-                    if (o.scaleY != null) o.scaleY *= ratio;
-                    if (o.strokeWidth != null) o.strokeWidth *= ratio;
-                    if (o.type === 'line') {
-                        if (o.x1 != null) {
-                            o.x1 *= ratio;
-                            o.y1 *= ratio;
-                            o.x2 *= ratio;
-                            o.y2 *= ratio;
-                        }
-                    }
-                    if (o.type === 'i-text' || o.type === 'text' || o.type === 'textbox') {
-                        if (o.fontSize) o.fontSize *= ratio;
-                        o.scaleX = (o.scaleX || ratio) / ratio;
-                        o.scaleY = (o.scaleY || ratio) / ratio;
-                        // Plain text on an UNROTATED page → vector drawText (crisp + selectable).
-                        // On a rotated page, or with a backdrop, route through the raster overlay, which
-                        // is the rendering path verified to rotate correctly in all viewers.
-                        const plain = (!o.backgroundColor || o.backgroundColor === '');
-                        if (plain && rot === 0) textObjs.push(o); else rasterObjs.push(o);
-                    } else rasterObjs.push(o);
-                });
-                // --- vector text (UNROTATED pages only): crisp + selectable in the output ---
-                for (const t of textObjs) {
-                    const text = t.text || '';
-                    if (!text.trim()) continue;
-                    const fontSize = t.fontSize * (t.scaleY || 1);
-                    const font = (t.fontWeight === 'bold') ? helvB : helv;
-                    const color = parseRgba(t.fill || '#000000') || {r: 0, g: 0, b: 0};
-                    const opacity = t.opacity != null ? t.opacity : 1;
-                    const lines = text.split('\n');
-                    const lineH = fontSize * 1.16;
-                    for (let i = 0; i < lines.length; i++) {
-                        if (!lines[i]) continue;
-                        const canvasY = t.top + fontSize * 0.82 + i * lineH; // page is unrotated here
-                        page.drawText(lines[i], {
-                            x: t.left,
-                            y: pageH - canvasY,
-                            size: fontSize,
-                            font,
-                            color: PDFLib.rgb(color.r, color.g, color.b),
-                            opacity
-                        });
-                    }
-                }
-                // --- raster overlay: rendered at the ROTATED dimensions the user drew on (3x),
-                //     then placed into the unrotated media box with the rotation/origin that makes
-                //     the viewer's /Rotate realign it. rot=0 is the original straight overlay. ---
-                if (rasterObjs.length) {
-                    const mult = 3;
-                    const tmpEl = document.createElement('canvas');
-                    tmpEl.width = Math.ceil(rw);
-                    tmpEl.height = Math.ceil(rh);
-                    const tmp = new fabric.StaticCanvas(tmpEl, {
-                        width: Math.ceil(rw),
-                        height: Math.ceil(rh),
-                        backgroundColor: '',
-                        enableRetinaScaling: false
-                    });
-                    const enl = await enliven(rasterObjs);
-                    enl.forEach(o => tmp.add(o));
-                    tmp.renderAll();
-                    const overlayURL = tmp.toDataURL({format: 'png', multiplier: mult});
-                    const overlayImg = await out.embedPng(dataURLToBytes(overlayURL));
-                    drawRotatedOverlay(page, overlayImg, rot, pageW, pageH, rw, rh);
-                    tmp.dispose();
-                    tmpEl.remove();
-                }
+    async function loadLib(docId) {
+        const d = S.docs[docId];
+        const filled = S.forms[docId] && Object.keys(S.forms[docId]).length;
+        const bytes = filled ? await d.pdfjs.saveDocument() : d.bytes;   // pdf.js writes the answers into the form
+        const lib = await PDFLib.PDFDocument.load(bytes, {updateMetadata: false});
+        if (filled) {
+            // pdf.js puts the value on the box in the page; where the field itself is a level up, it belongs there.
+            // Of several boxes under one name a ticked one has the last word.
+            for (const [id] of Object.entries(S.forms[docId]).sort((a, b) => (a[1] ? 1 : 0) - (b[1] ? 1 : 0))) {
+                const [, num, gen] = id.match(/^(\d+)R(\d*)$/) || [];
+                const box = num && lib.context.lookup(PDFLib.PDFRef.of(+num, +gen || 0));
+                const field = box instanceof PDFLib.PDFDict && !box.has(N('T')) && box.lookup(N('Parent'));
+                if (!(field instanceof PDFLib.PDFDict) || !box.has(N('V'))) continue;
+                field.set(N('V'), box.get(N('V')));
+                box.delete(N('V'));
             }
-            // apply the page rotation flag — spins original content + baked annotations together
-            if (rot) page.setRotation(PDFLib.degrees(rot));
         }
-        return out.save();
+        return lib;
     }
 
-    // Place a rotated-space overlay (rw×rh) into an unrotated pageW×pageH page so that after the
-    // viewer applies /Rotate=rot it aligns to what the user saw. Params verified for all corners.
-    // pdf-lib drawImage rotates CCW about the placement origin (x,y) = image local (0,0).
-    function drawRotatedOverlay(page, img, rot, pageW, pageH, rw, rh) {
-        if (rot === 90) page.drawImage(img, {x: pageW, y: 0, width: rw, height: rh, rotate: PDFLib.degrees(90)});
-        else if (rot === 180) page.drawImage(img, {
-            x: pageW,
-            y: pageH,
-            width: rw,
-            height: rh,
-            rotate: PDFLib.degrees(180)
-        });
-        else if (rot === 270) page.drawImage(img, {x: 0, y: pageH, width: rw, height: rh, rotate: PDFLib.degrees(270)});
-        else page.drawImage(img, {x: 0, y: 0, width: pageW, height: pageH});
+    // A document pages are copied from: its form becomes plain page content, and links to its other pages go,
+    // because copying a page would drag every page it points at into the new file.
+    async function loadForCopying(docId) {
+        const lib = await loadLib(docId);
+        if (lib.catalog.lookup(N('AcroForm'))) {
+            try {
+                lib.getForm().flatten({updateFieldAppearances: false});
+            } catch (e) {
+                console.warn('form not flattened', e);
+            }
+        }
+        for (const p of lib.getPages()) {
+            const annots = p.node.Annots();
+            if (!annots) continue;
+            for (let i = annots.size() - 1; i >= 0; i--) {
+                const a = annots.lookup(i);
+                if (!(a instanceof PDFLib.PDFDict)) continue;
+                const act = a.lookup(N('A'));
+                if (a.has(N('Dest')) || (act instanceof PDFLib.PDFDict && act.lookup(N('S')) === N('GoTo'))) annots.remove(i);
+                else ['P', 'Parent', 'Popup', 'StructParent'].forEach(k => a.delete(N(k)));
+            }
+        }
+        return lib;
     }
+
+    // Put the pages of `out` in the order given and drop the others for good: nothing of a deleted page stays in the file.
+    function arrangePages(out, pages) {
+        const all = out.getPages(), keep = new Set(pages.map(p => p.ref)), gone = all.filter(p => !keep.has(p.ref));
+        if (!gone.length && all.length === pages.length && all.every((p, i) => p.ref === pages[i].ref)) return;
+        for (const p of all) for (const k of ['Resources', 'MediaBox', 'CropBox', 'Rotate']) {   // may be written higher up in the tree
+            const v = p.node.getInheritableAttribute(N(k));
+            if (v && !p.node.has(N(k))) p.node.set(N(k), v);
+        }
+        const root = out.catalog.get(N('Pages')), tree = out.catalog.Pages();
+        tree.set(N('Kids'), out.context.obj(pages.map(p => p.ref)));
+        tree.set(N('Count'), out.context.obj(pages.length));
+        ['Resources', 'MediaBox', 'CropBox', 'Rotate'].forEach(k => tree.delete(N(k)));
+        pages.forEach(p => p.node.setParent(root));
+        if (!gone.length) return;
+        const dead = new Set();
+        for (const p of gone) {
+            p.node.Annots()?.asArray().forEach(r => dead.add(r));
+            out.context.assign(p.ref, PDFLib.PDFNull);
+        }
+        const prune = kids => {
+            for (let i = kids.size() - 1; i >= 0; i--) {
+                const f = kids.lookup(i), below = f instanceof PDFLib.PDFDict && f.lookup(N('Kids'));
+                if (below instanceof PDFLib.PDFArray) prune(below);
+                if (dead.has(kids.get(i)) || (below instanceof PDFLib.PDFArray && !below.size())) kids.remove(i);
+            }
+        };
+        const fields = out.catalog.lookup(N('AcroForm'))?.lookup(N('Fields'));
+        if (fields instanceof PDFLib.PDFArray) prune(fields);
+        // these speak about pages that are gone: headings, the text for screen readers, named places
+        ['Outlines', 'StructTreeRoot', 'MarkInfo', 'Names', 'Dests', 'PageLabels', 'Threads', 'OpenAction'].forEach(k => out.catalog.delete(N(k)));
+    }
+
+    function dropUnused(out) {
+        const seen = new Set(), {Root, Info} = out.context.trailerInfo, todo = [Root, Info];
+        while (todo.length) {
+            let o = todo.pop();
+            if (o instanceof PDFLib.PDFRef) {
+                if (seen.has(o)) continue;
+                seen.add(o);
+                o = out.context.lookup(o);
+            }
+            if (o instanceof PDFLib.PDFArray) todo.push(...o.asArray());
+            else if (o instanceof PDFLib.PDFDict) todo.push(...o.values());
+            else if (o && o.dict instanceof PDFLib.PDFDict) todo.push(...o.dict.values());
+        }
+        for (const [ref] of out.context.enumerateIndirectObjects()) if (!seen.has(ref)) out.context.assign(ref, PDFLib.PDFNull);
+    }
+
+    // Build output for a given ordered list of pids. The form, or else the file most pages come from, is edited in place, so its form,
+    // bookmarks, links and properties survive; pages of other files and second copies are copied into it.
+    async function composePdf(pids) {
+        const count = {};
+        pids.forEach(p => count[S.pages[p].docId] = (count[S.pages[p].docId] || 0) + 1);
+        const isForm = {};
+        for (const d in count) isForm[d] = (await S.docs[d].pdfjs.getFieldObjects()) ? 1 : 0;
+        const main = Object.keys(count).sort((a, b) => isForm[b] - isForm[a] || count[b] - count[a])[0];
+        const out = await loadLib(main), own = out.getPages(), pages = [], used = new Set(), sources = {};
+        for (const pid of pids) {
+            const {docId, srcIndex} = S.pages[pid];
+            if (docId === main && !used.has(srcIndex)) {
+                used.add(srcIndex);
+                pages.push(own[srcIndex]);
+            } else {
+                const [ref] = await out.copyPages(sources[docId] = sources[docId] || await loadForCopying(docId), [srcIndex]);
+                pages.push(ref);
+            }
+        }
+        arrangePages(out, pages);
+        for (let i = 0; i < pids.length; i++) {
+            const {rotation, view} = S.pages[pids[i]];
+            if (pages[i].getRotation().angle !== rotation) pages[i].setRotation(PDFLib.degrees(rotation));
+            if (S.annots[pids[i]]) await drawObjects(out, pages[i], S.annots[pids[i]], view, rotation);
+        }
+        await out.flush();
+        if (used.size < own.length) dropUnused(out);
+        // a number nobody uses is written as an empty object: strict readers complain about gaps
+        const have = new Set(out.context.enumerateIndirectObjects().map(([r]) => r.objectNumber));
+        for (let n = 1; n < out.context.largestObjectNumber; n++) if (!have.has(n)) out.context.assign(PDFLib.PDFRef.of(n), PDFLib.PDFNull);
+        return out.save({updateFieldAppearances: false});
+    }
+
+    // Draw what was added in the order it lies on the screen: words as real text, everything else as pictures of 216 dpi.
+    async function drawObjects(out, page, stored, view, rot) {
+        const {pushGraphicsState: push, popGraphicsState: pop, concatTransformationMatrix: cm} = PDFLib;
+        const toPdf = shownToPdf(view, rot), turned = rot % 180 !== 0;
+        const w = turned ? view[3] - view[1] : view[2] - view[0], h = turned ? view[2] - view[0] : view[3] - view[1];
+        let batch = [];
+        const flush = async () => {
+            if (!batch.length) return;
+            const boxes = batch.map(o => o.getBoundingRect(true, true));
+            const x0 = Math.max(0, Math.floor(Math.min(...boxes.map(b => b.left)) - 2)), y0 = Math.max(0, Math.floor(Math.min(...boxes.map(b => b.top)) - 2));
+            const x1 = Math.min(w, Math.ceil(Math.max(...boxes.map(b => b.left + b.width)) + 2)), y1 = Math.min(h, Math.ceil(Math.max(...boxes.map(b => b.top + b.height)) + 2));
+            const bw = x1 - x0, bh = y1 - y0;
+            if (bw > 0 && bh > 0) {
+                const tmp = new fabric.StaticCanvas(null, {width: Math.ceil(w), height: Math.ceil(h), enableRetinaScaling: false, renderOnAddRemove: false});
+                tmp.add(...batch);
+                const png = tmp.toDataURL({format: 'png', left: x0, top: y0, width: bw, height: bh, multiplier: Math.min(3, Math.sqrt(12e6 / (bw * bh)))});
+                const img = await out.embedPng(dataURLToBytes(png));
+                page.pushOperators(push(), cm(...toPdf), cm(1, 0, 0, -1, x0, y1));
+                page.drawImage(img, {x: 0, y: 0, width: bw, height: bh});
+                page.pushOperators(pop());
+                tmp.dispose();
+            }
+            batch = [];
+        };
+        for (const o of await enliven(JSON.parse(JSON.stringify(stored)))) {
+            const font = o.type === 'i-text' && await helvetica(out, o.fontWeight === 'bold');
+            if (!font || !o.textLines.every(l => canWrite(font, l))) {   // other alphabets and emoji go in as a picture
+                batch.push(o);
+                continue;
+            }
+            await flush();
+            const size = o.fontSize, opacity = o.opacity ?? 1, rgb = c => PDFLib.rgb(c.r, c.g, c.b);
+            page.pushOperators(push(), cm(...toPdf), cm(...o.calcTransformMatrix()));
+            const back = parseRgba(o.backgroundColor);
+            if (back) page.drawRectangle({x: -o.width / 2, y: -o.height / 2, width: o.width, height: o.height, color: rgb(back), opacity});
+            o.textLines.forEach((line, i) => {
+                if (!line.trim()) return;
+                // fabric's own line height and baseline; the width is matched to the letters on the screen
+                const base = -o.height / 2 + size * o._fontSizeMult * (i * o.lineHeight + 1 - o._fontSizeFraction);
+                page.pushOperators(push(), cm(o.getLineWidth(i) / font.widthOfTextAtSize(line, size), 0, 0, -1, -o.width / 2, base));
+                page.drawText(line, {x: 0, y: 0, size, font, color: rgb(parseRgba(o.fill) || {r: 0, g: 0, b: 0}), opacity});
+                page.pushOperators(pop());
+            });
+            page.pushOperators(pop());
+        }
+        await flush();
+    }
+
+    const fontCache = new WeakMap();
+
+    async function helvetica(out, bold) {
+        const f = fontCache.get(out) || {};
+        fontCache.set(out, f);
+        const k = bold ? 'HelveticaBold' : 'Helvetica';
+        return f[k] = f[k] || await out.embedFont(PDFLib.StandardFonts[k]);
+    }
+
+    function canWrite(font, text) {
+        try {
+            font.encodeText(text);
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    const outName = what => (S.name.replace(/\.pdf$/i, '') || 'document') + '-' + what + '.pdf';
 
     async function downloadPDF() {
         if (!S.pageOrder.length) return;
         try {
             loading(true, 'Preparing PDF…');
             saveAnnotations();
-            const hasEdits = S.pageOrder.some(p => S.annots[p] && S.annots[p].length) || S.pageOrder.some(p => S.pages[p].rotation);
-            const bytes = await composePdf(S.pageOrder);
-            triggerDL(bytes, 'edited.pdf');
-            toast(hasEdits ? 'PDF downloaded' : 'PDF downloaded (no changes)', 'success');
+            const dirty = S.dirty;
+            S.dirty = false;
+            try {
+                triggerDL(await composePdf(S.pageOrder), outName('edited'));
+            } catch (e) {
+                S.dirty = dirty;
+                throw e;
+            }
+            toast('PDF downloaded', 'success');
         } catch (err) {
             console.error('Download error:', err);
             toast('Failed to save PDF: ' + err.message, 'error');
@@ -3379,7 +3875,7 @@
         try {
             loading(true, 'Exporting selection…');
             const bytes = await composePdf(pids);
-            triggerDL(bytes, 'extracted.pdf');
+            triggerDL(bytes, outName('pages'));
             toast('Exported ' + pids.length + ' page' + (pids.length > 1 ? 's' : ''), 'success');
         } catch (err) {
             console.error(err);
@@ -3402,18 +3898,19 @@
     document.addEventListener('keydown', e => {
         // '?' opens cheatsheet anytime (unless typing)
         const tag = (e.target.tagName || '').toLowerCase();
-        const typing = tag === 'input' || tag === 'textarea';
+        const typing = (tag === 'input' && !/^(checkbox|radio|range|color|file)$/.test(e.target.type)) || tag === 'textarea' || tag === 'select';
         if (e.key === '?' && !typing) {
             e.preventDefault();
             showCheat();
             return;
         }
-        if (!S.fabricCanvas) return;
+        if (!S.fabricCanvas || document.querySelector('.modal-overlay.visible')) return;
         const ao = S.fabricCanvas.getActiveObject();
         const editingText = ao && ao.isEditing;
         // Ctrl/Cmd combos
         if ((e.ctrlKey || e.metaKey) && !editingText) {
             const k = e.key.toLowerCase();
+            if (typing && (k === 'z' || k === 'y')) return;   // the field's own undo
             if (k === 'z') {
                 e.preventDefault();
                 e.shiftKey ? redo() : undo();
@@ -3441,6 +3938,10 @@
             }
         }
         if (typing || editingText) return;
+        if (D.organizer.classList.contains('visible')) {
+            if (e.key === 'Escape') closeOrganizer();
+            return;
+        }
         // single-key tools
         const map = {v: 'select', t: 'text', r: 'rect', o: 'circle', l: 'line', d: 'draw', h: 'highlight', s: 'sign'};
         const lk = e.key.toLowerCase();
@@ -3454,10 +3955,6 @@
             deleteSelected();
         }
         if (e.key === 'Escape') {
-            if (D.organizer.classList.contains('visible')) {
-                closeOrganizer();
-                return;
-            }
             S.fabricCanvas.discardActiveObject();
             S.fabricCanvas.renderAll();
             hideProps();
@@ -3486,7 +3983,108 @@
         if (!D.placeholder.contains(e.target)) e.preventDefault();
     });
 
+    // ===================== KEEPING WORK ACROSS A RELOAD =====================
+    // A phone drops a tab it does not show. The open files and what was done to them are kept in IndexedDB under an id
+    // that lives in sessionStorage, so only this tab gets them back; Close deletes them, and what other tabs left behind
+    // goes after six hours.
+    const TAB = (() => {
+        try {
+            let t = sessionStorage.getItem('pdfEditor.tab');
+            if (!t) sessionStorage.setItem('pdfEditor.tab', t = Math.random().toString(36).slice(2));
+            return t;
+        } catch (e) {
+            return null;
+        }
+    })();
+    let persistT = 0, writing = Promise.resolve();
+
+    async function store(mode, fn) {
+        const db = await new Promise((res, rej) => {
+            const r = indexedDB.open('pdfEditor', 1);
+            r.onupgradeneeded = () => r.result.createObjectStore('tabs');
+            r.onsuccess = () => res(r.result);
+            r.onerror = () => rej(r.error);
+        });
+        try {
+            return await new Promise((res, rej) => {
+                const tx = db.transaction('tabs', mode), req = fn(tx.objectStore('tabs'));
+                tx.oncomplete = () => res(req && req.result);
+                tx.onerror = tx.onabort = () => rej(tx.error);
+            });
+        } finally {
+            db.close();
+        }
+    }
+
+    function persistSoon(changed = true) {
+        if (changed !== false) S.dirty = true;
+        if (TAB && !persistT) persistT = setTimeout(persistNow, 400);
+    }
+
+    function persistNow() {
+        clearTimeout(persistT);
+        persistT = 0;
+        if (!TAB || !S.pageOrder.length) return;
+        saveAnnotations();
+        const at = Date.now(), {name, pageOrder, pages, annots, dims, curPid, forms, docSeq, pageSeq, dirty} = S;
+        const docs = [...new Set(Object.values(pages).map(p => p.docId))];
+        const fresh = docs.filter(d => S.docs[d] && !S.docs[d].kept).map(d => [d, S.docs[d]]);
+        const state = JSON.parse(JSON.stringify({name, pageOrder, pages, annots, dims, curPid, forms, docSeq, pageSeq, dirty, docs}));
+        fresh.forEach(([, d]) => d.kept = true);
+        writing = writing.then(() => store('readwrite', s => {
+            fresh.forEach(([id, d]) => s.put({at, bytes: d.bytes}, TAB + '/' + id));
+            s.put({at, state}, TAB);
+        })).catch(e => {
+            fresh.forEach(([, d]) => d.kept = false);
+            console.warn('not kept for a reload', e);
+        });
+    }
+
+    function forgetSession() {
+        clearTimeout(persistT);
+        persistT = 0;
+        if (TAB) writing = writing.then(() => store('readwrite', s => s.delete(IDBKeyRange.bound(TAB, TAB + '/\uffff')))).catch(() => {});
+    }
+
+    addEventListener('pagehide', () => persistT && persistNow());
+    document.addEventListener('visibilitychange', () => document.hidden && persistT && persistNow());
+
+    async function restoreSession() {
+        if (!TAB) return;
+        try {
+            await store('readwrite', s => {
+                s.openCursor().onsuccess = e => {
+                    const c = e.target.result;
+                    if (!c) return;
+                    if (c.key.split('/')[0] !== TAB && Date.now() - c.value.at > 6 * 3600e3) c.delete();
+                    c.continue();
+                };
+            });
+            const rec = await store('readonly', s => s.get(TAB));
+            if (!rec || S.pageOrder.length) return;
+            loading(true, 'Bringing your file back…');
+            const st = rec.state, docs = {};
+            for (const id of st.docs) {
+                const {bytes} = await store('readonly', s => s.get(TAB + '/' + id));
+                docs[id] = {bytes, pdfjs: await openPdf(bytes), kept: true};
+                for (const [k, value] of Object.entries(st.forms[id] || {})) docs[id].pdfjs.annotationStorage.setValue(k, {value});
+            }
+            delete st.docs;
+            Object.assign(S, st, {docs});
+            enterEditor();
+            await showDocument();
+            toast('Your file is back as you left it.', 'success');
+        } catch (e) {
+            console.warn('nothing to bring back', e);
+            if (S.pageOrder.length) resetToEmpty();
+            forgetSession();
+        } finally {
+            loading(false);
+        }
+    }
+
     // ===================== INIT =====================
+    restoreSession();
     D.zoomLevel.textContent = Math.round(S.scale * 100) + '%';
 </script>
 <script src="../logo.js"></script>

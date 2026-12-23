@@ -18,7 +18,7 @@ import {createRequire} from 'node:module';
 const {chromium} = createRequire(import.meta.url)('playwright');
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SHORTEST = 30, SHORTEST_DESCRIPTION = 50;
-const LATER = new Set(['code_diff', 'everything_converter', 'image_editor', 'image_noise_reducer']); // in other sessions' hands when this was written; take a page out once its title is done
+const LATER = new Set(['everything_converter', 'image_editor', 'image_noise_reducer']); // in other sessions' hands when this was written; take a page out once its title is done
 
 const names = process.argv.slice(2);
 const pages = ['games', 'tools'].flatMap(k => JSON.parse(readFileSync(join(ROOT, `data/${k}.json`), 'utf8')))
