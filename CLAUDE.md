@@ -132,6 +132,9 @@ Check these before calling a remade page done; each has now shipped broken in se
   48 pages the visitor could not go back, bookmark or reload, or Ctrl+F went fullscreen. A key handler on the window begins with
   `if (e.ctrlKey || e.metaKey || e.altKey) return;`, after any Ctrl+Z of its own; keep Ctrl and Alt free of game controls, and let characters
   typed with AltGr (`[`, `]`, `@`) through where the page uses them. `npm run test:shortcuts` checks every page.
+- **Things hidden that stay in sight.** `el.hidden = true` does nothing to an element whose CSS sets a `display`: the Voice Recorder kept "Press record" printed
+  over the running recording and "Mic on" lit with the microphone off, and 17 other pages kept dead buttons, empty boxes or labels that did not apply. A page that uses `hidden` has
+  `[hidden] { display: none !important; }` near the top of its CSS (an exception that fades or keeps its place stands in its own rule). `npm run test:hidden` checks every page.
 - **AI answers in the wrong language.** "Do not translate to English" got English motions answered in Italian (Argumentator),
   and a language rule in the middle of a list was ignored: German topics got English quotes (Quotosaurus). Name no other language
   in the prompt; let the reply's JSON name the language first, or say the rule again at the very end. Such a prompt is measured,
