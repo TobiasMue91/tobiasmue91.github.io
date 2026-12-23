@@ -1,26 +1,27 @@
 // Which tools go on showing the last answer when the next input cannot be read?
-//   node .claude/skills/free-choice/probes/stale_answer.mjs [--tools] [id ...]
-// Every visible text or number field in turn: something valid, then nonsense (or nothing), and the text of the page before and after.
-// Prints the pages whose text did not change at all. A page with a button to press, or that has no answer, is listed as well: look by hand.
+//   node .claude/skills/free-choice/probes/stale_answer.mjs [id ...]     Chromium only, no server, about a minute.
+// Types a plain value into each text field in sight, notes the words that appear, then types nonsense, then nothing.
+// Reported: words of the first answer still there after the nonsense while no word about an error appeared. A list to look
+// through by hand: a tool that takes any text (a counter, a converter of letters) answers the nonsense rightly.
 import {pages, each} from './site.mjs';
-
-const said = page => page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ') + [...document.querySelectorAll('output,input[readonly],textarea[readonly]')].map(e => e.value).join('|'));
-const out = {};
-await each(pages('tools'), async (page, id, open) => {
-    const count = await page.locator('input[type=text]:visible,input[type=number]:visible,input:not([type]):visible,textarea:visible').count();
-    for (let i = 0; i < Math.min(count, 5); i++) {
-        if (i) await open();
-        const f = page.locator('input[type=text]:visible,input[type=number]:visible,input:not([type]):visible,textarea:visible').nth(i);
-        if (!await f.isEditable({timeout: 500}).catch(() => false)) continue;
-        const number = await f.getAttribute('type') === 'number' || /num|dec/.test(await f.getAttribute('inputmode') || '');
-        const start = await said(page);
-        await f.fill('37', {timeout: 1500}); await page.waitForTimeout(350);
-        const a = await said(page);
-        if (a === start) continue;                       // nothing answers on its own
-        await f.fill(number && await f.getAttribute('type') === 'number' ? '' : 'qwx!?', {timeout: 1500}); await page.waitForTimeout(450);
-        const b = await said(page);
-        const invalid = await f.evaluate(e => e.getAttribute('aria-invalid') === 'true' || /err|bad|inval/i.test(e.className + e.parentElement.className));
-        if (a === b) (out[id] ||= []).push(`${await f.evaluate(e => e.id || e.name || e.getAttribute('aria-label') || e.placeholder)}${invalid ? ' (marked)' : ''}`);
+const out = [], list = pages('tools', /<input|<textarea/);
+await each(list, async (page, id) => {
+    const fields = await page.$$('input:not([type]),input[type=text],input[type=number],input[type=tel],input[type=date],input[type=time],textarea');
+    const text = () => page.evaluate(() => [...new Set(document.body.innerText.split(/\s+/).filter(w => /\d/.test(w)))]);
+    let n = 0;
+    for (const f of fields) {
+        if (n >= 4 || !await f.isVisible().catch(() => false) || !await f.isEditable().catch(() => false)) continue;
+        n++;
+        const type = await f.getAttribute('type'), was = await f.inputValue(), name = await f.evaluate(e => e.id || e.name || e.placeholder);
+        const put = async v => { await f.evaluate((e, v) => { e.focus(); Object.getOwnPropertyDescriptor(e.constructor.prototype, 'value').set.call(e, v); e.dispatchEvent(new Event('input', {bubbles: true})); e.dispatchEvent(new Event('change', {bubbles: true})); }, v); await page.waitForTimeout(350); };
+        const before = await text(), good = {date: '1987-05-17', time: '07:43'}[type] || '73';
+        await put(good); const answer = (await text()).filter(w => !before.includes(w));
+        if (answer.length) for (const bad of ['date', 'time', 'number'].includes(type) ? [''] : ['abc?', '']) {
+            await put(bad); const now = await text(), left = answer.filter(w => now.includes(w));
+            const says = await page.evaluate(() => /invalid|not a |can.?t|cannot|enter|error|empty|nothing|needs? /i.test(document.body.innerText));
+            if (left.length) out.push(`${id} #${name}: "${good}" then "${bad}": still ${left.slice(0, 5).join(' ')}${says ? '   (some word like an error on the page)' : ''}`);
+        }
+        await put(was);
     }
 });
-for (const [id, l] of Object.entries(out)) console.log(id + ': ' + l.join(', '));
+console.log(`${out.length} fields on ${list.length} pages\n${out.sort().join('\n')}`);
