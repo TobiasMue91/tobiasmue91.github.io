@@ -8,8 +8,10 @@
 import {pages, each} from './site.mjs';
 
 const out = {timer: [], close: []};
-// Only pages that do something by themselves when they are left, or again and again, can do it.
-await each(pages(undefined, /localStorage[^]*(pagehide|visibilitychange|beforeunload|setInterval)|(pagehide|visibilitychange|beforeunload|setInterval)[^]*localStorage/), async (page, id, open) => {
+// Only pages that do something by themselves when they are left, or again and again, can do it. The mark is set without
+// onetab.js, so pages that load it would be listed wrongly: test/onetab.mjs looks after them.
+const DOES = /(pagehide|visibilitychange|beforeunload|setInterval)/;
+await each(pages(undefined, {test: s => s.includes('localStorage') && DOES.test(s) && !s.includes('onetab.js')}), async (page, id, open) => {
     await page.addInitScript(() => {
         let hidden = false;
         Object.defineProperty(document, 'hidden', {get: () => hidden});
