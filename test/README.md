@@ -14,6 +14,7 @@ Tests for individual pages. Distinct from `util/`, which is the site-maintenance
 - `npm run test:titles` checks that every page's `<title>` is more than its name, that it has an `og:title` and a description, and that no script swaps the title on a first visit (Google indexes the page after its scripts ran; Hangman and Word Search had lost their own names that way). About 45 seconds; `node test/titles.mjs hangman` for named pages.
 - `npm run test:heic` checks that an iPhone photo (HEIC) opens on every page that takes pictures, through `heic.js`: chosen, dropped and pasted it arrives as an upright JPEG with its colour profile, a damaged photo or a missing decoder leaves the page the original, and browsers that read HEIC are left alone (about 20 seconds; `node test/heic.mjs pixelate` for one page). Needs the decoder from jsDelivr; offline, put `heic-to@1.6.7` into `node_modules`, without letting npm install another Playwright beside it.
 - `npm run test:webp` checks that a page asked for WebP saves one in Safari as well, through `webp.js`: Chromium is made to answer like Safari (a PNG instead), then every page that offers WebP is driven to its download and the file's bytes are read. Also that weight, colours and transparency match Chromium's own encoder, that a missing connection is said, and that browsers which write WebP are left alone (about 25 seconds; `node test/webp.mjs pixelate` for one page). Needs the encoder from jsDelivr; offline, `npm i --no-save @jsquash/webp@1.5.0` first. Real Safari is not here to be asked: try one page on an iPhone after changing `webp.js`.
+- `npm run test:shortcuts` presses the browser's shortcuts (Back, reload, find, bookmark, print, copy, save, zoom) on every page that listens to keys, in games also behind the start button, and wants that no page takes them, goes fullscreen or writes to the clipboard (about a minute; `node test/shortcuts.mjs snake` for named pages, `SITE=<another checkout>` asks an older version). A page that means it, such as Ctrl+S in an editor, stands in `OWN` with the reason. Blockdrop and Kurve, which steer with Ctrl and Alt, are held to still doing so.
 - `npm run test:reach` opens every page on a small phone, upright and turned on its side (and on a long phone), in games also behind the start button: every visible control is on the screen or can be scrolled to with a finger (about two minutes; `--part 1/2` and `--part 2/2` side by side halve that, `node test/reach.mjs hangman` for named pages). It works out what a finger can scroll, so `overflow:hidden` pages, which look fine to a width check, are covered.
 - `npm run test:opening` opens every page at phone size and adds up the JavaScript that runs before a visitor can scroll or tap (about 90 seconds; `node test/opening.mjs 8-ball` for named pages, with the functions that take the time). Over 1.5 s here is about six seconds of a frozen page on a phone. Waiting for the graphics card is not counted, and a page over the limit is measured again on its own.
 - `npm run test:converters` drives the Unit, File Size, Time Zone and Number to Words converters in Chromium: what people type, published values, links, saves of older versions, daylight saving against the browser's own clock. `node test/converters.mjs zone` runs one of `unit`, `size`, `zone`, `words`.
@@ -4681,6 +4682,20 @@ payments settle everybody and cannot be fewer (3,000 balance sets against an exh
 are read with either decimal separator, that a pasted chat or table is read right or listed as left out, never guessed at
 silently, and that a link survives the round trip and hostile content. `page` drives the real page at phone size.
 
+## Loan and Mortgage Calculator
+
+```sh
+npx http-server -p 8099                  # only the `page` suite needs it, and Chromium
+npm run test:loan                        # or: node test/loan_calculator.mjs
+node test/loan_calculator.mjs known typed     # named suites only
+```
+
+`loan_calculator.mjs` evaluates the `<script id="core">` block of `tools/loan_calculator.html`. It promises that payments
+agree with published figures (a US Closing Disclosure sample, a Canadian mortgage table, the usual textbook loans) and, for 1,500 random
+loans, with exact fractions to the cent; that every line of 4,000 random schedules adds up and nothing is owed at the end, with and
+without extra payments; that rate, time and amount each lead back to the payment; and that amounts, rates and times are
+read with either decimal separator or refused, never misread silently. `page` drives the real page at phone size in American, German and Japanese browsers.
+
 ## Online Video Editor
 
 ```sh
@@ -4824,6 +4839,20 @@ JSON, wrapped lines), shows JSON exactly as it was written, draws the line at `e
 algorithm against Node's own crypto and the vectors in `jwt_decoder.vectors.json`: the worked examples of RFC 7515, 7520 and 8037, public
 keys only, and a certificate made with openssl. `contract` holds what the page before the remake could do. The `page` suite goes through it at
 phone size and watches that no token reaches a server, the address or, unasked, localStorage.
+
+## Image to Text Converter
+
+```sh
+npm run test:imagetotext
+node test/image_to_text_converter.mjs core   # plain Node; `read` and `page` need Chromium and the engine from cdn.jsdelivr.net
+```
+
+`image_to_text_converter.mjs` tests what `tools/image_to_text_converter.html` puts around Tesseract. `core`: shadows evened out, tilt and
+sideways pages found, long screenshots cut only between lines, prose columns told from receipts and bank statements, no word dropped
+silently, marks that follow every edit, the language of a text. `read` draws eight awkward pictures and wants 95 to 98% of the signs
+right; it also reads the page's built-in example again, so the example never promises more than the page does. `page` goes through
+checking a word, a language noticed by itself, framing a part, a missing engine and a broken file. The example is a picture and the words read
+in it, both inline. After a change to the reading that alters it, take the new words from `optical.page().lines`.
 
 ## Compost Mortem (Worms)
 

@@ -47,6 +47,12 @@ const STAND_INS = [
 
 // make: work done as a visitor does it. see: what the visitor then sees, output included.
 const PAGES = {
+    loan_calculator: {
+        async make(p) { await p.fill('#amount', '180000'); await p.fill('#rate', '3.9'); await p.click('#more summary'); await p.fill('#xm', '150'); },
+        see: () => [document.getElementById('amount').value.replace(/\D/g, ''), document.getElementById('big').textContent, document.getElementById('facts').textContent],
+        has: s => s[0] === '180000' && s[2].includes('sooner'),
+        damaged: {mode: 'steal', cur: 'USD'}
+    },
     markdown_table_generator: {
         async make(p) {
             await p.click('#add-row'); await p.click('#add-col');
