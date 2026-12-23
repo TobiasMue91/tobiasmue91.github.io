@@ -4784,3 +4784,11 @@ JSON, wrapped lines), shows JSON exactly as it was written, draws the line at `e
 algorithm against Node's own crypto and the vectors in `jwt_decoder.vectors.json`: the worked examples of RFC 7515, 7520 and 8037, public
 keys only, and a certificate made with openssl. `contract` holds what the page before the remake could do. The `page` suite goes through it at
 phone size and watches that no token reaches a server, the address or, unasked, localStorage.
+
+## Compost Mortem (Worms)
+
+`npm run test:worms` plays `games/worms.html` in Chromium with its clock turned by hand and its dice loaded (its own server,
+about half a minute). It covers fuses, wind, climbing, taps on 1x to 3x screens, the shape of the ground, a match that
+survives a reload with a shell in the air, the buttons on small phones, and matches between computers: they end, nobody
+stands idle, few shots hurt the shooter's own side, and hard beats easy. After changing a weapon or the computer, look at
+the table `node test/worms.mjs --bots` prints.
