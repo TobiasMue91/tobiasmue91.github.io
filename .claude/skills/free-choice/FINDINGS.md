@@ -88,6 +88,7 @@ fresh find may well be better than anything here.
 * **Emoji Finder finds nothing for "usa", "holland", "dutch", ":joy:", "1f600"** or a typing slip ("chrismas"); about 90 other everyday words out of 100 were answered well. Typed by script, 2026-12-23.
   The cure is a few keywords, the short codes and the code point in its index. New in #NEW.
 * **The homepage finds nothing for "whiteboard", "secret santa" or "darts"**, which the site lacks (40 everyday queries, 2026-12-23; the others led somewhere sensible). That people look for them here is a guess. New in #NEW.
+* **Age Calculator: born on 29 February**, the next birthday is given as 28 February without a word on why; many keep 1 March. One tester, 2026-12-23. New in #NEW.
 * **A family tree too large for one sheet prints small.** The Family Tree Builder fits everybody on one page; from about 40 people on the dates are
   hard to read on A4. A print over several sheets is missing. Seen in the PDF, 2026-12-23. New in #721.
 
