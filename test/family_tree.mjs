@@ -6,13 +6,16 @@
 // parents, second partners, half-siblings, a tree started from yourself and built upwards -
 // cannot be seen from the sample, so this runs the page's own core script (the
 // <script id="core"> block, which has no DOM and no Cytoscape) in Node and checks the layout
-// against families generated the way people enter them. No browser, no server.
+// against families generated the way people enter them. The same block reads dates ("about 1890"),
+// saved files since 2025 and GEDCOM; a date must never move by a day with the time zone.
+// The suite `page` opens the page in Chromium (Playwright) with a small server of its own: nothing entered may be lost,
+// not to a full storage, not to a second tab. It is skipped, and says so, without Playwright.
 //
 //   node test/family_tree.mjs                 # everything
 //   node test/family_tree.mjs layout messy    # named suites only
 //   node test/family_tree.mjs --page=path.html
 //
-// Suites: layout, messy, links, rows.
+// Suites: layout, messy, links, rows, dates, files, gedcom, page.
 
 import {readFileSync} from 'fs';
 import {fileURLToPath} from 'url';
@@ -23,7 +26,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const pageArg = args.find(a => a.startsWith('--page='));
 const PAGE = pageArg ? pageArg.slice(7) : join(HERE, '..', 'tools', 'family_tree_builder.html');
-const ALL = ['layout', 'messy', 'links', 'rows'];
+const ALL = ['layout', 'messy', 'links', 'rows', 'dates', 'files', 'gedcom', 'page'];
 const picked = args.filter(a => !a.startsWith('--'));
 const suites = picked.length ? picked : ALL;
 
@@ -45,9 +48,10 @@ if (!core) {
     console.log('no <script id="core"> block in ' + PAGE);
     process.exit(1);
 }
-const ctx = vm.createContext({});
-vm.runInContext(core[1] + '\nthis.FT = FT;', ctx);
-const FT = ctx.FT;
+const ctx = vm.createContext({TextDecoder});
+vm.runInContext(core[1] + '\nthis.FT = FT; this.TREE = TREE;', ctx);
+const {FT, TREE} = ctx;
+const same = (a, b, what) => check(JSON.stringify(a) === JSON.stringify(b), what, `got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`);
 const STEP = FT.CARD + FT.PARTNER_GAP;
 
 function mulberry(a) {
@@ -360,10 +364,166 @@ function rowsSuite() {
     check(FT.rows(modelOf(f)) === FT.layout(modelOf(f)).rows, 'rows agrees with the layout');
 }
 
-const run = {layout: layoutSuite, messy: messySuite, links: linksSuite, rows: rowsSuite};
+function datesSuite() {
+    section('dates');
+    const T = '2026-12-23', read = (s, o = 'dmy') => { const r = TREE.readDate(s, o, T); return r.ok ? r.value : 'no: ' + r.why; };
+    for (const [typed, want, order] of [
+        ['17 May 1987', '1987-05-17'], ['May 17, 1987', '1987-05-17'], ['17th of May 1987', '1987-05-17'], ['1987-05-17', '1987-05-17'], ['17-May-1987', '1987-05-17'],
+        ['3/4/1950', '1950-04-03'], ['3/4/1950', '1950-03-04', 'mdy'], ['25/12/1950', '1950-12-25', 'mdy'], ['12/25/1950', '1950-12-25'], ['3.4.1950', '1950-04-03', 'mdy'],
+        ['May 1987', '1987-05'], ['05/1987', '1987-05'], ['1987', '1987'], [' 1987 ', '1987'], ['890', '0890'], ['17. März 1950', '1950-03-17'], ['17 août 1950', '1950-08-17'], ['1 enero 1950', '1950-01-01'],
+        ['about 1890', '~1890'], ['c1890', '~1890'], ['ca. 1890', '~1890'], ['cal 1890', '~1890'], ['c. May 1890', '~1890-05'], ['1890?', '~1890'], ['before 1900', '<1900'], ['>1880', '>1880'],
+        ['1915-1920', '1915/1920'], ['1915 – 1920', '1915/1920'], ['between May 1915 and 1920', '1915-05/1920'], ['1890s', '1890/1899'], ['', ''], ['unknown', ''], ['?', ''],
+        ['29 Feb 2000', '2000-02-29'], ['29 Feb 1900', 'no: February 1900 has 28 days.'], ['31 April 1950', 'no: April 1950 has 30 days.'], ['13/13/1950', 'no: There is no month 13.'],
+        ['24 December 2026', 'no: That is in the future.'], ['23 December 2026', '2026-12-23'], ['1720-1715', 'no: The later date comes first.'], ['5/17/87', 'no: Write the year with four digits, such as 1987.']
+    ]) same(read(typed, order), want, `"${typed}"${order ? ' in the US' : ''}`);
+    check(read('hello').startsWith('no: Try'), 'nonsense is refused with an example');
+    // What the page shows in an Edit field must be read back as the same date.
+    for (const v of ['1987-05-17', '1987-05', '1987', '~1890', '<1900-02', '>1880-01-31', '1915/1920', '1915-05/1920-02-03', '0890']) for (const o of ['mdy', 'dmy']) same(read(TREE.showDate(v, o), o), v, `${v} shown and read again, ${o}`);
+    const age = (birth, death, dead) => TREE.age({birth, death, dead}, T);
+    for (const [b, d, want] of [['2001-03-01', '2002-03-01', '1'], ['2001-03-01', '2002-02-28', '0'], ['2000-02-29', '2001-02-28', '0'], ['1987-12-23', '', '39'], ['1987-12-24', '', '38'], ['1987', '', '38 or 39'],
+        ['1920', '1995', '74 or 75'], ['~1890', '1970', 'about 80'], ['<1900', '1970', ''], ['1890', '', ''], ['', '1970', '']]) same(age(b, d), want, `age ${b || '?'} to ${d || 'today'}`);
+    same(age('1950', '', true), '', 'no age for the dead without a date');
+    check(TREE.tooSoon('1960-02-02', '1949') && TREE.tooSoon('1960', '1960') && !TREE.tooSoon('1960', '1980') && !TREE.tooSoon('~1960', '1949') && !TREE.tooSoon('', '1949'), 'a child older than a parent is noticed');
+    check(TREE.backwards('1950', '1949') && !TREE.backwards('1950', '1950') && !TREE.backwards('~1950', '1949'), 'dead before born is noticed, "about" is not');
+}
+
+function filesSuite() {
+    section('files');
+    const old = {nodes: [{data: {id: '1', name: 'Anna', gender: 'female', birth: '1920-03-15', death: '', notes: 'a <b>', label: 'Anna\n106 yrs', color: '#e91e63', photoData: 'data:image/png;base64,AAAA', photo: 'data:image/png;base64,AAAA'}, position: {x: 1, y: 2}},
+        {data: {id: 2, name: 'Ben', gender: 'male', birth: '', death: ''}}, {data: {id: '3', name: 'Cy', photoData: 'javascript:alert(1)'}}],
+    edges: [{data: {id: 'e', source: '1', target: '2'}, classes: ['spouse-edge']}, {data: {source: '1', target: '3'}, classes: 'parent-edge'}, {data: {source: '1', target: '3'}, classes: ['parent-edge']}, {data: {source: '1', target: '9'}, classes: []}], version: '1.0'};
+    const t = TREE.fromFile(old);
+    same(t.people[0], {id: '1', name: 'Anna', gender: 'female', birth: '1920-03-15', death: '', notes: 'a <b>', photoData: 'data:image/png;base64,AAAA'}, 'a person saved in 2025');
+    same(t.links, [{kind: 'partner', source: '1', target: '2'}, {kind: 'parent', source: '1', target: '3'}], 'links saved in 2025, without doubles or links to nobody');
+    check(!t.people[2].photoData, 'only pictures are taken as photos');
+    same(TREE.fromFile(JSON.parse(JSON.stringify(TREE.toFile(t)))), t, 'saved and opened again');
+    for (const bad of [null, 5, {}, {nodes: 'x'}, {nodes: [null, {}]}]) { let threw = false; try { TREE.fromFile(bad); } catch { threw = true; } check(threw, 'refused: ' + JSON.stringify(bad)); }
+}
+
+function gedcomSuite() {
+    section('gedcom');
+    const lines = ['0 HEAD', '1 CHAR UTF-8', '0 @I1@ INDI', '1 NAME Anna Maria /Müller/', '2 _MARNM Berger', '1 SEX F', '1 BIRT', '2 DATE ABT 1890', '2 PLAC Köln', '1 DEAT Y', '1 NOTE first li', '2 CONC ne', '2 CONT second',
+        '0 @I2@ INDI', '1 NAME /Berger/', '1 SEX M', '1 BIRT', '2 DATE 11 FEB 1731/32', '1 DEAT', '2 DATE BET 1915 AND 1920', '0 @I3@ INDI', '1 NAME Kid', '1 CHR', '2 DATE MAY 1920', '1 NOTE @N1@', '0 @I4@ INDI', '1 NAME Other //',
+        '0 @N1@ NOTE shared', '0 @F1@ FAM', '1 HUSB @I2@', '1 WIFE @I1@', '1 CHIL @I3@', '0 @F2@ FAM', '1 HUSB @I4@', '1 CHIL @I3@', '0 TRLR'];
+    const {tree, extra} = TREE.fromGedcom(lines.join('\r\n')), [a, b, c] = tree.people;
+    same([a.name, a.maiden, a.gender, a.birth, a.birthPlace, a.dead, a.notes], ['Anna Maria Berger', 'Müller', 'female', '~1890', 'Köln', true, 'first line\nsecond'], 'a person with a married name, a rough date and a long note');
+    same([b.name, b.birth, b.death], ['Berger', '1731-02-11', '1915/1920'], 'an old double year and a span');
+    same([c.birth, c.notes], ['1920-05', 'shared'], 'a christening stands in for the birth, shared notes are found');
+    same([tree.links.length, extra], [3, 1], 'one couple, two parents, and a second set of parents counted as left out');
+    // Out and in again.
+    const src = {title: '', people: [{id: 'x', name: 'Jo van Dyk', maiden: 'Smit', gender: 'female', birth: '>1880-05', death: '', birthPlace: 'A @ B', dead: true, notes: 'long '.repeat(100).trim() + '\n\n1 NAME not a line'},
+        {id: 'y', name: 'Al', gender: 'male', birth: '1879-01-02', death: '1950'}, {id: 'z', name: '', gender: 'other', birth: '', death: ''}], links: [{kind: 'partner', source: 'x', target: 'y'}, {kind: 'parent', source: 'x', target: 'z'}, {kind: 'parent', source: 'y', target: 'z'}]};
+    const text = TREE.toGedcom(src, '2026-12-23'), back = TREE.fromGedcom(text).tree;
+    check(TREE.isGedcom(text) && text.split('\r\n').every(l => l.length <= 255), 'our file is GEDCOM with lines of a legal length');
+    for (const k of ['name', 'maiden', 'gender', 'birth', 'death', 'birthPlace', 'dead', 'notes']) same(back.people.map(p => p[k]), src.people.map(p => k === 'name' && !p.name ? 'Unknown' : p[k]), `${k} out and in again`);
+    same(back.links.map(l => l.kind + l.source + l.target).sort(), ['parentg1g3', 'parentg2g3', 'partnerg2g1'], 'links out and in again');
+    same(TREE.decode(Uint8Array.from([...Buffer.from('0 HEAD\n1 CHAR ANSEL\n1 NAME M'), 0xe8, 0x75, ...Buffer.from('ller')])).slice(-6), 'Müller', 'ANSEL accents');
+    same(TREE.decode(Uint8Array.from([...Buffer.from('0 HEAD\nM'), 0xfc])).slice(-2), 'Mü', 'Windows text without a word about it');
+}
+
+async function pageSuite() {
+    section('page');
+    let chromium;
+    try { ({chromium} = (await import('node:module')).createRequire(import.meta.url)('playwright')); } catch { console.log('  skipped: no playwright'); return; }
+    const {createServer} = await import('node:http'), root = join(HERE, '..');
+    const server = createServer((q, r) => { try { const f = q.url.split('?')[0], b = f.startsWith('/tools/family') ? HTML : readFileSync(join(root, f)); r.writeHead(200, {'content-type': f.endsWith('.js') ? 'text/javascript' : 'text/html'}).end(b); } catch { r.writeHead(404).end(); } });
+    await new Promise(go => server.listen(0, '127.0.0.1', go));
+    const url = `http://127.0.0.1:${server.address().port}/tools/family_tree_builder.html`, browser = await chromium.launch(), errors = [], asked = new Set();
+    const open = async (opt = {}, before) => {
+        const c = opt.context || await browser.newContext({viewport: {width: 1280, height: 800}, timezoneId: 'America/New_York', locale: 'en-US', reducedMotion: 'reduce', ...opt}), p = await c.newPage();
+        p.on('pageerror', e => errors.push(e.message)); p.on('dialog', d => d.accept());
+        p.on('request', r => { if (/^https?:/.test(r.url()) && !r.url().includes('127.0.0.1')) asked.add(r.url()); });
+        if (before) await p.addInitScript(before);
+        await p.goto(url);
+        return p;
+    };
+    const count = p => p.locator('.person').count(), start = async (p, n) => { await p.fill('[name=name]', n); await p.click('form .go'); };
+    const add = async (p, rel, v) => { await p.click(`[data-add=${rel}]`); for (const [k, t] of Object.entries(v)) await p.fill(`[name=${k}]`, t); await p.click('.foot .go'); };
+    const jobs = [
+        async () => {
+            const p = await open();
+            check(await count(p) === 7 && await p.isVisible('#badge'), 'a new visitor sees an example that says so');
+            await start(p, 'Anna Berger');
+            await add(p, 'child', {name: 'Ben', birth: '5/17/1987'});
+            check(/Born\s*May 17, 1987/.test(await p.innerText('#side')), 'a birthday in New York is the day that was typed', await p.innerText('#side'));
+            await add(p, 'sibling', {name: 'Cy <img src=x onerror=alert(1)>', birth: 'about 1990'});
+            await p.click('[data-add=parent]'); await p.fill('[name=name]', 'Dan'); await p.fill('[name=birth]', '31 April 1950'); await p.click('.foot .go');
+            check(/April 1950 has 30 days/.test(await p.innerText('#s-birth')) && await count(p) === 3, 'a day that does not exist is refused beside its field');
+            await p.mouse.click(30, 700);
+            check(await p.inputValue('[name=name]') === 'Dan', 'a tap beside a half-filled form does not throw it away');
+            await p.fill('[name=birth]', '1950'); await p.click('.foot .go');
+            check(await count(p) === 4, 'and once mended it is saved');
+            await p.locator('.person', {hasText: 'Dan'}).click(); await p.click('[data-add=child]'); await p.click('[data-link=parent]');
+            const fits = await p.locator('[name=who] option').allInnerTexts();
+            check(fits.length === 1 && /^Ben/.test(fits[0]), 'someone already in the tree is offered, only where it makes sense', fits.join(', '));
+            await p.selectOption('[name=who]', {label: fits.find(t => /^Ben/.test(t))}); await p.click('.foot .go');
+            check(/Children[\s\S]*Ben/.test(await p.innerText('#side')), 'and connected without being added twice');
+            await p.reload();
+            check(await count(p) === 4 && !await p.isVisible('#badge'), 'the tree is there after a reload');
+            await p.locator('.person').first().focus(); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Delete');
+            check(await count(p) === 3, 'arrow keys and Delete remove a child');
+            await p.keyboard.press('Control+z');
+            check(await count(p) === 4, 'Ctrl+Z brings the person back');
+        },
+        async () => {   // two tabs
+            const a = await open(), b = await open({context: a.context()});
+            await start(a, 'Anna'); await b.waitForFunction(() => document.querySelectorAll('.person').length === 1);
+            await b.locator('.person').click(); await b.click('[data-add=child]'); await b.fill('[name=name]', 'From B');
+            await add(a, 'child', {name: 'From A'}); await b.click('.foot .go');
+            await a.reload();
+            check(await count(a) === 3, 'people added in two tabs are both kept', `${await count(a)} of 3`);
+        },
+        async () => {   // a tree of 2025 with photos as large as they came, and no room left
+            const p = await open({}, () => {
+                if (sessionStorage.seeded) return; sessionStorage.seeded = 1;
+                const c = document.createElement('canvas'); c.width = c.height = 1100; const x = c.getContext('2d'), d = x.createImageData(1100, 1100); for (let i = 0; i < d.data.length; i++) d.data[i] = i % 4 === 3 ? 255 : Math.random() * 255; x.putImageData(d, 0, 0);
+                const photo = c.toDataURL('image/jpeg', .9);
+                localStorage.familyTree = JSON.stringify({nodes: [0, 1].map(i => ({data: {id: 'n' + i, name: 'Old ' + i, gender: 'male', birth: '1950-01-0' + (i + 1), death: '', photoData: photo}, position: {x: 0, y: 0}})), edges: []});
+                localStorage.other = 'x'.repeat(5 * 1024 * 1024 - localStorage.familyTree.length - 200);
+            });
+            check(await count(p) === 2, 'a tree saved in 2025 opens');
+            await p.locator('.person').first().click(); await add(p, 'child', {name: 'New one with a name long enough to need more room than is left '.repeat(3).slice(0, 199)});
+            await p.waitForFunction(() => /New one/.test(localStorage.familyTree), null, {timeout: 8000}).catch(() => {});
+            await p.reload();
+            check(await count(p) === 3, 'large old photos are made smaller when there is no room, and nobody is lost');
+        },
+        async () => {
+            const p = await open({}, () => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'familyTree') throw new DOMException('full', 'QuotaExceededError'); set.call(this, k, v); }; });
+            await start(p, 'Anna'); await add(p, 'child', {name: 'Ben'});
+            check(await p.isVisible('#alarm') && await count(p) === 2, 'where nothing can be saved the page says so and carries on');
+        },
+        async () => {   // files and pictures, on a phone
+            const p = await open({viewport: {width: 390, height: 664}, isMobile: true, hasTouch: true, acceptDownloads: true});
+            await p.setInputFiles('#file', {name: 'x.ged', mimeType: '', buffer: Buffer.from('0 HEAD\n0 @A@ INDI\n1 NAME Al /B/\n0 @C@ INDI\n1 NAME Cy /B/\n0 @F@ FAM\n1 HUSB @A@\n1 CHIL @C@\n0 TRLR')});
+            await p.waitForFunction(() => document.querySelectorAll('.person').length === 2);
+            await p.setInputFiles('#file', {name: 'bad.json', mimeType: '', buffer: Buffer.from('{"a":1}')});
+            await p.waitForFunction(() => /unchanged/.test(document.getElementById('toast').innerText));
+            check(await count(p) === 2, 'a GEDCOM file opens, a wrong file changes nothing');
+            await p.locator('.person').first().tap();
+            await p.setInputFiles('#photo', join(root, 'screenshots', 'screenshot_1.webp'));
+            await p.click('[data-do=cropok]');
+            check(await p.locator('.person image').count() === 1, 'a photo is placed and shown');
+            for (const [kind, magic] of [['png', '\x89PNG'], ['json', '{"ver'], ['ged', '\xef\xbb\xbf0 HEAD']]) {
+                await p.click('#menu');
+                const [d] = await Promise.all([p.waitForEvent('download'), p.click(`#save [data-do=${kind}]`)]);
+                const b = readFileSync(await d.path());
+                check(b.toString('latin1').startsWith(magic) && d.suggestedFilename().endsWith('.' + kind), `${kind} file`, d.suggestedFilename());
+            }
+            await p.emulateMedia({media: 'print'}); await p.evaluate(() => dispatchEvent(new Event('beforeprint')));
+            const box = await p.locator('#paper svg').boundingBox();
+            check(box.width > 300 && !await p.isVisible('header'), 'printing shows the chart alone');
+        }
+    ];
+    await Promise.all(jobs.map((j, i) => j().catch(e => fail(`page job ${i + 1}`, e.message.split('\n').slice(0, 3).join(' ')))));
+    check(!errors.length, 'no script errors', errors.join(' | '));
+    check(!asked.size, 'nothing is asked of another host', [...asked].join(' '));
+    await browser.close(); server.close();
+}
+
+const run = {layout: layoutSuite, messy: messySuite, links: linksSuite, rows: rowsSuite, dates: datesSuite, files: filesSuite, gedcom: gedcomSuite, page: pageSuite};
 for (const s of suites) {
     if (!run[s]) { console.log(`unknown suite ${s}; suites: ${ALL.join(', ')}`); process.exit(1); }
-    run[s]();
+    await run[s]();
 }
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

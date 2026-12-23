@@ -553,8 +553,8 @@ kept 50% of their parent links and put 0 of 347 couples on one row; trees built 
 person kept 66% and 45%. Whether the new layout holds
 for a real family - in-laws with their own parents, second partners, half-siblings, a tree
 started from yourself and built upwards - is not something the sample shows, so the page keeps
-its family model and layout in a `<script id="core">` block with no DOM and no Cytoscape, and the
-suite runs that block alone in Node's `vm`. It takes about three seconds.
+its family model and layout in a `<script id="core">` block with no DOM, and the
+suite runs that block alone in Node's `vm`; only the suite `page` needs Chromium. All of it takes under ten seconds.
 
 | suite | what it checks |
 | --- | --- |
@@ -562,6 +562,10 @@ suite runs that block alone in Node's `vm`. It takes about three seconds.
 | `messy` | what old saves and imports can hold: an empty tree, strangers, two people each the other's parent, a three-cycle, someone partnered with a grandparent or their own child, three parents, self links, links to nobody, a chain of four partners, five partners, duplicates, cousins who marry, someone whose two partners are a generation apart - everyone placed once, nobody overlapping, and the consistent part of the family still in clean generations |
 | `links` | what the Link button refuses: linking someone to themselves, a link that exists, a third parent (asked either way round), a partner as the other's parent, a grandchild as a parent or a grandparent as a child, a partner who is already an ancestor; and what it allows |
 | `rows` | the "Generations" figure: none for an empty tree, one for one person, the taller of two separate families, and partners' ancestries counted side by side rather than added |
+| `dates` | dates as people type them, from `3/4/1950` in two countries to "about 1890"; what the page shows is read back as the same date; ages by the calendar, and slips such as a child older than a parent |
+| `files` | trees saved since 2025 open, without doubles, links to nobody, or photos that are not pictures |
+| `gedcom` | a file from another program, our own out and in again, old character sets |
+| `page` | the page in Chromium: a birthday in New York, a day that does not exist, reload, undo, keys, two tabs, full storage, photos, every download, print, no request to another host |
 
 Each check has been seen failing, against copies of the page with one thing broken: partners
 not grouped, rows counted from the top only, the pull-down that keeps an in-law's parents above
@@ -1852,10 +1856,12 @@ should. The obfuscation engine is `javascript-obfuscator` (the obfuscator.io eng
 engine check and says so (the pure helpers still run). Keep that version in step with the CDN URL
 in the page. Run it after touching the core.
 `test/family_tree.mjs` runs the DOM-free core of `tools/family_tree_builder.html` (the family
-model, its generation layout and the Link rules) against families generated the way people enter
-them - descendants, in-laws with their own parents, a tree built up from one person - and against
+model, its generation layout and the rules for connecting people) against families generated the way people
+enter them - descendants, in-laws with their own parents, a tree built up from one person - and against
 the contradictions old saves can hold: every parent one row above their child, every couple side
-by side, nobody overlapping. Run it after touching the core.
+by side, nobody overlapping. It also reads dates as people type them ("about 1890"), files saved since 2025, and
+GEDCOM out and in again. Its suite `page` opens the page in Chromium: a birthday stays on its day in New York, nobody
+is lost to a full storage or a second tab, and the page asks no other host. Run it after touching the page.
 `test/frame_step.mjs` loads clips whose every frame carries its own number into
 `tools/video_frame_extractor.html` and `tools/video_thumbnail_extractor.html` and presses their
 buttons: at 24 to 120 fps, from a late start, and in recordings with uneven frames and no

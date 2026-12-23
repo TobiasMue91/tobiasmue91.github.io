@@ -84,7 +84,7 @@
         epub_reader: 'ebook reader, open epub',
         everything_converter: 'file converter, excel to json, heic mp3 mp4 mov docx jpg png webp, heic to jpg, mp4 to mp3, video to mp3, extract audio from video',
         expense_splitter: 'splitwise tricount settle up debts bill whom roommates travel shared costs, split expenses',
-        family_tree_builder: 'ancestry, genealogy', favicon_generator: 'ico converter, png to ico', file_renamer: 'bulk rename, batch rename',
+        family_tree_builder: 'ancestry, genealogy, gedcom viewer, ged file, family tree maker, pedigree chart', favicon_generator: 'ico converter, png to ico', file_renamer: 'bulk rename, batch rename',
         file_size_converter: 'mb to gb, gb to mb, bytes', file_type_identifier: 'unknown file, what kind of file is this',
         flashcard_creator: 'anki, quizlet, vocabulary trainer, index cards, study cards, learn vocabulary', focus_noise: 'white noise, brown noise',
         gptranslator: 'google translate, translate, translator, english to german, english to spanish', grammar_check: 'spell check, grammarly, proofread',
