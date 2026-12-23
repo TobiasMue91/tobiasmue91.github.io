@@ -340,11 +340,11 @@ async function pageSuite(chromium) {
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('pageerror', e => errors.push(e.message));
     if (process.env.VERBOSE) page.on('console', m => console.log('    console:', m.text().slice(0, 200)));
-    page.on('request', r => { const u = r.url(); if (!u.startsWith(site) && !u.startsWith('data:') && !u.startsWith('blob:')) foreign.push(r.method() + ' ' + u); if (r.method() !== 'GET') foreign.push(r.method() + ' ' + u); });
+    page.on('request', r => { const u = r.url(); if (!u.startsWith(site) && !u.startsWith('data:') && !u.startsWith('blob:') && !/^https:\/\/cdn\.jsdelivr\.net\/npm\/heic-to@/.test(u)) foreign.push(r.method() + ' ' + u); if (r.method() !== 'GET') foreign.push(r.method() + ' ' + u); });
     try { await fn(page, context); } finally {
       const real = errors.filter(e => !/favicon/.test(e));
       check(real.length === 0, 'no console errors', real.join(' | '));
-      check(foreign.length === 0, 'no request leaves the site and none is a POST (the fake engine needs no model)', foreign.join(' | '));
+      check(foreign.length === 0, 'no request leaves the site and none is a POST (the fake engine needs no model; the HEIC below fetches heic.js its decoder)', foreign.join(' | '));
       await context.close();
     }
   };

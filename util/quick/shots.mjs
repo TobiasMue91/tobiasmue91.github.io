@@ -95,7 +95,7 @@ export default {
     fugue: look('games/flappy_bird.html', {len: 42, warm: 90, zoom: 1.5, bot: "if(n===-90)document.querySelector('canvas').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));const f=window.__fugue,s=f&&(f.S||f.s||f.state);if(n%26===0)dispatchEvent(new KeyboardEvent('keydown',{code:'Space',key:' ',bubbles:true}))"}),
     hoops: again('hoops', 42, {zoom: 1}), pinball: again('pinball', 42), suika: again('suika', 42), void: again('void', 42), redshift: again('redshift', 42, {half: 1}),
     q0: look('games/moorhuhn.html', {warm: 150, start: p => p.getByText('Start the hunt', {exact: false}).first().click()}), q1: look('tools/fractal_viewer_3d.html', {warm: 6, zoom: 1, half: 1}), q2: look('games/hummingbird.html'), q3: look('games/one_evening.html', {warm: 6, zoom: 1, half: 1}),
-    q4: look('tools/ascii_camera.html'), q5: look('games/worms.html', {warm: 60, start: p => p.getByText('Start match', {exact: false}).first().click()}), q6: look('games/lanternwind.html'), q7: look('games/contents_may_vary.html'),
+    q4: look('tools/ascii_camera.html'), q5: look('games/worms.html', {warm: 60, start: p => p.getByRole('button', {name: 'Play', exact: true}).first().click()}), q6: look('games/lanternwind.html'), q7: look('games/contents_may_vary.html'),
     q8: look('tools/handwriting_to_font.html'), q9: look('games/strata.html'), q10: look('games/downhill_dreamer.html', {warm: 110}), q11: look('games/watershed.html', {warm: 70, zoom: 1, half: 1}),
     q12: look('games/snake.html', {warm: 90}), q13: look('games/bottom_of_the_sea.html'), q14: look('tools/paste_table.html'), q15: look('games/8-ball.html', {warm: 110}),
     // 03:12

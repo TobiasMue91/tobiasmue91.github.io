@@ -10,6 +10,7 @@ Tests for individual pages. Distinct from `util/`, which is the site-maintenance
 - `npm run test:sideways` opens the games in its table in Chromium on a phone held sideways (740x340, 667x320) and in a low laptop window (1093x500), starts them and wants the board and every control of a turn in the window, uncovered and large enough to tap, without scrolling. `node test/sideways.mjs hangman` checks named games; `SITE=<another checkout>` asks an older version the same.
 - `npm run test:halfplayed` plays part of a round of Minesweeper, Mastermind, Connect Four, Color Flood and Shopfloor in Chromium, reloads and wants it back as it was left: board, clock, score, whose turn. Also that a finished or abandoned round stays gone, that a damaged save starts afresh, and that the games play without storage. Run it after changing how one of them saves or starts; `node test/half_played.mjs minesweeper` checks one game, `--site=/path` another copy of the site.
 - `npm run test:quiet` checks that a game falls silent once nobody looks at it (background tab, locked phone): it starts every game with sound in Chromium, hides the page and listens for two seconds (about 80 seconds in all; `node test/quiet.mjs jump` for named games, with levels). Every game with a looping sound needs `quiet.js` or its own `ctx.suspend()`, and with `quiet.js` its sound is back on return. Hiding is simulated.
+- `npm run test:heic` checks that an iPhone photo (HEIC) opens on every page that takes pictures, through `heic.js`: chosen, dropped and pasted it arrives as an upright JPEG with its colour profile, a damaged photo or a missing decoder leaves the page the original, and browsers that read HEIC are left alone (about 20 seconds; `node test/heic.mjs pixelate` for one page). Needs the decoder from jsDelivr; offline, put `heic-to@1.6.7` into `node_modules`, without letting npm install another Playwright beside it.
 - `npm run test:reach` opens every page on a small phone, upright and turned on its side (and on a long phone), in games also behind the start button: every visible control is on the screen or can be scrolled to with a finger (about two minutes; `--part 1/2` and `--part 2/2` side by side halve that, `node test/reach.mjs hangman` for named pages). It works out what a finger can scroll, so `overflow:hidden` pages, which look fine to a width check, are covered.
 - `npm run test:opening` opens every page at phone size and adds up the JavaScript that runs before a visitor can scroll or tap (about 90 seconds; `node test/opening.mjs 8-ball` for named pages, with the functions that take the time). Over 1.5 s here is about six seconds of a frozen page on a phone. Waiting for the graphics card is not counted, and a page over the limit is measured again on its own.
 - `npm run test:converters` drives the Unit, File Size, Time Zone and Number to Words converters in Chromium: what people type, published values, links, saves of older versions, daylight saving against the browser's own clock. `node test/converters.mjs zone` runs one of `unit`, `size`, `zone`, `words`.
@@ -4771,6 +4772,27 @@ its own server; about half a minute). `node test/shopfloor.mjs flow draw` runs s
 
 Medal times (`GOLD`, `SILVER` in the page) come from the bot's runs: one plain line per order takes about 7:06 in all, its best layouts
 about 4:30. After changing a rate, an order or a price, look at the seconds the `bot` suite prints.
+
+## JWT Decoder
+
+```sh
+npm run test:jwt_decoder
+node test/jwt_decoder.mjs find verify   # named suites; only `page` needs Chromium (own server)
+```
+
+`jwt_decoder.mjs` runs the inline core of `tools/jwt_decoder.html` in Node. It finds one token in twenty kinds of pasted text (curl, log,
+JSON, wrapped lines), shows JSON exactly as it was written, draws the line at `exp` and `nbf` to the second, and checks signatures of every
+algorithm against Node's own crypto and the vectors in `jwt_decoder.vectors.json`: the worked examples of RFC 7515, 7520 and 8037, public
+keys only, and a certificate made with openssl. `contract` holds what the page before the remake could do. The `page` suite goes through it at
+phone size and watches that no token reaches a server, the address or, unasked, localStorage.
+
+## Compost Mortem (Worms)
+
+`npm run test:worms` plays `games/worms.html` in Chromium with its clock turned by hand and its dice loaded (its own server,
+about half a minute). It covers fuses, wind, climbing, taps on 1x to 3x screens, the shape of the ground, a match that
+survives a reload with a shell in the air, the buttons on small phones, and matches between computers: they end, nobody
+stands idle, few shots hurt the shooter's own side, and hard beats easy. After changing a weapon or the computer, look at
+the table `node test/worms.mjs --bots` prints.
 
 ## Liquid War
 
