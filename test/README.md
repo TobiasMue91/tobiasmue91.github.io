@@ -4812,6 +4812,20 @@ algorithm against Node's own crypto and the vectors in `jwt_decoder.vectors.json
 keys only, and a certificate made with openssl. `contract` holds what the page before the remake could do. The `page` suite goes through it at
 phone size and watches that no token reaches a server, the address or, unasked, localStorage.
 
+## Image to Text Converter
+
+```sh
+npm run test:imagetotext
+node test/image_to_text_converter.mjs core   # plain Node; `read` and `page` need Chromium and the engine from cdn.jsdelivr.net
+```
+
+`image_to_text_converter.mjs` tests what `tools/image_to_text_converter.html` puts around Tesseract. `core`: shadows evened out, tilt and
+sideways pages found, long screenshots cut only between lines, prose columns told from receipts and bank statements, no word dropped
+silently, marks that follow every edit, the language of a text. `read` draws eight awkward pictures and wants 95 to 98% of the signs
+right; it also reads the page's built-in example again, so the example never promises more than the page does. `page` goes through
+checking a word, the language offer, framing a part, a missing engine and a broken file. The example is a picture and the words read
+in it, both inline: after a change to the reading that alters it, take the new words from `optical.page().lines`.
+
 ## Compost Mortem (Worms)
 
 `npm run test:worms` plays `games/worms.html` in Chromium with its clock turned by hand and its dice loaded (its own server,
