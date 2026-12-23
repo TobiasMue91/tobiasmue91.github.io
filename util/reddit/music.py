@@ -75,7 +75,7 @@ def riser(a, b, g=.4):
     k = t(s) / s
     x = rng.normal(size=len(k))
     x = filt(x, 1200, 'high') * k ** 2.2 + .5 * np.sin(2 * np.pi * np.cumsum(180 * 2 ** (k * 3.2)) / R) * k ** 1.6
-    put(fx, x, a, g)
+    put(fx, x * np.minimum(1, (s - t(s)) * 60), a, g)
 
 
 def roll(a, b):
@@ -124,29 +124,40 @@ a, b = M['rush']
 groove(a, b, False)
 riser(a, b, .3)
 roll(b - 4, b)
-a, b = M['old']                                             # everything stops: one square wave, as cheap as the game
-for i, n in enumerate([72, 72, 79, 77, 76, 72, 67]):
-    put(fx, np.sign(np.sin(2 * np.pi * hz(n) * t(.085))) * .5, a + i * (b - a) / 8, .22)
+def cheap(a, b, g=.22):                                    # one square wave, as cheap as the first game
+    for i, n in enumerate([72, 72, 79, 77, 76, 72, 67]):
+        put(fx, np.sign(np.sin(2 * np.pi * hz(n) * t(.085))) * .5, a + i * (b - a) / 8, g)
+
+
+cheap(*M['old'])                                            # everything stops
 a, b = M['lift']
 for q in np.arange(a, b, 1):
     kick(q, .8)
     stab(q, CHORD[25 if q - a < 2 else 27], .5, .22, 2500 + 900 * (q - a))
-riser(a, b, .55)
+riser(a, b - .5, .55)                                       # half a beat of air, or the drop drowns in its own run-up
 roll(a, b - .5)
 groove(*M['drop'])
-a, b = M['wall']
+a, b = M['fill']                                            # a cut every half beat, and every one is struck
+for i, q in enumerate(np.arange(a, b, .5)):
+    kick(q, .95)
+    put(drums, SNARE, q, .5 + .05 * i)
+    stab(q, [n + (0, 0, 3, 3, 5, 5, 7, 7)[i] for n in CHORD[29]], .24, .3, 3000 + 500 * i)
+    put(drums, HAT, q + .25, .25)
+riser(a, b - .5, .3)
+a, b = M['wall']                                            # two numbers, two blows
 groove(a, b)
-riser(a, b, .3)
-a, b = M['calm']                                            # the planet: held chords, no drums
-s = (b - a) * B
-k = t(s) / s
-for f0, n in ((-.3, 53), (0, 56), (.3, 60), (-.15, 65), (.15, 68)):
-    x = sum(saw(hz(n) * d, s, d) for d in (.996, 1.004))
-    put(tonal, filt(x, 900) * np.minimum(1, t(s) * 3), a, .085, f0)
-put(tonal, np.sin(2 * np.pi * hz(29) * t(s)) * .6, a, .4)
-for q in np.arange(a, b, 2):
-    put(drums, KICK, q, .35)
-riser(b - 6, b, .4)
+a, b = M['joke']                                            # not all of them good: the cheap tune again, over a bare pulse
+cheap(a, b, .26)
+for q in range(a, b):
+    put(drums, KICK, q, .5)
+riser(b - 2, b - .5, .4)
+roll(b - 1.5, b - .5)
+a, b = M['planet']                                          # and on in full until the last bubble goes
+groove(a, b)
+q = M['pop']
+put(fx, BOOM, q, 1)
+kick(q)
+riser(q, M['end'] - .4, .4)
 q = M['end']
 put(fx, BOOM, q, 1.2)
 put(fx, CRASH, q, .3)
@@ -154,11 +165,12 @@ kick(q)
 for i, n in enumerate((41, 53, 60, 65, 68, 72)):
     s = (plan['beats'] - q) * B
     put(tonal, filt(sum(saw(hz(n) * d, s) for d in (.995, 1.005)), 2600) * np.exp(-t(s) * 1.1), q, .11, (i - 2.5) / 6)
-for q in (M['drop'][0], M['wall'][0]):
+for q in (M['drop'][0], M['wall'][0], M['wall'][0] + 2, M['planet'][0]):
     put(fx, BOOM, q, .9)
     put(fx, CRASH, q, .28)
-for q in range(M['drop'][0] + 8, M['drop'][1], 8):
-    put(fx, CRASH, q, .16)
+for q in range(M['drop'][0] + 4, M['drop'][1], 4):
+    put(fx, BOOM, q, .5)
+    put(fx, CRASH, q, .14)
 
 mix = drums + fx + tonal * duck[:, None]
 # the popping of the planet
@@ -166,7 +178,8 @@ rate, sound = wavfile.read(HERE / '../quick/build/shots/planet/sound.wav')
 at = 0
 for c in plan['cuts']:
     if c['shot'] == 'planet':
-        d = sound.astype(float)[int(c['from'] / 60 * R):][:int(c['beats'] * B * R)] / 32768
+        v = c.get('speed', 1)
+        d = sound.astype(float)[int(c['from'] / 60 * R):][:int(c['beats'] * B * R * v)][::v] / 32768
         d *= np.minimum(1, np.minimum(np.arange(len(d)) / 400, (len(d) - np.arange(len(d))) / 2000))[:, None]
         for i in (0, 1):
             put(mix, d[:, i], at, .9, 2 * i - 1)

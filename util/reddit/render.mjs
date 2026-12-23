@@ -29,6 +29,8 @@ for (const [kind, name] of [['games', 'GAMES'], ['tools', 'TOOLS']]) {
     const have = Math.floor(JSON.parse(readFileSync(join(REPO, `data/${kind}.json`))).length / 10) * 10, said = +new RegExp(`(\\d+)\\+\\* ${name}`).exec(JSON.stringify(plan.say))[1];
     if (have !== said) throw new Error(`plan.json says ${said}+ ${kind}, the catalogue has ${have}+`);
 }
+const twice = plan.cuts.map(c => c.shot).filter((s, i, all) => all.indexOf(s) < i);
+if (twice.length) throw new Error('shown twice: ' + twice);
 const draw = async (page, t) => Buffer.from(await page.evaluate(async t => { await renderAt(t); return jpeg(); }, t), 'base64');
 
 const at = process.argv.indexOf('--stills');

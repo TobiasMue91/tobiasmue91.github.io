@@ -20,6 +20,9 @@ shot, `render.mjs --stills 0.5,4.2` a few moments of the film.
 - The first frame carries its caption already: it is the picture a feed shows.
 - The numbers on screen are rounded down on purpose. `render.mjs` stops if the catalogue has fallen below them or left
   them behind by ten.
+- No game twice; `render.mjs` refuses. (Breakout is the exception that makes the point: three versions of one page.)
+- Cuts and captions sit on whole beats, the big ones on the first or third of a bar, and where the picture cuts faster
+  (`fill`) `music.py` strikes every cut. On an even count from the wrong beat it feels late although it is not.
 - Never put more than three bright flashes into a second; the half-beat cuts are ordered dark to dark for that reason.
 - The boxes of Contents May Vary run on in real time while they open (`settle`), so a new take of `moon` or `cata` differs
   a little from the last: look at it with `--check` before keeping it.
