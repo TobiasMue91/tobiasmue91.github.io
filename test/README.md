@@ -4814,3 +4814,13 @@ server; about half a minute). `node test/liquid_war.mjs rules` needs no browser,
 battle end: more mass wins, attacking beats sitting still, an army hit from all sides falls several times as fast as from the front.
 It broke once with every other test green, because two fronts traded fighters for ever. The page part keeps old ladder counts, old
 links, the daily result in the format `daily.js` reads, and a battle through a reload.
+
+```sh
+npm run test:videocutter                   # or: node test/video_cutter.mjs
+node test/video_cutter.mjs pure copy       # named suites only
+```
+
+`video_cutter.mjs` evaluates the `<script id="core">` block of `tools/video_cutter.html` together with `tools/mediabunny.js`. `pure`
+needs only Node, `copy` needs ffmpeg, `exact` and `page` need Chromium and a server on :8099 too. The clips carry their frame number in
+the picture and a beep in every second, so a cut is judged by what ffmpeg reads out of the saved file: which frames, how far apart,
+where the sound sits. `tools/mediabunny.js` is a build of the library's parts the page uses; `util/video_cutter/entry.js` says how to make it.
