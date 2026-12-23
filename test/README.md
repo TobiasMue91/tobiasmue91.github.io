@@ -4640,6 +4640,19 @@ of the result (rotated and variable-rate phone video, no sound, WebM, speed, cro
 AAC encoder to ffmpeg's decoder, `files` holds its container readers to ffprobe, and `page` covers undo, reload, refused files
 and how many decoded pictures are held while scrubbing. Suites whose tools are missing are skipped, and say so.
 
+## Binary to Text Converter
+
+```sh
+npm run test:binary                      # or: node test/binary_to_text_converter.mjs
+node test/binary_to_text_converter.mjs decode faults   # named suites only
+```
+
+`binary_to_text_converter.mjs` evaluates the `<script id="core">` block of `tools/binary_to_text_converter.html`. It promises that
+text becomes exactly the bytes its character set has (RFC 3629's and 2781's examples, Node's Buffer), that pasted bits are read
+without spaces, in 7 bits, with leading zeros lost, wrapped or with O and l in them, that an unreadable group is named and never
+shifts the rest, and that invalid UTF-8 is replaced exactly as TextDecoder does. Its `page` suite needs Chromium and
+`npx http-server -p 8099`; the others need nothing.
+
 ## Morse Code Translator
 
 ```sh
