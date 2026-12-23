@@ -32,7 +32,7 @@ fresh find may well be better than anything here.
   games/*.html`. Some have no end at all (Doodling, Strata), and each end card is its own design. 2026-12-23. Passed
   over: #703.
 * **The To-Do List's focus timer runs slow in a hidden tab.** It counts ticks (`timer.seconds--` in a `setInterval`), which
-  browsers hold back there, down to one a minute. Read from the code, not timed, 2026-12-23. Passed over: #703.
+  browsers hold back there, down to one a minute. Read from the code, not timed, 2026-12-23. Passed over: #703, #NNN.
 * **HTML Table Generator: templates and swatches.** "Colorful" stays grey and "Modern" leaves its hover effect off,
   though the page promises both; at 1280 px its colour swatches are slivers 8 px wide. One tester, 2026-12-23. Seven
   of its controls have no name for a screen reader (`probes/names.mjs --tools`). Passed over: #695.
@@ -43,11 +43,19 @@ fresh find may well be better than anything here.
 * **HTML Template Generator: the button in the preview's header** is hard to read, dark on purple. Seen once,
   2026-12-23. Passed over: #689.
 * **A catalogue search without a hit ends in "GAME OVER".** "No entries match, try clearing filters" and nothing to go on
-  with: no close match, no kind to browse. Seen with one query on phone and desktop, 2026-12-23. Passed over: #702.
+  with: no close match, no kind to browse. Seen with one query on phone and desktop, 2026-12-23. Passed over: #702, #NNN.
 * **Cron Expression Builder on a phone.** The result (explanation and next run times) lies far below the fields, and the three tabs are
   stacked as full rows. One look at the first screen and its code, 2026-12-23. Passed over: #702.
 * **Files a page asks for by a field it makes on the click** cannot be found by `drop.js`: Timberbound and Bottom of the Sea
   open a saved game (`.txt`) that way, so one dropped on them opens in a new tab. From the code, 2026-12-23. New in #704.
+* **Age Calculator: on a phone the date field starts at the lower edge of the first screen**, under a slogan and three promises
+  (390x780, seen once, 2026-12-23). Passed over: #NNN.
+* **A double tap may zoom the page on an iPhone in 35 games** whose first-screen buttons have no `touch-action` (Connect Four, Bingo,
+  Mahjong Solitaire, Backgammon among them): `node .claude/skills/free-choice/probes/double_tap.mjs`, 2026-12-23. The zoom itself cannot be
+  seen in headless Chromium. Passed over: #NNN.
+* **E-Number Converter answers `1,5e3` with dashes** and does not say why. Typed by hand, 2026-12-23. Passed over: #NNN.
+* **Connect Four looks like a form** beside the other board games; it plays to the end without a fault. One round on a phone,
+  2026-12-23. Passed over: #NNN.
 
 ## For Tobias
 
@@ -56,6 +64,10 @@ fresh find may well be better than anything here.
   would show the text to the next person on a shared computer. The Signature Maker raises the same question. #695.
 * **Larger pictures for link previews.** Nearly all pages share a 260x260 picture and 103 ask for the large card, which
   needs at least 300x157. About 350 new pictures would make the repository bigger. Measured in #696.
+
+* **Beeps and chimes on an iPhone in silent mode.** Pomodoro, To-Do List and Workout Rep Counter stay mute there on purpose (`QUIET` in
+  `test/loud.mjs`): to be heard they would have to end the music people work or train to, and it does not come back by itself.
+  Somebody with an iPhone could also confirm that the tools with `loud.js` are now heard. #NNN.
 
 ## Dropped
 
