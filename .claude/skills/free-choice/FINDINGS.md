@@ -18,11 +18,11 @@ fresh find may well be better than anything here.
 ## Due
 
 * **Age Calculator on a phone** opens with a slogan and a paragraph; the date field starts at 736 px,
-  below the first screen of a phone 664 px high. Seen by four sessions, 2026-12-23. Passed over: #705, #708, #718, #720, #NNN.
+  below the first screen of a phone 664 px high. Seen by four sessions, 2026-12-23. Passed over: #705, #708, #718, #720, #722.
 * **The Invisible Character Inspector takes emoji and words apart.** "Clean" turns 👨‍👩‍👧 into 👨👩👧 and ❤️ into ❤, and drops the joiner that Persian (می‌خواهم) and
   Hindi spelling need, although its own table calls them legitimate there. Typed by script into the page, 2026-12-23. A cure: keep a joiner between two emoji or two letters of those scripts, and
   name it. New in #716. "Clean" also turns the
-  Cyrillic of Привет мир into Latin look-alikes (Пpиbeт mиp) and leaves the flag of England a plain black one (typed again, #719). Passed over: #718, #719, #720, #NNN.
+  Cyrillic of Привет мир into Latin look-alikes (Пpиbeт mиp) and leaves the flag of England a plain black one (typed again, #719). Passed over: #718, #719, #720, #722.
 
 ## Open
 
@@ -79,10 +79,10 @@ fresh find may well be better than anything here.
 
 * **Games that write their old best score when a round ends in an old tab.** `onetab.js` is on the 35 games that save by themselves or hold a long game; the others read
   their save once at the start and write it whole after a round, so a round finished in an old tab takes back a record or a streak made in another since (Wordle and Snake among them, by
-  their code, not tried). Reloading on return, as `onetab.js` does, would cost them a round that is not saved: they need a merge of their own. 2026-12-23. New in #NNN.
+  their code, not tried). Reloading on return, as `onetab.js` does, would cost them a round that is not saved: they need a merge of their own. 2026-12-23. New in #722.
 * **Tools that save when they are left write over a second tab**: Flashcard Creator, Invoice Generator, Decision Wheel, Pixel Art Animator, Recipe Converter, Translator, Physics Simulator and four more:
-  `probes/old_tab.mjs --tools`, 2026-12-23. `onetab.js` is wrong there, because two tabs may hold two documents. New in #NNN.
-* **Rack opens on a wall of rules on a phone**: at 390 x 664 "How to play" fills the first screen and its button lies below. Seen once, 2026-12-23. New in #NNN.
+  `probes/old_tab.mjs --tools`, 2026-12-23. `onetab.js` is wrong there, because two tabs may hold two documents. New in #722.
+* **Rack opens on a wall of rules on a phone**: at 390 x 664 "How to play" fills the first screen and its button lies below. Seen once, 2026-12-23. New in #722.
 
 ## For Tobias
 
@@ -128,4 +128,4 @@ fresh find may well be better than anything here.
   are buttons nobody meets before they have a text; the seven or so left are one here and one there, to be named when their page
   is next worked on. `probes/names.mjs` finds them. Comes back if it grows again. #704.
 * **Tools that go on showing the last answer when the next input cannot be read.** `probes/stale_answer.mjs` lists 31 tools whose page does not change, 2026-12-23. The three likeliest (Date Calculator, CSV to JSON,
-  Sober Time Tracker) were looked at and say so or grey the old answer out, about a dozen more mark the field, and most of the rest hold plain text, where anything is valid: nothing found to mend. #719, dropped in #NNN.
+  Sober Time Tracker) were looked at and say so or grey the old answer out, about a dozen more mark the field, and most of the rest hold plain text, where anything is valid: nothing found to mend. #719, dropped in #722.
