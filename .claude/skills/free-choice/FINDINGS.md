@@ -17,10 +17,7 @@ fresh find may well be better than anything here.
 
 ## Due
 
-* **Board games without a keyboard.** About nine, Checkers among them; in Solitaire and FreeCell Tab never reaches the
-  cards. Each is its own piece of work, so taking it means taking one or two; Minesweeper is done (#703) and its
-  `keydown` handler and roving `tabIndex` can be copied. Last looked at in #692, 2026-12-23.
-  Passed over: #683, #687, #688, #691, #692, #698, #702, #704.
+Nothing at the moment.
 
 ## Open
 
@@ -43,13 +40,17 @@ fresh find may well be better than anything here.
 * **HTML Template Generator: the button in the preview's header** is hard to read, dark on purple. Seen once,
   2026-12-23. Passed over: #689.
 * **A catalogue search without a hit ends in "GAME OVER".** "No entries match, try clearing filters" and nothing to go on
-  with: no close match, no kind to browse. Seen with one query on phone and desktop, 2026-12-23. Passed over: #702, #NNN.
+  with: no close match, no kind to browse. Of 71 everyday queries 18 ended there, all for things the site lacks (CV maker,
+  GPA, meme generator, collage, currency, whiteboard), by a script on `search.js`, 2026-12-23. Passed over: #702, #705,
+  #NNN.
 * **Cron Expression Builder on a phone.** The result (explanation and next run times) lies far below the fields, and the three tabs are
-  stacked as full rows. One look at the first screen and its code, 2026-12-23. Passed over: #702.
+  stacked as full rows. One look at the first screen and its code, 2026-12-23. Passed over: #702, #705.
+* **Age Calculator on a phone** opens with a slogan and a paragraph; the date field starts two thirds down the first screen.
+  Seen by two sessions, 2026-12-23. Passed over: #705, #NNN.
+* **The Voice Recorder saves WAV or the browser's own format**, no MP3, which people who send a recording on would expect.
+  Seen on the page and in its code, 2026-12-23. Passed over: #705.
 * **Files a page asks for by a field it makes on the click** cannot be found by `drop.js`: Timberbound and Bottom of the Sea
   open a saved game (`.txt`) that way, so one dropped on them opens in a new tab. From the code, 2026-12-23. New in #704.
-* **Age Calculator: on a phone the date field starts at the lower edge of the first screen**, under a slogan and three promises
-  (390x780, seen once, 2026-12-23). Passed over: #NNN.
 * **A double tap may zoom the page on an iPhone in 35 games** whose first-screen buttons have no `touch-action` (Connect Four, Bingo,
   Mahjong Solitaire, Backgammon among them): `node .claude/skills/free-choice/probes/double_tap.mjs`, 2026-12-23. The zoom itself cannot be
   seen in headless Chromium. Passed over: #NNN.
@@ -71,6 +72,9 @@ fresh find may well be better than anything here.
 
 ## Dropped
 
+* **Board games without a keyboard.** About nine, Checkers among them; in Solitaire and FreeCell Tab never reaches the cards. Too much
+  work, page by page, for the few who play them that way: it belongs into the next remake of each, with the `keydown` handler and
+  roving `tabIndex` of Minesweeper (#703) to copy. #705, after eight passes.
 * **Pull-to-refresh on games.** About 50 games leave a downward swipe to the browser (a script that watched for `pointercancel`,
   2026-12-23), but most are played by taps, long rounds are saved, and whether the page really reloads cannot be seen in
   headless Chromium. Comes back with a report from a real phone. #702.
