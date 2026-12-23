@@ -4925,3 +4925,16 @@ node test/todo_list.mjs core tabs   # named suites; `core` runs in Node, the res
 writes, a damaged save is put aside, a file that is no backup changes nothing. Every change can be undone, field by field, so that undoing
 leaves alone what another tab did since. The order somebody drags is the order that stays, by mouse, finger and arrow keys. The timer is
 tested against a clock the suite moves, with the page's own ticks held back as in a hidden tab, over a reload and with two tabs open.
+
+## Sudoku Solver
+
+```sh
+npm run test:sudoku_solver
+node test/sudoku_solver.mjs steps wrong   # named suites; `page` needs Chromium (own server), the rest only Node
+```
+
+`sudoku_solver.mjs` runs the inline core of `tools/sudoku_solver.html`. The page promises more than a filled grid: that the solution is the
+only one, that every step follows from what is there, that the wrong digit is among the marked ones, and that what it fills in while a clue is
+missing is common to all solutions. Counts are held against a second solver in the suite that shares no code with the page; steps, marks and
+common digits against some 200 puzzles made from a seed and the hardest ones published. The grids that take a plain solver minutes are held to
+a number of tried positions, not to a time. `page` types, solves, steps, undoes, pastes, links and reloads on a phone.
