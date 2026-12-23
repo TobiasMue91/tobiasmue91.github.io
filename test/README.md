@@ -4939,3 +4939,16 @@ only one, that every step follows from what is there, that the wrong digit is am
 missing is common to all solutions. Counts are held against a second solver in the suite that shares no code with the page; steps, marks and
 common digits against some 200 puzzles made from a seed and the hardest ones published. The grids that take a plain solver minutes are held to
 a number of tried positions, not to a time. `page` types, solves, steps, undoes, pastes, links and reloads on a phone.
+
+## Image EXIF Data Viewer
+
+```sh
+npm run test:exifviewer
+node test/exif_viewer.mjs core   # Node only; `page` needs Chromium (no server)
+```
+
+`exif_viewer.mjs` holds the page to one promise above all: "no metadata" is said only of a file that was searched to its end. The page used
+to say it of every iPhone photo, because it could not read HEIC. `core` runs `<script id="core">` on small files made by Pillow and libheif
+(`exif_viewer.fixtures.json` says what is in them), on the same files cut off at 64 places and on 2,000 damaged ones. The part of that block between the
+two "shared" lines is the code of `tools/metadata_cleaner.html`; the suite fails when the two differ, so a change is made there and copied. `page` reads what
+the visitor is told, saves clean copies, a photo of several MB among them, and checks that they stand the way the original did.
