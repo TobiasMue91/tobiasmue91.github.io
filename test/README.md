@@ -4866,11 +4866,12 @@ in it, both inline. After a change to the reading that alters it, take the new w
 
 ## Compost Mortem (Worms)
 
-`npm run test:worms` plays `games/worms.html` in Chromium with its clock turned by hand and its dice loaded (its own server,
-about half a minute). It covers fuses, wind, climbing, taps on 1x to 3x screens, the shape of the ground, a match that
-survives a reload with a shell in the air, the buttons on small phones, and matches between computers: they end, nobody
-stands idle, few shots hurt the shooter's own side, and hard beats easy. After changing a weapon or the computer, look at
-the table `node test/worms.mjs --bots` prints.
+`npm run test:worms` reads the rules of `games/worms.html` out of the page (between its two `// ====` lines), runs them in Node, then
+opens the page in Chromium on its own server; about a minute. Its header lists what it holds: nothing moves the aim between pressing
+and letting go of Fire, the first tap starts the sound and it goes on, the ground is never copied while playing, fuses, wind, climbing,
+twine and air strike do what they say, a seed always grows the same garden, a match survives a reload with a shell in the air (also
+one saved by the page of September 2026, `test/fixtures/worms_first_save.json`), and matches between computers end, seldom hurt
+the shooter's own side, and hard beats easy. After changing a weapon or the computer, look at the table `node test/worms.mjs --bots` prints.
 
 ## QR Code Generator
 

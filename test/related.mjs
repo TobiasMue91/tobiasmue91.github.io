@@ -175,7 +175,7 @@ const ENDS = {
     alphabet: ['showSheet', '', "'abcdefghijklmnopqrstuvwxyz'.split('').forEach((c, i) => setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keydown', {key: c, code: 'Key' + c.toUpperCase(), bubbles: true})), i * 60))"],
     shopfloor: ['showEnd', '', 'g.clock = 400; g.splits = [40, 90, 150, 220, 300, 400]; g.order = 5; g.over = true; showEnd()'],
     yahtzee: ['showEnd', "document.getElementById('mFree').click()", 'showEnd()'],
-    worms: ['checkTeams', '#startBtn', "worms.forEach(w => { if (w.team) w.alive = false; }); checkTeams()"],
+    worms: ['endCard', '#startBtn', "S.worms.forEach(w => { if (w.t) { w.hp = 0; w.alive = false; } }); S.phase = 'settle'; S.ph = 0"],
     alibi: ['flyToMeter', '', "G = {st: A.start(1234, ['Ada', 'Bo'])}; while (!A.done(G.st)) G.st = A.answer(G.st, 0, 1).state; verdict(true)"],
     blackjack: ['broke', '', 'broke()'],
     blind_crest: ['showResult', 'startRace(0)', 'showResult(1, 60000, false, false)'],
