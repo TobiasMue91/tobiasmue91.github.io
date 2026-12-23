@@ -129,5 +129,3 @@ fresh find may well be better than anything here.
   is next worked on. `probes/names.mjs` finds them. Comes back if it grows again. #704.
 * **Tools that go on showing the last answer when the next input cannot be read.** `probes/stale_answer.mjs` lists 31 tools whose page does not change, 2026-12-23. The three likeliest (Date Calculator, CSV to JSON,
   Sober Time Tracker) were looked at and say so or grey the old answer out, about a dozen more mark the field, and most of the rest hold plain text, where anything is valid: nothing found to mend. #719, dropped in #NNN.
-* **Bubble Shooter tells a phone "Aim with the mouse, click to shoot".** It does not: with Playwright's iPhone 13 and Pixel 7 (`isMobile`, `hasTouch`) it says "Drag to aim · let go to shoot". The text
-  goes by `(pointer: coarse)`, which a small window alone does not set. #706, #712, #716, dropped in #NNN.
