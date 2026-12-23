@@ -60,6 +60,11 @@ const GAMES = {
         await p.evaluate(() => { for (let i = 0; i < 9000 && !__g2048.game.over; i++) __g2048.tryMove(['left', 'down', 'right', 'up'][i % 4]); });
         await until(p, () => document.querySelector('.veil.show'));
     },
+    minesweeper: async p => {
+        await p.click('td[data-i="40"]');
+        await p.evaluate(() => { for (let i = 0; i < game.N; i++) if (!game.mine[i] && !game.state[i]) primary(i); });
+        await until(p, () => !document.getElementById('card').hidden);
+    },
     color_flood: async p => {
         for (let i = 0; i < 40 && await p.evaluate(() => document.getElementById('card').hidden); i++) {
             const inks = p.locator('.sw:not(.off):not(.cur)');

@@ -5,24 +5,27 @@
 // deduction from the first click. Nothing on the page can show whether that is true - a
 // board that secretly needs a coin flip looks exactly like one that does not - so this runs
 // the page's own core script (the <script id="core"> block, which has no DOM) in Node and
-// checks the solver, the generator and the game rules directly. No browser, no server.
+// checks the solver, the generator and the game rules directly. The page suite opens it in Playwright's Chromium (skipped
+// without) and wants what a player needs around the rules: a whole game by keyboard, holding to flag, best times that
+// last, and the sure cell after a loss. No server.
 //
 //   node test/minesweeper.mjs                  # everything
 //   node test/minesweeper.mjs solver game      # named suites only
 //   node test/minesweeper.mjs --page=path.html # run against another copy of the page
 //
-// Suites: solver, generate, game.
+// Suites: solver, generate, deduce (the sure cell shown after a loss), game, page.
 
 import {readFileSync} from 'fs';
 import {fileURLToPath} from 'url';
 import {dirname, join} from 'path';
 import vm from 'vm';
+import {createRequire} from 'module';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const pageArg = args.find(a => a.startsWith('--page='));
 const PAGE = pageArg ? pageArg.slice(7) : join(HERE, '..', 'games', 'minesweeper.html');
-const ALL = ['solver', 'generate', 'game'];
+const ALL = ['solver', 'generate', 'deduce', 'game', 'page'];
 const picked = args.filter(a => !a.startsWith('--'));
 const suites = picked.length ? picked : ALL;
 
@@ -169,6 +172,39 @@ function generateSuite() {
         'on a board too crowded for an opening the clicked cell is still safe');
 }
 
+function deduceSuite() {
+    section('deduce');
+    // After a loss the page rings a cell that was certain and the numbers that prove it. It says so in as many words,
+    // so it must never name a mine, never name an open cell, and the numbers it rings must be open ones that touch it.
+    for (const [name, W, H, M] of LEVELS) {
+        const rnd = mulberry(21), nb = MS.neighbours(W, H);
+        let wrong = 0, loose = 0, stuck = 0, same = 0, steps = 0;
+        const boards = name === 'Expert' ? 40 : 200;
+        for (let t = 0; t < boards; t++) {
+            const first = (rnd() * W * H) | 0, sure = t % 2 === 0;
+            const g = new MS.Game(W, H, M, {noGuess: sure, rnd});
+            g.reveal(first);
+            for (let d; g.status === 'playing'; steps++) {
+                d = MS.deduce(W, H, M, g.cnt, g.state.map(s => s === MS.OPEN ? 1 : 0), nb);
+                if (!d) break;
+                if (!d.safe.length || d.safe.some(i => g.mine[i] || g.state[i] === MS.OPEN)) { wrong++; break; }
+                if (d.by.some(i => g.state[i] !== MS.OPEN || !g.cnt[i]) || (d.by.length && !d.safe.every(i => d.by.some(j => nb[j].includes(i))))) loose++;
+                d.safe.forEach(i => g.reveal(i));
+            }
+            if (g.guaranteed && g.status !== 'won') stuck++;
+            if ((g.status === 'won') === MS.solve(W, H, M, g.mine, first, nb).solved) same++;
+        }
+        check(!wrong, `${name}: a cell called safe is a covered cell without a mine`, `${wrong} boards`);
+        check(!loose, `${name}: the numbers named are open and touch the cells they prove`, `${loose} times`);
+        check(!stuck, `${name}: on a no-guess board there is always a sure move`, `${stuck} boards stuck`);
+        check(same === boards, `${name}: it gets exactly as far as the solver`, `${same}/${boards}`);
+        console.log(`  ${name.padEnd(12)} ${steps} moves proven`);
+    }
+    // The page passes no flags, so a wrong flag cannot mislead it; a real 50/50 has no sure move.
+    const cnt = MS.counts(MS.neighbours(3, 2), board(3, ['*..', '...']));
+    check(MS.deduce(3, 2, 1, cnt, [0, 1, 1, 0, 1, 1]) === null, 'a forced 50/50 has no sure move');
+}
+
 function gameSuite() {
     section('game');
     const {OPEN, FLAGGED, HIDDEN} = MS;
@@ -254,13 +290,87 @@ function gameSuite() {
     check(f.status === 'playing', 'flagging every hidden cell does not win');
 }
 
-const run = {solver: solverSuite, generate: generateSuite, game: gameSuite};
+async function pageSuite() {
+    section('page');
+    let chromium, devices;
+    try { ({chromium, devices} = createRequire(import.meta.url)('playwright')); } catch { console.log('  skipped: no Playwright'); return; }
+    const browser = await chromium.launch();
+    const open = async (options, saved) => {
+        const context = await browser.newContext(options), page = await context.newPage();
+        page.setDefaultTimeout(8000);
+        page.on('pageerror', e => fail('no error on the page', e.message));
+        await context.route('**/*', q => q.request().url() === 'http://mines.test/' ? q.fulfill({contentType: 'text/html', body: HTML}) : q.abort());
+        if (saved) await context.addInitScript(v => { if (!localStorage.minesweeper) localStorage.minesweeper = v; }, JSON.stringify(saved));
+        await page.goto('http://mines.test/');
+        return page;
+    };
+    await Promise.all([async () => {
+        const p = await open({viewport: {width: 1280, height: 800}});
+        // from cell to cell with the arrow keys, as somebody without a mouse goes
+        const go = async i => {
+            const [r, c] = await p.evaluate(i => { const a = placeOf(i), b = placeOf(cursor); return [a[0] - b[0], a[1] - b[1]]; }, i);
+            for (let k = 0; k < Math.abs(r); k++) await p.keyboard.press(r > 0 ? 'ArrowDown' : 'ArrowUp');
+            for (let k = 0; k < Math.abs(c); k++) await p.keyboard.press(c > 0 ? 'ArrowRight' : 'ArrowLeft');
+        };
+        await p.keyboard.press('ArrowDown'); await p.keyboard.press('Space');
+        check(await p.evaluate(() => game.status) === 'playing', 'an arrow key reaches the board, Space opens');
+        const mine = await p.evaluate(() => [...game.mine].indexOf(1));
+        await go(mine); await p.keyboard.press('f');
+        check(await p.evaluate(i => game.state[i] === MS.FLAGGED, mine), 'F plants a flag');
+        for (let n; (n = await p.evaluate(() => game.over ? -1 : game.state.findIndex((s, i) => !s && !game.mine[i]))) >= 0;) { await go(n); await p.keyboard.press('Enter'); }
+        check(await p.evaluate(() => game.status) === 'won', 'a game is won by keyboard alone');
+        const best = await p.evaluate(() => store.get().best.beginner);
+        check(best > 0 && await p.isVisible('#times'), 'the best time is kept and shown');
+        await p.keyboard.press('n');
+        check(await p.evaluate(() => game.status === 'ready' && document.activeElement === cells[cursor]), 'N deals a new board and stays on it');
+        check(/^row \d+, column \d+: covered$/.test(await p.evaluate(() => document.activeElement.getAttribute('aria-label'))), 'a cell says where it is and what it shows');
+        await p.keyboard.press('Shift+Tab');
+        check(await p.evaluate(() => document.activeElement.id) === 'new', 'the board is one stop for the Tab key');
+        await p.click('td[data-i="40"]');
+        const running = () => p.evaluate(() => JSON.stringify(game.pack()));
+        const was = await running();
+        await p.click('[data-level=beginner]');
+        check(await running() === was, 'a click on the level being played leaves the round alone');
+        await p.click('[data-level=expert]'); await p.click('text=Back to the last one');
+        check(await running() === was && await p.evaluate(() => level) === 'beginner', 'a round given up by a stray click can be taken back');
+        await p.reload();
+        check(await running() === was, 'and is saved again');
+        check(await p.evaluate(() => store.get().best.beginner) === best && /best/.test(await p.textContent('#best')), 'the best time outlives new games and a reload');
+    }, async () => {
+        const p = await open({}, {rows: 16, cols: 30, mines: 99, noGuess: true});
+        check(await p.evaluate(() => level === 'expert' && game.opt.noGuess), 'settings saved by the page before 2026-12-23 are read');
+        await p.evaluate(() => { primary(cursor); primary([...game.mine].indexOf(1)); });
+        const loss = await p.evaluate(() => ({sure: [...document.querySelectorAll('.sure')].map(t => game.mine[t.dataset.i]), proof: document.querySelectorAll('.proof').length, text: msg.textContent}));
+        check(loss.sure.length && !loss.sure.includes(1) && /certain/.test(loss.text) && loss.proof, 'a loss on a no-guess board shows a safe cell and its proof', JSON.stringify(loss));
+    }, async () => {
+        const p = await open(devices['Pixel 7']);
+        await p.tap('td[data-i="40"]');
+        const i = await p.evaluate(() => game.state.indexOf(0)), box = await p.locator(`td[data-i="${i}"]`).boundingBox();
+        const touch = await p.context().newCDPSession(p);
+        await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x: box.x + 9, y: box.y + 9}]});
+        await p.waitForTimeout(600);
+        await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+        check(await p.evaluate(i => game.state[i] === MS.FLAGGED, i), 'holding a finger on a cell flags it and does not open it');
+        // a board too wide for the phone once stretched the page, and the page then took itself for a taller one
+        for (const zoom of [false, true]) {
+            const s = await open({viewport: {width: 844, height: 390}, isMobile: true, hasTouch: true});
+            await s.tap('[data-level=expert]');
+            if (zoom) await s.tap('#zoom');
+            await s.waitForTimeout(200);
+            const seen = await s.evaluate(() => ({page: document.documentElement.scrollWidth, out: ['new', 'flag-mode', 'zoom', 'timer'].filter(id => { const r = $(id).getBoundingClientRect(); return !r.width || r.left < 0 || r.right > 844 || r.bottom > 390; })}));
+            check(seen.page <= 844 && !seen.out.length, `Expert on a phone held sideways${zoom ? ', bigger cells' : ''}: nothing beyond the edge`, JSON.stringify(seen));
+        }
+    }].map(f => f()));
+    await browser.close();
+}
+
+const run = {solver: solverSuite, generate: generateSuite, deduce: deduceSuite, game: gameSuite, page: pageSuite};
 for (const s of suites) {
     if (!run[s]) {
         console.log(`unknown suite: ${s}`);
         process.exit(1);
     }
-    run[s]();
+    await run[s]();
 }
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

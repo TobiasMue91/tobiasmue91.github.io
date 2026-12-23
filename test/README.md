@@ -13,6 +13,7 @@ Tests for individual pages. Distinct from `util/`, which is the site-maintenance
 - `npm run test:quiet` checks that a game falls silent once nobody looks at it (background tab, locked phone): it starts every game with sound in Chromium, hides the page and listens for two seconds (about 80 seconds in all; `node test/quiet.mjs jump` for named games, with levels). Every game with a looping sound needs `quiet.js` or its own `ctx.suspend()`, and with `quiet.js` its sound is back on return. Hiding is simulated.
 - `npm run test:titles` checks that every page's `<title>` is more than its name, that it has an `og:title` and a description, and that no script swaps the title on a first visit (Google indexes the page after its scripts ran; Hangman and Word Search had lost their own names that way). About 45 seconds; `node test/titles.mjs hangman` for named pages.
 - `npm run test:heic` checks that an iPhone photo (HEIC) opens on every page that takes pictures, through `heic.js`: chosen, dropped and pasted it arrives as an upright JPEG with its colour profile, a damaged photo or a missing decoder leaves the page the original, and browsers that read HEIC are left alone (about 20 seconds; `node test/heic.mjs pixelate` for one page). Needs the decoder from jsDelivr; offline, put `heic-to@1.6.7` into `node_modules`, without letting npm install another Playwright beside it.
+- `npm run test:drop` checks that a file dropped anywhere on a page that opens files is opened by the page and never by the browser, through `drop.js` or the page's own handlers: real files are dragged over six spots of every page with a file field, one of them a file the page cannot open (about 35 seconds; `node test/drop.mjs qr_generator` for named pages, `SITE=<another checkout>` asks an older version). Two pages whose own handlers wait for a library are only checked with `--online`. What a page then does with the file, and whether replaced work can be had back, is its own suite's business.
 - `npm run test:webp` checks that a page asked for WebP saves one in Safari as well, through `webp.js`: Chromium is made to answer like Safari (a PNG instead), then every page that offers WebP is driven to its download and the file's bytes are read. Also that weight, colours and transparency match Chromium's own encoder, that a missing connection is said, and that browsers which write WebP are left alone (about 25 seconds; `node test/webp.mjs pixelate` for one page). Needs the encoder from jsDelivr; offline, `npm i --no-save @jsquash/webp@1.5.0` first. Real Safari is not here to be asked: try one page on an iPhone after changing `webp.js`.
 - `npm run test:shortcuts` presses the browser's shortcuts (Back, reload, find, bookmark, print, copy, save, zoom) on every page that listens to keys, in games also behind the start button, and wants that no page takes them, goes fullscreen or writes to the clipboard (about a minute; `node test/shortcuts.mjs snake` for named pages, `SITE=<another checkout>` asks an older version). A page that means it, such as Ctrl+S in an editor, stands in `OWN` with the reason. Blockdrop and Kurve, which steer with Ctrl and Alt, are held to still doing so.
 - `npm run test:reach` opens every page on a small phone, upright and turned on its side (and on a long phone), in games also behind the start button: every visible control is on the screen or can be scrolled to with a finger (about two minutes; `--part 1/2` and `--part 2/2` side by side halve that, `node test/reach.mjs hangman` for named pages). It works out what a finger can scroll, so `overflow:hidden` pages, which look fine to a width check, are covered.
@@ -193,12 +194,14 @@ The page's "No guessing" box promises that every board can be cleared by deducti
 first click. A board that secretly needs a coin flip looks exactly like one that does not, so
 the promise cannot be checked by playing. The page keeps its board, game rules, solver and
 generator in a `<script id="core">` block with no DOM; the suite runs that block alone in
-Node's `vm`.
+Node's `vm`. The page around them is checked in Chromium.
 
 | suite | what it checks |
 | --- | --- |
 | `solver` | on 4,500 random boards the solver never opens a mine or flags a safe cell; it reports a real 50/50 as needing a guess; the subset rule and the mine count each clear a board nothing else would |
 | `generate` | exact mine counts, the first click and its neighbours never mined (with and without no-guess), every no-guess board cleared by the solver, a board too dense for no-guess giving up inside its time budget; prints tries and milliseconds per level |
+| `deduce` | the cell the page calls certainly safe after a loss never holds a mine, the numbers it rings touch the cells they prove, and on a no-guess board there is always one |
+| `page` | in Chromium (skipped without Playwright): a game won by keyboard alone, holding to flag, best times that last, older settings, the proof shown after a loss |
 | `game` | the first click never loses, re-clicking an open number changes nothing, flags block opening and do not count toward the win, chording opens the right cells and loses on a wrong flag, and solver-played no-guess games are won exactly when the last safe cell opens |
 
 Each check has been seen failing: a solver that settles a subset difference as mines too
@@ -1638,7 +1641,7 @@ npm run test:qrreader       # QR Code Reader suite (plain Node; `decode` needs n
 npm run test:pingu          # Pingu Throw suite (plain Node, no server or browser)
 npm run test:moorhuhn       # Moor Chicken suite (plain Node, no server or browser)
 npm run test:flyway         # Flyway (Duck Hunt) suite (plain Node, no server or browser)
-npm run test:minesweeper    # Minesweeper suite (plain Node, no server or browser)
+npm run test:minesweeper    # Minesweeper suite (plain Node, one part in Chromium, no server)
 npm run test:connect4       # Connect Four AI suite (plain Node, no server or browser)
 npm run test:readingtime    # Reading Time Estimator suite (plain Node, no server or browser)
 npm run test:urlencoder     # URL Encoder / Decoder suite (plain Node, no server or browser)
@@ -4814,6 +4817,18 @@ its own server; about half a minute). `node test/shopfloor.mjs flow draw` runs s
 
 Medal times (`GOLD`, `SILVER` in the page) come from the bot's runs: one plain line per order takes about 7:06 in all, its best layouts
 about 4:30. After changing a rate, an order or a price, look at the seconds the `bot` suite prints.
+
+## JSON Formatter
+
+```sh
+npm run test:json_formatter
+node test/json_formatter.mjs valid lines   # named suites; only `page` needs Chromium (own server)
+```
+
+`json_formatter.mjs` runs the inline core of `tools/json_formatter.html` in Node. `JSON.parse` is the judge of what may be called valid, over
+the known hard cases and 30,000 texts broken at random; numbers, key order, repeated keys and escapes come back as written; every repair
+is named with its line and gives valid JSON; errors point at the place; each line's path leads to the value it shows. The `page` suite pastes,
+folds, finds and copies at phone and desktop size, opens a 2 MB file, and watches that what is pasted is neither sent nor stored.
 
 ## JWT Decoder
 
