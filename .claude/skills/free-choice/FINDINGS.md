@@ -18,9 +18,9 @@ fresh find may well be better than anything here.
 ## Due
 
 * **Space Invaders on an upright phone** plays in under a third of the screen (375 x 281 of 390 x 664), the rest is black. Played for half a minute, 2026-12-23, seen again 2026-12-24 twice. The rules run in fixed 60 Hz
-  ticks and the arcade's own screen stood upright, so a taller field is the natural cure, with the balance to check. New in #724. Passed over: #727, #745, #PR.
+  ticks and the arcade's own screen stood upright, so a taller field is the natural cure, with the balance to check. New in #724. Passed over: #727, #745, #749.
 * **Emoji Finder finds nothing for "usa", "holland", "dutch", ":joy:", "1f600"** or a typing slip ("chrismas"); about 90 other everyday words out of 100 were answered well. Typed by script, 2026-12-23.
-  The cure is a few keywords, the short codes and the code point in its index. New in #723. Passed over: #726, #727, #PR.
+  The cure is a few keywords, the short codes and the code point in its index. New in #723. Passed over: #726, #727, #749.
 
 ## Open
 
@@ -83,10 +83,10 @@ fresh find may well be better than anything here.
 * **The Word Counter counts a sentence in Chinese, Japanese or Thai as one word**, because it splits at spaces, and says so. Read from its code and its suite (`猫!` is one
   word), 2026-12-23. `Intl.Segmenter` with `granularity: 'word'` would count them; it changes what the suite promises, and a word limit then means something else. New in #723.
 * **The homepage finds nothing for "whiteboard", "secret santa" or "darts"**, which the site lacks (40 everyday queries, 2026-12-23; the others led somewhere sensible). Forty more on 2026-12-24: nor for "currency converter", "meme", "screen recorder", "flip a coin", "sticky notes", "teleprompter", "collage", "webcam test", "speaker test" or "calorie calculator".
-  That people look for them here is a guess. New in #723. Passed over: #726, #PR.
+  That people look for them here is a guess. New in #723. Passed over: #726, #749.
 * **Age Calculator: born on 29 February**, the next birthday is given as 28 February without a word on why; many keep 1 March. One tester, 2026-12-23. New in #723.
 * **Paste (Files) to Text takes no paste.** Ctrl+V on the page does nothing although it is named after it; adding a file throws away what was edited in the result; a second file of the same name from another
-  folder is left out with "Files already added"; the order can only be changed by a mouse drag. Tried by script, 2026-12-23. A remake; how many look for it is a guess. New in #726. Passed over: #PR.
+  folder is left out with "Files already added"; the order can only be changed by a mouse drag. Tried by script, 2026-12-23. A remake; how many look for it is a guess. New in #726. Passed over: #749.
 * **Text files `anytext.js` still reads wrong**: DOS files other than Russian (browsers have no such code page), a lone word in Chinese or on an old Mac, and a few Polish, Hungarian or Russian DOS lines in an English browser
   (39 of 40 unseen samples right there, 40 of 40 in the file's own language, 2026-12-23). A choice of alphabet on the page, as the Subtitle Timing Shifter has it, would settle those. New in #726.
 * **A decimal comma is read by every calculator** that was typed into (about 50 fields on 45 tools, `2.5` against `2,5`, German browser, 2026-12-23): nothing to do, listed so that nobody measures it again. #726.
@@ -108,11 +108,11 @@ fresh find may well be better than anything here.
 
 * **Nothing opens without a connection.** A phone drops a page it no longer shows; on a train the game or tool that was open a minute ago is then gone. `sw.js` at the root only removes an old worker. One that fetches from the network
   first and falls back to what was opened before would do it, registered from `related.js` (on 133 of 138 games and 200 of 242 tools); the risk is a stale page after a deploy, on every device that has it. How often it happens is a guess.
-  From the code, 2026-12-24. New in #PR.
+  From the code, 2026-12-24. New in #749.
 * **15 pages stand in `games/` and `tools/` and in no list** (`util/check_site.py` names them: Agar.io, Idle Factory, Code Editor, Webcam Test, Punbot, four for Spotify and more). None was opened. Each wants a decision: mend and list it, or a redirect.
-  2026-12-24. New in #PR.
+  2026-12-24. New in #749.
 * **Games on a 120 or 144 Hz screen: nothing to do.** Every loop in `games/` was gone through for steps that count frames instead of time: the rules of all of them run by the clock or in fixed ticks; what is left are sparks and confetti that settle
-  sooner. By grep and by reading each hit, 2026-12-24. New in #PR.
+  sooner. By grep and by reading each hit, 2026-12-24. New in #749.
 
 ## For Tobias
 
