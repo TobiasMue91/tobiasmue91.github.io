@@ -8,12 +8,14 @@
 //           keys a computer keyboard reaches (C3 to G5), fingers 1 to 5; twelve melodies note by note against the tune as printed
 //   judge   playing in time: the window, early and late, extra notes, chords, tapping, which bars need work
 //   hint    where the right key is, seen from the wrong one, sharps, octaves and German names included
+//   hands   where the five fingers lie: every written finger on its note, in order, a hand never wider than a ninth or so; the octave in
+//           words; how long a result stays before the page turns by itself
 //   cards   the hard notes come more often and never the same one twice
 //   save    damaged, foreign and older saves; two tabs merged without loss; erased stays erased
 //   hear    the microphone's ear on synthesized piano notes with noise, room echo and a phone's missing low end: a tune, chords, repeated
 //           notes; an octave or a neighbour is not taken for the note; silence and noise play nothing
 //   page    a lesson by touch, a wrong key, a reload, the computer keyboard, a MIDI keyboard (a stand-in), a piano through
-//           the microphone (a sound file), a run in time, a shared address, a hidden tab, both phone positions, and no request to anyone else
+//           the microphone (a sound file), a run in time, the rings of the fingers on their keys, going on to the next step and lesson, a hand one octave off, a shared address, a hidden tab, both phone positions, and no request to anyone else
 //
 // The hearing was tuned and measured on recordings of two grand pianos that are too large for this repository (npm:
 // tonejs-instrument-piano-mp3 and @audio-samples/piano-mp3-velocity8): 80-100% of single notes (mostly above 90, a quiet bass worst), 75-100% of chords. After changing Ear,
@@ -31,7 +33,7 @@ import {createRequire} from 'node:module';
 import vm from 'node:vm';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const ALL = ['music', 'judge', 'hint', 'cards', 'save', 'hear', 'page'], picked = process.argv.slice(2), on = s => !picked.length || picked.includes(s);
+const ALL = ['music', 'judge', 'hint', 'hands', 'cards', 'save', 'hear', 'page'], picked = process.argv.slice(2), on = s => !picked.length || picked.includes(s);
 if (picked.some(p => !ALL.includes(p))) { console.log('suites: ' + ALL.join(' ')); process.exit(1); }
 let failed = 0, passed = 0;
 const check = (ok, what, detail) => { if (ok) passed++; else { failed++; console.log(`  FAIL  ${what}${detail !== undefined ? ': ' + detail : ''}`); } };
@@ -139,6 +141,22 @@ function follow(x, seq, shift = 0) {
     return {hit, wrong, share: hit / seq.length};
 }
 const line = (list, gap, at = .5) => list.map((m, i) => ({t: at + i * gap, midis: [].concat(m), d: gap * .95}));
+if (on('hands')) {
+    const pieces = [...C.SONGS.map(x => [x.id, x]), ...C.LESSONS.flatMap(l => l.steps.map((x, i) => [l.id + '/' + i, x.piece, x.any])).filter(x => x[1] && !x[2])];
+    for (const [id, p] of pieces) for (const h of 'rl') if (p[h]) {
+        const mine = C.readPiece(p).notes.filter(n => n.hand === h), sign = h === 'r' ? 1 : -1;
+        check(mine.every(n => n.by && C.placeAt(p, h, n.t).keys[n.by] === n.midi), `${id} ${h}: every note under the finger that is written`);
+        check(C.places(p, h).every(x => { const k = x.keys.filter(m => m !== undefined); return k.length > 3 && k.every((m, i) => !i || (m - k[i - 1]) * sign > 0) && Math.abs(k[0] - k[k.length - 1]) <= 14; }), `${id} ${h}: five fingers in order, within reach`);
+    }
+    eq(C.places(C.LESSONS.find(l => l.id === 'thumb-under').steps[0].piece, 'r').map(x => x.keys[1]), [60, 65, 60], 'the scale: thumb on C, under to F, and back');
+    eq(C.places(C.song('mary-had-a-little-lamb'), 'r').length, 1, 'a five finger song has one place'); eq(C.placeText(C.song('ode-to-joy'), 'b', 0), 'Left little finger on low C, right thumb on middle C', 'both hands in words');
+    eq([48, 50, 55, 60, 64, 67, 72, 76].map(m => C.whereIs(m)), ['low C', 'the D right of low C', 'the G left of middle C', 'middle C', 'the E right of middle C', 'the G right of middle C', 'high C', 'the E right of high C'], 'keys in words');
+    eq([88, 76, 61, 49].map(C.middleIs), [4, 3, 3, 3], 'which C from the left is the middle one');
+    const go = (k, x) => C.turnAfter(k, {slips: 0, notes: 12, pass: true, ...x});
+    check(go('find') > 0 && go('play') > 0 && go('play', {slips: 1}) > 0 && go('play', {slips: 4}) > 0 && go('cards') > 0 && go('time') > 0 && go('play', {last: true}) >= 5000, 'whatever was passed goes on, with a few wrong keys, too');
+    eq([go('time', {pass: false}), go('play', {slips: 9}), go('play', {back: true})], [0, 0, 0], 'what needs another try stays');
+}
+
 if (on('hear')) {
     const tune = line([60, 62, 64, 65, 67, 67, 65, 64, 62, 60, 64, 67, 72, 71, 69, 67], .5), bass = line([48, 50, 52, 53, 55, 53, 52, 50, 48], .6);
     const chords = line([[48, 52, 55], [48, 53, 57], [48, 52, 55], [50, 55, 59], [48, 52, 57], [60, 64, 67]], 1.1);
@@ -182,11 +200,21 @@ if (on('page')) {
             const seen = await p.evaluate(() => ['#text', '#sheet', '#keys'].every(s => { const r = document.querySelector(s).getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1 && r.height > 20; }) && document.documentElement.scrollWidth <= innerWidth);
             check(seen, 'text, sheet and keys stand on the first screen'); eq(await p.locator('.k.lit').getAttribute('data-m'), '60', 'middle C is lit');
             await tap(p, 60); check(/That is it/.test(await text(p)), 'one tap, and the first step is done', await text(p));
-            await p.waitForFunction(() => PianoPage.state.place.step === 1); eq(await p.locator('.k.lit').count(), 0, 'the second step is without the light'); eq(await p.locator('.k .nm').allTextContents().then(a => a.join('')), '', 'and without names on the keys');
+            await p.waitForFunction(() => PianoPage.state.place.step === 1); eq(await p.locator('.k.lit').count(), 0, 'the second step is without the light'); eq(await p.locator('.k .nm').allTextContents().then(a => a.join('')), 'C', 'and without names on the keys, but for middle C');
             await tap(p, 62); check(/That was D\. C is six white keys to the right/.test(await text(p)), 'a wrong key is told where the right one is', await text(p));
             await tap(p, 72); await p.waitForFunction(() => PianoPage.state.place.step === 2); await p.reload(); eq((await state(p)).step, 2, 'a reload goes on at the same step');
             await p.tap('#menu'); await p.waitForTimeout(300); await p.tap('[data-tab=songs]'); await p.tap('text=Ode to Joy'); await p.waitForTimeout(350); eq((await state(p)).id, 'ode-to-joy', 'a song from the drawer'); check(await p.locator('#side').isHidden(), 'the drawer closes');
             await playOut(p); check(/without a single wrong key/.test(await text(p)), 'played through', await text(p)); await p.tap('#extra'); check(await p.evaluate(() => PianoPage.state.task.help === 1 && !document.querySelector('.k.lit')), 'the next offer takes the lights away');
+        }),
+        visit('hands and pages', PHONE, '#lesson-five-fingers', async p => {
+            const rings = () => p.evaluate(() => [...document.querySelectorAll('.dot')].filter(d => !d.hidden).map(d => { const r = d.getBoundingClientRect(), x = r.left + r.width / 2, k = document.elementsFromPoint(x, r.top + r.height / 2).find(e => e.classList.contains('k')), b = k && k.getBoundingClientRect(); return [d.textContent, k && +k.dataset.m, !!k && Math.abs(b.left + b.width / 2 - x) < 1.5, d.classList.contains('now')]; }));
+            await p.waitForTimeout(350); eq(await rings(), [['1', 60, true, false], ['2', 62, true, false], ['3', 64, true, true], ['4', 65, true, false], ['5', 67, true, false]], 'each ring on its key, the next one filled');
+            check(/thumb on middle C/.test(await p.textContent('#mapText')), 'and in words'); await tap(p, 62); await playOut(p); check(/with 1 wrong key/.test(await text(p)), 'one wrong key', await text(p));
+            eq((await state(p)).step, 0, 'the result can be read'); await p.waitForFunction(() => PianoPage.state.place.step === 1, null, {timeout: 6000}); check(true, 'and the page goes on by itself all the same');
+            await playOut(p); await p.tap('#title'); check(!await p.locator('#next.turning').count(), 'a touch stops it'); await p.waitForTimeout(3600); eq((await state(p)).step, 1, 'and it stays'); await p.tap('#next');
+            await playOut(p); check(/Next: Read the notes/.test(await text(p)), 'the end of a lesson names the next', await text(p)); await p.waitForFunction(() => PianoPage.state.place.lesson.id === 'read-notes', null, {timeout: 8000}); eq((await state(p)).step, 0, 'and goes there');
+            await p.goto(U + '#song-twinkle-twinkle'); await p.tap('#optBtn'); await p.tap('#oHands [data-v=b]'); await p.waitForTimeout(400); const r = await rings(); check(r.length === 10 && r.every(x => x[1] && x[2]), 'ten rings for two hands', JSON.stringify(r));
+            await p.tap('#setBtn'); await p.locator('#sTurn').uncheck(); await p.tap('#setDlg [data-close]'); await p.goto(U + '#lesson-middle-c'); await p.tap('#dots button >> nth=0'); await tap(p, 60); await p.waitForTimeout(2300); eq((await state(p)).step, 0, 'switched off, it waits for the button');
         }),
         visit('a computer', DESK, '#lesson-five-fingers', async p => {
             for (const k of ['KeyE', 'KeyR', 'KeyT']) await p.keyboard.press(k); eq((await state(p)).i, 3, 'E R T are E F G'); await p.keyboard.press('KeyW'); check(/That was D/.test(await text(p)), 'W is D');
@@ -212,6 +240,10 @@ if (on('page')) {
             await p.evaluate(() => { send(0x90, 64, 80); send(0x90, 64, 0); send(0x90, 65, 80); send(0x80, 65, 0); send(0xf8); }); eq(await state(p).then(s => [s.i, s.source]), [2, 'midi'], 'its keys play the lesson');
             await p.evaluate(() => { send(0xb0, 64, 127); send(0x90, 67, 80); send(0x80, 67, 0); }); eq((await state(p)).i, 3, 'with the pedal, too');
             await p.evaluate(() => { piano.state = 'disconnected'; access.onstatechange(); }); eq((await state(p)).source, 'screen', 'unplugged');
+            await p.evaluate(() => { piano.state = 'connected'; access.onstatechange(); document.querySelectorAll('#dots button')[1].click(); send(0x90, 72, 80); send(0x80, 72, 0); }); check(/an octave too high/.test(await text(p)), 'an octave off is named', await text(p)); check(await p.locator('#extra').isHidden(), 'once may be a slip');
+            await p.evaluate(() => { send(0x90, 72, 80); send(0x80, 72, 0); }); await p.click('#extra'); await p.evaluate(() => { send(0x90, 72, 80); send(0x80, 72, 0); send(0x90, 74, 80); }); eq((await state(p)).i, 2, 'and that octave can be kept');
+            await p.evaluate(() => { location.hash = 'song-ode-to-joy'; }); await p.waitForTimeout(100); await p.click('#oHands [data-v=b]'); await p.evaluate(() => { send(0x90, 88, 80); send(0x80, 88, 0); }); check(/too high/.test(await text(p)), 'two hands: the octave is told from the note that is meant', await text(p));
+            await p.goto(U + '#song-hot-cross-buns'); await p.click('#oMode [data-v=time]'); await p.keyboard.press('KeyE'); await p.waitForFunction(() => PianoPage.state.P.run, null, {timeout: 2000}); check(true, 'the first note starts the clicks');
         }),
         visit('a piano in the room', DESK, '#lesson-five-fingers', async p => {
             await p.locator('#dots button').nth(1).click(); await p.click('#inBtn'); await p.click('#micBtn'); await p.waitForFunction(() => /Listening/.test(document.getElementById('micState').textContent)); await p.click('#inDlg [data-close]');
