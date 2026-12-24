@@ -23,7 +23,7 @@ Nothing at the moment.
 
 * **Emoji Search knows English only**: "lachen" and "corazon" find nothing. Typed, 2026-12-23; the page promises no other language, and the names would be a large file. New in #724.
 * **Number to Words refuses "$5", "1/2" and Arabic digits** with "Please enter a valid number". Typed, 2026-12-23. New in #724.
-* **Space Invaders on an upright phone** plays in under a third of the screen, the rest is black. Played for half a minute, 2026-12-23, seen again 2026-12-24. New in #724. Passed over: #727, #745, #NNN.
+* **Space Invaders on an upright phone** plays in under a third of the screen, the rest is black. Played for half a minute, 2026-12-23, seen again 2026-12-24. New in #724. Passed over: #727, #745, #748.
 * **18 pages throw while they open when the browser refuses localStorage** (all cookies blocked): Regex Tester, Tip Calculator, Graphing Calculator, Code Case Converter,
   Icy Tower, Moorhuhn, Living RPS among them: `probes/no_storage.mjs [--tools]`, 2026-12-23. None was used by hand, and few people browse that way. The cure is a `try` around each access. New in #715. Passed over: #718, #719, #727, #745.
 * **HTML Table Generator: templates and swatches.** "Colorful" stays grey and "Modern" leaves its hover effect off,
@@ -40,7 +40,7 @@ Nothing at the moment.
 * **Text to Handwriting saves many pages as one PNG after another**, no PDF, and on a phone the written page starts about 1,250 px down. Five pages of
   text, seen once, 2026-12-23. New in #720.
 * **HTML Entity Converter converts only on a button**, "Convert in real-time" is off, and on a phone the result lies at the lower edge of the first screen. Typed by hand, 2026-12-23. New in #720.
-* **The catalogue has no CV or resume builder**; the search finds nothing for it. That people look for one here is a guess. 2026-12-23. New in #720. Passed over: #724, #727, #728, #745, #NNN.
+* **The catalogue has no CV or resume builder**; the search finds nothing for it. That people look for one here is a guess. 2026-12-23. New in #720. Passed over: #724, #727, #728, #745, #748.
 * **Files a page asks for by a field it makes on the click** cannot be found by `drop.js`: Timberbound and Bottom of the Sea
   open a saved game (`.txt`) that way, so one dropped on them opens in a new tab. From the code, 2026-12-23. New in #704.
 * **`test/epub_reader.mjs` fails now and then**, each time at another place (three runs in three, on plain main as well): it reads the book
@@ -60,7 +60,7 @@ Nothing at the moment.
   Solitaire's "Hint" is a false alarm (switched off while the deal runs). Not looked at: what comes after the first screen, and canvases that take the tap but draw nothing. 2026-12-24. New in #745.
 * **About 38 tools and 4 games have no suite of their own.** Of the few whose code was read, the Sudoku Solver called any filled grid "Solved" (remade in
   #710), the EXIF Viewer called iPhone photos with a GPS position clean (#714), the Markdown Table Generator tore cells apart (#715), and the Subtitle Timing Shifter lost the first lines
-  on -5 s, +5 s (#716), the Invisible Character Inspector broke the texts it cleaned in 26 of 58 languages (#724), the Unix Timestamp Converter read 30 February as 1 March and dropped "5:00 PM" (#719), the Family Tree Builder stopped saving after the second photo and showed birthdays a day early in America (it had a suite, but only for its layout, #721), the Reaction Time Trainer ignored every tap on a phone and timed clicks until the button was let go (#745), Sudoku lost every digit on the second reload for half of all puzzles (#NNN): doing a step and then its opposite, or the same thing twice, is a quick way to look. A likely place for quiet faults, by a search of `test/` for each file name, 2026-12-23. New in #710. Passed over: #712, #715. The File Type Identifier named 22 of
+  on -5 s, +5 s (#716), the Invisible Character Inspector broke the texts it cleaned in 26 of 58 languages (#724), the Unix Timestamp Converter read 30 February as 1 March and dropped "5:00 PM" (#719), the Family Tree Builder stopped saving after the second photo and showed birthdays a day early in America (it had a suite, but only for its layout, #721), the Reaction Time Trainer ignored every tap on a phone and timed clicks until the button was let go (#745), Sudoku lost every digit on the second reload for half of all puzzles (#748): doing a step and then its opposite, or the same thing twice, is a quick way to look. A likely place for quiet faults, by a search of `test/` for each file name, 2026-12-23. New in #710. Passed over: #712, #715. The File Type Identifier named 22 of
   24 made-up files right (the two misses were stubs), #715.
 * **The Sudoku Solver cannot read a photo** of a printed puzzle; it has to be typed or pasted. The Document Scanner straightens a page already, a reader for
   printed digits is missing. Demand is a guess, 2026-12-23. New in #710.
@@ -81,7 +81,7 @@ Nothing at the moment.
 * **The Word Counter counts a sentence in Chinese, Japanese or Thai as one word**, because it splits at spaces, and says so. Read from its code and its suite (`猫!` is one
   word), 2026-12-23. `Intl.Segmenter` with `granularity: 'word'` would count them; it changes what the suite promises, and a word limit then means something else. New in #723.
 * **Emoji Finder finds nothing for "usa", "holland", "dutch", ":joy:", "1f600"** or a typing slip ("chrismas"); about 90 other everyday words out of 100 were answered well. Typed by script, 2026-12-23.
-  The cure is a few keywords, the short codes and the code point in its index. New in #723. Passed over: #726, #727, #NNN.
+  The cure is a few keywords, the short codes and the code point in its index. New in #723. Passed over: #726, #727, #748.
 * **The homepage finds nothing for "whiteboard", "secret santa" or "darts"**, which the site lacks (40 everyday queries, 2026-12-23; the others led somewhere sensible). That people look for them here is a guess. New in #723. Passed over: #726.
 * **Age Calculator: born on 29 February**, the next birthday is given as 28 February without a word on why; many keep 1 March. One tester, 2026-12-23. New in #723.
 * **Paste (Files) to Text takes no paste.** Ctrl+V on the page does nothing although it is named after it; adding a file throws away what was edited in the result; a second file of the same name from another
@@ -97,19 +97,19 @@ Nothing at the moment.
   marked only where its container was known. Arabic and Persian, which may change digits, were not tried. `probes/translated.mjs --to=ar id ...`. New in #727.
 
 * **Capital letters and curly quotes in code fields on an iPhone.** About 60 tools have a text area without `autocapitalize="off"`, by grep; which of them hold code (Regex Tester, Code Minifier, CSS Keyframe Editor,
-  SVG Path Editor are likely) was not gone through, and whether a page can stop the curly quotes needs an iPhone. 2026-12-24. New in #728. Passed over: #NNN.
+  SVG Path Editor are likely) was not gone through, and whether a page can stop the curly quotes needs an iPhone. 2026-12-24. New in #728. Passed over: #748.
 * **Enter while a Japanese or Chinese word is still being composed** may send it half done: 164 pages ask for Enter, 6 of them for `isComposing`. By grep, none tried, most are games. 2026-12-24. New in #728.
 * **`test/drop.mjs` fails for the CSS Border Radius Generator** (a picture dropped anywhere on the page goes nowhere), three times alone and on a page and `drop.js` that are as on main. Whether page or test is at fault was
-  not looked at. 2026-12-24. New in #728. Passed over: #NNN.
+  not looked at. 2026-12-24. New in #728. Passed over: #748.
 * **Number pads that may lack a key in smaller places**: `probes/keypad.mjs [--tools]` lists what fields take beyond their pad. Left out of #728 on purpose, because buttons beside the field do the same: units on the Image
   Compressor's size and the Date Calculator's amount, the refund box of the Expense Splitter. The App Creator tells its model to use `inputmode="decimal"` for every number, so an app it
   makes cannot take a minus on an iPhone; a changed prompt has to be measured. 2026-12-24. New in #728.
 
 * **Photos over 16.7 megapixels on an older iPhone.** Safari up to about iOS 17 leaves a canvas above 4096 x 4096 px blank, and newer iPhones take 24 MP photos. 23 tools name a limit in their code, about 20 other pages with a photo field do not;
-  none was looked at one by one, it cannot be seen in Chromium, and by one blog's measurements iOS 18 allows 67 MP, so fewer people meet it every year. By grep and a web search, 2026-12-24. New in #NNN.
+  none was looked at one by one, it cannot be seen in Chromium, and by one blog's measurements iOS 18 allows 67 MP, so fewer people meet it every year. By grep and a web search, 2026-12-24. New in #748.
 * **Enter and thousands separators in tools: nothing to do**, listed so that nobody measures it again. Enter starts what the button starts on every tool but the Dice Roller's modifier; `1,234` typed or pasted is taken for 1.234 only
-  where no such number belongs (blur, angles, BMI, loan rate). By script on the first two or three fields of each tool, 2026-12-24. #NNN.
-* **Sudoku Solver and Sudoku: "one of the two marked squares. They are all in column 1"** ought to say "both". One tester, 2026-12-24. The sentence is in `locked()` of both pages, which `test/sudoku.mjs` holds to the same words. New in #NNN.
+  where no such number belongs (blur, angles, BMI, loan rate). By script on the first two or three fields of each tool, 2026-12-24. #748.
+* **Sudoku Solver and Sudoku: "one of the two marked squares. They are all in column 1"** ought to say "both". One tester, 2026-12-24. The sentence is in `locked()` of both pages, which `test/sudoku.mjs` holds to the same words. New in #748.
 
 ## For Tobias
 
