@@ -20,7 +20,7 @@ Tests for individual pages. Distinct from `util/`, which is the site-maintenance
 - `npm run test:drop` checks that a file dropped anywhere on a page that opens files is opened by the page and never by the browser, through `drop.js` or the page's own handlers: real files are dragged over six spots of every page with a file field, one of them a file the page cannot open (about 35 seconds; `node test/drop.mjs qr_generator` for named pages, `SITE=<another checkout>` asks an older version). Two pages whose own handlers wait for a library are only checked with `--online`. What a page then does with the file, and whether replaced work can be had back, is its own suite's business.
 - `npm run test:webp` checks that a page asked for WebP saves one in Safari as well, through `webp.js`: Chromium is made to answer like Safari (a PNG instead), then every page that offers WebP is driven to its download and the file's bytes are read. Also that weight, colours and transparency match Chromium's own encoder, that a missing connection is said, and that browsers which write WebP are left alone (about 25 seconds; `node test/webp.mjs pixelate` for one page). Needs the encoder from jsDelivr; offline, `npm i --no-save @jsquash/webp@1.5.0` first. Real Safari is not here to be asked: try one page on an iPhone after changing `webp.js`.
 - `npm run test:anytext` checks that a text file from Excel, an old Notepad or another country opens in its own letters, through `anytext.js`: some 80 samples in 18 encodings, damaged UTF-8 and binary files that must stay as they were, then every page that opens text files gets a Windows-1252 file in Chromium and must show "Müller" (about 15 seconds; `node test/anytext.mjs text_to_speech` for named pages, `SITE=<another checkout>` asks an older version). A page that reads files as text without it needs a reason in `OWN`.
-- `npm run test:shortcuts` presses the browser's shortcuts (Back, reload, find, bookmark, print, copy, save, zoom) on every page that listens to keys, in games also behind the start button, and wants that no page takes them, goes fullscreen or writes to the clipboard (about a minute; `node test/shortcuts.mjs snake` for named pages, `SITE=<another checkout>` asks an older version). A page that means it, such as Ctrl+S in an editor, stands in `OWN` with the reason. Blockdrop and Kurve, which steer with Ctrl and Alt, are held to still doing so.
+- `npm run test:shortcuts` presses the browser's shortcuts (Back, reload, find, bookmark, print, copy, save, zoom) on every page that listens to keys, in games also behind the start button, and wants that no page takes them, goes fullscreen or writes to the clipboard (about a minute; `node test/shortcuts.mjs snake` for named pages, `SITE=<another checkout>` asks an older version). A page that means it, such as Ctrl+S in an editor, stands in `OWN` with the reason. Blockdrop, which turns with Ctrl, is held to still doing so.
 - `npm run test:keys` checks that a phone's number pad can type what a field takes: a minus, a colon, 5 ft 11 (`keys.js`; about 10 seconds). It taps the added keys on 18 tools and looks at what the page makes of the value,
   checks where the bar stands, in a dialog and at the edge too, and reads every page's source for a number pad in a field whose own example shows a sign the pad lacks. That an iPhone keeps its keyboard up needs the phone.
 - `npm run test:hidden` checks on every page that what it puts away with `hidden` is gone from the screen (about a minute; `node test/hidden.mjs sudoku` for named pages, `SITE=<another checkout>` asks an older version, `--online` lets the style sheets of other hosts in): the attribute in the markup, everything the scripts set it on while the page opens and its first buttons are pressed, and what the source sets `.hidden` on. A `display` in the page's CSS outranks the attribute; on 18 pages something stayed in sight that way. Things that fade or keep their place (`visibility: hidden`, or opacity 0 without a pointer) count as gone. An element made by a script further in is not seen.
@@ -5084,6 +5084,19 @@ node test/icy_tower.mjs pacing   # named suites: world, rules, pacing; plain Nod
 the one below with a standing jump. `rules`: speed is height, a struck wall keeps all of it and a mere bounce does not, a chain pays its length
 squared, the water starts at floor 5 and never catches up with a jump because the jump was high, and a run put away and taken out goes on exactly as it
 would have. `pacing` lets bots with a person's delay climb a hundred towers: practice has to pay, and nobody climbs for ever. `VERBOSE=1` prints the table.
+
+## Achtung, die Kurve! (Kurve)
+
+```sh
+npm run test:kurve
+node test/kurve.mjs --core   # or --bots, --page (Chromium, own server); VERBOSE=1 prints every check
+```
+
+`kurve.mjs` reads the rules of `games/kurve.html` out of the page, between its two `// =====` lines. `core`: solid lines end a round and holes let a cart
+through from any angle, the boards are alike on all sides, points, ten per rival and two clear, what each road sign does and that it wears off, one seed
+one round. `bots`: every round ends within a minute, a Driver beats a Learner and a Racer beats a Driver; the lines `--bots` prints are the
+place to look after touching speed, holes, field sizes or the bots. `page`: joining by key, browser shortcuts left alone, pads for one and for two, a match kept over
+a reload (also under the `?seed=` addresses the page of 2026-09 wrote), damaged saves, the cards. All of it takes about 25 seconds.
 
 ## Learn Piano
 
