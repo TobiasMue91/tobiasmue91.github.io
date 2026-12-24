@@ -37,7 +37,7 @@ const KEEP = {
     javascript_snippet_runner: '#out', css_grid_generator: '#ed .area', css_flexbox_generator: 'label[for=direction], label[for=rowGap]', css_filter_playground: '#code',
     css_cursor_playground: '.kn', css_unit_converter: '#num, #rows, #sout', easing_editor: '#css, #cssFull', code_case_converter: '#list-code, #list-text', online_text_case_converter: '.txt',
     favicon_generator: '#files', character_map_explorer: '#tile, #fmtMain, #fmtMore', interactive_periodic_table: '.cell .sym', number_to_words_converter: '#output, #formattedNumber',
-    e_number_converter: '.quickpick-btn, #out-abbr, #refBody tr:first-child td:nth-child(3)', mojibake_fixer: '#hl, #out', solitaire: '.face .r', freecell: '.ix', spider_solitaire: '.face .r', wordle_helper: '#grid, #cands, .sugg .word', keyboard_tester: '#glyph, #kb, #log',
+    e_number_converter: '#q, .num, #out-game, #out-aa, #ref tr:first-child td:nth-child(3)', mojibake_fixer: '#hl, #out', solitaire: '.face .r', freecell: '.ix', spider_solitaire: '.face .r', wordle_helper: '#grid, #cands, .sugg .word', keyboard_tester: '#glyph, #kb, #log',
     morse_code_translator: '#keys, #chart, #cells', letter_frequency_counter: '#cols, #tbody', file_renamer: '.names, .tok', html_link_extractor: '#list .u', password_strength_checker: '#parts .tok',
     image_color_extractor: '#list .code, #out', color_picker: '#fmts .val, #bigHex', online_color_palette_generator: '#palette .hex', unix_converter: '#codeOut', chord_identifier: '#name, #tones',
     code_diff: '#out', csv_json_converter: '#out, #tablewrap', markdown_table_generator: '#grid, #out, #view', markdown_converter: '#source, #editor', paste_table: '#paste-area', html_tag_stripper: '#out',

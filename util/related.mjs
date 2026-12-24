@@ -154,7 +154,7 @@ whats_my_screen aspect_ratio_calculator css_unit_converter
 cribwork grammar_check flashcard_creator
 legal_finder argumentator sensitive_data_redactor
 dicom_viewer epub_reader file_type_identifier
-e_number_converter recipe_converter interactive_periodic_table
+e_number_converter number_to_words_converter number_converter roman_numeral_converter
 `.trim().split('\n').map(l => l.split(' '));
 
 const PINS = {
