@@ -3,7 +3,8 @@
 The homepage builds its cards with JavaScript, and most pages link to no other page, so a crawler that
 does not run the catalogue's script finds the games and tools only through sitemap.xml. These two pages
 are the static path to every entry: the homepage footer links to them, they are in the sitemap, and each
-lists its entries by category with a real <a href>.
+lists its entries by category with a real <a href>. The categories, their names and their order are in
+data/categories.json; every entry has exactly one (`category`).
 
 A third page, ai-games/index.html, answers the searches for "gpt game(s)" / "ai html games": it lists the
 games marked aiPowered in data/games.json (split into those that play with a language model and those that
@@ -85,14 +86,15 @@ AI_PAGE = {
     ],
 }
 
-# Category id -> heading, in the order the sections appear. Anything else lands under "More".
-HEADINGS = {
-    'games': [('arcade', 'Arcade'), ('puzzle', 'Puzzle'), ('strategy', 'Strategy'), ('board', 'Board games'),
-              ('card', 'Card games'), ('word', 'Word games'), ('trivia', 'Trivia and quiz'),
-              ('simulation', 'Simulation and sandbox'), ('multiplayer', 'Multiplayer')],
-    'tools': [('converter', 'Converters'), ('generator', 'Generators'), ('calculator', 'Calculators'),
-              ('image', 'Image tools'), ('audio', 'Audio tools'), ('video', 'Video tools'), ('text', 'Text tools'),
-              ('developer', 'Developer tools'), ('educational', 'Learning'), ('utility', 'Utilities')],
+# The sections these pages had until December 2026. Links to games/#puzzle still land where most of its entries went.
+OLD_ANCHORS = {
+    'games': {'arcade': 'quick-arcade', 'puzzle': 'puzzle-logic', 'strategy': 'cards-board-dice', 'board': 'cards-board-dice',
+              'card': 'cards-board-dice', 'word': 'words-quiz', 'trivia': 'words-quiz', 'simulation': 'build-grow-idle',
+              'multiplayer': 'cards-board-dice', 'more': 'explore-experiment'},
+    'tools': {'converter': 'files-units', 'generator': 'css-colors-fonts', 'calculator': 'calculators-money',
+              'image': 'photos-images', 'audio': 'video-audio', 'video': 'video-audio', 'text': 'text-writing',
+              'developer': 'developer-security', 'educational': 'tests-curiosities', 'utility': 'time-planning',
+              'more': 'tests-curiosities'},
 }
 
 STYLE = """
@@ -128,16 +130,17 @@ def plain(title):
     return re.sub(r'\s+', ' ', html.unescape(title or '')).strip()
 
 
-def build(kind, entries, counts):
+def build(kind, entries, counts, categories):
     cfg = HUBS[kind]
     n = len(entries)
     esc = html.escape
     groups = defaultdict(list)
-    known = {c for c, _ in HEADINGS[kind]}
     for e in entries:
-        cat = next((c for c in e.get('categories') or [] if c in known), 'more')
-        groups[cat].append(e)
-    sections = [(c, h) for c, h in HEADINGS[kind] if groups[c]] + ([('more', 'More')] if groups['more'] else [])
+        groups[e.get('category')].append(e)
+    sections = [(c['id'], c['name']) for c in categories]
+    lost = [e['id'] for cat, group in groups.items() if cat not in dict(sections) for e in group]
+    if lost:
+        sys.exit(f'data/{kind}.json: no category from data/categories.json for {", ".join(lost)}')
 
     out = []
     for cat, heading in sections:
@@ -145,7 +148,8 @@ def build(kind, entries, counts):
         lis = '\n'.join(
             f'<li><a href="../{esc(e["url"])}">{esc(plain(e["title"]))}</a><p>{esc(first_sentence(e.get("description")))}</p></li>'
             for e in items)
-        out.append(f'<section id="{cat}">\n<h2>{esc(heading)} <small>({len(items)})</small></h2>\n<ul class="list">\n{lis}\n</ul>\n</section>')
+        old = ''.join(f'<span id="{a}"></span>' for a, c in OLD_ANCHORS[kind].items() if c == cat)
+        out.append(f'<section id="{cat}">{old}\n<h2>{esc(heading)} <small>({len(items)})</small></h2>\n<ul class="list">\n{lis}\n</ul>\n</section>')
 
     other_kind, other_text = cfg['other']
     url = f'{SITE}{kind}/'
@@ -289,7 +293,8 @@ def main():
     args = ap.parse_args()
     data = {k: json.loads((ROOT / 'data' / f'{k}.json').read_text(encoding='utf-8')) for k in HUBS}
     counts = {k: len(v) for k, v in data.items()}
-    pages = {f'{k}/index.html': build(k, v, counts) for k, v in data.items()}
+    categories = json.loads((ROOT / 'data' / 'categories.json').read_text(encoding='utf-8'))
+    pages = {f'{k}/index.html': build(k, v, counts, categories[k]) for k, v in data.items()}
     pages[f'{AI_PAGE["path"]}/index.html'] = build_ai(data, counts)
     home = (ROOT / 'index.html').read_text(encoding='utf-8').replace('\r\n', '\n')
     shown, names = (json.loads((ROOT / 'data' / f).read_text(encoding='utf-8')) for f in ('home.json', 'related.json'))

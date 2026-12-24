@@ -89,12 +89,13 @@
     })();
 
     const SITE = 'https://www.gptgames.dev/';
-    const [games, tools, related, home] = await Promise.all([
+    const [games, tools, related, home, categories] = await Promise.all([
         fetch('data/games.json').then(r => r.json()),
         fetch('data/tools.json').then(r => r.json()),
         // Only for the short names; without it they are cut from the titles.
         fetch('data/related.json').then(r => r.json()).catch(() => ({})),
-        fetch('data/home.json').then(r => r.json()).catch(() => ({}))
+        fetch('data/home.json').then(r => r.json()).catch(() => ({})),
+        fetch('data/categories.json').then(r => r.json()).catch(() => ({games: [], tools: []}))
     ]);
     const set = (id, v) => {
         const el = document.getElementById(id);
@@ -135,7 +136,7 @@
     // via data attributes. Delegated click handler on document.body dispatches
     // correctly regardless of which one the user tapped.
     const PAGE = () => MOBILE_Q.matches ? 20 : 48;
-    const state = {type: 'all', filter: null, kind: null, tag: null, list: null, sort: 'newest', search: '', limit: PAGE()};
+    const state = {type: 'all', filter: null, kind: null, play: [], tag: null, list: null, sort: 'newest', search: '', limit: PAGE()};
 
     // ── URL state (shareable links) ──────────────────────────────────
     // The filter state is mirrored into the query string so a copied URL
@@ -145,9 +146,18 @@
     const TYPES = ['all', 'tool', 'game'];
     const FILTERS = ['featured', 'ai', 'new'];
     const SORTS = ['newest', 'updated', 'az', 'feat'];
-    // Kinds are the entries' categories, named and ordered as on games/ and tools/ (util/hub_pages.py).
-    // Tags (singleplayer, relaxing…) cut across them.
-    const KINDS = {
+    // Every entry has one category; their names and order are in data/categories.json.
+    const KINDS = Object.fromEntries(['game', 'tool'].flatMap(type => (categories[type + 's'] || []).map(c => [c.id, {name: c.name, type}])));
+    // Three switches for games. They add up, and go with any category of games.
+    const dailies = new Set(Daily.GAMES.map(g => g.id));
+    const PLAY = {
+        friends: {name: '2+ players', has: x => x.multiplayer},
+        daily: {name: 'Daily', has: x => dailies.has(x.id)},
+        ai: {name: 'Played with an AI', has: x => x.aiPowered}
+    };
+    // Until December 2026 the filters were these kinds and a list of tags. Nothing offers them any more, but links to
+    // ?kind=puzzle or ?tag=retro still show what they did; the entries keep both fields, which the search reads, too.
+    const OLD_KINDS = {
         arcade: 'Arcade', puzzle: 'Puzzle', strategy: 'Strategy', board: 'Board', card: 'Card', word: 'Word',
         trivia: 'Trivia', simulation: 'Simulation', multiplayer: 'Multiplayer', converter: 'Converters',
         generator: 'Generators', calculator: 'Calculators', image: 'Image', audio: 'Audio', video: 'Video',
@@ -155,6 +165,8 @@
     };
     // Picked by hand, in data/home.json, and shown in the order they stand there.
     const LISTS = {'five-minutes': {name: 'Five minutes to kill', ids: home.five_minutes || []}};
+    const kindName = k => KINDS[k] ? KINDS[k].name : OLD_KINDS[k];
+    const inKind = (x, k) => KINDS[k] ? x.category === k : (x.categories || x.tags || []).includes(k);
     const DEFAULTS = {type: 'all', filter: null, kind: null, tag: null, list: null, sort: 'newest', search: ''};
 
     // Guard against feedback loops: while we're restoring from the URL we must
@@ -171,6 +183,7 @@
         if (state.type !== 'all') p.set('type', state.type);
         if (state.filter) p.set('filter', state.filter);
         if (state.kind) p.set('kind', state.kind);
+        if (state.play.length) p.set('play', state.play.join(','));
         if (state.tag) p.set('tag', state.tag);
         if (state.list) p.set('list', state.list);
         if (state.sort !== 'newest') p.set('sort', state.sort);
@@ -185,17 +198,18 @@
         state.type = pick(p.get('type'), TYPES, DEFAULTS.type);
         state.filter = pick(p.get('filter'), FILTERS, DEFAULTS.filter);
         state.sort = pick(p.get('sort'), SORTS, DEFAULTS.sort);
-        state.kind = pick(p.get('kind'), Object.keys(KINDS), DEFAULTS.kind);
+        state.kind = pick(p.get('kind'), [...Object.keys(KINDS), ...Object.keys(OLD_KINDS)], DEFAULTS.kind);
+        state.play = (p.get('play') || '').split(',').filter((k, i, a) => PLAY[k] && a.indexOf(k) === i);
         state.tag = p.get('tag') || DEFAULTS.tag;   // free-form: tags come from data
         state.list = pick(p.get('list'), Object.keys(LISTS), DEFAULTS.list);
         state.limit = PAGE();
         // Only its own keys count; ?travel=… belongs to the time travel bar (timeline.js).
-        return ['q', 'type', 'filter', 'kind', 'tag', 'list', 'sort'].some(k => p.has(k));
+        return ['q', 'type', 'filter', 'kind', 'play', 'tag', 'list', 'sort'].some(k => p.has(k));
     }
 
     function syncURL() {
         if (restoringFromURL) return;
-        const url = location.pathname + stateToQuery() + location.hash;
+        const url = location.pathname + stateToQuery().replace(/%2C/g, ',') + location.hash;
         // Don't spam identical entries (e.g. re-clicking the active sort pill).
         if (url === location.pathname + location.search + location.hash) return;
         try {
@@ -215,20 +229,21 @@
         const newCount = all.filter(isNew).length;
         return `
       <li role="button" tabindex="0" data-filter="featured">★ Featured <span class="n">${featList.length}</span></li>
-      <li role="button" tabindex="0" data-filter="ai">✦ AI-native <span class="n">${aiCount}</span></li>
+      <li role="button" tabindex="0" data-filter="ai">✦ Uses AI <span class="n">${aiCount}</span></li>
       <li role="button" tabindex="0" data-filter="new">+ New <span class="n">${newCount}</span></li>`;
     }
 
     const ofType = type => type === 'all' ? all : all.filter(x => x.type === type);
 
-    // Only the kinds the chosen type has, with that type's counts.
+    // The categories of the chosen type; with both types, games first, then tools, each under its heading.
     function kindListHtml() {
-        const pool = ofType(state.type);
-        return Object.entries(KINDS)
-            .map(([k, label]) => [k, label, pool.filter(x => (x.categories || []).includes(k)).length])
-            .filter(([k, , n]) => n || k === state.kind)
-            .map(([k, label, n]) => `<li role="button" tabindex="0" data-kind="${k}">${label} <span class="n">${n}</span></li>`).join('');
+        return ['game', 'tool'].filter(type => state.type === 'all' || state.type === type).map(type =>
+            (state.type === 'all' ? `<li class="kind-head">${type === 'game' ? 'Games' : 'Tools'}</li>` : '') + Object.entries(KINDS).filter(([, c]) => c.type === type)
+                .map(([k, c]) => `<li role="button" tabindex="0" data-kind="${k}">${esc(c.name)} <span class="n">${all.filter(x => x.category === k).length}</span></li>`).join('')).join('');
     }
+
+    const playListHtml = () => state.type === 'tool' ? '' : Object.entries(PLAY)
+        .map(([k, p]) => `<li role="button" tabindex="0" data-play="${k}">${p.name} <span class="n">${ofType('game').filter(p.has).length}</span></li>`).join('');
 
     let kindsShownFor = null;
 
@@ -238,13 +253,11 @@
         html('kindList', kindListHtml());
         html('mfKind', kindListHtml());
         html('stripKind', kindListHtml());
-    }
-
-    function tagListHtml() {
-        const tagCounts = {};
-        all.forEach(x => (x.tags || []).forEach(t => tagCounts[t] = (tagCounts[t] || 0) + 1));
-        return Object.entries(tagCounts).sort((a, b) => b[1] - a[1])
-            .map(([t, n]) => `<li role="button" tabindex="0" data-tag="${esc(t)}">${esc(t)} <span class="n">${n}</span></li>`).join('');
+        ['playList', 'mfPlay', 'stripPlay'].forEach(id => {
+            html(id, playListHtml());
+            const box = document.getElementById(id);
+            (box.closest('.aside-group, .drawer-group') || box).hidden = !box.children.length;
+        });
     }
 
     // Populate both containers. They're selector-distinct (#typeList vs #mfType).
@@ -252,17 +265,13 @@
     function buildFilterLists() {
         const typeD = document.getElementById('typeList');
         const specD = document.getElementById('specList');
-        const tagD = document.getElementById('tagList');
         const typeM = document.getElementById('mfType');
         const specM = document.getElementById('mfSpec');
-        const tagM = document.getElementById('mfTags');
         if (typeD) typeD.innerHTML = typeListHtml();
         if (specD) specD.innerHTML = specListHtml();
-        if (tagD) tagD.innerHTML = tagListHtml();
         if (typeM) typeM.innerHTML = typeListHtml();
         html('stripType', typeListHtml());
         if (specM) specM.innerHTML = specListHtml();
-        if (tagM) tagM.innerHTML = tagListHtml();
         reflectSelection();
     }
 
@@ -278,9 +287,7 @@
         document.querySelectorAll('[data-filter]').forEach(li => {
             mark(li, li.dataset.filter === state.filter);
         });
-        document.querySelectorAll('[data-tag]').forEach(li => {
-            mark(li, li.dataset.tag === state.tag);
-        });
+        document.querySelectorAll('[data-play]').forEach(li => mark(li, state.play.includes(li.dataset.play)));
         document.querySelectorAll('.pill-btn[data-sort]').forEach(b => {
             mark(b, b.dataset.sort === state.sort);
         });
@@ -297,6 +304,7 @@
         if (state.type !== 'all') n++;
         if (state.filter) n++;
         if (state.kind) n++;
+        n += state.play.length;
         if (state.tag) n++;
         if (state.list) n++;
         if (state.search) n++;
@@ -413,7 +421,7 @@
     }
 
     // Delegated click on filter li elements: sidebar, drawer, and the strip above the cards.
-    const FILTER_LISTS = '#typeList, #specList, #kindList, #tagList, #mfType, #mfSpec, #mfKind, #mfTags, #stripType, #stripKind';
+    const FILTER_LISTS = '#typeList, #specList, #kindList, #playList, #mfType, #mfSpec, #mfKind, #mfPlay, #stripType, #stripKind, #stripPlay';
     function onFilterClick(e) {
         const li = e.target.closest('li[role="button"]');
         if (!li) return;
@@ -422,14 +430,21 @@
         if (li.dataset.type) {
             state.type = li.dataset.type;
             state.list = null;
-            // A kind the other type does not have would leave an empty grid.
-            if (state.kind && !ofType(state.type).some(x => (x.categories || []).includes(state.kind))) state.kind = null;
+            // What the other type does not have would leave an empty grid.
+            if (state.kind && !ofType(state.type).some(x => inKind(x, state.kind))) state.kind = null;
+            if (state.type === 'tool') state.play = [];
         } else if (li.dataset.filter) {
             state.filter = (state.filter === li.dataset.filter) ? null : li.dataset.filter;
         } else if (li.dataset.kind) {
             state.kind = (state.kind === li.dataset.kind) ? null : li.dataset.kind;
-        } else if (li.dataset.tag) {
-            state.tag = (state.tag === li.dataset.tag) ? null : li.dataset.tag;
+            // An old address or a hand-picked list ends with the first choice here.
+            state.tag = state.list = null;
+            if (KINDS[li.dataset.kind].type === 'tool') state.play = [];
+        } else if (li.dataset.play) {
+            const k = li.dataset.play;
+            state.play = state.play.includes(k) ? state.play.filter(p => p !== k) : [...state.play, k];
+            state.list = null;
+            if (state.kind && (KINDS[state.kind] || {}).type === 'tool') state.kind = null;
         } else {
             return;
         }
@@ -558,7 +573,7 @@
         clearTimeout(gridTimer);
         gridTimer = 0;
         // This field asks the whole catalogue, whatever was filtered before.
-        Object.assign(state, {type: 'all', filter: null, kind: null, tag: null, list: null, search: field.value, limit: PAGE()});
+        Object.assign(state, {type: 'all', filter: null, kind: null, play: [], tag: null, list: null, search: field.value, limit: PAGE()});
         syncSearchInputs(state.search, field);
         reflectSelection();
         updateBurgerDot();
@@ -621,7 +636,7 @@
 
     // Clear controls: every one of them clears everything, the search included
     function clearAll() {
-        Object.assign(state, {type: 'all', filter: null, kind: null, tag: null, list: null, search: '', limit: PAGE()});
+        Object.assign(state, {type: 'all', filter: null, kind: null, play: [], tag: null, list: null, search: '', limit: PAGE()});
         syncSearchInputs('', null);
         reflectSelection();
         updateBurgerDot();
@@ -688,7 +703,8 @@
         if (state.filter === 'featured') list = list.filter(x => x.featured);
         else if (state.filter === 'ai') list = list.filter(x => x.aiPowered);
         else if (state.filter === 'new') list = list.filter(isNew);
-        if (state.kind) list = list.filter(x => (x.categories || []).includes(state.kind));
+        if (state.kind) list = list.filter(x => inKind(x, state.kind));
+        state.play.forEach(k => { list = list.filter(x => x.type === 'game' && PLAY[k].has(x)); });
         if (state.tag) list = list.filter(x => (x.tags || []).includes(state.tag));
         const picked = state.list && LISTS[state.list].ids;
         if (picked) list = list.filter(x => x.type === 'game' && picked.includes(x.id));
@@ -716,7 +732,8 @@
         const summary = [];
         if (state.type !== 'all') summary.push(state.type.toUpperCase() + 'S');
         if (state.filter) summary.push(state.filter.toUpperCase());
-        if (state.kind) summary.push(KINDS[state.kind].toUpperCase());
+        if (state.kind) summary.push(kindName(state.kind).toUpperCase());
+        state.play.forEach(k => summary.push(PLAY[k].name.toUpperCase()));
         if (state.tag) summary.push(state.tag.toUpperCase());
         if (state.list) summary.push(LISTS[state.list].name.toUpperCase());
         if (searching) summary.push(fuzzy ? `No exact match for "${state.search}", closest` : `SEARCH: "${state.search}"`);
@@ -742,7 +759,7 @@
             if (x.aiPowered) tags.push('<span class="cab-tag ai">AI</span>');
             if (x.featured) tags.push('<span class="cab-tag star">★</span>');
             if (isNew(x)) tags.push('<span class="cab-tag new">NEW</span>');
-            const cat = KINDS[(x.categories || [])[0]] || (x.tags || [])[0] || '';
+            const cat = (KINDS[x.category] || {name: ''}).name;
             const hiddenCls = i >= visibleCount ? ' hidden' : '';
             return `<a class="cab${hiddenCls}" href="${href(x)}" target="_blank" rel="noopener" aria-label="${esc(name(x))}">
         <div class="cab-img">
@@ -817,11 +834,10 @@
     // ── Toolshed ─────────
     const toolsSorted = [...tools].sort((a, b) => name(a).localeCompare(name(b)));
     html('ledger', toolsSorted.map((x, i) => {
-        const cat = KINDS[(x.categories || [])[0]] || (x.tags || [])[0] || '—';
         return `<a class="ledger-row" href="${href(x)}" target="_blank" rel="noopener" aria-label="${esc(name(x))}">
       <span class="idx">${String(i + 1).padStart(3, '0')}</span>
       <span class="t">${esc(name(x))}</span>
-      <span class="c">${esc(cat)}</span>
+      <span class="c">${esc((KINDS[x.category] || {name: ''}).name)}</span>
       <span class="go">OPEN ↗</span>
     </a>`;
     }).join(''));

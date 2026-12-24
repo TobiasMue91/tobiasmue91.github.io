@@ -199,9 +199,11 @@ edits). By hand it means seven edits:
 1. `games/<id>.html` or `tools/<id>.html` — the `<title>` and `<meta name="description">` are what the
    catalogue and its search read.
 2. `data/games.json` / `data/tools.json` — append an entry. `id` matches the filename. Add the names people know it by to
-   `ALIASES` in `search.js`. `categories` and
-   `tags` come from the fixed vocabularies at the top of `util/new_entry.py`. `aiPowered` marks entries
-   that call a language model; it, `featured` and the tags drive the homepage filters.
+   `ALIASES` in `search.js`. `category` is exactly one id from `data/categories.json`, which also says what belongs in
+   each: go by what a visitor does on the page. There is no "other"; when a group passes 40 entries (`util/check_site.py` says so), split it there.
+   A game two or more people can play together gets `"multiplayer": true`, `aiPowered` marks entries that call a language model, and a daily
+   round is known from `daily.js`: these three are the switches beside the categories. `tags` (vocabulary in `util/new_entry.py`) and, on older entries,
+   `categories` are shown nowhere: the search ranks by them, and links to the old filters (`?kind=puzzle`, `?tag=retro`) still work through them.
 
    `featured` defaults to **no**. It is a shelf, not a changelog: roughly one game and one tool a
    month earn it, and a new entry is not a candidate simply because it is the newest. Ask whether it
