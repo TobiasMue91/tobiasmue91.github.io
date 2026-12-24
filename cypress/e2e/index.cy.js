@@ -4,6 +4,7 @@
 // - its first hits open right under it, in the order of search.js, and work from the keyboard;
 // - the showcase shows the games of data/home.json in their order, each opens its own game, its pictures exist, and its
 //   clips come only after the page has loaded, can be paused for good and never start with reduced motion;
+// - the showcase, the search and the first tools are on the first screen, on a phone (held sideways, too), a tablet and a laptop;
 // - "All games" and the shortcuts under the search set the library's filters; "Five minutes to kill" is the list in data/home.json;
 // - Random opens games only;
 // - "Last used" is absent until a page was opened from here, then there on the next visit, and can be cleared;
@@ -170,6 +171,22 @@ describe('Homepage', () => {
         visitHome();
         cy.get('.show-stop').should('have.attr', 'aria-label', 'Play the previews');
         cy.get('#featured video').should('not.exist');
+    });
+
+    it('the showcase, the search and the first tools share the first screen', () => {
+        [[1440, 900], [1024, 768], [768, 954], [390, 664], [844, 340]].forEach(([width, height]) => {
+            cy.viewport(width, height);
+            visitHome();
+            ['#featured .big a', '#featured .all a', '#find .find-box', '.tasks.tool a'].forEach((part) => {
+                cy.get(part).first().should(($el) => {
+                    const box = $el[0].getBoundingClientRect();
+                    expect(box.bottom, `${part} at ${width} x ${height}`).to.be.at.most(height);
+                    expect(box.right).to.be.at.most(width);
+                    expect(box.height).to.be.above(30);
+                });
+            });
+            cy.document().should((doc) => expect(doc.documentElement.scrollWidth).to.be.at.most(width));
+        });
     });
 
     it('the showcase stands still for reduced motion', () => {
