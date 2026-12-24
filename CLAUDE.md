@@ -55,6 +55,10 @@ An iPhone's number pad (`inputmode="numeric"` or `"decimal"`) has no minus, no c
 5 ft 1. A field that takes more than a plain number names what is missing, `data-keys="-"`, `":"`, and its page loads `<script src="../keys.js" defer></script>` (its header says how) after the viewport tag;
 a field for words gets no `inputmode`. `npm run test:keys` checks every page.
 
+Many visitors read a page through Chrome's translator, which takes every text for prose: the I key became "Ich", JSON keys and CSS German words, `$1,580.17` on its own
+`1.580,17 €`. Put `translate="no"` (in a script `el.translate = false`) on what must stay as it is: words to type, letters and cards, code, the visitor's own text, output to copy,
+an amount that stands alone. Not on labels, and not on a word or amount inside a sentence, which it tears apart. `npm run test:translated` checks every page.
+
 `index.html` + `arcade.js` are the catalogue front end. They fetch `data/games.json` and
 `data/tools.json` at runtime and render the cards, filters, search and daily pick — so a new page
 appears on the site only once it is in that JSON. The ranking lives in `search.js`, shared with `404.html`

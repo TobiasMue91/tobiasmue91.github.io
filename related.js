@@ -21,14 +21,6 @@ if (/iPhone|iPod/.test(navigator.userAgent)) {
     if (view) view.content = view.content.replace(/,?\s*maximum-scale=[^,]*/, '') + ', maximum-scale=1';
 }
 
-// Two quick taps on a button may zoom the page on an iPhone. This leaves scrolling and pinching to the fingers and takes only that away. It stands first
-// and weighs nothing, so a page's own touch-action wins. Pages without this file have the rule in their own CSS. Test: npm run test:doubletap
-{
-    const rule = document.createElement('style');
-    rule.textContent = ':where(button,[role=button]){touch-action:manipulation}';
-    document.head.prepend(rule);
-}
-
 (() => {
     if (!window.customElements || customElements.get('related-pages')) return;
     const ROOT = new URL('.', document.currentScript.src);
