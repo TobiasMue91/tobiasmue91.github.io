@@ -55,7 +55,6 @@ Nothing at the moment.
   Seen twice at 390 x 664, 2026-12-23. Passed over: #709, #718.
 * **LaTeX Editor on a phone shows two lines of source** between six rows of buttons and the preview; a badge "Press F1 for keyboard
   shortcuts" covers one of them. Two screenshots at 390 x 664, 2026-12-23. New in #710.
-* **The Interactive Periodic Table finds nothing for "sulphur", "caesium", "wolfram" or "natrium"**; "gold", "au", "79" and "aluminum" it finds. Typed by script, 2026-12-24. A few names in its search. New in #745. Passed over: #NNN.
 * **Paste Table splits a Markdown cell at an escaped pipe**: `1\|2` becomes two cells. Pasted by script, 2026-12-24. New in #745.
 * **What answers a mouse but not a finger: nothing left on any first screen.** `probes/dead_tap.mjs [--tools]` tapped up to seven controls on each of 358 pages; the Reaction Time Trainer was the only one dead (mended in #745),
   Solitaire's "Hint" is a false alarm (switched off while the deal runs). Not looked at: what comes after the first screen, and canvases that take the tap but draw nothing. 2026-12-24. New in #745.
