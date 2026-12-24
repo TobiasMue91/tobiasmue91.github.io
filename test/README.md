@@ -5029,3 +5029,15 @@ every character by its number alone, which took families of emoji apart, broke P
 where it stands. `languages` runs the names of all countries and languages in 58 languages, from Node's locale data, through the clean-up and wants them back
 unchanged; `emoji` does so with the emoji of the Emoji Search page. `cases` holds the other side: fake domains, Trojan Source, fillers in names, messages in tag characters, selectors
 and zero-width bits. A new exception for some language needs a case there that shows what it must not let through. `page` checks files in old encodings, undo and "Copied".
+
+## Strike Anywhere (Icy Tower)
+
+```sh
+npm run test:icytower
+node test/icy_tower.mjs pacing   # named suites: world, rules, pacing; plain Node, a second
+```
+
+`icy_tower.mjs` runs the DOM-free core of `games/icy_tower.html`. `world`: the same number gives the same tower, and every floor can be reached from
+the one below with a standing jump. `rules`: speed is height, a struck wall keeps all of it and a mere bounce does not, a chain pays its length
+squared, the water starts at floor 5 and never catches up with a jump because the jump was high, and a run put away and taken out goes on exactly as it
+would have. `pacing` lets bots with a person's delay climb a hundred towers: practice has to pay, and nobody climbs for ever. `VERBOSE=1` prints the table.
