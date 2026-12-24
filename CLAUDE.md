@@ -51,6 +51,10 @@ the same to it. `npm run test:anytext` checks every page.
 An iPhone's silent switch mutes Web Audio. A tool that is there for its sound loads `<script src="../loud.js"></script>` (its header says how, and why games and
 mere clicks do not) after its viewport tag; an alarm asks for it only while it rings. `npm run test:loud` checks every tool.
 
+An iPhone's number pad (`inputmode="numeric"` or `"decimal"`) has no minus, no colon, no letters and no way to another keyboard: 5.11 was all one could type for 5'11 on the BMI Calculator, and it was read as
+5 ft 1. A field that takes more than a plain number names what is missing, `data-keys="-"`, `":"`, and its page loads `<script src="../keys.js" defer></script>` (its header says how) after the viewport tag;
+a field for words gets no `inputmode`. `npm run test:keys` checks every page.
+
 `index.html` + `arcade.js` are the catalogue front end. They fetch `data/games.json` and
 `data/tools.json` at runtime and render the cards, filters, search and daily pick — so a new page
 appears on the site only once it is in that JSON. The ranking lives in `search.js`, shared with `404.html`

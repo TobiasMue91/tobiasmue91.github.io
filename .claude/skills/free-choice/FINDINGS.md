@@ -17,9 +17,7 @@ fresh find may well be better than anything here.
 
 ## Due
 
-* **A double tap may zoom the page on an iPhone in 35 games** whose first-screen buttons have no `touch-action` (Connect Four, Bingo,
-  Mahjong Solitaire, Backgammon among them): `node .claude/skills/free-choice/probes/double_tap.mjs`, 2026-12-23. The zoom itself cannot be
-  seen in headless Chromium. Passed over: #708, #714, #726.
+(nothing at the moment)
 
 ## Open
 
@@ -38,11 +36,11 @@ fresh find may well be better than anything here.
 * **The Image Noise Reducer smears, and hides its file button on a phone.** A photo with added noise (22.3 dB to the clean one) comes back from its default, a
   median of 3 px, at 26.4 dB and visibly blurred, from its own bilateral filter at 29.4; nothing measures how noisy the picture is. On a phone the page opens on an empty preview, the
   file field lies at 714 px of 664. "Download" pressed before "Apply" has finished saves the untouched photo as `processed_image`. By script with two
-  pictures, 2026-12-23. A remake with a real denoiser; that people look for it is a guess. New in #720.
+  pictures, 2026-12-23. A remake with a real denoiser; that people look for it is a guess. New in #720. Passed over: #NNN.
 * **Text to Handwriting saves many pages as one PNG after another**, no PDF, and on a phone the written page starts about 1,250 px down. Five pages of
   text, seen once, 2026-12-23. New in #720.
 * **HTML Entity Converter converts only on a button**, "Convert in real-time" is off, and on a phone the result lies at the lower edge of the first screen. Typed by hand, 2026-12-23. New in #720.
-* **The catalogue has no CV or resume builder**; the search finds nothing for it. That people look for one here is a guess. 2026-12-23. New in #720. Passed over: #724.
+* **The catalogue has no CV or resume builder**; the search finds nothing for it. That people look for one here is a guess. 2026-12-23. New in #720. Passed over: #724, #NNN.
 * **Files a page asks for by a field it makes on the click** cannot be found by `drop.js`: Timberbound and Bottom of the Sea
   open a saved game (`.txt`) that way, so one dropped on them opens in a new tab. From the code, 2026-12-23. New in #704.
 * **`test/epub_reader.mjs` fails now and then**, each time at another place (three runs in three, on plain main as well): it reads the book
@@ -91,6 +89,15 @@ fresh find may well be better than anything here.
 * **A family tree too large for one sheet prints small.** The Family Tree Builder fits everybody on one page; from about 40 people on the dates are
   hard to read on A4. A print over several sheets is missing. Seen in the PDF, 2026-12-23. New in #721.
 
+* **Capital letters and curly quotes in code fields on an iPhone.** About 60 tools have a text area without `autocapitalize="off"`, by grep; which of them hold code (Regex Tester, Code Minifier, CSS Keyframe Editor,
+  SVG Path Editor are likely) was not gone through, and whether a page can stop the curly quotes needs an iPhone. 2026-12-24. New in #NNN.
+* **Enter while a Japanese or Chinese word is still being composed** may send it half done: 164 pages ask for Enter, 6 of them for `isComposing`. By grep, none tried, most are games. 2026-12-24. New in #NNN.
+* **28 tools leave a double tap on their buttons to the browser** (Drawing for Kids, the pixel editors, Image Editor among them): `node test/double_tap.mjs --tools`, 2026-12-24. The games are done; one line each,
+  but only the undo and step buttons of a few are ever tapped fast. New in #NNN.
+* **Number pads that may lack a key in smaller places**: `probes/keypad.mjs [--tools]` lists what fields take beyond their pad. Left out of #NNN on purpose, because buttons beside the field do the same: units on the Image
+  Compressor's size and the Date Calculator's amount, the refund box of the Expense Splitter. The App Creator tells its model to use `inputmode="decimal"` for every number, so an app it
+  makes cannot take a minus on an iPhone; a changed prompt has to be measured. 2026-12-24. New in #NNN.
+
 ## For Tobias
 
 * **Should tools that only convert keep pasted text?** 20 tools came up as losing it, a few of them wrongly (the probe's
@@ -102,6 +109,10 @@ fresh find may well be better than anything here.
 * **Beeps and chimes on an iPhone in silent mode.** Pomodoro, To-Do List and Workout Rep Counter stay mute there on purpose (`QUIET` in
   `test/loud.mjs`): to be heard they would have to end the music people work or train to, and it does not come back by itself.
   Somebody with an iPhone could also confirm that the tools with `loud.js` are now heard. #708.
+* **The homepage's pictures are lossless WebP**: 907 KB of them for a phone's first screen, 28 KB each on average; at quality 90 a sample of 40 took a third. Measured, 2026-12-24. CLAUDE.md asks for
+  lossless, and 355 changed pictures would add some 3.5 MB to the repository. #NNN.
+* **Two things only a real iPhone can show**: that its number pad stays up while the added keys of `keys.js` are tapped (BMI Calculator, "ft · lb", tap Height, then `ft`), and that fast taps on
+  the buttons of Connect Four no longer zoom the page. Both follow WebKit's own documentation. #NNN.
 
 ## Dropped
 
