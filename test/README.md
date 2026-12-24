@@ -5110,3 +5110,16 @@ through from any angle, the boards are alike on all sides, points, ten per rival
 one round. `bots`: every round ends within a minute, a Driver beats a Learner and a Racer beats a Driver; the lines `--bots` prints are the
 place to look after touching speed, holes, field sizes or the bots. `page`: joining by key, browser shortcuts left alone, pads for one and for two, a match kept over
 a reload (also under the `?seed=` addresses the page of 2026-09 wrote), damaged saves, the cards. All of it takes about 25 seconds.
+
+## Learn Piano
+
+```sh
+npm run test:piano
+node test/learn_piano.mjs music judge   # named suites: music, judge, hint, cards, save, hear, page; only `page` needs Chromium (own server)
+```
+
+`learn_piano.mjs` holds the page to three promises: the music is written correctly, a right key is told from a wrong one whatever it is played on, and
+progress stays. `music` adds up every bar of the 15 songs and all exercises, keeps the hands off each other's keys and compares the melodies note by note.
+`judge`, `hint` and `cards` cover playing in time, the sentence after a wrong key and which notes the reading trainer asks again. `save` merges two tabs and
+keeps erased things erased. `hear` runs the microphone's ear over synthesized notes with noise and echo; it only catches what is plainly broken, so after a
+change to `Ear` measure on the recordings its header names. `page` plays in Chromium by touch, computer keys, a stand-in MIDI keyboard and a sound file as the microphone.
