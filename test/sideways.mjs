@@ -39,6 +39,7 @@ const GAMES = {
     'bingo': {board: ['#cards', 210], need: []},
     'mastermind': {board: ['#board', 190], need: ['#palette button', '#bDel', '#bCheck']},
     'minesweeper': {board: ['#minesweeper', 290], need: ['#minesweeper td', '#new', '#flag-mode', '#levels button', '#noguess']},
+    'peggle': {board: ['#c', 300], need: ['#power', '#panels', '#mute']},
     '8-ball': {taps: ['#opps button'], board: ['#cv', 230], need: ['#power', '#spin', '#menuBtn']}
 };
 const SIZES = [[740, 340, true], [667, 320, true], [1093, 500, false]];

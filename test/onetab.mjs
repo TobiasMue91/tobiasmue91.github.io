@@ -169,6 +169,7 @@ const NAMED = {
     sudoku: ['?d=easy&seed=11', '?d=easy&seed=22', 'sudoku.v2.save', o => [o.seed, o.difficulty]],
     rubiks_cube: ['?level=easy&seed=11', '?level=easy&seed=22', 'rubik.v2', o => [o.run?.level, o.run?.seed]],
     freecell: ['?deal=617', '?deal=777', 'gptgames.freecell.v2', o => [o.cur?.n]],
+    peggle: ['?pattern=11', '?pattern=22', 'pegfever.v2', o => [o.game?.id]],
     suika: ['?seed=11', '?seed=22', 'suika.v2', o => [o.jars.fruit.game?.seed]],
     webcraft: ['?seed=411110', '?seed=51659', 'lanternfall.last', o => [o]]
 };

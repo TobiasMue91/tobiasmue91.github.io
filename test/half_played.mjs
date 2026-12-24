@@ -8,7 +8,8 @@
 // can be played on; a round that is over, or that the player gave up for a new one, does not come back; a damaged or
 // foreign save starts a fresh round and throws nothing; without storage the game still plays. Extra per game: Connect
 // Four's computer still answers when the page went while it was thinking; Mastermind's daily code and free game do not
-// disturb each other; Color Flood keeps to the board an address asks for, and drops yesterday's daily board; Shopfloor
+// disturb each other; Peg Fever
+// also brings back the tiles already fired; Color Flood keeps to the board an address asks for, and drops yesterday's daily board; Shopfloor
 // comes back with its clock stopped.
 // The other board and card games keep their rounds too; their own suites or pages look after that.
 // Needs Playwright's Chromium, no server.
@@ -175,6 +176,26 @@ const GAMES = {
         await damaged('colorFlood.round', ['{"kind":"level","level":5,"seed":"x","n":4,"k":3,"moves":[1]}', '{"moves":3}', '{"kind":"shared","moves":[77,"a"]}', 'null'], async () => { await ready(); return (await look()).moves.length === 0; });
     },
 
+    async peggle(p, {check, open, reload, damaged}) {
+        const ready = () => p.waitForFunction(() => window.PegFever && PegFever.G), look = () => p.evaluate(() => { const {G} = PegFever; return {o: PegCore.save(G.s), id: G.id, tiles: G.tiles.join('')}; });
+        const shot = async a => { await p.evaluate(() => PegFever.G.s.phase); await p.waitForFunction(() => PegFever.ready); await p.evaluate(a => { PegFever.aim(a); PegFever.shoot(); PegFever.skip(); }, a); await p.waitForFunction(() => PegFever.ready || PegFever.G.over); };
+        const still = async () => { const l = await look(); delete l.o.t; return l; }; // the bowl sways on
+        await open(); await ready(); await shot(.3); await shot(-.4);
+        const was = await still();
+        await reload(); await ready();
+        check(was.o.shots === 2 && was.o.score > 0 && same(await still(), was), 'pegs, balls, score and the tiles already fired come back', JSON.stringify(await still()));
+        await shot(.1);
+        check((await look()).o.shots === 3, 'and the round goes on');
+        await open('?pattern=77'); await ready();
+        check((await look()).id === 77 && (await look()).o.shots === 0, 'an address opens its pattern');
+        await shot(.2); await reload(); await ready();
+        check((await look()).id === 77 && (await look()).o.shots === 1, 'which comes back as well');
+        await p.evaluate(() => { PegFever.G.s.balls = 1; }); while (!await p.evaluate(() => PegFever.G.over)) { await p.waitForFunction(() => PegFever.ready); await p.evaluate(() => { PegFever.G.s.balls = 1; }); await shot(1.45); }
+        await reload(); await ready();
+        check((await look()).o.shots === 0, 'a lost round does not');
+        await damaged('pegfever.v2', ['{"game":{"mode":"panel","id":"sun","s":{"gone":"01"}}}', '{"game":7,"prog":[],"days":3}', '{"game":{"mode":"book","id":"x","s":null},"run":{"no":"a"}}', 'null', '[]', '{'], async () => { await ready(); return (await look()).o.shots === 0 && (await look()).id === 'sun'; });
+    },
+
     async shopfloor(p, {check, open, reload, damaged}) {
         const ready = () => p.waitForFunction(() => window.shop), look = () => p.evaluate(() => shop.Core.save(shop.g));
         const pieces = () => p.evaluate(() => shop.Core.pieces(shop.g).length);
@@ -227,8 +248,8 @@ await Promise.all(Object.keys(GAMES).filter(g => !names.length || names.includes
         const q = await start();
         await q.addInitScript(() => Object.defineProperty(window, 'localStorage', {get() { throw new DOMException('denied', 'SecurityError'); }}));
         await q.goto(url, {waitUntil: 'load'});
-        await q.evaluate(g => ({minesweeper: () => primary(3), mastermind: () => { [0, 1, 2, 3].forEach(pick); check(); }, connect_four: () => makeMove(3), color_flood: () => 0, shopfloor: () => { shop.Core.put(shop.g, 'belt', 1, 1, 0); dispatchEvent(new Event('pagehide')); }})[g](), game);
-        check(await q.evaluate(g => ({minesweeper: () => game.opened > 0, mastermind: () => G.rows.length === 1, connect_four: () => game.moveHistory.length === 1, color_flood: () => !!__colorFlood.game(), shopfloor: () => shop.Core.pieces(shop.g).length === 1})[g](), game), 'plays without storage');
+        await q.evaluate(g => ({minesweeper: () => primary(3), mastermind: () => { [0, 1, 2, 3].forEach(pick); check(); }, connect_four: () => makeMove(3), color_flood: () => 0, peggle: () => 0, shopfloor: () => { shop.Core.put(shop.g, 'belt', 1, 1, 0); dispatchEvent(new Event('pagehide')); }})[g](), game);
+        check(await q.evaluate(g => ({minesweeper: () => game.opened > 0, mastermind: () => G.rows.length === 1, connect_four: () => game.moveHistory.length === 1, color_flood: () => !!__colorFlood.game(), peggle: () => PegFever.G.s.balls === 10, shopfloor: () => shop.Core.pieces(shop.g).length === 1})[g](), game), 'plays without storage');
     } catch (e) { check(false, 'ran to the end', e.message.split('\n')[0]); }
 }));
 await browser.close(); server.close();

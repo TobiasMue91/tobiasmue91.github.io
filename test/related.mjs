@@ -236,7 +236,7 @@ const ENDS = {
     hummingbird: ['finish', 'start()', 'finish()'],
     lights_out: ['win', "startLevel('tonight', {})", 'win()'],
     nonogram: ['confetti', '', 'S.cracks = 0; solve()'],
-    peggle: ['levelOver', '#startBtn', 'levelOver(false)'],
+    peggle: ['lose', '', "G.s.balls = 0; G.over = 'lost'; lose()"],
     procession: ['endView', "newRun('test')", "run.phase = 'lost'; run.fight = 2; endView()"],
     qix: ['finishRun', 'newRun()', 'finishRun()'],
     redshift: ['panel', 'start(true)', 'state.time = 60; state.index = 30; panel(true)'],

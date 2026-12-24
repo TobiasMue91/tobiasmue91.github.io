@@ -49,7 +49,7 @@
         mastermind: 'bulls and cows', memory_match: 'memory, memory game, matching pairs, pairs, concentration', menagerie: 'natural selection, evolution game',
         mind_meter: 'human benchmark, brain training', mini_tower_defense: 'td game', monkeytype: 'wpm typing speed', moorhuhn: 'crazy chicken, moorhuhn',
         mystery_ai: 'detective game, murder mystery, crime game', nine_holes: 'crazy golf, putt putt', nonogram: 'picross, griddler, hanjie',
-        number_guess: 'guess the number, higher or lower', obstacle_dodge: 'dodge game', one_evening: 'detective game, whodunit', peggle: 'pachinko',
+        number_guess: 'guess the number, higher or lower', obstacle_dodge: 'dodge game', one_evening: 'detective game, whodunit', peggle: 'pachinko, peg shooter, peg game',
         pingu_throw: 'yeti sports, penguin game', procession: 'slay the spire', pulseforge: 'guitar hero, music game, rhythm game, osu',
         push_mine: 'pushups, fitness game', qix: 'xonix', rack: 'scrabble', reversi: 'othello', rock_paper_scissors_mp: 'roshambo, stone paper scissors',
         rubiks_cube: 'rubix cube, magic cube', scatter: 'pacman, pac man', selfsame: 'time loop', shopfloor: 'factorio, factory game, automation game, conveyor belt game, assembly line',
