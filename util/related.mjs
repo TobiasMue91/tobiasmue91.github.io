@@ -62,7 +62,8 @@ brain_training mind_meter simon_says memory_match sudoku five_rungs
 artillery worms liquid_war mini_tower_defense
 mini_tower_defense emoji_horde artillery
 blind_crest downhill_dreamer redshift void_runner
-nine_holes 8-ball curling fresh_oil sunset_hoops ball_bouncing
+nine_holes 8-ball curling fresh_oil darts sunset_hoops ball_bouncing
+darts fresh_oil 8-ball curling backgammon
 pingu_throw downhill_dreamer jump interactive_buddy
 webcraft timberbound deep_miner strata firefly_jar
 deep_miner push_mine shopfloor bubble_break
@@ -253,7 +254,7 @@ const NAMES = {
     procession: 'Carnival Deck-Builder', sprocket: 'Platformer', strata: 'Falling Sand', redshift: 'Marble Racing',
     void: 'VOID', rack: 'Crossword Tile Game', fathom: 'Deep-Sea Typing', bubble_break: 'Bubble Break', fresh_oil: 'Bowling',
     code_diff: 'Text Diff', base64_encoder_decoder: 'Base64', gptranslator: 'AI Translator', sudoku_solver: 'Sudoku Solver',
-    paste_to_download: 'Paste to Download', paste_table: 'Paste Table', '1337': 'Leetspeak Converter', curling: 'Curling', color_flood: 'Color Flood',
+    paste_to_download: 'Paste to Download', paste_table: 'Paste Table', '1337': 'Leetspeak Converter', curling: 'Curling', darts: 'Darts', color_flood: 'Color Flood',
     cribwork: 'Cipher Workbench', qix: 'Qix', word_rain: 'Word Rain', obstacle_dodge: 'Point & Line', aye_or_nay: 'Persuade the AI Pirates',
     descriptocraft: 'Describing Words', online_music_player: 'Music Player', number_to_words_converter: 'Number to Words',
     overtone: 'Pitch & Overtone Analyzer', sorts: 'Font File Inspector', pocket: 'Rhythm Timing Analyzer',

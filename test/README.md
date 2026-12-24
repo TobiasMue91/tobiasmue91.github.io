@@ -19,8 +19,12 @@ Tests for individual pages. Distinct from `util/`, which is the site-maintenance
 - `npm run test:heic` checks that an iPhone photo (HEIC) opens on every page that takes pictures, through `heic.js`: chosen, dropped and pasted it arrives as an upright JPEG with its colour profile, a damaged photo or a missing decoder leaves the page the original, and browsers that read HEIC are left alone (about 20 seconds; `node test/heic.mjs pixelate` for one page). Needs the decoder from jsDelivr; offline, put `heic-to@1.6.7` into `node_modules`, without letting npm install another Playwright beside it.
 - `npm run test:drop` checks that a file dropped anywhere on a page that opens files is opened by the page and never by the browser, through `drop.js` or the page's own handlers: real files are dragged over six spots of every page with a file field, one of them a file the page cannot open (about 35 seconds; `node test/drop.mjs qr_generator` for named pages, `SITE=<another checkout>` asks an older version). Two pages whose own handlers wait for a library are only checked with `--online`. What a page then does with the file, and whether replaced work can be had back, is its own suite's business.
 - `npm run test:webp` checks that a page asked for WebP saves one in Safari as well, through `webp.js`: Chromium is made to answer like Safari (a PNG instead), then every page that offers WebP is driven to its download and the file's bytes are read. Also that weight, colours and transparency match Chromium's own encoder, that a missing connection is said, and that browsers which write WebP are left alone (about 25 seconds; `node test/webp.mjs pixelate` for one page). Needs the encoder from jsDelivr; offline, `npm i --no-save @jsquash/webp@1.5.0` first. Real Safari is not here to be asked: try one page on an iPhone after changing `webp.js`.
+- `npm run test:anytext` checks that a text file from Excel, an old Notepad or another country opens in its own letters, through `anytext.js`: some 80 samples in 18 encodings, damaged UTF-8 and binary files that must stay as they were, then every page that opens text files gets a Windows-1252 file in Chromium and must show "Müller" (about 15 seconds; `node test/anytext.mjs text_to_speech` for named pages, `SITE=<another checkout>` asks an older version). A page that reads files as text without it needs a reason in `OWN`.
 - `npm run test:shortcuts` presses the browser's shortcuts (Back, reload, find, bookmark, print, copy, save, zoom) on every page that listens to keys, in games also behind the start button, and wants that no page takes them, goes fullscreen or writes to the clipboard (about a minute; `node test/shortcuts.mjs snake` for named pages, `SITE=<another checkout>` asks an older version). A page that means it, such as Ctrl+S in an editor, stands in `OWN` with the reason. Blockdrop and Kurve, which steer with Ctrl and Alt, are held to still doing so.
+- `npm run test:keys` checks that a phone's number pad can type what a field takes: a minus, a colon, 5 ft 11 (`keys.js`; about 10 seconds). It taps the added keys on 18 tools and looks at what the page makes of the value,
+  checks where the bar stands, in a dialog and at the edge too, and reads every page's source for a number pad in a field whose own example shows a sign the pad lacks. That an iPhone keeps its keyboard up needs the phone.
 - `npm run test:hidden` checks on every page that what it puts away with `hidden` is gone from the screen (about a minute; `node test/hidden.mjs sudoku` for named pages, `SITE=<another checkout>` asks an older version, `--online` lets the style sheets of other hosts in): the attribute in the markup, everything the scripts set it on while the page opens and its first buttons are pressed, and what the source sets `.hidden` on. A `display` in the page's CSS outranks the attribute; on 18 pages something stayed in sight that way. Things that fade or keep their place (`visibility: hidden`, or opacity 0 without a pointer) count as gone. An element made by a script further in is not seen.
+- `npm run test:translated` checks on every page that the browser's translator leaves alone what must stay as it is (about a minute; `node test/translated.mjs wordle` for named pages): code, editable text, single letters and amounts of money by rule, words to type and output to copy by a table in the suite. It asks for `translate="no"` and needs no network; what the real translator does to a page shows `.claude/skills/free-choice/probes/translated.mjs`.
 - `npm run test:reach` opens every page on a small phone, upright and turned on its side (and on a long phone), in games also behind the start button: every visible control is on the screen or can be scrolled to with a finger (about two minutes; `--part 1/2` and `--part 2/2` side by side halve that, `node test/reach.mjs hangman` for named pages). It works out what a finger can scroll, so `overflow:hidden` pages, which look fine to a width check, are covered.
 - `npm run test:opening` opens every page at phone size and adds up the JavaScript that runs before a visitor can scroll or tap (about 90 seconds; `node test/opening.mjs 8-ball` for named pages, with the functions that take the time). Over 1.5 s here is about six seconds of a frozen page on a phone. Waiting for the graphics card is not counted, and a page over the limit is measured again on its own.
 - `npm run test:cps` checks the CPS Test: a score is presses by seconds, the fastest second and the longest pause against a slow count, saves of the first version; in Chromium that two overlapping thumbs are all counted, that hammering on after the end keeps the result, a swipe that scrolls, right click, keys, undo of Clear (12 seconds; `node test/cps_test.mjs --core` without a browser).
@@ -4701,6 +4705,22 @@ follow the rules. Twelve daily boards must be led by yellow, reach their stated 
 Bots then play the ladder: the first rink has to be welcoming, the last hard but beatable, and throwing every stone at
 the button must not climb it. `window.bonspiel` steps the page itself by hand for filmstrips.
 
+## Oche (Darts)
+
+```sh
+npm run test:darts                       # or: node test/darts.mjs - about 15 s, only `page` needs Chromium, no server
+node test/darts.mjs rules routes         # named suites: board|rules|routes|hand|ladder|daily|page
+node test/darts.mjs ladder --table       # win rates of five hands against the five rivals
+```
+
+`darts.mjs` evaluates the part of `games/darts.html` between `/* core:` and `/* /core */`. A wrong wire or a wrong way out
+does not crash, it only gives a wrong score or bad advice, so it promises that every bed is where a real board has it, that
+a leg ends on exactly zero with a double or the bull, that a way out is offered for exactly the scores that have one
+(checked against a search of its own), and that the advice on where a hand should aim agrees with the published result
+("A statistician plays darts", Tibshirani, Price and Taylor, 2011). The five rivals must get harder in order, the first
+one beatable by a beginner. `page` flicks real darts at three window shapes, plays by keyboard, reloads in the middle of a
+visit and feeds the page damaged saves. `window.oche` steps the page by hand for filmstrips.
+
 ## Expense Splitter
 
 ```sh
@@ -4978,3 +4998,16 @@ to say it of every iPhone photo, because it could not read HEIC. `core` runs `<s
 (`exif_viewer.fixtures.json` says what is in them), on the same files cut off at 64 places and on 2,000 damaged ones. The part of that block between the
 two "shared" lines is the code of `tools/metadata_cleaner.html`; the suite fails when the two differ, so a change is made there and copied. `page` reads what
 the visitor is told, saves clean copies, a photo of several MB among them, and checks that they stand the way the original did.
+
+## Invisible Character Inspector
+
+```sh
+npm run test:invisible
+node test/invisible_character_inspector.mjs cases   # named suites; `page` needs Chromium (own server), the rest only Node
+```
+
+`invisible_character_inspector.mjs` holds the page to a promise with two sides: "Clean" harms no text, and nothing hidden gets away. The page used to judge
+every character by its number alone, which took families of emoji apart, broke Persian and Hindi words and wrote Russian half in Latin letters. Now each is judged
+where it stands. `languages` runs the names of all countries and languages in 58 languages, from Node's locale data, through the clean-up and wants them back
+unchanged; `emoji` does so with the emoji of the Emoji Search page. `cases` holds the other side: fake domains, Trojan Source, fillers in names, messages in tag characters, selectors
+and zero-width bits. A new exception for some language needs a case there that shows what it must not let through. `page` checks files in old encodings, undo and "Copied".

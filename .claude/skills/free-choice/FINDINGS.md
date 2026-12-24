@@ -17,42 +17,34 @@ fresh find may well be better than anything here.
 
 ## Due
 
-* **The Invisible Character Inspector takes emoji and words apart.** "Clean" turns 👨‍👩‍👧 into 👨👩👧 and ❤️ into ❤, and drops the joiner that Persian (می‌خواهم) and
-  Hindi spelling need, although its own table calls them legitimate there. Typed by script into the page, 2026-12-23. A cure: keep a joiner between two emoji or two letters of those scripts, and
-  name it. New in #716. "Clean" also turns the
-  Cyrillic of Привет мир into Latin look-alikes (Пpиbeт mиp) and leaves the flag of England a plain black one (typed again, #719). Passed over: #718, #719, #720, #721, #722.
+Nothing at the moment.
 
 ## Open
 
+* **Emoji Search knows English only**: "lachen" and "corazon" find nothing. Typed, 2026-12-23; the page promises no other language, and the names would be a large file. New in #724.
+* **Number to Words refuses "$5", "1/2" and Arabic digits** with "Please enter a valid number". Typed, 2026-12-23. New in #724.
+* **Space Invaders on an upright phone** plays in under a third of the screen, the rest is black. Played for half a minute, 2026-12-23. New in #724. Passed over: #727.
 * **18 pages throw while they open when the browser refuses localStorage** (all cookies blocked): Regex Tester, Tip Calculator, Graphing Calculator, Code Case Converter,
-  Icy Tower, Moorhuhn, Living RPS among them: `probes/no_storage.mjs [--tools]`, 2026-12-23. None was used by hand, and few people browse that way. The cure is a `try` around each access. New in #715. Passed over: #718, #719.
+  Icy Tower, Moorhuhn, Living RPS among them: `probes/no_storage.mjs [--tools]`, 2026-12-23. None was used by hand, and few people browse that way. The cure is a `try` around each access. New in #715. Passed over: #718, #719, #727.
 * **HTML Table Generator: templates and swatches.** "Colorful" stays grey and "Modern" leaves its hover effect off,
   though the page promises both; at 1280 px its colour swatches are slivers 8 px wide. One tester, 2026-12-23. Seven
   of its controls have no name for a screen reader (`probes/names.mjs --tools`). Passed over: #695, #706.
 * **HTML Template Generator: the button in the preview's header** is hard to read, dark on purple. Seen once,
   2026-12-23. Passed over: #689.
-* **The Voice Recorder saves WAV or the browser's own format**, no MP3, which people who send a recording on would expect.
-  Seen on the page and in its code, 2026-12-23; the Audio Cutter has the encoder already. On a phone the export buttons start at the lower edge of the
-  first screen, below rows of buttons that are off. Passed over: #705, #719, #720.
-* **CSV files that Excel may garble.** Paste Table, UUID Generator, HTML Link Extractor and Workout Rep Counter write no byte order mark, so
-  accented letters can come out wrong; Kanban, Stopwatch and others do. Read from the code, not opened in Excel, 2026-12-23. Passed over: #707.
 * **Solitaire: the hint never says that a deal is stuck.** With no useful move left it goes on suggesting a draw, then turning the stock
   over, for ever. Seen by a tester who played by keyboard, 2026-12-23; it was so before the keyboard came. New in #707.
 * **The Image Noise Reducer smears, and hides its file button on a phone.** A photo with added noise (22.3 dB to the clean one) comes back from its default, a
   median of 3 px, at 26.4 dB and visibly blurred, from its own bilateral filter at 29.4; nothing measures how noisy the picture is. On a phone the page opens on an empty preview, the
   file field lies at 714 px of 664. "Download" pressed before "Apply" has finished saves the untouched photo as `processed_image`. By script with two
-  pictures, 2026-12-23. A remake with a real denoiser; that people look for it is a guess. New in #720.
+  pictures, 2026-12-23. A remake with a real denoiser; that people look for it is a guess. New in #720. Passed over: #728.
 * **Text to Handwriting saves many pages as one PNG after another**, no PDF, and on a phone the written page starts about 1,250 px down. Five pages of
   text, seen once, 2026-12-23. New in #720.
 * **HTML Entity Converter converts only on a button**, "Convert in real-time" is off, and on a phone the result lies at the lower edge of the first screen. Typed by hand, 2026-12-23. New in #720.
-* **The catalogue has no CV or resume builder**; the search finds nothing for it. That people look for one here is a guess. 2026-12-23. New in #720.
+* **The catalogue has no CV or resume builder**; the search finds nothing for it. That people look for one here is a guess. 2026-12-23. New in #720. Passed over: #724, #727, #728.
 * **Files a page asks for by a field it makes on the click** cannot be found by `drop.js`: Timberbound and Bottom of the Sea
   open a saved game (`.txt`) that way, so one dropped on them opens in a new tab. From the code, 2026-12-23. New in #704.
 * **`test/epub_reader.mjs` fails now and then**, each time at another place (three runs in three, on plain main as well): it reads the book
   before the chapter's text is there. In a container with 4 cores, 2026-12-23. New in #708.
-* **A double tap may zoom the page on an iPhone in 35 games** whose first-screen buttons have no `touch-action` (Connect Four, Bingo,
-  Mahjong Solitaire, Backgammon among them): `node .claude/skills/free-choice/probes/double_tap.mjs`, 2026-12-23. The zoom itself cannot be
-  seen in headless Chromium. Passed over: #708, #714.
 * **E-Number Converter answers `1,5e3` with dashes** and does not say why. Typed by hand, 2026-12-23. Passed over: #708.
 * **Connect Four looks like a form** beside the other board games; it plays to the end without a fault. One round on a phone,
   2026-12-23. Passed over: #708.
@@ -63,16 +55,16 @@ fresh find may well be better than anything here.
   Seen twice at 390 x 664, 2026-12-23. Passed over: #709, #718.
 * **LaTeX Editor on a phone shows two lines of source** between six rows of buttons and the preview; a badge "Press F1 for keyboard
   shortcuts" covers one of them. Two screenshots at 390 x 664, 2026-12-23. New in #710.
-* **About 50 tools and 14 games have no suite of their own.** Of the few whose code was read, the Sudoku Solver called any filled grid "Solved" (remade in
+* **About 35 tools and 5 games have no suite of their own.** Of the few whose code was read, the Sudoku Solver called any filled grid "Solved" (remade in
   #710), the EXIF Viewer called iPhone photos with a GPS position clean (#714), the Markdown Table Generator tore cells apart (#715), and the Subtitle Timing Shifter lost the first lines
-  on -5 s, +5 s (#716), the Unix Timestamp Converter read 30 February as 1 March and dropped "5:00 PM" (#719), the Family Tree Builder stopped saving after the second photo and showed birthdays a day early in America (it had a suite, but only for its layout, #721): doing a step and then its opposite is a quick way to look. A likely place for quiet faults, by a search of `test/` for each file name, 2026-12-23. New in #710. Passed over: #712, #715. The File Type Identifier named 22 of
+  on -5 s, +5 s (#716), the Invisible Character Inspector broke the texts it cleaned in 26 of 58 languages (#724), the Unix Timestamp Converter read 30 February as 1 March and dropped "5:00 PM" (#719), the Family Tree Builder stopped saving after the second photo and showed birthdays a day early in America (it had a suite, but only for its layout, #721): doing a step and then its opposite is a quick way to look. A likely place for quiet faults, by a search of `test/` for each file name, 2026-12-23. New in #710. Passed over: #712, #715. The File Type Identifier named 22 of
   24 made-up files right (the two misses were stubs), #715.
 * **The Sudoku Solver cannot read a photo** of a printed puzzle; it has to be typed or pasted. The Document Scanner straightens a page already, a reader for
   printed digits is missing. Demand is a guess, 2026-12-23. New in #710.
 
 * **Eight pages do not work without a script from another host** (a blocker, a company's firewall, a CDN that is down): Argumentator, Code Minifier, HTML Table Generator, Image Noise Reducer, LaTeX Editor, PDF Editor, PHP Minifier and Timberbound throw while they
   open: `probes/no_cdn.mjs [--tools]`, 2026-12-23. None was used by hand, so which of them still do something is open, and how many visitors block
-  such a host is unknown. The cure is a copy of the library in the repository, hundreds of KB for some. New in #712. Passed over: #716, #721.
+  such a host is unknown. The cure is a copy of the library in the repository, hundreds of KB for some. New in #712. Passed over: #716, #721, #727.
 
 * **Games that write their old best score when a round ends in an old tab.** `onetab.js` is on the 35 games that save by themselves or hold a long game; the others read
   their save once at the start and write it whole after a round, so a round finished in an old tab takes back a record or a streak made in another since (Wordle and Snake among them, by
@@ -86,11 +78,29 @@ fresh find may well be better than anything here.
 * **The Word Counter counts a sentence in Chinese, Japanese or Thai as one word**, because it splits at spaces, and says so. Read from its code and its suite (`猫!` is one
   word), 2026-12-23. `Intl.Segmenter` with `granularity: 'word'` would count them; it changes what the suite promises, and a word limit then means something else. New in #723.
 * **Emoji Finder finds nothing for "usa", "holland", "dutch", ":joy:", "1f600"** or a typing slip ("chrismas"); about 90 other everyday words out of 100 were answered well. Typed by script, 2026-12-23.
-  The cure is a few keywords, the short codes and the code point in its index. New in #723.
-* **The homepage finds nothing for "whiteboard", "secret santa" or "darts"**, which the site lacks (40 everyday queries, 2026-12-23; the others led somewhere sensible). That people look for them here is a guess. New in #723.
+  The cure is a few keywords, the short codes and the code point in its index. New in #723. Passed over: #726, #727.
+* **The homepage finds nothing for "whiteboard", "secret santa" or "darts"**, which the site lacks (40 everyday queries, 2026-12-23; the others led somewhere sensible). That people look for them here is a guess. New in #723. Passed over: #726.
 * **Age Calculator: born on 29 February**, the next birthday is given as 28 February without a word on why; many keep 1 March. One tester, 2026-12-23. New in #723.
+* **Paste (Files) to Text takes no paste.** Ctrl+V on the page does nothing although it is named after it; adding a file throws away what was edited in the result; a second file of the same name from another
+  folder is left out with "Files already added"; the order can only be changed by a mouse drag. Tried by script, 2026-12-23. A remake; how many look for it is a guess. New in #726.
+* **Text files `anytext.js` still reads wrong**: DOS files other than Russian (browsers have no such code page), a lone word in Chinese or on an old Mac, and a few Polish, Hungarian or Russian DOS lines in an English browser
+  (39 of 40 unseen samples right there, 40 of 40 in the file's own language, 2026-12-23). A choice of alphabet on the page, as the Subtitle Timing Shifter has it, would settle those. New in #726.
+* **A decimal comma is read by every calculator** that was typed into (about 50 fields on 45 tools, `2.5` against `2,5`, German browser, 2026-12-23): nothing to do, listed so that nobody measures it again. #726.
 * **A family tree too large for one sheet prints small.** The Family Tree Builder fits everybody on one page; from about 40 people on the dates are
   hard to read on A4. A print over several sheets is missing. Seen in the PDF, 2026-12-23. New in #721.
+* **The AI pages answer for a proxy that is busy, silent or broken.** All 26 calls to the Worker have a time limit, say what went wrong and keep the text (from their code, 2026-12-23): nothing to do,
+  listed so that nobody looks again. And every page opened with the clock on New Year's Day: no new error, no "NaN". #727.
+* **What the browser's translator still spoils.** The marks of #727 were set from first screens in German, with a look at four card games in Spanish, French, Russian and Japanese; text that comes up later in a game or tool was
+  marked only where its container was known. Arabic and Persian, which may change digits, were not tried. `probes/translated.mjs --to=ar id ...`. New in #727.
+
+* **Capital letters and curly quotes in code fields on an iPhone.** About 60 tools have a text area without `autocapitalize="off"`, by grep; which of them hold code (Regex Tester, Code Minifier, CSS Keyframe Editor,
+  SVG Path Editor are likely) was not gone through, and whether a page can stop the curly quotes needs an iPhone. 2026-12-24. New in #728.
+* **Enter while a Japanese or Chinese word is still being composed** may send it half done: 164 pages ask for Enter, 6 of them for `isComposing`. By grep, none tried, most are games. 2026-12-24. New in #728.
+* **`test/drop.mjs` fails for the CSS Border Radius Generator** (a picture dropped anywhere on the page goes nowhere), three times alone and on a page and `drop.js` that are as on main. Whether page or test is at fault was
+  not looked at. 2026-12-24. New in #728.
+* **Number pads that may lack a key in smaller places**: `probes/keypad.mjs [--tools]` lists what fields take beyond their pad. Left out of #728 on purpose, because buttons beside the field do the same: units on the Image
+  Compressor's size and the Date Calculator's amount, the refund box of the Expense Splitter. The App Creator tells its model to use `inputmode="decimal"` for every number, so an app it
+  makes cannot take a minus on an iPhone; a changed prompt has to be measured. 2026-12-24. New in #728.
 
 ## For Tobias
 
@@ -103,9 +113,19 @@ fresh find may well be better than anything here.
 * **Beeps and chimes on an iPhone in silent mode.** Pomodoro, To-Do List and Workout Rep Counter stay mute there on purpose (`QUIET` in
   `test/loud.mjs`): to be heard they would have to end the music people work or train to, and it does not come back by itself.
   Somebody with an iPhone could also confirm that the tools with `loud.js` are now heard. #708.
+* **The homepage's pictures are lossless WebP**: 907 KB of them for a phone's first screen, 28 KB each on average; at quality 90 a sample of 40 took a third. Measured, 2026-12-24. CLAUDE.md asks for
+  lossless, and 355 changed pictures would add some 3.5 MB to the repository. #728.
+* **One thing only a real iPhone can show**: that its number pad stays up while the added keys of `keys.js` are tapped (BMI Calculator, "ft · lb", tap Height, type 5, tap `ft`, type 11). If it closes, the key still
+  types, and the field has to be tapped again. #728.
 
 ## Dropped
 
+* **A double tap may zoom the page on an iPhone in 35 games** without `touch-action`. WebKit's own post on it (webkit.org/blog/5610, "More Responsive Tapping on iOS") says that a page with
+  `width=device-width`, as all of them are, has double-tap zoom switched off while it stands at its initial scale; what is left is a page somebody has already zoomed by hand. The post is from 2015 and no
+  iPhone was at hand, so a report from a real phone brings it back: `probes/double_tap.mjs` lists the pages. #708, #714, #726, dropped in #727. The cheap way,
+  should it come back: a first `<style>` in `related.js` with `:where(button,[role=button]){touch-action:manipulation}` settles 26 of the 35 (tried in #728 and taken out again).
+* **The Voice Recorder saves no MP3.** It saves WAV, which every device plays, and the Audio Cutter, the first page suggested under it, makes an MP3 of a take: an encoder from another host in a second page brings too little.
+  Its export buttons lie low on a phone's first screen, but there is nothing to export before a recording. #705, #719, #720, dropped in #726.
 * **Bubble Shooter tells a phone "Aim with the mouse".** It does not: the page asks `(pointer: coarse)` and says "Drag to aim · let go to shoot". Headless Chromium sends
   a mouse move at (0, 0) of its own when a page opens, which flips it back; a real phone has no mouse to do so. Beware of that with every page that listens to `pointermove`. #706, #712, #716, dropped in #720.
 * **Dice Roller on a phone: "Roll Dice" shows its result off screen**, above the button. The chips above (d6, d20) roll in sight,

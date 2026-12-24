@@ -38,7 +38,7 @@
         bottom_of_the_sea: 'ocean game, idle game', brain_training: 'brain age, dr kawashima, gehirnjogging, mental maths, handwriting game', breakout: 'arkanoid, brick breaker', bubble_break: 'pop it, bubble wrap', catchcircle: 'catch circle',
         chain_reaction: 'chain reaction', checkers: 'draughts', color_guessing_game: 'guess the color',
         connect_four: 'connect 4, 4 in a row, four in a row, 4 wins', contents_may_vary: 'idle game, clicker game, cookie clicker, incremental',
-        crazy_eights: 'uno, mau mau', dead_letter: 'cryptogram, cryptoquote', deep_miner: 'motherload, digging game', doodling: 'doodle',
+        crazy_eights: 'uno, mau mau', darts: 'dartboard, dart board, 501, 301, pub game', dead_letter: 'cryptogram, cryptoquote', deep_miner: 'motherload, digging game', doodling: 'doodle',
         downhill_dreamer: 'tiny wings', duck_hunt: 'shooting, duck hunt', emoji_horde_survival: 'vampire survivors',
         emoji_match_three: 'match 3, match three, candy crush, bejeweled', emoji_puzzle_mania: 'hidden object, find the odd one out',
         escape_the_maze: 'maze, labyrinth', escapement: 'pinball', family_feud: 'family feud', fathom: 'typing practice',

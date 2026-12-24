@@ -153,6 +153,11 @@
             const best = Math.max(...d.tries), text = best + ' of ' + d.par + ' with one stone';
             return best >= d.par || d.tries.length >= 3 ? done(text, best < d.par) : open(s1(d.tries.length, 'try', 'tries'));
         }},
+        {id: 'darts', name: 'Darts', group: 'table', link: () => '?daily', read(s, day) {
+            const o = s.json('oche.v1'), d = o.daily, g = o.game;
+            if (d && d.day === day && d.done) return done(d.won ? 'Out in ' + s1(d.darts, 'dart') : fmt(d.left) + ' left', !d.won);
+            return g && g.mode === 'daily' && g.day === day && g.n && g.n[0] ? open(s1(g.n[0], 'dart')) : null;
+        }},
         {id: 'jigsaw', name: 'Jigsaw Puzzle', group: 'table', link: () => '?daily', read(s, day) {
             const d = (s.json('lastpiece.v1').days || {})[day], p = s.json('lastpiece.save.day:' + day);
             if (d) return done(s1(d.n, 'piece') + ' in ' + clock(d.t));
@@ -209,7 +214,7 @@
         word: ['wordle', 'word_search', 'hangman'],
         logic: ['mastermind', 'color_flood', 'number_guess', 'lumenwright', 'glyphgate', 'nonogram', 'escape_the_maze'],
         wits: ['color_guessing_game', 'who_wants_to_be_a_millionaire', 'two_truths_one_lie', 'family_feud', 'brain_training'],
-        table: ['nine_holes', 'yahtzee', 'freecell', 'bingo', 'sunset_hoops', 'curling', 'mahjong_solitaire'],
+        table: ['nine_holes', 'yahtzee', 'freecell', 'bingo', 'sunset_hoops', 'curling', 'mahjong_solitaire', 'darts'],
         arcade: ['2048', 'bubble_shooter', 'flappy_bird', 'emoji_puzzle_mania', 'blockdrop', 'duck_hunt', 'redshift', 'simon_says']
     };
     const number = day => between(FIRST, day) + 1;
