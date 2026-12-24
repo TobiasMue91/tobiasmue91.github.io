@@ -87,7 +87,10 @@ const GAMES = {
     webcraft: async p => {
         await until(p, () => window.LANTERN && LANTERN.state === 'title', null, 60000);
         await p.evaluate(() => document.getElementById('go').click()); await p.waitForTimeout(1500);
-        await p.evaluate(() => LANTERN.forceState('pause'));
+        // on a desktop the way a player pauses: Escape gives the mouse back, and that pauses the game
+        if (await p.evaluate(() => !!document.pointerLockElement)) await p.evaluate(() => document.exitPointerLock());
+        else await p.evaluate(() => LANTERN.forceState('pause'));
+        await until(p, () => LANTERN.state === 'pause' && !document.pointerLockElement);
     },
     lanternwind: async p => {
         await until(p, () => { const b = document.getElementById('play'); return b && b.checkVisibility() && !b.disabled; }, null, 60000);
