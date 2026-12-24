@@ -4120,7 +4120,7 @@ about a fifth of a careful bot's shots drop a cluster.
 ## Blind Crest
 
 ```sh
-npm run test:blindcrest                  # or: node test/blind_crest.mjs [notes|car|hands|clock|medals|ghosts|daily]
+npm run test:blindcrest                  # or: node test/blind_crest.mjs [notes|car|hands|clock|sight|medals|ghosts|daily]
 node test/blind_crest.mjs --times        # prints `const TIMES = ...` for the page, after a change to a road or to the car
 ```
 
@@ -4129,7 +4129,7 @@ It promises that the notes a road is written in are read the same way for ever (
 steers but the player: with the gas held and the wheel let go the car leaves every one of the 25 roads at its first
 bend; that a slide turns tighter than grip and costs speed, ice and gravel hold less than tar, a loop needs speed
 and lets a car that goes in straight come out straight, a long jump set down on the wheels is no crash;
-that the same input gives the same time to the millisecond and a skipped gate does not count and is reported; that the medal times
+that the same input gives the same time to the millisecond and a skipped gate does not count and is reported; that nothing in view is left undrawn on any shape of screen; that the medal times
 baked into the page are what its bots drive today, and that somebody with keys and slow eyes gets round every road;
 that a ghost's tape follows the drive to the finish; and that sixty roads of the day never run into themselves.
 Any change to a road or a tyre moves the medals: run `--times` and put its line into the page.
