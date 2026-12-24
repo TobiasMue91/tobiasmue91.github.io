@@ -867,18 +867,22 @@ function blunt(S,A,B,im,see){
   const flat=S=>{const o=[];for(const s of S){if(s.t==='L')o.push(s.p[0]);else for(let i=0;i<8;i++)o.push(bez(s,i/8))}return o};
   const win=(P,r)=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const p of P){x0=Math.min(x0,p[0]);y0=Math.min(y0,p[1]);x1=Math.max(x1,p[0]);y1=Math.max(y1,p[1])}x0=clamp(Math.floor(x0-r),0,w);y0=clamp(Math.floor(y0-r),0,h);x1=clamp(Math.ceil(x1+r),0,w);y1=clamp(Math.ceil(y1+r),0,h);
     const n=x1-x0,m=y1-y0,t=new Float32Array(n*m);for(let y=0;y<m;y++)for(let x=0;x<n;x++){const j=((y+y0)*w+x+x0)*4,c=see([f[j],f[j+1],f[j+2],f[j+3]]);let s=0;for(let k=0;k<4;k++)s+=(c[k]-b[k])*v[k];t[y*n+x]=clamp(s/D,0,1)}return {x0,y0,n,m,t}};
-  let off=0;const R=4,cover=(P,W)=>{const {x0,y0,n,m}=W,c=new Float32Array(n*m),E=[];for(let i=0;i<P.length;i++){const p=P[i],q=P[(i+1)%P.length];if(p[1]!==q[1]&&Math.max(p[1],q[1])>y0&&Math.min(p[1],q[1])<y0+m)E.push(p[1]<q[1]?[p,q]:[q,p])}
-    for(let r=0;r<m*R;r++){const y=y0+(r+.5)/R,X=[];for(const [p,q] of E)if(y>=p[1]&&y<q[1])X.push(p[0]+(q[0]-p[0])*(y-p[1])/(q[1]-p[1])-x0);X.sort((a,b)=>a-b);const row=(r/R|0)*n;
-      for(let k=0;k+1<X.length;k+=2){const l=clamp(X[k],0,n),e=clamp(X[k+1],0,n);if(e<=l)continue;const i=Math.min(n-1,l|0),j=Math.min(n-1,e|0);if(i===j)c[row+i]+=(e-l)/R;else{c[row+i]+=(i+1-l)/R;for(let q=i+1;q<j;q++)c[row+q]+=1/R;c[row+j]+=(e-j)/R}}}return c};
+  /* How much of each pixel of a window an outline covers. The long part that stays the same is crossed with the rows once. */
+  let off=0;const R=4,hit=(D,p,q,W)=>{if(p[1]===q[1])return;let s=1/R;if(p[1]>q[1]){const z=p;p=q;q=z;s=-s}const {x0,y0,n,m}=W;if(q[1]<=y0||p[1]>=y0+m)return;const k=(q[0]-p[0])/(q[1]-p[1]);
+    for(let r=Math.max(0,Math.ceil((p[1]-y0)*R-.5));r<m*R;r++){const y=y0+(r+.5)/R;if(y>=q[1])break;const x=p[0]+k*(y-p[1])-x0,o=(r>>2)*(n+1);if(x<=0)D[o]+=s;else if(x<n){const c=x|0;D[o+c]+=s*(c+1-x);D[o+c+1]+=s*(x-c)}}};
+  const lay=(P,W)=>{const D=new Float32Array((W.n+1)*W.m);for(let i=0;i+1<P.length;i++)hit(D,P[i],P[i+1],W);return {D,a:P[0],b:P[P.length-1]}};
+  const cover=(H,L,W)=>{const {n,m}=W,D=H.D.slice(),c=new Float32Array(n*m);let p=H.b;for(const q of L){hit(D,p,q,W);p=q}hit(D,p,H.a,W);
+    for(let y=0,o=0,i=0;y<m;y++,o++){let v=0;for(let x=0;x<n;x++){v+=D[o++];c[i++]=Math.abs(v)}}return c};
+  let whole=null,of=null;const all=()=>of===S?whole:(of=S,whole=flat(S));
   const start=flat(S); // ink a pixel away from this outline belongs to a neighbour, and must not pull at it
-  const miss=(P,W,v)=>{const c=cover(P,W),o=inv===null?null:W.o||(W.o=cover(start,W));let e=0;off=0;for(let i=0;i<c.length;i++){let t=W.t[i];if(o){const z=v?1-o[i]:o[i];if(z<.1&&t>.5)t=0;else if(z>1-.1&&t<1-.5)t=1}const d=(v?1-c[i]:c[i])-t;e+=d*d;if(d>off)off=d;else if(-d>off)off=-d}return e};
+  const miss=(H,L,W,v)=>{const c=cover(H,L,W),o=inv===null?null:W.o||(W.o=cover(lay(start,W),[],W));let e=0;off=0;for(let i=0;i<c.length;i++){let t=W.t[i];if(o){const z=v?1-o[i]:o[i];if(z<.1&&t>.5)t=0;else if(z>1-.1&&t<1-.5)t=1}const d=(v?1-c[i]:c[i])-t;e+=d*d;if(d>off)off=d;else if(-d>off)off=-d}return e};
   const step=.5,sample=()=>{const o=[];S.forEach((s,i)=>{const n=Math.max(1,Math.round(segLen(s)/step));for(let k=0;k<n;k++){const t=k/n,p=bez(s,t),q=bez(s,Math.min(1,t+.02)),r=bez(s,Math.max(0,t-.02)),d=sub(q,r);o.push({p,d:unit(d),i,t,line:s.t==='L'&&segLen(s)>4})}});return o};
   const from=(b,a)=>{const o=[];if(b.i===a.i&&a.t>b.t){const [,y]=split(S[b.i],b.t);return [split(y,(a.t-b.t)/(1-b.t))[0]]}o.push(split(S[b.i],b.t)[1]);for(let i=(b.i+1)%S.length;i!==a.i;i=(i+1)%S.length)o.push(S[i]);o.push(split(S[a.i],a.t)[0]);return o.filter(s=>segLen(s)>.02)};
   const line=(...p)=>p.slice(1).map((q,i)=>({t:'L',p:[p[i].slice(),q.slice()]}));
   const area=P=>{let s=0;for(let i=0;i<P.length;i++)s+=crs(P[i],P[(i+1)%P.length]);return s/2};
   let Q=sample(),inv=null;const tried=[];
-  const test=(ia,ib,lists,need=1)=>{const n=Q.length,a=Q[(ia+n)%n],b=Q[(ib+n)%n],mid=[];for(let k=ia;k<=ib;k++)mid.push(Q[(k+n)%n].p);const W=win(mid.concat(...lists),1.5);if(W.n*W.m<4||W.n*W.m>900)return false;const now=flat(S);
-    if(inv===null)inv=miss(now,W,true)<miss(now,W,false);const e0=miss(now,W,inv),bad=Math.max(.6,off+.02),keep=from(b,a),head=flat(keep);let best=null,eb=e0*need;for(const L of lists){const e=miss(head.concat([a.p],L),W,inv);if(e<eb&&off<bad&&!crosses(head.concat([a.p]),[a.p,...L,b.p])){eb=e;best=L}}
+  const test=(ia,ib,lists,need=1)=>{const n=Q.length,a=Q[(ia+n)%n],b=Q[(ib+n)%n],mid=[];for(let k=ia;k<=ib;k++)mid.push(Q[(k+n)%n].p);const W=win(mid.concat(...lists),1.5);if(W.n*W.m<4||W.n*W.m>900)return false;const now=lay(all(),W);
+    if(inv===null)inv=miss(now,[],W,true)<miss(now,[],W,false);const e0=miss(now,[],W,inv),bad=Math.max(.6,off+.02),keep=from(b,a),head=flat(keep),H=lay(head.concat([a.p]),W);let best=null,eb=e0*need;for(const L of lists){const e=miss(H,L,W,inv);if(e<eb&&off<bad&&!crosses(head.concat([a.p]),[a.p,...L,b.p])){eb=e;best=L}}
     if(!best)return false;S=keep.concat(line(a.p,...best,b.p)).filter(s=>segLen(s)>1e-3);
     for(let i=S.length-1;i>=0&&S.length>3;i--){const p=S[i],q=S[(i+1)%S.length];if(p.t==='L'&&q.t==='L'&&turn(sub(p.p[1],p.p[0]),sub(q.p[1],q.p[0]))<.05&&Math.abs(crs(unit(sub(q.p[1],p.p[0])),sub(p.p[1],p.p[0])))<.06){p.p=[p.p[0],q.p[1]];S.splice((i+1)%S.length,1)}}
     Q=sample();return true};
@@ -912,7 +916,7 @@ function blunt(S,A,B,im,see){
     for(let i=0;i<n&&done;i++){const c=Q[i];if(c.t!==0||been.some(q=>len(sub(c.p,q))<.7))continue;if(joins(i-7,i+7)<3){been.push(c.p);continue}
       let win0=null,gain=.03;
       for(const ka of [2,4,7,10])for(const kb of [2,4,7,10]){if(ka+kb>n*.4)continue;const ia=i-ka,ib=i+kb,old=joins(ia,ib);if(old<2)continue;const a=Q[(ia+n)%n],b=Q[(ib+n)%n],mid=[];for(let k=ia;k<=ib;k++)mid.push(Q[(k+n)%n].p);
-        const W=win(mid,2.5);if(W.n*W.m<4||W.n*W.m>600)continue;if(inv===null)inv=miss(flat(S),W,true)<miss(flat(S),W,false);const e0=miss(flat(S),W,inv),bad=Math.max(.6,off+.02),head=flat(from(b,a)),err=L=>miss(head.concat([a.p],L),W,inv);
+        const W=win(mid,2.5);if(W.n*W.m<4||W.n*W.m>600)continue;const now=lay(all(),W);if(inv===null)inv=miss(now,[],W,true)<miss(now,[],W,false);const e0=miss(now,[],W,inv),bad=Math.max(.6,off+.02),head=flat(from(b,a)),H=lay(head.concat([a.p]),W),err=L=>miss(H,L,W,inv);
         const none=e0-err([])+(ka+kb<8?.05:.02)*old;if(none>gain&&off<bad&&turn(sub(b.p,a.p),a.d)<.5&&turn(sub(b.p,a.p),b.d)<.5&&!crosses(head.concat([a.p]),[a.p,b.p])){gain=none;win0=[a,b,[]]}
         const s=meet(a.p,a.d,b.p,b.d);let p=s&&s[0]>0&&s[1]<0&&s[0]<8&&s[1]>-8?add(a.p,a.d,s[0]):c.p;const within=q=>mid.some(m=>len(sub(m,q))<1.2)&&q[0]>W.x0+1&&q[1]>W.y0+1&&q[0]<W.x0+W.n-1&&q[1]<W.y0+W.m-1;if(!within(p))p=c.p;let e=err([p]);
         for(let h=1;h>.1;h/=2)for(let go=0;go<6;go++){let m=null;for(const v of [[h,0],[-h,0],[0,h],[0,-h]]){const q=add(p,v);if(!within(q))continue;const f=err([q]);if(f<e-1e-6){e=f;m=q}}if(!m)break;p=m}
@@ -957,7 +961,7 @@ function curves(T,o){
         if(n>24){const t=o.near;if(!st.closed&&!k)p=p.slice(t);if(!st.closed&&k===st.S.length-1)p=p.slice(0,-t)}}
       P=P.concat(p)});
     const D=draw(P,st.S.some(([c])=>chains[c].hair)?{...o,hair:true}:o,st.closed);st.segs=D.segs;st.oval=D.oval;
-    if(st.free&&o.im&&!st.oval&&st.segs&&!o.hard){const c=chains[st.S[0][0]];if(c.l>=0&&c.r>=0&&!o.F[c.l].grad&&!o.F[c.r].grad)st.segs=blunt(st.segs,o.F[c.l].c,o.F[c.r].c,o.im,o.see)}
+    if(st.free&&o.im&&!st.oval&&st.segs&&!o.hard){const c=chains[st.S[0][0]];if(c.l>=0&&c.r>=0&&!o.F[c.l].grad&&!o.F[c.r].grad){const A=o.F[c.l].c,B=o.F[c.r].c,k=[A.map(v=>v.toFixed(1)),B.map(v=>v.toFixed(1)),st.segs.map(s=>s.p.map(p=>p[0].toFixed(3)+' '+p[1].toFixed(3)))].join();if(!o.kept.has(k))o.kept.set(k,JSON.stringify(blunt(st.segs,A,B,o.im,o.see)));st.segs=JSON.parse(o.kept.get(k))}}
     if(D.oval&&!st.free){st.segs=ovalSegs(D.oval);st.oval=null}
     if(!st.free&&(!st.segs||!st.segs.length)){const a=joints[chains[st.S[0][0]][st.S[0][1]?'b':'a']],l=st.S[st.S.length-1],b=joints[chains[l[0]][l[1]?'a':'b']];st.segs=[{t:'L',p:[[a.x,a.y],[b.x,b.y]]}]}}
   // where they meet
@@ -1010,7 +1014,7 @@ function build(S,opt={}){
   if(vf!==F)for(let i=vf.length;i<F.length;i++)vf.push(eyed([F[i]])[0]);
   const T=trace(L,vi,vf,u,noise>.7?3e4:0,hair);
   const sig=(hard?.3:clamp(.05+noise*.022,.05,.16)*(noise>.7?.6:1));
-  curves(T,{sig,price:hard?9:11,bend:.26,near:u===2?3:2,w:im.w/u,h:im.h/u,cell:S.cell,off:S.off,hard,im:S.orig,F,see:noise>.7?eye:c=>c});
+  curves(T,{sig,price:hard?9:11,bend:.26,near:u===2?3:2,w:im.w/u,h:im.h/u,cell:S.cell,off:S.off,hard,im:S.orig,kept:S.kept||(S.kept=new Map()),F,see:noise>.7?eye:c=>c});
   return {...arrange(L,F,T,S,opt,seen),W,H,hard,noise,ground:was<0?null:F[was].key};
 }
 /* Drawn without soft edges? Then the stairs are not the shape. */
