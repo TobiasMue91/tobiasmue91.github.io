@@ -69,7 +69,7 @@ if (section('find')) {
     ['Orquídea', 'moth-orchid', 'es'], ['orquidea', 'moth-orchid', 'es'], ['basilic', 'basil', 'fr'], ['Fougère', 'boston-fern', 'fr'], ['Tomato', 'tomato'], ['Basil', 'basil'], ['Ficus', 'weeping-fig'], ['cactus', 'golden-barrel'], ['Glückskastanie 30cm 2 Jahre', 'money-tree', 'de'], ['3 year old basil 12 cm', 'basil']]) eq(first(q, lang), id, `“${q}” is ${id}`);
   for (const q of ['', '   ', '竹', 'asdfqwer', '🌱', 'rose', 'philodendron birkin', 'hoya linearis', 'string of', 'zz', 'car', '<b>', 'plant', 'a'.repeat(200), '\u0000', '.*', 'constructor', '__proto__']) eq(first(q), null, `“${q.slice(0, 20)}” is not taken for one plant`);
   const kin = q => B.find(q, 'en').kin?.id; eq(['hoya linearis', 'philodendren birkin', 'sansevieria moonshine', 'calathea roseopicta'].map(q => kin(q) && B.BY_ID[kin(q)].latin.split(' ')[0]), ['Hoya', 'Philodendron', 'Dracaena', 'Goeppertia'], 'a species outside the list gets the plan of its genus');
-  eq(['dragon fruit cactus', 'lemon balm', 'peace rose', 'hoya', 'my car'].map(kin), Array(5).fill(undefined), 'but never by a common name alone'); eq([kin('snake plant moonshine'), kin("Pothos n'joy")], ['snake-plant', 'pothos'], 'and a cultivar that of its plant'); eq([B.spell('philodendren birkin', P.pothos), B.spell('philodendren birkin', P['heartleaf-philodendron']), B.spell('snake plant moonshine', P['snake-plant'])], ['Philodendren birkin', 'Philodendron birkin', 'Snake plant moonshine'], 'a slip in the genus is put right');
+  eq(['dragon fruit cactus', 'lemon balm', 'peace rose', 'hoya', 'my car'].map(kin), Array(5).fill(undefined), 'but never by a common name alone'); eq([kin('snake plant moonshine'), kin("Pothos n'joy")], ['snake-plant', 'pothos'], 'and a cultivar that of its plant'); eq(B.spell('Philodendren Birkin 12cm', P['heartleaf-philodendron']), 'Philodendron Birkin', 'sizes on the tag are no part of the name'); eq([B.spell('philodendren birkin', P.pothos), B.spell('philodendren birkin', P['heartleaf-philodendron']), B.spell('snake plant moonshine', P['snake-plant'])], ['Philodendren birkin', 'Philodendron birkin', 'Snake plant moonshine'], 'a slip in the genus is put right');
   const ferns = B.find('fern', 'en').hits.map(h => h.p.type); check(ferns.length >= 5 && ferns.slice(0, 5).every(t => t === 'fern' || t === 'climber'), 'fern lists the ferns', ferns.join());
   for (const p of B.PLANTS) for (let l = 0; l < 4; l++) { const f = B.find(p.names[l][0], B.LANGS[l]); if (!(f.sure && f.hits[0].p === p)) check(false, `${p.names[l][0]} (${B.LANGS[l]}) finds ${p.id}`, f.hits.slice(0, 2).map(h => h.p.id + h.score).join()); else passes++; }
   for (const p of B.PLANTS) eq(B.fromLatin(p.latin)?.id, p.id, `Latin ${p.latin}`);
@@ -172,7 +172,7 @@ async function page() {
     await p.clock.setFixedTime(NOW); await p.goto(base + query); return p;
   };
   const wide = p => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  const T = (p, id) => p.textContent('#' + id), reply = o => r => r.fulfill({json: {choices: [{message: {content: JSON.stringify(o)}}]}});
+  const T = async (p, id) => (await p.textContent('#' + id)).replace(/\u00a0/g, ' '), reply = o => r => r.fulfill({json: {choices: [{message: {content: JSON.stringify(o)}}]}});
   const run = async (name, fn) => { try { await fn(); } catch (e) { check(false, name, e.message.split('\n')[0]); } };
   await Promise.all([
     run('first visit', async () => {
@@ -180,7 +180,7 @@ async function page() {
       eq(await T(p, 'next'), 'Test the soil today', 'nobody said when it was watered'); eq((await T(p, 'nextIn')).replace(',', ''), 'Dry? Water now then check on Thu 7 Jan. Damp? Check again in 4 days.', 'both ways on from there');
       check(/every 14 days/.test(await p.innerText('#tag')) && await p.evaluate(() => document.querySelector('#nextBox').getBoundingClientRect().bottom < innerHeight), 'the answer is on a phone’s first screen');
       eq(await p.evaluate(() => localStorage.bloomplan ?? null), null, 'nothing stored'); check(/AI Plant Care Plan/.test(await p.title()), 'title');
-      eq(await T(p, 'did'), 'Dry, watered it', 'the test has two answers'); await p.click('#damp'); check(/28 Dec/.test(await T(p, 'next')), 'still damp: look again in four days', await T(p, 'next')); check(await p.isHidden('#damp') && await T(p, 'did') === 'Undo', 'can be undone'); await p.click('#did'); eq(await T(p, 'next'), 'Test the soil today', 'and is');
+      eq(await T(p, 'did'), 'I watered it', 'the test has two answers'); await p.click('#damp'); check(/28 Dec/.test(await T(p, 'next')), 'still damp: look again in four days', await T(p, 'next')); check(await p.isHidden('#damp') && await T(p, 'did') === 'Undo', 'can be undone'); await p.click('#did'); eq(await T(p, 'next'), 'Test the soil today', 'and is');
       await p.fill('#name', 'basil'); eq([await T(p, 'who'), await T(p, 'every')], ['Basil', 'every 4 days'], 'the result follows the typing'); check(await p.isHidden('#badge'), 'no example any more');
       await p.fill('#name', 'snak'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); eq(await T(p, 'who'), 'Snake plant', 'chosen by keyboard');
       await p.fill('#last', '2026-12-20'); check(/Next check: Sun,? 24 Jan/.test(await T(p, 'next')), 'counts from the date', await T(p, 'next')); eq(await T(p, 'nextIn'), 'in 31 days', 'in days');
@@ -206,7 +206,8 @@ async function page() {
       eq(await p.$$eval('#mine .go b', e => e.map(x => x.textContent)), ['Aloe vera', 'Basil'], 'the most urgent first'); check(/Test the soil today/.test(await p.innerText('#mine li')), 'and due');
       const q = await visit('', {ctx: c}); eq(await q.$$eval('#mine li', e => e.length), 2, 'there in a second tab'); await q.click('#mine .x'); eq(await q.$$eval('#mine li', e => e.length), 1, 'removed there');
       await p.waitForFunction(() => document.querySelectorAll('#mine li').length === 1); await p.selectOption('#pot', 'l'); eq(await p.$$eval('#mine li', e => e.length), 1, 'the first tab does not bring it back');
-      await q.click('#kept .txt'); eq(await q.$$eval('#mine li', e => e.length), 2, 'undone'); await q.reload(); eq(await q.$$eval('#mine li', e => e.length), 2, 'and stored'); await c.close();
+      await q.click('#kept .txt'); eq(await q.$$eval('#mine li', e => e.length), 2, 'undone'); await q.reload(); eq(await q.$$eval('#mine li', e => e.length), 2, 'and stored');
+      await q.fill('#name', 'mint'); eq(await T(q, 'kept'), '', 'no word of keeping under a plant that is not kept'); await q.fill('#name', ''); await q.click('#mine li:last-child .go'); eq(await T(q, 'who'), 'Basil', 'one of them opened'); await q.clock.setFixedTime(new Date('2026-12-25T09:00:00')); await q.reload(); eq(await T(q, 'who'), 'Aloe vera', 'the next day the most urgent one is open'); await c.close();
     }),
     run('damaged saves', async () => {
       for (const save of ['', '{', 'null', '[]', '{"cur":{"ref":"nope","last":"2026-01-01"},"shelf":7}', '{"cur":{"ai":{"ai":true,"name":"X"},"last":null},"shelf":[null,{"ref":"basil","last":"99"}]}']) { const p = await visit('', {save}); eq([await T(p, 'who'), await p.isHidden('#mine')], ['Monstera', true], `save ${save.slice(0, 30)}`); await p.context().close(); }
