@@ -5125,3 +5125,17 @@ progress stays. `music` adds up every bar of the 15 songs and all exercises, kee
 needs another try stays. `judge`, `hint` and `cards` cover playing in time, the sentence after a wrong key and which notes the reading trainer asks again. `save` merges two tabs and
 keeps erased things erased. `hear` runs the microphone's ear over synthesized notes with noise and echo; it only catches what is plainly broken, so after a
 change to `Ear` measure on the recordings its header names. `page` plays in Chromium by touch, computer keys, a stand-in MIDI keyboard and a sound file as the microphone.
+
+## Tilt Maze
+
+```sh
+npm run test:tiltmaze
+node test/tilt_maze.mjs rules   # without a browser, about 5 seconds
+```
+
+`tilt_maze.mjs` reads the rules of `games/tilt_maze.html` out of its `<script id="core">`. `rules`: every seed gives five sound boards (the line crosses no
+hole and no wall, every return place lies on it) that a hand not much steadier than a person's can finish; the boards of a few seeds and the long board are pinned by a
+checksum, because a seed in a link and a time kept for it stand for those very boards; the ball rolls no further than physics lets it, passes through no wall at any
+speed, comes to rest on a level board and falls only where a hole is. `page`: in Chromium, that a phone's own way of being held is level and each side of it rolls the
+ball the right way in all four screen turns, that a phone without a sensor is steered by dragging, mouse and keys, a fall, a course finished and kept, a round carried on after a reload.
+If a pinned checksum changes, old links and records point to other boards: change the store's keys with it, or do not change the boards.
