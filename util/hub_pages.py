@@ -12,9 +12,10 @@ use other machine learning, see AI_ROLE) and the playful AI tools named in AI_TO
 
 It also stamps the entry counts into the homepage (between <!--n:games--> and <!--/n--> in index.html), so a
 visitor and a crawler see true numbers before the script has run, and writes the showcase at the top of the homepage
-(between <!--showcase--> and <!--/showcase-->) from data/home.json: the first game there is the big one, `line` stands under
-its name, `short` takes its place on a phone, `name` replaces a name too long for a tile. Pictures and clips are made by
-util/showcase.mjs.
+(between <!--showcase--> and <!--/showcase-->) from data/home.json: six places, the first is the big one, each with a list of
+games that take turns by the day. The page gets all of them as data, and the script below that block builds the six of the day;
+without a script the first of every list stands there. `line` stands under a game's name, `short` takes its place on a phone,
+`name` replaces a name too long for a tile. Pictures and clips are made by util/showcase.mjs.
 
 The three lists are generated, never edited by hand. Run after adding, renaming or removing an entry:
 
@@ -266,24 +267,26 @@ def stamp_counts(page, data):
 def stamp_showcase(page, games, home, names):
     esc = html.escape
     by_id = {e['id']: e for e in games}
+    places = []
+    for place in home['showcase']:
+        places.append([])
+        for shown in place['games']:
+            gid = shown['id']
+            if gid not in by_id:
+                sys.exit(f'data/home.json: the showcase names {gid}, which is no game in data/games.json')
+            name = shown.get('name') or (names.get(f'games/{gid}') or [plain(by_id[gid]['title'])])[0]
+            places[-1].append([gid, name, shown['line'], shown['short']])
+    rows = ',\n'.join('            [' + ',\n             '.join(json.dumps(g, ensure_ascii=False) for g in p) + ']' for p in places)
+    data = f'[\n{rows}\n        ]'.replace('<', '\\u003c')
+    # the same tiles as the script in index.html makes, for whoever runs none
     tiles = []
-    for i, shown in enumerate(home['showcase']):
-        gid = shown['id']
-        if gid not in by_id:
-            sys.exit(f'data/home.json: the showcase names {gid}, which is no game in data/games.json')
-        name = shown.get('name') or (names.get(f'games/{gid}') or [plain(by_id[gid]['title'])])[0]
-        pic = f'img/showcase/{gid}'
-        text = f'<span class="show-text"><b>{esc(name)}</b><span>{esc(shown["line"])}</span><small>{esc(shown["short"])}</small>'
-        if i == 0:
-            img = (f'<img src="{pic}.webp" srcset="{pic}_s.webp 640w, {pic}.webp 1280w" sizes="(max-width:1000px) 100vw, 60vw" '
-                   'width="1280" height="720" alt="" fetchpriority="high">')
-            text += '<i><span aria-hidden="true">▶</span>Play</i>'
-        else:
-            img = f'<img src="{pic}_s.webp" width="640" height="360" alt="">'
-        tiles.append(f'            <li{" class=\"big\"" if i == 0 else ""}><a href="{esc(by_id[gid]["url"])}" target="_blank" rel="noopener" '
-                     f'data-clip="{gid}">{img}{text}</span></a></li>')
-    tiles.append(f'            <li class="all"><a href="games/" data-go="type=game"><b>All {len(games)}</b><span>games</span></a></li>')
-    block = '<ul class="show" id="featured" aria-label="Six games to start with">\n' + '\n'.join(tiles) + '\n        </ul>'
+    for i, (gid, name, line, short) in enumerate(p[0] for p in places):
+        pic = f'img/showcase/{gid}{"_s" if i else ""}.webp'
+        tiles.append(f'            <li{"" if i else " class=\"big\""}><a href="games/{gid}.html"><img src="{pic}" width="640" height="360" alt="">'
+                     f'<span class="show-text"><b>{esc(name)}</b><span>{esc(line)}</span><small>{esc(short)}</small></span></a></li>')
+    tiles.append(f'            <li class="all"><a href="games/"><b>All {len(games)}</b><span>games</span></a></li>')
+    block = (f'<script type="application/json" id="places">{data}</script>\n'
+             '        <noscript><ul class="show" aria-label="Six games to start with">\n' + '\n'.join(tiles) + '\n        </ul></noscript>')
     return re.sub(r'<!--showcase-->.*?<!--/showcase-->', lambda m: f'<!--showcase-->{block}<!--/showcase-->', page, flags=re.S)
 
 
