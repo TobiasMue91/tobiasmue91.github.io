@@ -5139,3 +5139,15 @@ checksum, because a seed in a link and a time kept for it stand for those very b
 speed, comes to rest on a level board and falls only where a hole is. `page`: in Chromium, that a phone's own way of being held is level and each side of it rolls the
 ball the right way in all four screen turns, that a phone without a sensor is steered by dragging, mouse and keys, a fall, a course finished and kept, a round carried on after a reload.
 If a pinned checksum changes, old links and records point to other boards: change the store's keys with it, or do not change the boards.
+
+## Reaction time and attention test (The Gap)
+
+```sh
+npm run test:the_gap
+node test/the_gap.mjs core   # without a browser, under a second
+```
+
+`the_gap.mjs` reads the rules of `tools/the_gap.html` out of its `<script id="core">`. `core`: which presses count (too early, a guess, in time, a lapse, missed), the figures by
+hand, that what the verdict says follows from the presses listed, that people who do not change are rarely told they slowed down, and the comparison curve against a numerical
+convolution. `page`: in Chromium, a stand-in person with a fixed delay is measured at that delay, the press counts and not letting go, a held key is one press, nobody there or a hidden tab
+pauses the run, decoys, runs stored by the page of 2026-06, damaged saves, two tabs. How late a real screen or touchscreen is cannot be tested here; the page says so.
