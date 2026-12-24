@@ -29,6 +29,7 @@ const GAMES = {
     'color_flood': {board: ['#board', 270], need: ['#sw button', '#hint', '#lv']},
     'color_guessing_game': {board: ['#field', 270], need: ['#stub', '.slider']},
     'backgammon': {taps: ['#bCpu'], board: ['#board', 210], need: []},
+    'kurve': {taps: ['#start'], board: ['#marks', 270], need: ['#pause']},     // half the window steers: its pads are only drawn, and only for touch
     'icy_tower': {taps: ['#startBtn'], board: ['#cv', 200], need: []},
     'mystery_ai': {taps: ['#go', '#bskip'], board: ['#talk', 240], need: ['#askI', '#accB', '#cast button', '#qs button']},
     'death_by_ai': {taps: ['#bill .btn'], need: ['.slip textarea', '.slip button']},

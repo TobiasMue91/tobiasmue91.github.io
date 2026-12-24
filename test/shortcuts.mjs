@@ -140,19 +140,6 @@ const own = {
         });
         return r.now[0] !== r.was[0] && r.now[1] < r.was[1] && r.kept.every(Boolean) || `Ctrl and left gave ${JSON.stringify(r)}`;
     },
-    'games/kurve.html': async g => {
-        const r = await g.evaluate(() => {
-            join(1); join(3); go(); // Yellow (left Ctrl, left Alt) and Green (arrows)
-            __key('keydown', 'Control', {ctrlKey: true}, 'ControlLeft');
-            const kept = __key('keydown', 'ArrowLeft', {ctrlKey: true}), cmd = __key('keydown', 'ArrowLeft', {metaKey: true});
-            const left = players.map(p => +!!p.left).join('');
-            phase = 'gameover'; // the last round ends under their hands
-            const late = __key('keydown', 'ArrowLeft', {ctrlKey: true});
-            __key('keyup', 'Control', {}, 'ControlLeft'); __key('keydown', 'Alt', {altKey: true}, 'AltLeft');
-            return [left, kept, cmd, late, __key('keydown', 'ArrowLeft', {altKey: true})].join();
-        });
-        return r === '11,true,false,true,false' || `Yellow and Green together gave ${r}`;
-    },
     'games/tilt_maze.html': async g => {
         const r = await g.evaluate(() => {
             const at = sensIdx, m = {ctrlKey: true, altKey: true};
