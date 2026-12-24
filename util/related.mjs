@@ -188,7 +188,10 @@ const vectors = new Map(entries.map(x => {
 const count = lists => { const c = new Map(); for (const l of lists) for (const w of l) c.set(w, (c.get(w) || 0) + 1); return c; };
 const rarity = (c, w) => Math.log(entries.length / c.get(w));
 const inWords = count([...vectors.values()].map(v => v.keys()));
-const labels = x => [...x.categories.map(c => 'c:' + c), ...x.tags.map(t => 't:' + t)];
+// Which entries are alike goes by the older, finer labels (`categories`, not shown any more), not by the one `category` of the
+// homepage, whose groups are too large for that. A newer entry has those words among its tags.
+const kinds = new Set(entries.flatMap(x => x.categories || []));
+const labels = x => [...(x.categories || x.tags.filter(t => kinds.has(t))).map(c => 'c:' + c), ...x.tags.map(t => 't:' + t)];
 const inLabels = count(entries.map(labels));
 for (const v of vectors.values()) {
     for (const [w, n] of v) v.set(w, n * rarity(inWords, w));

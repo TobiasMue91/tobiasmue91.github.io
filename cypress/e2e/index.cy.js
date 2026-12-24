@@ -2,8 +2,13 @@
 // - the page loads with no console.error and no uncaught exception;
 // - the search box filters the library cards (#cards a.cab) to entries matching the query;
 // - its first hits open right under it, in the order of search.js, and work from the keyboard;
-// - Play, Use a tool and the shortcuts below them set the library's filters;
+// - the showcase shows the games of data/home.json in their order, each opens its own game, its pictures exist, and its
+//   clips come only after the page has loaded, can be paused for good and never start with reduced motion;
+// - the showcase, the search and the first tools are on the first screen, on a phone (held sideways, too), a tablet and a laptop;
+// - "All games" and the shortcuts under the search set the library's filters; "Five minutes to kill" is the list in data/home.json;
+// - Random opens games only;
 // - "Last used" is absent until a page was opened from here, then there on the next visit, and can be cleared;
+// - every entry stands in one category, the three switches for games add up, and links to the old kinds and tags still filter;
 // - every card links to a page that exists (HTTP 200), one card per entry in data/*.json;
 // - the footer links statically (in the served HTML, not built by JS) to games/ and tools/,
 //   and those hub pages link to every entry, because that is the path crawlers take.
@@ -61,18 +66,67 @@ describe('Homepage', () => {
         cy.get('#cards a.cab').should('have.length.greaterThan', 100);
     });
 
-    it('a kind filters the cards', () => {
+    it('a category filters the cards, and the switches narrow the games down', () => {
         visitHome();
-        cy.get('#kindList [data-kind="puzzle"]').click();
-        cy.request('data/games.json').then(({ body: games }) => {
-            cy.request('data/tools.json').then(({ body: tools }) => {
-                const expected = [...games, ...tools].filter((x) => x.categories.includes('puzzle')).length;
-                cy.get('#cards a.cab').should('have.length', expected);
+        cy.request('data/categories.json').then(({ body: categories }) => {
+            cy.request('data/games.json').then(({ body: games }) => {
+                cy.request('data/tools.json').then(({ body: tools }) => {
+                    // One place for everything: the counts beside the categories add up to the catalogue.
+                    cy.get('#kindList [data-kind]').should(($li) => {
+                        expect($li.map((i, li) => li.dataset.kind).get()).to.deep.equal([...categories.games, ...categories.tools].map((c) => c.id));
+                        const n = $li.map((i, li) => Number(li.querySelector('.n').textContent)).get();
+                        expect(n.reduce((a, b) => a + b)).to.equal(games.length + tools.length);
+                    });
+                    cy.get('#kindList [data-kind="puzzle-logic"]').click();
+                    cy.get('#cards a.cab').should('have.length', games.filter((x) => x.category === 'puzzle-logic').length);
+                    cy.location('search').should('equal', '?kind=puzzle-logic');
+                    cy.get('#playList [data-play="daily"]').click();
+                    cy.location('search').should('equal', '?kind=puzzle-logic&play=daily');
+                    cy.window().then((win) => {
+                        const daily = win.Daily.GAMES.map((g) => g.id);
+                        cy.get('#cards a.cab').should('have.length', games.filter((x) => x.category === 'puzzle-logic' && daily.includes(x.id)).length);
+                    });
+                    cy.get('#playList [data-play="ai"]').click();
+                    cy.get('#kindList [data-kind="puzzle-logic"]').click();
+                    cy.get('#playList [data-play="daily"]').click();
+                    cy.get('#cards a.cab').should('have.length', games.filter((x) => x.aiPowered).length);
+                    cy.get('#filterBannerClear').click();
+                    cy.location('search').should('equal', '');
+                    // Tools have no such switches.
+                    cy.get('#typeList [data-type="tool"]').click();
+                    cy.get('#playList').should('not.be.visible');
+                    cy.get('#kindList [data-kind]').should('have.length', categories.tools.length);
+                    // The folded list of all tools names the same categories.
+                    cy.get('#ledger .ledger-row').should(($rows) => {
+                        const names = Object.fromEntries(categories.tools.map((c) => [c.id, c.name]));
+                        const shown = Object.fromEntries($rows.map((i, a) => [[a.getAttribute('href').split('/').pop().replace('.html', ''), a.querySelector('.c').textContent]]).get());
+                        expect(shown).to.deep.equal(Object.fromEntries(tools.map((x) => [x.id, names[x.category]])));
+                    });
+                });
             });
         });
-        cy.location('search').should('contain', 'kind=puzzle');
-        cy.get('#filterBannerClear').click();
-        cy.location('search').should('equal', '');
+    });
+
+    it('links to the old kinds and tags still filter as before', () => {
+        cy.request('data/games.json').then(({ body: games }) => {
+            cy.request('data/tools.json').then(({ body: tools }) => {
+                const all = [...games, ...tools];
+                [
+                    ['?type=game&kind=card', games.filter((x) => (x.categories || []).includes('card'))],
+                    ['?kind=converter', all.filter((x) => (x.categories || []).includes('converter'))],
+                    ['?type=game&tag=multiplayer', games.filter((x) => x.tags.includes('multiplayer'))],
+                    ['?tag=retro', all.filter((x) => x.tags.includes('retro'))],
+                ].forEach(([address, expected]) => {
+                    cy.visit('/' + address, { onBeforeLoad(win) { cy.stub(win.console, 'error').as('consoleError'); } });
+                    cy.get('#cards a.cab').should('have.length', expected.length);
+                    cy.get('#filterBanner').should('be.visible');
+                    cy.location('search').should('equal', address);
+                });
+            });
+        });
+        // The old sections of games/ and tools/ still have a place to land.
+        cy.request('games/').its('body').should('contain', 'id="puzzle"').and('contain', 'id="multiplayer"');
+        cy.request('tools/').its('body').should('contain', 'id="developer"').and('contain', 'id="more"');
     });
 
     it('hits open under the search box and work from the keyboard', () => {
@@ -97,20 +151,101 @@ describe('Homepage', () => {
         cy.get('#hits').should('not.be.visible');
     });
 
+    it('the showcase opens its own games', () => {
+        visitHome();
+        cy.request('data/home.json').then(({ body: home }) => {
+            cy.get('#featured a[data-clip]').then(($tiles) => {
+                expect($tiles.map((i, a) => a.getAttribute('href')).get()).to.deep.equal(home.showcase.map((x) => `games/${x.id}.html`));
+            });
+            home.showcase.forEach(({ id }, i) => {
+                ['webp', 'webm', 'mp4'].forEach((type) => {
+                    cy.request({ url: `img/showcase/${id}${i ? '_s' : ''}.${type}`, encoding: 'binary' }).its('status').should('equal', 200);
+                });
+            });
+        });
+        // The served page holds stills only; the big clip is added by the script and can be stopped, also for the next visit.
+        cy.request('/').its('body').should('not.contain', '<video');
+        cy.get('#featured .big video').should('exist');
+        cy.get('.show-stop').click().should('have.attr', 'aria-label', 'Play the previews');
+        cy.get('#featured .big video').should(($v) => expect($v[0].paused).to.equal(true));
+        visitHome();
+        cy.get('.show-stop').should('have.attr', 'aria-label', 'Play the previews');
+        cy.get('#featured video').should('not.exist');
+    });
+
+    it('the showcase, the search and the first tools share the first screen', () => {
+        [[1440, 900], [1024, 768], [768, 954], [390, 664], [844, 340]].forEach(([width, height]) => {
+            cy.viewport(width, height);
+            visitHome();
+            ['#featured .big a', '#featured .all a', '#find .find-box', '.tasks.tool a'].forEach((part) => {
+                cy.get(part).first().should(($el) => {
+                    const box = $el[0].getBoundingClientRect();
+                    expect(box.bottom, `${part} at ${width} x ${height}`).to.be.at.most(height);
+                    expect(box.right).to.be.at.most(width);
+                    expect(box.height).to.be.above(30);
+                });
+            });
+            cy.document().should((doc) => expect(doc.documentElement.scrollWidth).to.be.at.most(width));
+        });
+    });
+
+    it('the showcase stands still for reduced motion', () => {
+        cy.visit('/', {
+            onBeforeLoad(win) {
+                cy.stub(win.console, 'error').as('consoleError');
+                const real = win.matchMedia.bind(win);
+                win.matchMedia = (q) => (/reduced-motion/.test(q)
+                    ? { matches: true, media: q, addEventListener() {}, removeEventListener() {} } : real(q));
+            },
+        });
+        cy.get('#cards a.cab').should('have.length.greaterThan', 0);
+        cy.wait(1500);
+        cy.get('#featured video').should('not.exist');
+        cy.get('.show-stop').should('not.be.visible');
+    });
+
     it('the ways in set the filters', () => {
         visitHome();
-        cy.get('.door.game').click();
+        cy.get('#featured .all a').click();
         cy.location('search').should('equal', '?type=game');
         cy.request('data/games.json').then(({ body: games }) => {
             cy.get('#cards a.cab').should('have.length', games.length);
-            cy.contains('.tasks a', 'Card games').click();
-            cy.location('search').should('equal', '?type=game&kind=card');
-            cy.get('#cards a.cab').should('have.length', games.filter((x) => x.categories.includes('card')).length);
+            cy.contains('.tasks a', 'Cards & board games').click();
+            cy.location('search').should('equal', '?type=game&kind=cards-board-dice');
+            cy.get('#cards a.cab').should('have.length', games.filter((x) => x.category === 'cards-board-dice').length);
         });
         // Every shortcut leads to something.
         cy.get('.tasks [data-go]').each(($a) => {
             cy.wrap($a).click();
             cy.get('#cards a.cab').should('have.length.greaterThan', 0);
+        });
+    });
+
+    it('five minutes to kill is the hand-picked list, in its order', () => {
+        visitHome();
+        cy.contains('.tasks a', 'Five minutes to kill').click();
+        cy.location('search').should('equal', '?type=game&list=five-minutes');
+        cy.request('data/home.json').then(({ body: home }) => {
+            cy.get('#cards a.cab').should(($cabs) => {
+                expect($cabs.map((i, a) => a.getAttribute('href').split('/').pop()).get()).to.deep.equal(home.five_minutes.map((id) => `${id}.html`));
+            });
+        });
+        // The filter it replaces still answers its old address.
+        cy.visit('/?type=game&tag=fast-paced', { onBeforeLoad(win) { cy.stub(win.console, 'error').as('consoleError'); } });
+        cy.request('data/games.json').then(({ body: games }) => {
+            cy.get('#cards a.cab').should('have.length', games.filter((x) => x.tags.includes('fast-paced')).length);
+        });
+    });
+
+    it('random opens games only', () => {
+        visitHome();
+        cy.window().then((win) => {
+            cy.stub(win, 'open').as('open');
+        });
+        for (let i = 0; i < 12; i++) cy.get('#luckyBtn').click();
+        cy.get('@open').should((open) => {
+            open.getCalls().forEach((c) => expect(c.args[0]).to.contain('/games/'));
+            expect(open.callCount).to.equal(12);
         });
     });
 

@@ -67,6 +67,14 @@ search for that a page's title and description lack goes into its `ALIASES` (onl
 does it), a true synonym of a common word into `SAME`; `npm run test:search` holds the ranking to `test/catalogue_queries.tsv`
 and `test/catalogue_sentences.tsv`.
 
+The top of the homepage is a showcase: one big game in motion and five more, each a picture that opens its game. **Which six is one
+list, `showcase` in `data/home.json`** (the first is the big one, `line` is the sentence on it, `short` the few words a phone shows instead). After changing it run `node util/showcase.mjs`: it plays
+and films every game there that has no pictures in `img/showcase/` yet and writes the tiles into `index.html`. Pick six of different kinds that
+convince within a minute. The page arrives with stills; `arcade.js` loads the clips after it, and never with reduced motion.
+`five_minutes` in the same file is the hand-picked list behind "Five minutes to kill" (`?list=five-minutes`), in the order shown: about eight games that
+run after one tap, without rules or a choice first. "Random" opens games only.
+The search and the tool shortcuts stay on the first screen, on a phone too: many visitors come for a tool.
+
 `daily/index.html` is the page of the day: five games from the rota in `daily.js`, the other games with a daily round
 below, and the visitor's results and streak. `daily.js` only reads what each game keeps in localStorage. A game that
 changes its save key or format, or gains a daily round, needs its `read()` there, its row in `daily/index.html` and its
@@ -191,9 +199,11 @@ edits). By hand it means seven edits:
 1. `games/<id>.html` or `tools/<id>.html` — the `<title>` and `<meta name="description">` are what the
    catalogue and its search read.
 2. `data/games.json` / `data/tools.json` — append an entry. `id` matches the filename. Add the names people know it by to
-   `ALIASES` in `search.js`. `categories` and
-   `tags` come from the fixed vocabularies at the top of `util/new_entry.py`. `aiPowered` marks entries
-   that call a language model; it, `featured` and the tags drive the homepage filters.
+   `ALIASES` in `search.js`. `category` is exactly one id from `data/categories.json`, which also says what belongs in
+   each: go by what a visitor does on the page. There is no "other"; when a group passes 40 entries (`util/check_site.py` says so), split it there.
+   A game two or more people can play together gets `"multiplayer": true`, `aiPowered` marks entries that call a language model, and a daily
+   round is known from `daily.js`: these three are the switches beside the categories. `tags` (vocabulary in `util/new_entry.py`) and, on older entries,
+   `categories` are shown nowhere: the search ranks by them, and links to the old filters (`?kind=puzzle`, `?tag=retro`) still work through them.
 
    `featured` defaults to **no**. It is a shelf, not a changelog: roughly one game and one tool a
    month earn it, and a new entry is not a candidate simply because it is the newest. Ask whether it
@@ -213,7 +223,8 @@ edits). By hand it means seven edits:
    and on a game's end screen. `--show <id>` prints a page's suggestions; if they miss, add the id to a line of
    `SUBJECTS` there. Run it after a changed title or description, too (`npm run test:related` fails otherwise).
    In the page: `<script src="../related.js" defer></script>` and `<related-pages></related-pages>` under the tool, or
-   `<related-pages compact>` inside the card a game shows when a round is over, never where it can be seen in play.
+   `<related-pages compact>` inside the card a game shows when a round is over, never where it can be seen in play. Every game has one:
+   a game without an end has it in its pause or settings menu, and a line in `GAMES` or `ENDS` of `test/related.mjs` that opens it.
 
 ## Changing an existing game or tool
 
@@ -239,6 +250,7 @@ python util/claim.py        # claim a game (--tools: a tool) before reworking it
 python util/seo_report.py exports/  # Search Console / Bing CSV exports -> title rewrites, near-page-one pages, unanswered queries (exports/ is gitignored: search data never goes in the repo)
 python util/check_site.py   # do catalogue, sitemap, sidebar, canonicals, og images and lists agree? --fix adds missing og: tags and sets the sitemap dates from `updated`
 python util/touch.py snake  # these pages change now: `updated` and the sitemap's <lastmod>; without ids it gives day-only entries their time from git
+node util/showcase.mjs      # film the games of the homepage's showcase (data/home.json) that have no clip yet; --check <id> shows a clip as one sheet
 python util/hub_pages.py    # rewrite games/, tools/ and ai-games/ index.html, the static lists of every entry, and the counts in index.html (--check: exit 1 if stale)
 node util/cmv_props.mjs starter out/ # Contents May Vary: every prop of a box shot large, to find drawing faults
 ```

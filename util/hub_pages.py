@@ -3,14 +3,18 @@
 The homepage builds its cards with JavaScript, and most pages link to no other page, so a crawler that
 does not run the catalogue's script finds the games and tools only through sitemap.xml. These two pages
 are the static path to every entry: the homepage footer links to them, they are in the sitemap, and each
-lists its entries by category with a real <a href>.
+lists its entries by category with a real <a href>. The categories, their names and their order are in
+data/categories.json; every entry has exactly one (`category`).
 
 A third page, ai-games/index.html, answers the searches for "gpt game(s)" / "ai html games": it lists the
 games marked aiPowered in data/games.json (split into those that play with a language model and those that
 use other machine learning, see AI_ROLE) and the playful AI tools named in AI_TOOLS.
 
 It also stamps the entry counts into the homepage (between <!--n:games--> and <!--/n--> in index.html), so a
-visitor and a crawler see true numbers before the script has run.
+visitor and a crawler see true numbers before the script has run, and writes the showcase at the top of the homepage
+(between <!--showcase--> and <!--/showcase-->) from data/home.json: the first game there is the big one, `line` stands under
+its name, `short` takes its place on a phone, `name` replaces a name too long for a tile. Pictures and clips are made by
+util/showcase.mjs.
 
 The three lists are generated, never edited by hand. Run after adding, renaming or removing an entry:
 
@@ -82,14 +86,15 @@ AI_PAGE = {
     ],
 }
 
-# Category id -> heading, in the order the sections appear. Anything else lands under "More".
-HEADINGS = {
-    'games': [('arcade', 'Arcade'), ('puzzle', 'Puzzle'), ('strategy', 'Strategy'), ('board', 'Board games'),
-              ('card', 'Card games'), ('word', 'Word games'), ('trivia', 'Trivia and quiz'),
-              ('simulation', 'Simulation and sandbox'), ('multiplayer', 'Multiplayer')],
-    'tools': [('converter', 'Converters'), ('generator', 'Generators'), ('calculator', 'Calculators'),
-              ('image', 'Image tools'), ('audio', 'Audio tools'), ('video', 'Video tools'), ('text', 'Text tools'),
-              ('developer', 'Developer tools'), ('educational', 'Learning'), ('utility', 'Utilities')],
+# The sections these pages had until December 2026. Links to games/#puzzle still land where most of its entries went.
+OLD_ANCHORS = {
+    'games': {'arcade': 'quick-arcade', 'puzzle': 'puzzle-logic', 'strategy': 'cards-board-dice', 'board': 'cards-board-dice',
+              'card': 'cards-board-dice', 'word': 'words-quiz', 'trivia': 'words-quiz', 'simulation': 'build-grow-idle',
+              'multiplayer': 'cards-board-dice', 'more': 'explore-experiment'},
+    'tools': {'converter': 'files-units', 'generator': 'css-colors-fonts', 'calculator': 'calculators-money',
+              'image': 'photos-images', 'audio': 'video-audio', 'video': 'video-audio', 'text': 'text-writing',
+              'developer': 'developer-security', 'educational': 'tests-curiosities', 'utility': 'time-planning',
+              'more': 'tests-curiosities'},
 }
 
 STYLE = """
@@ -125,16 +130,17 @@ def plain(title):
     return re.sub(r'\s+', ' ', html.unescape(title or '')).strip()
 
 
-def build(kind, entries, counts):
+def build(kind, entries, counts, categories):
     cfg = HUBS[kind]
     n = len(entries)
     esc = html.escape
     groups = defaultdict(list)
-    known = {c for c, _ in HEADINGS[kind]}
     for e in entries:
-        cat = next((c for c in e.get('categories') or [] if c in known), 'more')
-        groups[cat].append(e)
-    sections = [(c, h) for c, h in HEADINGS[kind] if groups[c]] + ([('more', 'More')] if groups['more'] else [])
+        groups[e.get('category')].append(e)
+    sections = [(c['id'], c['name']) for c in categories]
+    lost = [e['id'] for cat, group in groups.items() if cat not in dict(sections) for e in group]
+    if lost:
+        sys.exit(f'data/{kind}.json: no category from data/categories.json for {", ".join(lost)}')
 
     out = []
     for cat, heading in sections:
@@ -142,7 +148,8 @@ def build(kind, entries, counts):
         lis = '\n'.join(
             f'<li><a href="../{esc(e["url"])}">{esc(plain(e["title"]))}</a><p>{esc(first_sentence(e.get("description")))}</p></li>'
             for e in items)
-        out.append(f'<section id="{cat}">\n<h2>{esc(heading)} <small>({len(items)})</small></h2>\n<ul class="list">\n{lis}\n</ul>\n</section>')
+        old = ''.join(f'<span id="{a}"></span>' for a, c in OLD_ANCHORS[kind].items() if c == cat)
+        out.append(f'<section id="{cat}">{old}\n<h2>{esc(heading)} <small>({len(items)})</small></h2>\n<ul class="list">\n{lis}\n</ul>\n</section>')
 
     other_kind, other_text = cfg['other']
     url = f'{SITE}{kind}/'
@@ -256,16 +263,42 @@ def stamp_counts(page, data):
     return re.sub(r'<!--n:(\w+)-->.*?<!--/n-->', lambda m: f'<!--n:{m[1]}-->{n[m[1]]}<!--/n-->', page)
 
 
+def stamp_showcase(page, games, home, names):
+    esc = html.escape
+    by_id = {e['id']: e for e in games}
+    tiles = []
+    for i, shown in enumerate(home['showcase']):
+        gid = shown['id']
+        if gid not in by_id:
+            sys.exit(f'data/home.json: the showcase names {gid}, which is no game in data/games.json')
+        name = shown.get('name') or (names.get(f'games/{gid}') or [plain(by_id[gid]['title'])])[0]
+        pic = f'img/showcase/{gid}'
+        text = f'<span class="show-text"><b>{esc(name)}</b><span>{esc(shown["line"])}</span><small>{esc(shown["short"])}</small>'
+        if i == 0:
+            img = (f'<img src="{pic}.webp" srcset="{pic}_s.webp 640w, {pic}.webp 1280w" sizes="(max-width:1000px) 100vw, 60vw" '
+                   'width="1280" height="720" alt="" fetchpriority="high">')
+            text += '<i><span aria-hidden="true">▶</span>Play</i>'
+        else:
+            img = f'<img src="{pic}_s.webp" width="640" height="360" alt="">'
+        tiles.append(f'            <li{" class=\"big\"" if i == 0 else ""}><a href="{esc(by_id[gid]["url"])}" target="_blank" rel="noopener" '
+                     f'data-clip="{gid}">{img}{text}</span></a></li>')
+    tiles.append(f'            <li class="all"><a href="games/" data-go="type=game"><b>All {len(games)}</b><span>games</span></a></li>')
+    block = '<ul class="show" id="featured" aria-label="Six games to start with">\n' + '\n'.join(tiles) + '\n        </ul>'
+    return re.sub(r'<!--showcase-->.*?<!--/showcase-->', lambda m: f'<!--showcase-->{block}<!--/showcase-->', page, flags=re.S)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--check', action='store_true', help='report stale pages, write nothing')
     args = ap.parse_args()
     data = {k: json.loads((ROOT / 'data' / f'{k}.json').read_text(encoding='utf-8')) for k in HUBS}
     counts = {k: len(v) for k, v in data.items()}
-    pages = {f'{k}/index.html': build(k, v, counts) for k, v in data.items()}
+    categories = json.loads((ROOT / 'data' / 'categories.json').read_text(encoding='utf-8'))
+    pages = {f'{k}/index.html': build(k, v, counts, categories[k]) for k, v in data.items()}
     pages[f'{AI_PAGE["path"]}/index.html'] = build_ai(data, counts)
     home = (ROOT / 'index.html').read_text(encoding='utf-8').replace('\r\n', '\n')
-    pages['index.html'] = stamp_counts(home, data)
+    shown, names = (json.loads((ROOT / 'data' / f).read_text(encoding='utf-8')) for f in ('home.json', 'related.json'))
+    pages['index.html'] = stamp_showcase(stamp_counts(home, data), data['games'], shown, names)
     stale = []
     for rel, page in pages.items():
         path = ROOT / rel

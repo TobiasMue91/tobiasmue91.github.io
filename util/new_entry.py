@@ -16,10 +16,11 @@ from touch import stamp
 
 logging.basicConfig(level=logging.INFO,format='%(asctime)s %(levelname)s %(message)s')
 API_URL="https://chatgpt.tobiasmue91.workers.dev/"
-G_CATS=["puzzle","arcade","card","strategy","simulation","word","trivia","multiplayer","other"]
-T_CATS=["text","image","converter","generator","utility","calculator","developer","audio","other"]
-G_TAGS=["singleplayer","multiplayer","relaxing","competitive","educational","retro","logic","fast-paced"]
-T_TAGS=["productivity","creative","developer","educational","privacy","social","entertainment","data"]
+# Every entry has exactly one category; their ids, names and what belongs in them are in data/categories.json.
+CATEGORIES=json.loads((Path(__file__).resolve().parent.parent/"data"/"categories.json").read_text(encoding="utf-8"))
+# Tags are not shown anywhere: they are words the search knows an entry by, and what links to old filters (?kind=puzzle, ?tag=retro) go by.
+G_TAGS=["arcade","puzzle","card","board","strategy","simulation","word","trivia","singleplayer","multiplayer","relaxing","competitive","educational","retro","logic","fast-paced"]
+T_TAGS=["converter","generator","calculator","image","audio","video","text","utility","productivity","creative","developer","educational","privacy","social","entertainment","data"]
 
 def get_base_dir():
     return Path(__file__).resolve().parent.parent
@@ -223,19 +224,22 @@ def take_screenshot(driver, url, screenshot_file):
     driver.save_screenshot(str(screenshot_file))
 
 def classify_entry(title, description, entry_type):
-    """Use LLM to assign categories and tags to the entry."""
-    cats = G_CATS if entry_type == "game" else T_CATS
+    """Use LLM to assign the category and tags to the entry."""
+    cats = CATEGORIES[f"{entry_type}s"]
+    ids = [c["id"] for c in cats]
+    listed = "\n".join(f'- {c["id"]}: {c["what"]}' for c in cats)
     tags = G_TAGS if entry_type == "game" else T_TAGS
     prompt = f"""Classify this {entry_type}:
 Title: {title}
 Description: {description[:200] if description else 'N/A'}
 
 Assign:
-1. One primary category from: {', '.join(cats)}
-2. 1-2 tags from: {', '.join(tags)}
+1. The one category it belongs in, by what the visitor does there:
+{listed}
+2. 1-3 tags from: {', '.join(tags)}
 
 Respond ONLY with valid JSON, no markdown:
-{{"categories":["category"],"tags":["tag1","tag2"]}}"""
+{{"category":"category-id","tags":["tag1","tag2"]}}"""
 
     try:
         resp = requests.post(API_URL,
@@ -251,11 +255,9 @@ Respond ONLY with valid JSON, no markdown:
             text = text.strip()
         result = json.loads(text)
         # Validate against allowed values
-        result["categories"] = [c for c in result.get("categories",[]) if c in cats][:1]
-        result["tags"] = [t for t in result.get("tags",[]) if t in tags][:2]
-        if not result["categories"]:
-            result["categories"] = ["other"]
-        return result
+        result["tags"] = [t for t in result.get("tags",[]) if t in tags][:3]
+        # Without a category that exists it is asked for by hand: there is no "other" to fall back on.
+        return result if result.get("category") in ids else None
     except Exception as e:
         logging.warning(f"LLM classification failed: {e}")
         return None
@@ -299,36 +301,41 @@ if __name__ == "__main__":
     ai_powered = input("Is this AI powered? (yes/no): ").lower() == "yes"
     featured = input("Should this be featured? Roughly one a month earns it, default no (yes/no): ").lower() == "yes"
 
+    two_players = entry_type == "game" and input("Can two or more people play it together? (yes/no): ").lower() == "yes"
+
+    cats_list = [c["id"] for c in CATEGORIES[f"{entry_type}s"]]
+    tags_list = G_TAGS if entry_type == "game" else T_TAGS
+
+    def ask_category(default=""):
+        print("  Available categories:")
+        for c in CATEGORIES[f"{entry_type}s"]:
+            print(f'    {c["id"]}: {c["what"]}')
+        while True:
+            answer = input(f"  Enter category{f' [{default}]' if default else ''}: ").strip() or default
+            if answer in cats_list:
+                return answer
+
     # LLM classification
     print("\nClassifying entry with LLM...")
     classification = classify_entry(title, description, entry_type)
     if classification:
-        categories = classification["categories"]
+        category = classification["category"]
         tags = classification["tags"]
-        print(f"  Categories: {categories}")
+        print(f"  Category: {category}")
         print(f"  Tags: {tags}")
         confirm_cls = input("Accept classification? (yes/no): ").lower()
         if confirm_cls != "yes":
-            cats_list = G_CATS if entry_type == "game" else T_CATS
-            tags_list = G_TAGS if entry_type == "game" else T_TAGS
-            print(f"  Available categories: {', '.join(cats_list)}")
-            cat_input = input(f"  Enter category [{categories[0]}]: ").strip()
-            if cat_input and cat_input in cats_list:
-                categories = [cat_input]
+            category = ask_category(category)
             print(f"  Available tags: {', '.join(tags_list)}")
             tags_input = input(f"  Enter tags comma-separated [{', '.join(tags)}]: ").strip()
             if tags_input:
-                tags = [t.strip() for t in tags_input.split(",") if t.strip() in tags_list][:2]
+                tags = [t.strip() for t in tags_input.split(",") if t.strip() in tags_list][:3]
     else:
         print("  LLM classification failed, entering manually.")
-        cats_list = G_CATS if entry_type == "game" else T_CATS
-        tags_list = G_TAGS if entry_type == "game" else T_TAGS
-        print(f"  Available categories: {', '.join(cats_list)}")
-        cat_input = input("  Enter category: ").strip()
-        categories = [cat_input] if cat_input in cats_list else ["other"]
+        category = ask_category()
         print(f"  Available tags: {', '.join(tags_list)}")
         tags_input = input("  Enter tags comma-separated: ").strip()
-        tags = [t.strip() for t in tags_input.split(",") if t.strip() in tags_list][:2] if tags_input else []
+        tags = [t.strip() for t in tags_input.split(",") if t.strip() in tags_list][:3] if tags_input else []
 
     screenshots_dir = base_dir / "screenshots"
     screenshots_dir.mkdir(exist_ok=True)
@@ -357,11 +364,12 @@ if __name__ == "__main__":
         "url": file_path,
         "screenshot": f"screenshots/screenshot_{screenshot_number}.webp",
         "type": entry_type,
+        "category": category,
+        **({"multiplayer": True} if two_players else {}),
         "aiPowered": ai_powered,
         "featured": featured,
         "date": today,
         "updated": now,
-        "categories": categories,
         "tags": tags
     }
 

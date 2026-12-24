@@ -4,10 +4,11 @@
     python util/check_site.py --fix  # first add missing og: tags (and set `updated` for those pages), then
                                      # set each sitemap <lastmod> to the entry's `updated` date
 
-Errors: entries without a page, screenshot or description, doubled ids, links missing from sitemap.xml or
+Errors: entries without a page, screenshot or description, without a category of data/categories.json, doubled ids, links missing from sitemap.xml or
 sidebar.html (or left there after a page went), a <lastmod> that is not the entry's `updated` date, a
-canonical or og:url that is not the page's own www address, a missing og: tag, an og:image that does not exist, stale lists
-or counts from util/hub_pages.py, a script of the site's own that a page loads and that is not there, an `updated` without its time (util/touch.py fills it in from git). Pages in games/ and tools/ that no entry lists are only named.
+canonical or og:url that is not the page's own www address, a missing og: tag, a game without <related-pages>, an og:image that does not exist, stale lists
+or counts from util/hub_pages.py, a game in data/home.json that does not exist, one in its showcase that lacks a picture or clip, a script of the site's own that a page loads and that is not there, an `updated` without its time (util/touch.py fills it in from git). Pages in games/ and tools/ that no entry lists are only named,
+and so is a category that has grown past 40 entries or shrunk below 6: time to cut the groups anew.
 """
 import argparse
 import html
@@ -24,7 +25,7 @@ from touch import stamp
 ROOT = Path(__file__).resolve().parent.parent
 SITE = 'https://www.gptgames.dev/'
 HUBS = {'', 'games/', 'tools/', 'ai-games/', 'daily/'}
-FIELDS = ('id', 'title', 'description', 'url', 'screenshot', 'type', 'date', 'updated', 'categories', 'tags')
+FIELDS = ('id', 'title', 'description', 'url', 'screenshot', 'type', 'date', 'updated', 'category', 'tags')
 # Pages that also live on a domain of their own and name it in their tags on purpose.
 OWN_DOMAIN = {'bloomplan'}
 OG = ('og:title', 'og:description', 'og:image', 'og:url')
@@ -140,6 +141,8 @@ def check(entries):
                 file = ROOT / src.lstrip('/') if src.startswith('/') else (ROOT / url).parent / src
                 if not file.exists():
                     errors.append(f'{where}: loads {src}, which does not exist')
+        if url.startswith('games/') and 'related-pages' not in read(url):
+            errors.append(f'{where}: no <related-pages> for the end of a round (see CLAUDE.md, adding a game)')
         page = head(read(url))
         errors += [f'{where}: no {t}' for t in OG if not meta(page, t)]
         for name in ('canonical', 'og:url'):
@@ -150,6 +153,24 @@ def check(entries):
         local = re.match(r'https://(?:www\.)?gptgames\.dev/([^?#]+)', image or '')
         if local and not (ROOT / local[1]).exists():
             errors.append(f'{where}: og:image {local[1]} does not exist')
+
+    categories = json.loads(read('data/categories.json'))
+    for e in entries:
+        if e.get('category') not in {c['id'] for c in categories[e['url'].split('/')[0]]}:
+            errors.append(f'{e["id"]}: category {e.get("category")} is not one of those in data/categories.json')
+
+    games = {e['id'] for e in entries if e['url'].startswith('games/')}
+    for shown in json.loads(read('data/home.json'))['showcase']:
+        where = f'data/home.json: {shown["id"]}'
+        if shown['id'] not in games:
+            errors.append(f'{where} is no game')
+            continue
+        lacking = [f for f in (f'{shown["id"]}{size}.{kind}' for size in ('', '_s') for kind in ('webp', 'webm', 'mp4'))
+                   if not (ROOT / 'img' / 'showcase' / f).exists()]
+        if lacking:
+            errors.append(f'{where} has no {", ".join(lacking)} in img/showcase/ (node util/showcase.mjs {shown["id"]})')
+
+    errors += [f'data/home.json: {gid} in five_minutes is no game' for gid in json.loads(read('data/home.json'))['five_minutes'] if gid not in games]
 
     hubs = subprocess.run([sys.executable, str(ROOT / 'util' / 'hub_pages.py'), '--check'], capture_output=True, text=True)
     if hubs.returncode:
@@ -172,6 +193,11 @@ def main():
              and 'http-equiv="refresh"' not in p.read_text(encoding='utf-8', errors='replace')]
     if loose:
         print(f'not in the catalogue ({len(loose)}): {", ".join(loose)}')
+    for kind, groups in json.loads(read('data/categories.json')).items():
+        for c in groups:
+            n = sum(e.get('category') == c['id'] and e['url'].startswith(kind + '/') for e in entries)
+            if not 6 <= n <= 40:
+                print(f'category {c["id"]} has {n} entries; a group of 6 to 40 is easy to look through')
     print('\n'.join(errors) if errors else f'{len(entries)} entries, no problems')
     sys.exit(1 if errors else 0)
 

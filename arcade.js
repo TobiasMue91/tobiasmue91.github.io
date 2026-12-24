@@ -16,12 +16,86 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden) showToday(); });
     window.addEventListener('pageshow', e => { if (e.persisted) showToday(); });
 
+    // ── Showcase ──
+    // The page arrives with still pictures (util/hub_pages.py). Once it has loaded, the big game's clip is laid over its
+    // still, and on a wide screen the small ones take turns, or the one under the pointer or the focus moves. Nothing
+    // moves for visitors who ask for reduced motion or to save data, out of sight, or after the pause button.
+    (() => {
+        const show = document.getElementById('featured'), big = show.querySelector('.big a'), small = [...show.querySelectorAll('li:not(.big) [data-clip]')];
+        const calm = matchMedia('(prefers-reduced-motion: reduce)'), wide = matchMedia('(min-width: 1001px)'), net = navigator.connection || {};
+        const KEY = 'home.showcase.v1', stop = document.createElement('button');
+        let halted = false, inView = true, loaded = false, turn = 0, now = null;
+        try { halted = localStorage.getItem(KEY) === 'still'; } catch (e) { /* no storage: it moves */ }
+
+        const clip = a => {
+            let v = a.querySelector('video');
+            if (v) return v;
+            v = document.createElement('video');
+            v.muted = v.playsInline = v.disablePictureInPicture = true;
+            v.loop = a === big;
+            v.preload = 'auto';
+            v.tabIndex = -1;
+            v.setAttribute('aria-hidden', 'true');
+            for (const type of ['webm', 'mp4']) {
+                const s = document.createElement('source');
+                s.type = 'video/' + type;
+                s.src = `img/showcase/${a.dataset.clip}${a === big ? '' : '_s'}.${type}`;
+                v.append(s);
+            }
+            v.addEventListener('playing', () => v.classList.add('on'));
+            if (a !== big) v.addEventListener('ended', () => { if (now === a) next(); });
+            a.querySelector('img').after(v);
+            return v;
+        };
+        const play = a => clip(a).play().catch(() => { /* the browser saves power: the still stays */ });
+        const rest = a => { const v = a.querySelector('video'); if (v) v.pause(); };
+        const moving = () => loaded && inView && !halted && !calm.matches && !document.hidden;
+        function spot(a) {
+            if (now && now !== a) rest(now);
+            now = a;
+            if (a) play(a);
+        }
+        const next = () => spot(small[turn++ % small.length]);
+        function update() {
+            stop.hidden = calm.matches || !loaded;
+            stop.title = halted ? 'Play the previews' : 'Pause the previews';
+            stop.setAttribute('aria-label', stop.title);
+            stop.innerHTML = `<svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">${halted ? '<path d="M2 0l12 7-12 7z"/>' : '<path d="M1 0h4v14H1zM9 0h4v14H9z"/>'}</svg>`;
+            if (!moving()) return [big, ...small].forEach(rest);
+            play(big);
+            if (!wide.matches) spot(null);
+            else if (now) play(now);
+            else next();
+        }
+        stop.type = 'button';
+        stop.className = 'show-stop';
+        stop.addEventListener('click', () => {
+            halted = !halted;
+            try { halted ? localStorage.setItem(KEY, 'still') : localStorage.removeItem(KEY); } catch (e) { /* for this visit only */ }
+            update();
+        });
+        big.after(stop);
+        small.forEach(a => ['pointerenter', 'focus'].forEach(t => a.addEventListener(t, e => { if (moving() && e.pointerType !== 'touch' && now !== a) { turn = small.indexOf(a) + 1; spot(a); } })));
+        const start = () => {
+            if (net.saveData || /2g/.test(net.effectiveType)) return;
+            loaded = true;
+            new IntersectionObserver(([e]) => { inView = e.isIntersecting; update(); }, {threshold: .2}).observe(big);
+            document.addEventListener('visibilitychange', update);
+            [calm, wide].forEach(q => q.addEventListener('change', update));
+            update();
+        };
+        const later = () => (window.requestIdleCallback || setTimeout)(start);
+        if (document.readyState === 'complete') later(); else window.addEventListener('load', later);
+    })();
+
     const SITE = 'https://www.gptgames.dev/';
-    const [games, tools, related] = await Promise.all([
+    const [games, tools, related, home, categories] = await Promise.all([
         fetch('data/games.json').then(r => r.json()),
         fetch('data/tools.json').then(r => r.json()),
         // Only for the short names; without it they are cut from the titles.
-        fetch('data/related.json').then(r => r.json()).catch(() => ({}))
+        fetch('data/related.json').then(r => r.json()).catch(() => ({})),
+        fetch('data/home.json').then(r => r.json()).catch(() => ({})),
+        fetch('data/categories.json').then(r => r.json()).catch(() => ({games: [], tools: []}))
     ]);
     const set = (id, v) => {
         const el = document.getElementById(id);
@@ -51,105 +125,10 @@
     const featList = all.filter(x => x.featured);
     set('hGames', games.length);
     set('hTools', tools.length);
-    set('featCount', featList.length);
-    const featTools = featList.filter(x => x.type === 'tool').length;
-    const featGames = featList.filter(x => x.type === 'game').length;
-    set('featMix', `${featTools} tools · ${featGames} games`);
     set('browseTotal', all.length);
     set('ledgerCount', tools.length);
     set('topRight', `CRT-01 · ONLINE · ${all.length} ENTRIES LOADED`);
     set('year', new Date().getFullYear());
-
-    // ── Daily pick ─────
-    const today = new Date();
-    const doy = Math.floor((today - new Date(today.getFullYear(), 0, 0)) / 86400000);
-    const pool = featList.length ? featList : all;
-    const dailyIdx = doy % pool.length;
-    const daily = pool[dailyIdx];
-    set('dateLabel', today.toLocaleDateString('en-US', {
-        weekday: 'short',
-        month: 'short',
-        day: 'numeric'
-    }).toUpperCase());
-    html('dailypick', `
-    <a class="dailypick-img" href="${href(daily)}" target="_blank" rel="noopener" aria-label="${esc(name(daily))}"><img src="${img(daily)}" alt="" width="800" height="500" loading="eager"></a>
-    <div class="dailypick-body">
-      <div class="dailypick-kicker">
-        <span>◆ ${daily.type === 'game' ? 'GAME' : 'TOOL'}${daily.aiPowered ? ' · AI-NATIVE' : ''}</span>
-        <span class="date">PICKED ${today.toLocaleDateString('en-US', {month: 'short', day: 'numeric'}).toUpperCase()}</span>
-      </div>
-      <h3>${esc(name(daily))}</h3>
-      <p>${esc(desc(daily))}</p>
-      <div class="dailypick-cta">
-        <a class="pixbtn hot" href="${href(daily)}" target="_blank" rel="noopener" style="font-size:12px;padding:10px 18px">▶ &nbsp;Open</a>
-        <div class="chips">${(daily.tags || []).slice(0, 4).map(t => `<span>${esc(t)}</span>`).join('')}</div>
-      </div>
-    </div>`);
-
-    // ── Featured strip ─────
-    const featSorted = [...featList].sort((a, b) => new Date(b.date) - new Date(a.date)).filter(x => x.id !== daily.id);
-    const featToolsArr = featSorted.filter(x => x.type === 'tool');
-    const featGamesArr = featSorted.filter(x => x.type === 'game');
-    const strip = [];
-    if (featToolsArr[0]) strip.push(featToolsArr[0]);
-    if (featGamesArr[0]) strip.push(featGamesArr[0]);
-    if (featToolsArr[1]) strip.push(featToolsArr[1]);
-    while (strip.length < 3 && featSorted.length) {
-        const next = featSorted.find(x => !strip.includes(x));
-        if (!next) break;
-        strip.push(next);
-    }
-    html('featGrid', strip.slice(0, 3).map((x, i) => `
-    <a class="feat" href="${href(x)}" target="_blank" rel="noopener" aria-label="${esc(name(x))}">
-      <div class="feat-img">
-        <div class="feat-top">
-          <span class="feat-num">№${String(i + 1).padStart(2, '0')}</span>
-          <span class="feat-badge ${x.type}">${x.type.toUpperCase()}</span>
-        </div>
-        <img src="${img(x)}" alt="" width="400" height="250" loading="lazy">
-      </div>
-      <div class="feat-body">
-        <div class="feat-title">${esc(name(x))}</div>
-        <div class="feat-desc">${esc(desc(x))}</div>
-        <div class="feat-meta">
-          <span class="t">${esc((x.tags || [])[0] || x.type)}</span>
-          <span>· ${new Date(x.date).toLocaleDateString('en-US', {month: 'short', year: 'numeric'}).toUpperCase()}</span>
-        </div>
-      </div>
-    </a>`).join(''));
-    augmentDescriptions(document.getElementById('featGrid'));
-
-    // ── Ticker ─────
-    const recent = [...all].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 24);
-    const tickItem = x => `<a class="ticker-item" href="${href(x)}" target="_blank" rel="noopener"><span class="star" aria-hidden="true">★</span><span>${esc(name(x))}</span><span class="tag ${x.type}">${x.type}</span></a>`;
-    const tickHtml = recent.map(tickItem).join('');
-    const track = document.getElementById('ticker');
-    track.innerHTML = tickHtml + tickHtml;
-    // The second round only closes the loop: not for the keyboard or a screen reader.
-    [...track.children].slice(recent.length).forEach(a => {
-        a.tabIndex = -1;
-        a.setAttribute('aria-hidden', 'true');
-    });
-
-    function measureTicker() {
-        const half = track.scrollWidth / 2;
-        const duration = Math.max(40, half / 60);
-        const styleId = 'tickerKF';
-        let styleEl = document.getElementById(styleId);
-        if (!styleEl) {
-            styleEl = document.createElement('style');
-            styleEl.id = styleId;
-            document.head.appendChild(styleEl)
-        }
-        styleEl.textContent = `@keyframes tickerMarq{from{transform:translateX(0)}to{transform:translateX(-${half}px)}}`;
-        track.style.animation = `tickerMarq ${duration}s linear infinite`;
-    }
-
-    if (document.fonts && document.fonts.ready) {
-        document.fonts.ready.then(() => requestAnimationFrame(measureTicker));
-    } else {
-        requestAnimationFrame(measureTicker);
-    }
 
     // ── Sidebar / Drawer content ──
     // State is single source of truth. List items live in desktop aside AND mobile
@@ -157,7 +136,7 @@
     // via data attributes. Delegated click handler on document.body dispatches
     // correctly regardless of which one the user tapped.
     const PAGE = () => MOBILE_Q.matches ? 20 : 48;
-    const state = {type: 'all', filter: null, kind: null, tag: null, sort: 'newest', search: '', limit: PAGE()};
+    const state = {type: 'all', filter: null, kind: null, play: [], tag: null, list: null, sort: 'newest', search: '', limit: PAGE()};
 
     // ── URL state (shareable links) ──────────────────────────────────
     // The filter state is mirrored into the query string so a copied URL
@@ -167,15 +146,28 @@
     const TYPES = ['all', 'tool', 'game'];
     const FILTERS = ['featured', 'ai', 'new'];
     const SORTS = ['newest', 'updated', 'az', 'feat'];
-    // Kinds are the entries' categories, named and ordered as on games/ and tools/ (util/hub_pages.py).
-    // Tags (singleplayer, relaxing…) cut across them.
-    const KINDS = {
+    // Every entry has one category; their names and order are in data/categories.json.
+    const KINDS = Object.fromEntries(['game', 'tool'].flatMap(type => (categories[type + 's'] || []).map(c => [c.id, {name: c.name, type}])));
+    // Three switches for games. They add up, and go with any category of games.
+    const dailies = new Set(Daily.GAMES.map(g => g.id));
+    const PLAY = {
+        friends: {name: '2+ players', has: x => x.multiplayer},
+        daily: {name: 'Daily', has: x => dailies.has(x.id)},
+        ai: {name: 'Played with an AI', has: x => x.aiPowered}
+    };
+    // Until December 2026 the filters were these kinds and a list of tags. Nothing offers them any more, but links to
+    // ?kind=puzzle or ?tag=retro still show what they did; the entries keep both fields, which the search reads, too.
+    const OLD_KINDS = {
         arcade: 'Arcade', puzzle: 'Puzzle', strategy: 'Strategy', board: 'Board', card: 'Card', word: 'Word',
         trivia: 'Trivia', simulation: 'Simulation', multiplayer: 'Multiplayer', converter: 'Converters',
         generator: 'Generators', calculator: 'Calculators', image: 'Image', audio: 'Audio', video: 'Video',
         text: 'Text', developer: 'Developer', educational: 'Learning', utility: 'Utilities', other: 'Other'
     };
-    const DEFAULTS = {type: 'all', filter: null, kind: null, tag: null, sort: 'newest', search: ''};
+    // Picked by hand, in data/home.json, and shown in the order they stand there.
+    const LISTS = {'five-minutes': {name: 'Five minutes to kill', ids: home.five_minutes || []}};
+    const kindName = k => KINDS[k] ? KINDS[k].name : OLD_KINDS[k];
+    const inKind = (x, k) => KINDS[k] ? x.category === k : (x.categories || x.tags || []).includes(k);
+    const DEFAULTS = {type: 'all', filter: null, kind: null, tag: null, list: null, sort: 'newest', search: ''};
 
     // Guard against feedback loops: while we're restoring from the URL we must
     // not write back to it (that would clobber the entry we just navigated to).
@@ -191,7 +183,9 @@
         if (state.type !== 'all') p.set('type', state.type);
         if (state.filter) p.set('filter', state.filter);
         if (state.kind) p.set('kind', state.kind);
+        if (state.play.length) p.set('play', state.play.join(','));
         if (state.tag) p.set('tag', state.tag);
+        if (state.list) p.set('list', state.list);
         if (state.sort !== 'newest') p.set('sort', state.sort);
         const s = p.toString();
         return s ? '?' + s : '';
@@ -204,16 +198,18 @@
         state.type = pick(p.get('type'), TYPES, DEFAULTS.type);
         state.filter = pick(p.get('filter'), FILTERS, DEFAULTS.filter);
         state.sort = pick(p.get('sort'), SORTS, DEFAULTS.sort);
-        state.kind = pick(p.get('kind'), Object.keys(KINDS), DEFAULTS.kind);
+        state.kind = pick(p.get('kind'), [...Object.keys(KINDS), ...Object.keys(OLD_KINDS)], DEFAULTS.kind);
+        state.play = (p.get('play') || '').split(',').filter((k, i, a) => PLAY[k] && a.indexOf(k) === i);
         state.tag = p.get('tag') || DEFAULTS.tag;   // free-form: tags come from data
+        state.list = pick(p.get('list'), Object.keys(LISTS), DEFAULTS.list);
         state.limit = PAGE();
         // Only its own keys count; ?travel=… belongs to the time travel bar (timeline.js).
-        return ['q', 'type', 'filter', 'kind', 'tag', 'sort'].some(k => p.has(k));
+        return ['q', 'type', 'filter', 'kind', 'play', 'tag', 'list', 'sort'].some(k => p.has(k));
     }
 
     function syncURL() {
         if (restoringFromURL) return;
-        const url = location.pathname + stateToQuery() + location.hash;
+        const url = location.pathname + stateToQuery().replace(/%2C/g, ',') + location.hash;
         // Don't spam identical entries (e.g. re-clicking the active sort pill).
         if (url === location.pathname + location.search + location.hash) return;
         try {
@@ -233,20 +229,21 @@
         const newCount = all.filter(isNew).length;
         return `
       <li role="button" tabindex="0" data-filter="featured">★ Featured <span class="n">${featList.length}</span></li>
-      <li role="button" tabindex="0" data-filter="ai">✦ AI-native <span class="n">${aiCount}</span></li>
+      <li role="button" tabindex="0" data-filter="ai">✦ Uses AI <span class="n">${aiCount}</span></li>
       <li role="button" tabindex="0" data-filter="new">+ New <span class="n">${newCount}</span></li>`;
     }
 
     const ofType = type => type === 'all' ? all : all.filter(x => x.type === type);
 
-    // Only the kinds the chosen type has, with that type's counts.
+    // The categories of the chosen type; with both types, games first, then tools, each under its heading.
     function kindListHtml() {
-        const pool = ofType(state.type);
-        return Object.entries(KINDS)
-            .map(([k, label]) => [k, label, pool.filter(x => (x.categories || []).includes(k)).length])
-            .filter(([k, , n]) => n || k === state.kind)
-            .map(([k, label, n]) => `<li role="button" tabindex="0" data-kind="${k}">${label} <span class="n">${n}</span></li>`).join('');
+        return ['game', 'tool'].filter(type => state.type === 'all' || state.type === type).map(type =>
+            (state.type === 'all' ? `<li class="kind-head">${type === 'game' ? 'Games' : 'Tools'}</li>` : '') + Object.entries(KINDS).filter(([, c]) => c.type === type)
+                .map(([k, c]) => `<li role="button" tabindex="0" data-kind="${k}">${esc(c.name)} <span class="n">${all.filter(x => x.category === k).length}</span></li>`).join('')).join('');
     }
+
+    const playListHtml = () => state.type === 'tool' ? '' : Object.entries(PLAY)
+        .map(([k, p]) => `<li role="button" tabindex="0" data-play="${k}">${p.name} <span class="n">${ofType('game').filter(p.has).length}</span></li>`).join('');
 
     let kindsShownFor = null;
 
@@ -256,13 +253,11 @@
         html('kindList', kindListHtml());
         html('mfKind', kindListHtml());
         html('stripKind', kindListHtml());
-    }
-
-    function tagListHtml() {
-        const tagCounts = {};
-        all.forEach(x => (x.tags || []).forEach(t => tagCounts[t] = (tagCounts[t] || 0) + 1));
-        return Object.entries(tagCounts).sort((a, b) => b[1] - a[1])
-            .map(([t, n]) => `<li role="button" tabindex="0" data-tag="${esc(t)}">${esc(t)} <span class="n">${n}</span></li>`).join('');
+        ['playList', 'mfPlay', 'stripPlay'].forEach(id => {
+            html(id, playListHtml());
+            const box = document.getElementById(id);
+            (box.closest('.aside-group, .drawer-group') || box).hidden = !box.children.length;
+        });
     }
 
     // Populate both containers. They're selector-distinct (#typeList vs #mfType).
@@ -270,17 +265,13 @@
     function buildFilterLists() {
         const typeD = document.getElementById('typeList');
         const specD = document.getElementById('specList');
-        const tagD = document.getElementById('tagList');
         const typeM = document.getElementById('mfType');
         const specM = document.getElementById('mfSpec');
-        const tagM = document.getElementById('mfTags');
         if (typeD) typeD.innerHTML = typeListHtml();
         if (specD) specD.innerHTML = specListHtml();
-        if (tagD) tagD.innerHTML = tagListHtml();
         if (typeM) typeM.innerHTML = typeListHtml();
         html('stripType', typeListHtml());
         if (specM) specM.innerHTML = specListHtml();
-        if (tagM) tagM.innerHTML = tagListHtml();
         reflectSelection();
     }
 
@@ -296,9 +287,7 @@
         document.querySelectorAll('[data-filter]').forEach(li => {
             mark(li, li.dataset.filter === state.filter);
         });
-        document.querySelectorAll('[data-tag]').forEach(li => {
-            mark(li, li.dataset.tag === state.tag);
-        });
+        document.querySelectorAll('[data-play]').forEach(li => mark(li, state.play.includes(li.dataset.play)));
         document.querySelectorAll('.pill-btn[data-sort]').forEach(b => {
             mark(b, b.dataset.sort === state.sort);
         });
@@ -315,7 +304,9 @@
         if (state.type !== 'all') n++;
         if (state.filter) n++;
         if (state.kind) n++;
+        n += state.play.length;
         if (state.tag) n++;
+        if (state.list) n++;
         if (state.search) n++;
         return n;
     }
@@ -430,7 +421,7 @@
     }
 
     // Delegated click on filter li elements: sidebar, drawer, and the strip above the cards.
-    const FILTER_LISTS = '#typeList, #specList, #kindList, #tagList, #mfType, #mfSpec, #mfKind, #mfTags, #stripType, #stripKind';
+    const FILTER_LISTS = '#typeList, #specList, #kindList, #playList, #mfType, #mfSpec, #mfKind, #mfPlay, #stripType, #stripKind, #stripPlay';
     function onFilterClick(e) {
         const li = e.target.closest('li[role="button"]');
         if (!li) return;
@@ -438,14 +429,22 @@
 
         if (li.dataset.type) {
             state.type = li.dataset.type;
-            // A kind the other type does not have would leave an empty grid.
-            if (state.kind && !ofType(state.type).some(x => (x.categories || []).includes(state.kind))) state.kind = null;
+            state.list = null;
+            // What the other type does not have would leave an empty grid.
+            if (state.kind && !ofType(state.type).some(x => inKind(x, state.kind))) state.kind = null;
+            if (state.type === 'tool') state.play = [];
         } else if (li.dataset.filter) {
             state.filter = (state.filter === li.dataset.filter) ? null : li.dataset.filter;
         } else if (li.dataset.kind) {
             state.kind = (state.kind === li.dataset.kind) ? null : li.dataset.kind;
-        } else if (li.dataset.tag) {
-            state.tag = (state.tag === li.dataset.tag) ? null : li.dataset.tag;
+            // An old address or a hand-picked list ends with the first choice here.
+            state.tag = state.list = null;
+            if (KINDS[li.dataset.kind].type === 'tool') state.play = [];
+        } else if (li.dataset.play) {
+            const k = li.dataset.play;
+            state.play = state.play.includes(k) ? state.play.filter(p => p !== k) : [...state.play, k];
+            state.list = null;
+            if (state.kind && (KINDS[state.kind] || {}).type === 'tool') state.kind = null;
         } else {
             return;
         }
@@ -574,7 +573,7 @@
         clearTimeout(gridTimer);
         gridTimer = 0;
         // This field asks the whole catalogue, whatever was filtered before.
-        Object.assign(state, {type: 'all', filter: null, kind: null, tag: null, search: field.value, limit: PAGE()});
+        Object.assign(state, {type: 'all', filter: null, kind: null, play: [], tag: null, list: null, search: field.value, limit: PAGE()});
         syncSearchInputs(state.search, field);
         reflectSelection();
         updateBurgerDot();
@@ -637,7 +636,7 @@
 
     // Clear controls: every one of them clears everything, the search included
     function clearAll() {
-        Object.assign(state, {type: 'all', filter: null, kind: null, tag: null, search: '', limit: PAGE()});
+        Object.assign(state, {type: 'all', filter: null, kind: null, play: [], tag: null, list: null, search: '', limit: PAGE()});
         syncSearchInputs('', null);
         reflectSelection();
         updateBurgerDot();
@@ -647,7 +646,7 @@
     ['filterBannerClear', 'drawerClear'].forEach(id =>
         document.getElementById(id).addEventListener('click', clearAll));
 
-    // Play, Use a tool, "Card games" & co.: data-go holds the library's URL parameters. Without this script,
+    // "Edit a PDF", "Card games" & co.: data-go holds the library's URL parameters. Without this script,
     // or opened in a new tab, they lead to games/ and tools/.
     document.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', e => {
         if (e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -704,14 +703,17 @@
         if (state.filter === 'featured') list = list.filter(x => x.featured);
         else if (state.filter === 'ai') list = list.filter(x => x.aiPowered);
         else if (state.filter === 'new') list = list.filter(isNew);
-        if (state.kind) list = list.filter(x => (x.categories || []).includes(state.kind));
+        if (state.kind) list = list.filter(x => inKind(x, state.kind));
+        state.play.forEach(k => { list = list.filter(x => x.type === 'game' && PLAY[k].has(x)); });
         if (state.tag) list = list.filter(x => (x.tags || []).includes(state.tag));
+        const picked = state.list && LISTS[state.list].ids;
+        if (picked) list = list.filter(x => x.type === 'game' && picked.includes(x.id));
         let fuzzy = false;
         const searching = !!state.search.trim();
         if (searching) ({list, fuzzy} = CatalogueSearch.find(list, state.search));   // best match first
         const newestPill = document.querySelector('.pill-btn[data-sort="newest"]');
-        if (newestPill) newestPill.textContent = searching ? 'Best match' : 'Newest';
-        if (state.sort === 'newest' && !searching) list.sort((a, b) => new Date(b.date) - new Date(a.date));
+        if (newestPill) newestPill.textContent = searching ? 'Best match' : picked ? 'Our order' : 'Newest';
+        if (state.sort === 'newest' && !searching) list.sort((a, b) => picked ? picked.indexOf(a.id) - picked.indexOf(b.id) : new Date(b.date) - new Date(a.date));
         if (state.sort === 'updated') list.sort((a, b) => lastTouched(b) - lastTouched(a) || new Date(b.date) - new Date(a.date));
         if (state.sort === 'az') list.sort((a, b) => name(a).localeCompare(name(b)));
         if (state.sort === 'feat') list.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || new Date(b.date) - new Date(a.date));
@@ -730,8 +732,10 @@
         const summary = [];
         if (state.type !== 'all') summary.push(state.type.toUpperCase() + 'S');
         if (state.filter) summary.push(state.filter.toUpperCase());
-        if (state.kind) summary.push(KINDS[state.kind].toUpperCase());
+        if (state.kind) summary.push(kindName(state.kind).toUpperCase());
+        state.play.forEach(k => summary.push(PLAY[k].name.toUpperCase()));
         if (state.tag) summary.push(state.tag.toUpperCase());
+        if (state.list) summary.push(LISTS[state.list].name.toUpperCase());
         if (searching) summary.push(fuzzy ? `No exact match for "${state.search}", closest` : `SEARCH: "${state.search}"`);
         if (summary.length) {
             bannerText.textContent = summary.join(' · ');
@@ -755,7 +759,7 @@
             if (x.aiPowered) tags.push('<span class="cab-tag ai">AI</span>');
             if (x.featured) tags.push('<span class="cab-tag star">★</span>');
             if (isNew(x)) tags.push('<span class="cab-tag new">NEW</span>');
-            const cat = KINDS[(x.categories || [])[0]] || (x.tags || [])[0] || '';
+            const cat = (KINDS[x.category] || {name: ''}).name;
             const hiddenCls = i >= visibleCount ? ' hidden' : '';
             return `<a class="cab${hiddenCls}" href="${href(x)}" target="_blank" rel="noopener" aria-label="${esc(name(x))}">
         <div class="cab-img">
@@ -785,7 +789,7 @@
         // geometry, then perform all DOM writes. Interleaving reads and writes
         // forces the browser to re-layout on every iteration.
         const toClip = [];
-        scope.querySelectorAll('.cab-desc, .feat-desc').forEach(d => {
+        scope.querySelectorAll('.cab-desc').forEach(d => {
             if (d.classList.contains('expanded')) return;
             if (d.nextElementSibling && d.nextElementSibling.classList.contains('more-toggle')) return;
             if (d.scrollHeight - d.clientHeight < 2) return; // not clipped (read phase)
@@ -818,7 +822,6 @@
     // Re-evaluate clamps when fonts finish loading or the viewport changes width.
     function reAugmentAll() {
         augmentDescriptions(document.getElementById('cards'));
-        augmentDescriptions(document.getElementById('featGrid'));
     }
 
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(reAugmentAll);
@@ -831,11 +834,10 @@
     // ── Toolshed ─────────
     const toolsSorted = [...tools].sort((a, b) => name(a).localeCompare(name(b)));
     html('ledger', toolsSorted.map((x, i) => {
-        const cat = KINDS[(x.categories || [])[0]] || (x.tags || [])[0] || '—';
         return `<a class="ledger-row" href="${href(x)}" target="_blank" rel="noopener" aria-label="${esc(name(x))}">
       <span class="idx">${String(i + 1).padStart(3, '0')}</span>
       <span class="t">${esc(name(x))}</span>
-      <span class="c">${esc(cat)}</span>
+      <span class="c">${esc((KINDS[x.category] || {name: ''}).name)}</span>
       <span class="go">OPEN ↗</span>
     </a>`;
     }).join(''));
@@ -847,8 +849,9 @@
     document.querySelectorAll('a[href="#toolshed"]').forEach(a => a.addEventListener('click', () => { document.getElementById('fold').open = true; }));
 
     // ── Random ─────────
+    // Always a game: somebody who presses this wants to play, not to land in a unit converter.
     const lucky = () => {
-        const x = all[Math.floor(Math.random() * all.length)];
+        const x = games[Math.floor(Math.random() * games.length)];
         remember(x);
         window.open(href(x), '_blank');
     };
@@ -872,7 +875,7 @@
         }
     });
 
-    set('hiScoreRow', `NEWEST · ${recent[0] ? name(recent[0]).toUpperCase() : '—'}`);
+    set('hiScoreRow', `NEWEST · ${name(all.reduce((a, b) => new Date(b.date) > new Date(a.date) ? b : a)).toUpperCase()}`);
 
     // Back/forward: re-read the URL and rebuild the view from it.
     window.addEventListener('popstate', () => {
