@@ -3483,7 +3483,7 @@ npm run test:bloomplan            # or: node test/bloomplan.mjs, about ten secon
 node test/bloomplan.mjs find days # named suites only
 ```
 
-`bloomplan.mjs` runs the DOM-free `<script id="core">` block of `tools/bloomplan.html` in Node: the table of 117 plants, the search by name,
+`bloomplan.mjs` runs the DOM-free `<script id="core">` block of `tools/bloomplan.html` in Node: the table of 157 plants, the search by name,
 the days, the reading of an AI answer, the calendar file and the PDF, which the page writes itself. The suite holds two lists of ids, the
 plants of the table that stand on the ASPCA's lists of toxic and of non-toxic plants for cats and dogs (read in December 2026, by genus and
 older names). **A plant added to the table goes into one of them after a look at aspca.org, or gets the code `unk` or `bad`**; the language
