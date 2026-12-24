@@ -2769,6 +2769,23 @@ wrapper, styled spans, `aria-level` lists, `google.com/url` links, code-font par
 GitHub and VS Code code blocks and web pages convert to golden strings; every style option; plain text kept as written; the
 HTML shown in the page carries no script, handler or remote load and converts like the paste; and a paste a thousand times
 the usual size stays fast. Run it after touching the core.
+
+## Paste to Download
+
+```sh
+npm run test:pastedl                       # or: node test/paste_to_download.mjs
+node test/paste_to_download.mjs core       # without a browser, half a second
+```
+
+The page promises that what is pasted lands in the downloads at once, with the ending a person would expect and unchanged unless the page
+says so. `core` runs the `<script id="core">` block: 260 pasted texts in `test/paste_to_download.samples.mjs` with the ending each should
+get, of which 169 (`unseen`) were written by somebody who had not seen the detector and are not to be tuned to one by one; line ends that change
+nothing; a dozen hostile pastes answered in time; cells turned into CSV and quoted right; names every system takes; `data:` links; and
+which part of a clipboard is meant when Excel puts a picture beside its cells or a file manager a name beside its file. `page` (Chromium)
+pastes into the real page and reads the files that come out: a letter, cells in an English and a German browser, the same with formatting
+and as a picture, JPG and WebP by their bytes, three files at once, the button, a refused clipboard, names typed over, the switch for downloading
+at once, the old page's list, and that nothing but the page itself is requested. Run it after any change to the page.
+
 ## Box Shadow Generator
 
 ```sh
