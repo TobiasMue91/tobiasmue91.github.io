@@ -160,15 +160,22 @@ def check(entries):
             errors.append(f'{e["id"]}: category {e.get("category")} is not one of those in data/categories.json')
 
     games = {e['id'] for e in entries if e['url'].startswith('games/')}
-    for shown in json.loads(read('data/home.json'))['showcase']:
-        where = f'data/home.json: {shown["id"]}'
-        if shown['id'] not in games:
+    places = [[g['id'] for g in p['games']] for p in json.loads(read('data/home.json'))['showcase']]
+    if len(places) != 6 or not all(places):
+        errors.append('data/home.json: the showcase needs six places with at least one game each')
+    shown = [gid for p in places for gid in p]
+    for i, gid in [(i, gid) for i, p in enumerate(places) for gid in p]:
+        where = f'data/home.json: {gid}'
+        if gid not in games:
             errors.append(f'{where} is no game')
             continue
-        lacking = [f for f in (f'{shown["id"]}{size}.{kind}' for size in ('', '_s') for kind in ('webp', 'webm', 'mp4'))
-                   if not (ROOT / 'img' / 'showcase' / f).exists()]
+        if shown.count(gid) > 1:
+            errors.append(f'{where} is in the showcase twice and could stand there twice on one day')
+        # the first place is the big one, see util/showcase.mjs
+        needs = [gid + f for f in (('_s.webm', '_s.mp4') if i else ('.webp', '.webm', '.mp4')) + ('_s.webp',)]
+        lacking = [f for f in needs if not (ROOT / 'img' / 'showcase' / f).exists()]
         if lacking:
-            errors.append(f'{where} has no {", ".join(lacking)} in img/showcase/ (node util/showcase.mjs {shown["id"]})')
+            errors.append(f'{where} has no {", ".join(lacking)} in img/showcase/ (run node util/showcase.mjs)')
 
     errors += [f'data/home.json: {gid} in five_minutes is no game' for gid in json.loads(read('data/home.json'))['five_minutes'] if gid not in games]
 

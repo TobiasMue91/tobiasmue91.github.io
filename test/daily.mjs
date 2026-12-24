@@ -67,6 +67,7 @@ const SAMPLE = {
     peggle: [{'pegfever.v2': {power: 'guide', prog: {}, game: null, cur: 'sun', days: {[T]: {s: 287400, w: 1}}, run: null, sound: true, seen: {aim: 1, goal: 1}}}, '287,400 points'],
     blind_crest: [{'blind_crest.v3': {v: 3, days: {[T]: {t: 34207, m: 2, on: 1}}, r: {['d' + Date.parse(T) / 864e5]: {t: 34207, s: [34207], n: 1}}, seen: {gas: 1}}}, '0:34.207'],
     redshift: [{['redshift.rift.' + U]: 48.37}, '48.37 s'],
+    tilt_maze: [{'tiltmaze.v2': {feel: 1, sound: true, seen: {}, best: {}, days: {[T]: {t: 84.31, at: 1}}, runs: {}, long: {}}}, '1:24'],
     void_runner: [{'voidRunner.v2': {sector: 0, best: 0, daily: {day: T, best: 9120}, seen: {}, used: {}, runs: 1, mute: false}}, '9,120 points'],
     simon_says: [{simon_says_v2: {best: 0, days: {[T]: 11}}, simon_says_v2_prefs: {daily: true, mute: false}}, '11 steps'],
     chain_reaction: [{'glowtide.v1': {best: 0, bestLevel: 0, runs: 1, streak: 1, lastDay: T, daily: {day: T, level: 6, score: 900}, seen: true, legacy: 0}}, 'Level 6'],
@@ -101,6 +102,7 @@ const SEES = {
     flappy_bird: [[], '19'],
     emoji_puzzle_mania: [[], '2 310'],
     duck_hunt: [[], '7,350'],
+    tilt_maze: [[], 'Done in 1:24.3'],
     void_runner: [[], 'best 9,120'],
     peggle: [['#panels'], 'Today: 287,400'],
     blind_crest: [[], '0:34.207'],
@@ -143,6 +145,7 @@ const STARTS = {
     blind_crest: "__bc.mode === 'menu' && document.querySelector('#roads [aria-selected=true]').dataset.road === 'd' + Date.parse('" + T + "') / 864e5",
     peggle: "PegFever.G.mode === 'daily' && PegFever.G.id === " + num,
     duck_hunt: "!!__flyway.game && __flyway.game.daily === true",
+    tilt_maze: "G.seed === '" + T + "' && /today/i.test(document.getElementById('go').textContent)",
     simon_says: "document.querySelector('[data-m=daily]').getAttribute('aria-pressed') === 'true'"
 };
 const pageOf = id => read(`games/${id}.html`);

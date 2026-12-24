@@ -202,7 +202,7 @@ const ENDS = {
     sudoku: ['checkWin', '', 'S.grid = S.solution.slice(); checkWin()'],
     suika: ['gameOver', '', 'gameOver()'],
     tic_tac_toe_mp: ['matchOver', '#bCpu', "matchOver({winner: G.me, score: {x: 3, o: 1}})"],
-    tilt_maze: ['showEnd', '#bStart', 'showEnd(83000, true)'],
+    tilt_maze: ['showEnd', '#go', 'showEnd({total: 83, splits: [12, 14, 17, 18, 22], falls: [[], [3], [], [], []], old: null, better: true})'],
     two_truths_one_lie: ['finishRun', "startRun({kind: 'daily', label: 'File', seed: 7})", 'run.results = run.cases.map((c, i) => i % 3 > 0); finishRun()'],
     void: ['showResult', 'startRun(false)', 'showResult()'],
     void_runner: ['showOver', 'begin(false)', "S.dead = 'block'; showOver()"],

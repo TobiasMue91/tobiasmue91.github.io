@@ -2,8 +2,9 @@
 // - the page loads with no console.error and no uncaught exception;
 // - the search box filters the library cards (#cards a.cab) to entries matching the query;
 // - its first hits open right under it, in the order of search.js, and work from the keyboard;
-// - the showcase shows the games of data/home.json in their order, each opens its own game, its pictures exist, and its
-//   clips come only after the page has loaded, can be paused for good and never start with reduced motion;
+// - the showcase has six places, each showing the next game of its list in data/home.json every day by the visitor's calendar,
+//   changing at midnight; each tile opens its own game, its pictures exist, no other game's picture is loaded, and the clips
+//   come only after the page has loaded, can be paused for good and never start with reduced motion;
 // - the showcase, the search and the first tools are on the first screen, on a phone (held sideways, too), a tablet and a laptop;
 // - "All games" and the shortcuts under the search set the library's filters; "Five minutes to kill" is the list in data/home.json;
 // - Random opens games only;
@@ -17,10 +18,18 @@
 
 const QUERY = 'sudoku';
 
-function visitHome() {
+// With a date the page believes it is that moment, for the showcase of another day.
+function visitHome(moment) {
     cy.visit('/', {
         onBeforeLoad(win) {
             cy.stub(win.console, 'error').as('consoleError');
+            if (moment) {
+                const Real = win.Date;
+                win.Date = class extends Real {
+                    constructor(...a) { super(...(a.length ? a : [moment])); }
+                    static now() { return moment; }
+                };
+            }
         },
     });
     cy.get('#cards a.cab').should('have.length.greaterThan', 0);
@@ -152,16 +161,26 @@ describe('Homepage', () => {
     });
 
     it('the showcase opens its own games', () => {
-        visitHome();
         cy.request('data/home.json').then(({ body: home }) => {
-            cy.get('#featured a[data-clip]').then(($tiles) => {
-                expect($tiles.map((i, a) => a.getAttribute('href')).get()).to.deep.equal(home.showcase.map((x) => `games/${x.id}.html`));
-            });
-            home.showcase.forEach(({ id }, i) => {
-                ['webp', 'webm', 'mp4'].forEach((type) => {
-                    cy.request({ url: `img/showcase/${id}${i ? '_s' : ''}.${type}`, encoding: 'binary' }).its('status').should('equal', 200);
+            expect(home.showcase).to.have.length(6);
+            // ten minutes before and after a midnight, and a day in summer time
+            [[2026, 11, 25, 23, 50], [2026, 11, 26, 0, 10], [2027, 6, 1, 0, 10]].forEach((when) => {
+                visitHome(new Date(...when).getTime());
+                const day = Date.UTC(when[0], when[1], when[2]) / 864e5;
+                const ids = home.showcase.map(({ games }) => games[day % games.length].id);
+                cy.get('#featured a[data-clip]').then(($tiles) => {
+                    expect($tiles.map((i, a) => a.getAttribute('href')).get()).to.deep.equal(ids.map((id) => `games/${id}.html`));
+                });
+                cy.window().then((win) => {
+                    const loaded = win.performance.getEntriesByType('resource').map((r) => r.name).filter((n) => /img\/showcase\//.test(n));
+                    expect(loaded.filter((n) => !ids.some((id) => n.includes(`/${id}.`) || n.includes(`/${id}_s.`)))).to.deep.equal([]);
                 });
             });
+            home.showcase.forEach(({ games }, i) => games.forEach(({ id }) => {
+                (i ? ['_s.webp', '_s.webm', '_s.mp4'] : ['_s.webp', '.webp', '.webm', '.mp4']).forEach((file) => {
+                    cy.request({ method: 'HEAD', url: `img/showcase/${id}${file}` }).its('status').should('equal', 200);
+                });
+            }));
         });
         // The served page holds stills only; the big clip is added by the script and can be stopped, also for the next visit.
         cy.request('/').its('body').should('not.contain', '<video');
@@ -174,9 +193,9 @@ describe('Homepage', () => {
     });
 
     it('the showcase, the search and the first tools share the first screen', () => {
-        [[1440, 900], [1024, 768], [768, 954], [390, 664], [844, 340]].forEach(([width, height]) => {
+        [[1440, 900], [1024, 768], [768, 954], [390, 664], [844, 340]].forEach(([width, height], i) => {
             cy.viewport(width, height);
-            visitHome();
+            visitHome(Date.UTC(2026, 11, 26 + i, 12)); // the five games of the big place, one each
             ['#featured .big a', '#featured .all a', '#find .find-box', '.tasks.tool a'].forEach((part) => {
                 cy.get(part).first().should(($el) => {
                     const box = $el[0].getBoundingClientRect();

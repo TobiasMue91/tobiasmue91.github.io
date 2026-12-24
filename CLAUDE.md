@@ -67,10 +67,12 @@ search for that a page's title and description lack goes into its `ALIASES` (onl
 does it), a true synonym of a common word into `SAME`; `npm run test:search` holds the ranking to `test/catalogue_queries.tsv`
 and `test/catalogue_sentences.tsv`.
 
-The top of the homepage is a showcase: one big game in motion and five more, each a picture that opens its game. **Which six is one
-list, `showcase` in `data/home.json`** (the first is the big one, `line` is the sentence on it, `short` the few words a phone shows instead). After changing it run `node util/showcase.mjs`: it plays
-and films every game there that has no pictures in `img/showcase/` yet and writes the tiles into `index.html`. Pick six of different kinds that
-convince within a minute. The page arrives with stills; `arcade.js` loads the clips after it, and never with reduced motion.
+The top of the homepage is a showcase: one big game in motion and five more, each a picture that opens its game. **What stands there is
+`showcase` in `data/home.json`**: six places, the first is the big one, each with a list of games of one kind that take turns, a new one every day by the visitor's calendar
+(`line` is the sentence on a game, `short` the few words a phone shows instead; `node util/showcase.mjs --days` prints the next two weeks). A game that is good
+but not one to stand there often belongs into the longest list. After any change run `node util/showcase.mjs`: it plays and films every game there that lacks pictures in
+`img/showcase/` (a line in `util/showcase_shots.mjs` says how to play it well) and writes the lists into `index.html`. Pick games that convince within a minute. The page
+arrives with stills; `arcade.js` loads the clips after it, and never with reduced motion.
 `five_minutes` in the same file is the hand-picked list behind "Five minutes to kill" (`?list=five-minutes`), in the order shown: about eight games that
 run after one tap, without rules or a choice first. "Random" opens games only.
 The search and the tool shortcuts stay on the first screen, on a phone too: many visitors come for a tool.
@@ -250,7 +252,7 @@ python util/claim.py        # claim a game (--tools: a tool) before reworking it
 python util/seo_report.py exports/  # Search Console / Bing CSV exports -> title rewrites, near-page-one pages, unanswered queries (exports/ is gitignored: search data never goes in the repo)
 python util/check_site.py   # do catalogue, sitemap, sidebar, canonicals, og images and lists agree? --fix adds missing og: tags and sets the sitemap dates from `updated`
 python util/touch.py snake  # these pages change now: `updated` and the sitemap's <lastmod>; without ids it gives day-only entries their time from git
-node util/showcase.mjs      # film the games of the homepage's showcase (data/home.json) that have no clip yet; --check <id> shows a clip as one sheet
+node util/showcase.mjs      # film the games of the homepage's showcase (data/home.json) that have no clip yet; --check <id> shows a clip as one sheet, --days what stands there when
 python util/hub_pages.py    # rewrite games/, tools/ and ai-games/ index.html, the static lists of every entry, and the counts in index.html (--check: exit 1 if stale)
 node util/cmv_props.mjs starter out/ # Contents May Vary: every prop of a box shot large, to find drawing faults
 ```
