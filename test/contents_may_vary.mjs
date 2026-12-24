@@ -14,7 +14,7 @@
 //   node test/contents_may_vary.mjs browser                 # needs Playwright's Chromium
 //   node test/contents_may_vary.mjs --page=old.html
 //
-// Suites: registry, budget, contract, saves, pacing, starter, lawn, clew, flurry, warren, guests, jetty, panes, offer, browser, perf.
+// Suites: registry, budget, contract, saves, pacing, starter, lawn, clew, flurry, warren, guests, jetty, panes, offer, china, browser, perf.
 
 import {readFileSync, existsSync} from 'fs';
 import {fileURLToPath} from 'url';
@@ -28,7 +28,7 @@ const opt = k => { const a = args.find(x => x.startsWith('--' + k + '=')); retur
 const PAGE = opt('page') || join(ROOT, 'games', 'contents_may_vary.html');
 const ONLY = opt('world');
 const REPORT = args.includes('--report');
-const ALL = ['registry', 'budget', 'contract', 'saves', 'pacing', 'starter', 'lawn', 'clew', 'flurry', 'warren', 'guests', 'jetty', 'panes', 'offer'];
+const ALL = ['registry', 'budget', 'contract', 'saves', 'pacing', 'starter', 'lawn', 'clew', 'flurry', 'warren', 'guests', 'jetty', 'panes', 'offer', 'china'];
 const picked = args.filter(a => !a.startsWith('--'));
 const suites = picked.length ? picked : ALL;
 
@@ -37,11 +37,11 @@ const suites = picked.length ? picked : ALL;
    (Once, on 2026-11-06, the owner had the shipped boxes reordered, Tilt first; it was
    starter, lawn, clew, flurry, warren, guests, jetty. The 'browser' suite plays a save from before it. And once more, on
    2026-11-13, Here Be Rabbits went from third to last.) */
-const SHIPPED = ['clew', 'flurry', 'jetty', 'guests', 'starter', 'lawn', 'warren', 'panes', 'offer'];
+const SHIPPED = ['clew', 'flurry', 'jetty', 'guests', 'starter', 'lawn', 'warren', 'panes', 'offer', 'china'];
 // the budget: what one box and the shell may weigh, unminified, in bytes
 const BOX_MAX = 130 * 1024, BOX_AIM = 100 * 1024, SHELL_MAX = 96 * 1024;
 // boxes the owner gave more room, by name (CONTENTS_MAY_VARY.md, rule 2); Infinity: no limit at all
-const BOX_CAP = { jetty: 350 * 1024, guests: 260 * 1024, warren: 340 * 1024, starter: 230 * 1024, lawn: Infinity, clew: 300 * 1024, flurry: 230 * 1024 };
+const BOX_CAP = { jetty: 350 * 1024, guests: 260 * 1024, warren: 340 * 1024, starter: 230 * 1024, lawn: Infinity, clew: 300 * 1024, flurry: 230 * 1024, china: Infinity };
 // a person's pace, in minutes, for every box: the eager bot may not finish sooner, the casual one not later
 const PACE = { eager: 30, casual: 90 };
 
@@ -1610,6 +1610,81 @@ if (suites.includes('offer') && offer) {
 }
 function KITrun(CORE) { const S = CORE.init(2), m = { seed: 2 }; let t = 0; while (!CORE.done(S) && t < 7200) { CORE.bots.eager(S, m, .1); CORE.step(S, .1); t += .1; S.ev.length = 0; } return S; }
 
+/* ---------------- china ----------------
+   All Breakages Must Be Paid For is a room full of rigid bodies in the rules themselves, and a bull who cannot brake. Its
+   promises: a room nobody touches stands still, ramming breaks what is rammed and what it falls against, the cloth whipped
+   away in time is worth more than the cloth on his horns, a pillar keeps its cracks until the house is down, nothing holds
+   him fast, and the last house leads to the jar, the gift and back. */
+const china = worlds.find(w => w.id === 'china');
+if (suites.includes('china') && china) {
+  section('china');
+  const { CORE } = load(china), P = CORE.PLACE;
+  const room = (p = 0, lv = {}, seed = 1) => { const S = CORE.init(seed); S.p = p; S.fl = 0; S.pil = P[p].pil.map(() => P[p].hp); Object.assign(S.lv, lv); CORE.setup(S); S.ev = []; return S; };
+  const run = (S, secs, dt = .05, each) => { const ev = []; for (let t = 0; t < secs - 1e-9; t += dt) { if (each && each(S, t) === false) break; CORE.step(S, dt); ev.push(...S.ev); S.ev.length = 0; } return ev; };
+  const of = (ev, k) => ev.filter(e => e.k === k);
+  { // every room, awake and untouched
+    const sway = P[3].sway; P[3].sway = 0;
+    for (let p = 0; p < P.length; p++) {
+      const S = room(p), n = S.C.length, at = S.F.map(f => [f.x, f.y, f.z]); S.ph = 'run'; S.temper = 1e9; for (const f of S.F) f.a = 1; S.B.length = 1; S.B[0].stun = 99;
+      const ev = run(S, 4, .1), far = Math.max(...S.F.map((f, i) => Math.hypot(f.x - at[i][0], f.y - at[i][1], f.z - at[i][2])));
+      check(S.C.length === n && !of(ev, 'brk').length && far < .15, `china: ${P[p].name} stands still while nobody touches it (${n} pieces, furniture moved ${far.toFixed(3)} m at most)`);
+    }
+    P[3].sway = sway;
+  }
+  { // nothing happens before the first touch, and one touch does not play the game
+    const S = room(); run(S, 60); check(S.ph === 'idle' && S.$ === 0, 'china: he waits until he is shown the cloth');
+    CORE.act(S, 'cloth', 0, 0); CORE.act(S, 'lift'); run(S, 120, .1); check(S.ph === 'jar' && S.cnt.run === 1, 'china: his temper runs out, and the run ends in a claim');
+    check(!CORE.act(S, 'cloth', 0, 0) && S.ph === 'jar', 'china: at the bench there is no cloth to hold out');
+  }
+  // one dresser and the bull five metres off, looking at it
+  const lane = (lv = {}, more = 0) => { const S = room(0, lv), d = S.F.findIndex(f => f.k === 'dresser'), keep = [d]; if (more) keep.push(S.F.findIndex((f, i) => f.k === 'dresser' && i !== d));
+    const at = [[0, -1], [0, -2.35]]; const F = keep.map((i, j) => Object.assign(S.F[i], { x: at[j][0], z: at[j][1], qx: 0, qy: 0, qz: 0, qw: 1 }));
+    const C = []; for (const c of S.C) { const j = keep.indexOf(c.f); if (j < 0) continue; C.push(c); } S.C = C.map(c => Object.assign(c, { f: keep.indexOf(c.f) })); S.F = F; S.B.length = 1; Object.assign(S.B[0], { x: 0, z: 4, a: Math.PI, vx: 0, vz: 0 }); return S; };
+  const charge = (S, late, secs = 3) => { let up = 0; CORE.act(S, 'cloth', 0, -3); return run(S, secs, .05, () => { const b = S.B[0]; if (!up && !late && S.c && b.z < .2 + 1.12 + 1) { CORE.act(S, 'lift'); up = 1; } }); };
+  { // he goes through what stands before him
+    const S = lane(), n = S.C.length; CORE.act(S, 'cloth', 0, -3); const ev = run(S, 4); check(of(ev, 'ram').length > 0 && of(ev, 'brk').length > n * .5, `china: a dresser he runs into loses its china (${of(ev, 'brk').length} of ${n})`);
+    check(S.take > 0 && S.$ === S.take, 'china: and every piece is paid for');
+    const T = lane({ feed: 2 }, 1), other = T.C.filter(c => c.f === 1).length; CORE.act(T, 'cloth', 0, -5); const e2 = run(T, 5), hit = of(e2, 'ram').filter(e => e.f === 1).length, left = T.C.filter(c => c.f === 1).length;
+    check(left < other, `china: and the dresser behind it loses some too (${other - left} of ${other}, ${hit ? 'he got there himself' : 'he never touched it'})`);
+  }
+  { // Olé: in time he charges on, furious, and everything pays double; too late he has the cloth and is content
+    const cloth = late => { const S = room(0); S.F = []; S.C = []; for (const q of [0, 1, 2, 3]) S.C.push({ u: 9000 + q, k: 'urn', f: -1, x: (q - 1.5) * .7, y: .64, z: -2, qx: 0, qy: 0, qz: 0, qw: 1, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, st: 9, t: 0, r: .5 }); S.B.length = 1; Object.assign(S.B[0], { x: 0, z: 4, a: Math.PI });
+      S.temper = 6; CORE.act(S, 'cloth', 0, 0); let up = 0, top = 0; S.temper = 6; const ev = run(S, 2.2, .05, () => { const b = S.B[0]; top = Math.max(top, b.run || 0); if (!late && !up && b.z < 1.12 + 1.5) up = CORE.act(S, 'lift'); }); return { S, ev, top }; };
+    const a = cloth(0), b = cloth(1);
+    check(of(a.ev, 'ole').length === 1 && !of(a.ev, 'hook').length && of(b.ev, 'hook').length >= 1 && !of(b.ev, 'ole').length, 'china: let go in time it is an Olé, held too long he has the cloth');
+    check(a.top > b.top * 1.1, `china: after an Olé he is faster (${a.top.toFixed(1)} against ${b.top.toFixed(1)} m/s)`);
+    check(a.S.temper > b.S.temper + .5, 'china: an Olé feeds his temper, the cloth on his horns cools it');
+    const pay = f => { const S = room(0); CORE.act(S, 'cloth', 0, 0); S.fury = f; const c = S.C.find(c => c.f === -1 || c.f >= 0), v = CORE.WARE[c.k].v * (c.g ? 12 : 1); const F = c.f; c.f = -1; Object.assign(c, { x: 0, y: 3, z: 3, vx: 0, vy: -9, vz: 0, wx: 0, wy: 0, wz: 0, t: 1, st: 0 }); S.C = [c]; const ev = run(S, 1); return of(ev, 'brk')[0].v / v; };
+    check(pay(0) === 1 && pay(5) === 2, 'china: while he is furious a piece pays double');
+  }
+  { // one accident: what breaks without a second of quiet is multiplied, and Olé after Olé pays
+    const S = room(0); CORE.act(S, 'cloth', 0, 0); S.temper = 1e9; S.B[0].stun = 99; const C = S.C.slice(0, 40); S.C = C; C.forEach((c, i) => Object.assign(c, { f: -1, x: i * .37 % 1 * 4 - 2, y: 2.5, z: i * .61 % 1 * 4 - 2, vx: 0, vy: -9, vz: 0, wx: 0, wy: 0, wz: 0, t: 1, st: 0 })); const ev = run(S, 3);
+    const a = of(ev, 'acc')[0]; check(a && a.n === 40 && Math.abs(a.b - of(ev, 'brk').reduce((s, e) => s + e.v, 0) * (a.m - 1)) < 1e-6 && a.m > 1.1, `china: forty pieces in one go are one accident (×${a && a.m.toFixed(2)})`);
+  }
+  { // pillars keep their cracks; the fourth brings the house down and opens the next one
+    const S = room(0), q = P[0].pil[2]; Object.assign(S.B[0], { x: q[0], z: 5, a: Math.PI }); CORE.act(S, 'cloth', q[0], q[1] - 1.5); const ev = run(S, 3); const h = S.pil[2];
+    check(of(ev, 'pil').length > 0 && h < P[0].hp, `china: he runs into a pillar and it cracks (${(100 * h / P[0].hp).toFixed(0)}% left)`);
+    CORE.act(S, 'calm'); run(S, 12); check(S.ph === 'jar' && S.pil[2] <= h, 'china: the cracks are still there after the run'); CORE.act(S, 'day'); check(S.ph === 'idle' && S.pil[2] <= h && S.C.length > 100, 'china: and on the next day, when all the china is new');
+    CORE.act(S, 'cloth', 0, 0); for (let i = 0; i < 4; i++) { S.pil[i] = 0; CORE.felled(S, i); } check(S.ph === 'fall', 'china: with the last pillar the house comes down'); const before = S.take, e2 = run(S, 14);
+    check(S.ph === 'jar' && S.p === 1 && S.pil.every(h => h === P[1].hp) && S.last.take > before, 'china: everything left in it is paid for, and the next place has four sound pillars');
+    check(of(e2, 'acc').length && of(e2, 'claim').length === 1, 'china: as one accident, in one claim');
+  }
+  { // nothing holds him fast: called by the cloth, he is never still for long
+    let worst = 0; for (const [bot, seed] of [['casual', 4], ['eager', 5]]) { const S = CORE.init(seed), m = { seed }; let t = 0, still = 0; while (t < 12 * 60) { CORE.bots[bot](S, m, .1); CORE.step(S, .1); t += .1; S.ev.length = 0; const b = S.B[0]; if (S.ph === 'run' && S.c && b.run < .6 && !(b.hk > 0) && !(b.stun > 0) && Math.hypot(S.c.x - b.x, S.c.z - b.z) > 1.2) worst = Math.max(worst, still += .1); else still = 0; } }
+    check(worst < 1.6, `china: he never stands wedged while the cloth calls him (${worst.toFixed(1)} s at most)`);
+  }
+  { // the tower: six storeys from below, then the jar, the cloth, the box
+    const S = room(4); CORE.act(S, 'cloth', 0, 2); let floors = 0; for (let i = 0; i < 6; i++) { S.pil[0] = 0; CORE.felled(S, 0); floors += of(S.ev, 'floor').length; S.ev.length = 0; } check(floors === 5 && S.ph === 'fall', 'china: the tower loses a storey at a time, and with the sixth it falls');
+    run(S, 14); check(S.ph === 'gift', 'china: after the tower there is only the jar'); check(!CORE.act(S, 'open'), 'china: nothing to open yet'); run(S, 20); check(!S.g.tap, 'china: he does not come uncalled');
+    CORE.act(S, 'cloth', 0, -2); const ev = run(S, 20); check(of(ev, 'tink').length === 1 && S.g.tap > 0, 'china: shown the cloth he comes on tiptoe, and touches it once'); check(CORE.act(S, 'open') && CORE.done(S) && !CORE.act(S, 'open'), 'china: the box is opened once');
+    const R = CORE.revisit(S); check(!CORE.done(R) && R.ph === 'jar' && CORE.act(R, 'day') && R.p === 4 && R.pil[0] === P[4].hp, 'china: going back, the tower stands again'); CORE.act(R, 'cloth', 0, 0); check(R.ph === 'run', 'china: and he is let in');
+  }
+  { // the hand matters: aimed and in time beats anywhere, and beats never letting go
+    const take = bot => { let s = 0; for (let seed = 1; seed <= 3; seed++) { const S = CORE.init(seed), m = { seed }; for (let t = 0; t < 420; t += .1) { CORE.bots[bot](S, m, .1); CORE.step(S, .1); S.ev.length = 0; } s += Math.log(S.earned) + S.p; } return Math.exp(s / 3); };
+    const a = take('eager'), b = take('stubborn'), c = take('blind'); check(a > b * 1.15 && a > c, `china: after seven minutes a hand that lets go in time is ahead of one that never does (${(b / a * 100).toFixed(0)}%) and of one that does not aim (${(c / a * 100).toFixed(0)}%)`);
+  }
+}
+
 /* ---------------- panes ----------------
    Not Responding is one gesture, so what the gesture is worth has to stay as told: a held window eats only while it moves
    and every copy costs memory, a thrown one is free, a read-only file minds the throw and not the hand, the scanner's beam
@@ -1670,7 +1745,7 @@ if (suites.includes('perf')) {
     // SwiftShader draws them at a frame a second, which says nothing about a phone)
     const LATE = {
       starter: ['&at=28', 2000, 40], lawn: ['&at=26', 20, 0], clew: ['&scene=board5', 550, 15],
-      flurry: ['&scene=crowd', 1200, 0], warren: ['&scene=crowd', 1300, 40], guests: ['&scene=crowd', 200, 10], jetty: ['&scene=min40', 45, 0], panes: ['&scene=crowd5', 400, 16], offer: ['&scene=crowd', 600, 0]
+      flurry: ['&scene=crowd', 1200, 0], warren: ['&scene=crowd', 1300, 40], guests: ['&scene=crowd', 200, 10], jetty: ['&scene=min40', 45, 0], panes: ['&scene=crowd5', 400, 16], offer: ['&scene=crowd', 600, 0], china: ['&scene=crowd', 125, 0]
     };
     const http = await import('http');
     const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.json': 'application/json' };
