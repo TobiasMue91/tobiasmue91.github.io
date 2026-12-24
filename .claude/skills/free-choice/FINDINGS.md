@@ -36,11 +36,11 @@ Nothing at the moment.
 * **The Image Noise Reducer smears, and hides its file button on a phone.** A photo with added noise (22.3 dB to the clean one) comes back from its default, a
   median of 3 px, at 26.4 dB and visibly blurred, from its own bilateral filter at 29.4; nothing measures how noisy the picture is. On a phone the page opens on an empty preview, the
   file field lies at 714 px of 664. "Download" pressed before "Apply" has finished saves the untouched photo as `processed_image`. By script with two
-  pictures, 2026-12-23. A remake with a real denoiser; that people look for it is a guess. New in #720. Passed over: #NNN.
+  pictures, 2026-12-23. A remake with a real denoiser; that people look for it is a guess. New in #720. Passed over: #728.
 * **Text to Handwriting saves many pages as one PNG after another**, no PDF, and on a phone the written page starts about 1,250 px down. Five pages of
   text, seen once, 2026-12-23. New in #720.
 * **HTML Entity Converter converts only on a button**, "Convert in real-time" is off, and on a phone the result lies at the lower edge of the first screen. Typed by hand, 2026-12-23. New in #720.
-* **The catalogue has no CV or resume builder**; the search finds nothing for it. That people look for one here is a guess. 2026-12-23. New in #720. Passed over: #724, #727, #NNN.
+* **The catalogue has no CV or resume builder**; the search finds nothing for it. That people look for one here is a guess. 2026-12-23. New in #720. Passed over: #724, #727, #728.
 * **Files a page asks for by a field it makes on the click** cannot be found by `drop.js`: Timberbound and Bottom of the Sea
   open a saved game (`.txt`) that way, so one dropped on them opens in a new tab. From the code, 2026-12-23. New in #704.
 * **`test/epub_reader.mjs` fails now and then**, each time at another place (three runs in three, on plain main as well): it reads the book
@@ -94,13 +94,13 @@ Nothing at the moment.
   marked only where its container was known. Arabic and Persian, which may change digits, were not tried. `probes/translated.mjs --to=ar id ...`. New in #727.
 
 * **Capital letters and curly quotes in code fields on an iPhone.** About 60 tools have a text area without `autocapitalize="off"`, by grep; which of them hold code (Regex Tester, Code Minifier, CSS Keyframe Editor,
-  SVG Path Editor are likely) was not gone through, and whether a page can stop the curly quotes needs an iPhone. 2026-12-24. New in #NNN.
-* **Enter while a Japanese or Chinese word is still being composed** may send it half done: 164 pages ask for Enter, 6 of them for `isComposing`. By grep, none tried, most are games. 2026-12-24. New in #NNN.
+  SVG Path Editor are likely) was not gone through, and whether a page can stop the curly quotes needs an iPhone. 2026-12-24. New in #728.
+* **Enter while a Japanese or Chinese word is still being composed** may send it half done: 164 pages ask for Enter, 6 of them for `isComposing`. By grep, none tried, most are games. 2026-12-24. New in #728.
 * **`test/drop.mjs` fails for the CSS Border Radius Generator** (a picture dropped anywhere on the page goes nowhere), three times alone and on a page and `drop.js` that are as on main. Whether page or test is at fault was
-  not looked at. 2026-12-24. New in #NNN.
-* **Number pads that may lack a key in smaller places**: `probes/keypad.mjs [--tools]` lists what fields take beyond their pad. Left out of #NNN on purpose, because buttons beside the field do the same: units on the Image
+  not looked at. 2026-12-24. New in #728.
+* **Number pads that may lack a key in smaller places**: `probes/keypad.mjs [--tools]` lists what fields take beyond their pad. Left out of #728 on purpose, because buttons beside the field do the same: units on the Image
   Compressor's size and the Date Calculator's amount, the refund box of the Expense Splitter. The App Creator tells its model to use `inputmode="decimal"` for every number, so an app it
-  makes cannot take a minus on an iPhone; a changed prompt has to be measured. 2026-12-24. New in #NNN.
+  makes cannot take a minus on an iPhone; a changed prompt has to be measured. 2026-12-24. New in #728.
 
 ## For Tobias
 
@@ -114,16 +114,16 @@ Nothing at the moment.
   `test/loud.mjs`): to be heard they would have to end the music people work or train to, and it does not come back by itself.
   Somebody with an iPhone could also confirm that the tools with `loud.js` are now heard. #708.
 * **The homepage's pictures are lossless WebP**: 907 KB of them for a phone's first screen, 28 KB each on average; at quality 90 a sample of 40 took a third. Measured, 2026-12-24. CLAUDE.md asks for
-  lossless, and 355 changed pictures would add some 3.5 MB to the repository. #NNN.
+  lossless, and 355 changed pictures would add some 3.5 MB to the repository. #728.
 * **One thing only a real iPhone can show**: that its number pad stays up while the added keys of `keys.js` are tapped (BMI Calculator, "ft · lb", tap Height, type 5, tap `ft`, type 11). If it closes, the key still
-  types, and the field has to be tapped again. #NNN.
+  types, and the field has to be tapped again. #728.
 
 ## Dropped
 
 * **A double tap may zoom the page on an iPhone in 35 games** without `touch-action`. WebKit's own post on it (webkit.org/blog/5610, "More Responsive Tapping on iOS") says that a page with
   `width=device-width`, as all of them are, has double-tap zoom switched off while it stands at its initial scale; what is left is a page somebody has already zoomed by hand. The post is from 2015 and no
   iPhone was at hand, so a report from a real phone brings it back: `probes/double_tap.mjs` lists the pages. #708, #714, #726, dropped in #727. The cheap way,
-  should it come back: a first `<style>` in `related.js` with `:where(button,[role=button]){touch-action:manipulation}` settles 26 of the 35 (tried in #NNN and taken out again).
+  should it come back: a first `<style>` in `related.js` with `:where(button,[role=button]){touch-action:manipulation}` settles 26 of the 35 (tried in #728 and taken out again).
 * **The Voice Recorder saves no MP3.** It saves WAV, which every device plays, and the Audio Cutter, the first page suggested under it, makes an MP3 of a take: an encoder from another host in a second page brings too little.
   Its export buttons lie low on a phone's first screen, but there is nothing to export before a recording. #705, #719, #720, dropped in #726.
 * **Bubble Shooter tells a phone "Aim with the mouse".** It does not: the page asks `(pointer: coarse)` and says "Drag to aim · let go to shoot". Headless Chromium sends
