@@ -110,11 +110,10 @@ fresh find may well be better than anything here.
   a mouse move at (0, 0) of its own when a page opens, which flips it back; a real phone has no mouse to do so. Beware of that with every page that listens to `pointermove`. #706, #712, #716, dropped in #720.
 * **Dice Roller on a phone: "Roll Dice" shows its result off screen**, above the button. The chips above (d6, d20) roll in sight,
   and no other of 136 tools had the fault: nobody would notice much. #707, #709, #712, dropped in #719.
-* **End cards without a way on: what is left after 25 more games got one in #718.** The others have no end of a round (Doodling, Strata, Deep Miner, Bouncing Balls), an end
-  that is only a button on the board (Simon Says, Scatter, Topple), cards between two levels (Tower of Hanoi, Sprocket, Memory Match), a rest between sets (Push Mine), a cat as
-  player whose paws would open the links (Animals), a finale many hours in (Firefly Jar, Lanternwind), or no room: Hangman's verdict fills the place of its keys and its daily
-  round links to the other dailies already; at the Rubik's Cube the height of the end pane sets the size of the cube in play. Nobody would miss them there. Fling, Emoji Horde, Selfsame, Pulseforge, Mind Meter, Time Travel Agency, Webcraft and a few more
-  were only skimmed in the source; one of them may still have a card with room. 2026-12-23.
+* **End cards without a way on: none left.** The owner asked for all of them; the last 35 games got theirs together with the homepage's showcase. Where a round has an end the links
+  are on its card or beside the board (Simon Says, Scatter, Hangman, Rubik's Cube, where the cube keeps its size in play). Games without an end have them in the pause menu, the
+  settings, the notebook or the sketchbook (Timberbound, Lanternwind, Bubble Break, Emoji Horde, Strata, Doodling), Dusk on its start screen after a hunt, out of reach of paws.
+  `npm run test:related` opens every one of them. 2026-12-23.
 * **Text too faint to read (under 3:1).** The probe's list, gone through entry by entry on 2026-12-23: what is left are small hints and footers, buttons that are switched off, colour samples, and a few
   labels beside a number that is itself easy to read (2048's "Score", the Keyboard Tester's field names). Next to nobody would notice, and it is dozens of small edits in as many designs: it belongs
   into the next work on each page. `probes/names.mjs` finds them. #703, #710, #714, dropped in #715.

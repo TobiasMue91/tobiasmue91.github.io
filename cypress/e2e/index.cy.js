@@ -4,7 +4,8 @@
 // - its first hits open right under it, in the order of search.js, and work from the keyboard;
 // - the showcase shows the games of data/home.json in their order, each opens its own game, its pictures exist, and its
 //   clips come only after the page has loaded, can be paused for good and never start with reduced motion;
-// - "All games" and the shortcuts under the search set the library's filters;
+// - "All games" and the shortcuts under the search set the library's filters; "Five minutes to kill" is the list in data/home.json;
+// - Random opens games only;
 // - "Last used" is absent until a page was opened from here, then there on the next visit, and can be cleared;
 // - every card links to a page that exists (HTTP 200), one card per entry in data/*.json;
 // - the footer links statically (in the served HTML, not built by JS) to games/ and tools/,
@@ -150,6 +151,34 @@ describe('Homepage', () => {
         cy.get('.tasks [data-go]').each(($a) => {
             cy.wrap($a).click();
             cy.get('#cards a.cab').should('have.length.greaterThan', 0);
+        });
+    });
+
+    it('five minutes to kill is the hand-picked list, in its order', () => {
+        visitHome();
+        cy.contains('.tasks a', 'Five minutes to kill').click();
+        cy.location('search').should('equal', '?type=game&list=five-minutes');
+        cy.request('data/home.json').then(({ body: home }) => {
+            cy.get('#cards a.cab').should(($cabs) => {
+                expect($cabs.map((i, a) => a.getAttribute('href').split('/').pop()).get()).to.deep.equal(home.five_minutes.map((id) => `${id}.html`));
+            });
+        });
+        // The filter it replaces still answers its old address.
+        cy.visit('/?type=game&tag=fast-paced', { onBeforeLoad(win) { cy.stub(win.console, 'error').as('consoleError'); } });
+        cy.request('data/games.json').then(({ body: games }) => {
+            cy.get('#cards a.cab').should('have.length', games.filter((x) => x.tags.includes('fast-paced')).length);
+        });
+    });
+
+    it('random opens games only', () => {
+        visitHome();
+        cy.window().then((win) => {
+            cy.stub(win, 'open').as('open');
+        });
+        for (let i = 0; i < 12; i++) cy.get('#luckyBtn').click();
+        cy.get('@open').should((open) => {
+            open.getCalls().forEach((c) => expect(c.args[0]).to.contain('/games/'));
+            expect(open.callCount).to.equal(12);
         });
     });
 

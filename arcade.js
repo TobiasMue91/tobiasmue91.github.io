@@ -89,11 +89,12 @@
     })();
 
     const SITE = 'https://www.gptgames.dev/';
-    const [games, tools, related] = await Promise.all([
+    const [games, tools, related, home] = await Promise.all([
         fetch('data/games.json').then(r => r.json()),
         fetch('data/tools.json').then(r => r.json()),
         // Only for the short names; without it they are cut from the titles.
-        fetch('data/related.json').then(r => r.json()).catch(() => ({}))
+        fetch('data/related.json').then(r => r.json()).catch(() => ({})),
+        fetch('data/home.json').then(r => r.json()).catch(() => ({}))
     ]);
     const set = (id, v) => {
         const el = document.getElementById(id);
@@ -134,7 +135,7 @@
     // via data attributes. Delegated click handler on document.body dispatches
     // correctly regardless of which one the user tapped.
     const PAGE = () => MOBILE_Q.matches ? 20 : 48;
-    const state = {type: 'all', filter: null, kind: null, tag: null, sort: 'newest', search: '', limit: PAGE()};
+    const state = {type: 'all', filter: null, kind: null, tag: null, list: null, sort: 'newest', search: '', limit: PAGE()};
 
     // ── URL state (shareable links) ──────────────────────────────────
     // The filter state is mirrored into the query string so a copied URL
@@ -152,7 +153,9 @@
         generator: 'Generators', calculator: 'Calculators', image: 'Image', audio: 'Audio', video: 'Video',
         text: 'Text', developer: 'Developer', educational: 'Learning', utility: 'Utilities', other: 'Other'
     };
-    const DEFAULTS = {type: 'all', filter: null, kind: null, tag: null, sort: 'newest', search: ''};
+    // Picked by hand, in data/home.json, and shown in the order they stand there.
+    const LISTS = {'five-minutes': {name: 'Five minutes to kill', ids: home.five_minutes || []}};
+    const DEFAULTS = {type: 'all', filter: null, kind: null, tag: null, list: null, sort: 'newest', search: ''};
 
     // Guard against feedback loops: while we're restoring from the URL we must
     // not write back to it (that would clobber the entry we just navigated to).
@@ -169,6 +172,7 @@
         if (state.filter) p.set('filter', state.filter);
         if (state.kind) p.set('kind', state.kind);
         if (state.tag) p.set('tag', state.tag);
+        if (state.list) p.set('list', state.list);
         if (state.sort !== 'newest') p.set('sort', state.sort);
         const s = p.toString();
         return s ? '?' + s : '';
@@ -183,9 +187,10 @@
         state.sort = pick(p.get('sort'), SORTS, DEFAULTS.sort);
         state.kind = pick(p.get('kind'), Object.keys(KINDS), DEFAULTS.kind);
         state.tag = p.get('tag') || DEFAULTS.tag;   // free-form: tags come from data
+        state.list = pick(p.get('list'), Object.keys(LISTS), DEFAULTS.list);
         state.limit = PAGE();
         // Only its own keys count; ?travel=… belongs to the time travel bar (timeline.js).
-        return ['q', 'type', 'filter', 'kind', 'tag', 'sort'].some(k => p.has(k));
+        return ['q', 'type', 'filter', 'kind', 'tag', 'list', 'sort'].some(k => p.has(k));
     }
 
     function syncURL() {
@@ -293,6 +298,7 @@
         if (state.filter) n++;
         if (state.kind) n++;
         if (state.tag) n++;
+        if (state.list) n++;
         if (state.search) n++;
         return n;
     }
@@ -415,6 +421,7 @@
 
         if (li.dataset.type) {
             state.type = li.dataset.type;
+            state.list = null;
             // A kind the other type does not have would leave an empty grid.
             if (state.kind && !ofType(state.type).some(x => (x.categories || []).includes(state.kind))) state.kind = null;
         } else if (li.dataset.filter) {
@@ -551,7 +558,7 @@
         clearTimeout(gridTimer);
         gridTimer = 0;
         // This field asks the whole catalogue, whatever was filtered before.
-        Object.assign(state, {type: 'all', filter: null, kind: null, tag: null, search: field.value, limit: PAGE()});
+        Object.assign(state, {type: 'all', filter: null, kind: null, tag: null, list: null, search: field.value, limit: PAGE()});
         syncSearchInputs(state.search, field);
         reflectSelection();
         updateBurgerDot();
@@ -614,7 +621,7 @@
 
     // Clear controls: every one of them clears everything, the search included
     function clearAll() {
-        Object.assign(state, {type: 'all', filter: null, kind: null, tag: null, search: '', limit: PAGE()});
+        Object.assign(state, {type: 'all', filter: null, kind: null, tag: null, list: null, search: '', limit: PAGE()});
         syncSearchInputs('', null);
         reflectSelection();
         updateBurgerDot();
@@ -683,12 +690,14 @@
         else if (state.filter === 'new') list = list.filter(isNew);
         if (state.kind) list = list.filter(x => (x.categories || []).includes(state.kind));
         if (state.tag) list = list.filter(x => (x.tags || []).includes(state.tag));
+        const picked = state.list && LISTS[state.list].ids;
+        if (picked) list = list.filter(x => x.type === 'game' && picked.includes(x.id));
         let fuzzy = false;
         const searching = !!state.search.trim();
         if (searching) ({list, fuzzy} = CatalogueSearch.find(list, state.search));   // best match first
         const newestPill = document.querySelector('.pill-btn[data-sort="newest"]');
-        if (newestPill) newestPill.textContent = searching ? 'Best match' : 'Newest';
-        if (state.sort === 'newest' && !searching) list.sort((a, b) => new Date(b.date) - new Date(a.date));
+        if (newestPill) newestPill.textContent = searching ? 'Best match' : picked ? 'Our order' : 'Newest';
+        if (state.sort === 'newest' && !searching) list.sort((a, b) => picked ? picked.indexOf(a.id) - picked.indexOf(b.id) : new Date(b.date) - new Date(a.date));
         if (state.sort === 'updated') list.sort((a, b) => lastTouched(b) - lastTouched(a) || new Date(b.date) - new Date(a.date));
         if (state.sort === 'az') list.sort((a, b) => name(a).localeCompare(name(b)));
         if (state.sort === 'feat') list.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || new Date(b.date) - new Date(a.date));
@@ -709,6 +718,7 @@
         if (state.filter) summary.push(state.filter.toUpperCase());
         if (state.kind) summary.push(KINDS[state.kind].toUpperCase());
         if (state.tag) summary.push(state.tag.toUpperCase());
+        if (state.list) summary.push(LISTS[state.list].name.toUpperCase());
         if (searching) summary.push(fuzzy ? `No exact match for "${state.search}", closest` : `SEARCH: "${state.search}"`);
         if (summary.length) {
             bannerText.textContent = summary.join(' · ');
@@ -823,8 +833,9 @@
     document.querySelectorAll('a[href="#toolshed"]').forEach(a => a.addEventListener('click', () => { document.getElementById('fold').open = true; }));
 
     // ── Random ─────────
+    // Always a game: somebody who presses this wants to play, not to land in a unit converter.
     const lucky = () => {
-        const x = all[Math.floor(Math.random() * all.length)];
+        const x = games[Math.floor(Math.random() * games.length)];
         remember(x);
         window.open(href(x), '_blank');
     };

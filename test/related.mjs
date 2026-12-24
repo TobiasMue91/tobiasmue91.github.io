@@ -3,7 +3,7 @@
 //
 //   node test/related.mjs                 # everything (rules, then the pages in Chromium)
 //   node test/related.mjs rules           # the data only, no browser
-//   node test/related.mjs wordle 2048     # named pages only
+//   node test/related.mjs wordle 2048     # named pages only (HEAVY ones, 3D worlds, take a minute or two each)
 //   node test/related.mjs --shots=out/    # also save a picture of every end state, phone and desktop
 //
 // Promises: data/related.json is what util/related.mjs makes of today's catalogue; every entry is suggested
@@ -40,7 +40,7 @@ if (!only.length || only.includes('rules')) {
 }
 
 // ---------- the pages: how to get each to the end of a round ----------
-const until = (p, f, arg) => p.waitForFunction(f, arg, {timeout: 25000});
+const until = (p, f, arg, ms = 25000) => p.waitForFunction(f, arg, {timeout: ms});
 const GAMES = {
     // the page of the exercises, there once the day's three sheets are done
     brain_training: async p => { await until(p, () => window.brain && brain.Paper.Q); await p.evaluate(() => { brain.S.days[brain.day] = {age: 34, parts: []}; brain.home(false); }); },
@@ -53,6 +53,47 @@ const GAMES = {
         await until(p, () => window.__mahjong);
         await p.evaluate(() => { for (const m of Core.wayFrom(__mahjong.L, __mahjong.on, 3000)) __mahjong.take(...m); });
         await until(p, () => document.querySelector('#end.on'));
+    },
+    hangman: async p => {
+        await until(p, () => document.querySelector('.keys button'));
+        for (const l of 'qxzjvkwybgfpmcudhlnrsoitea') { if (await p.evaluate(() => !!document.querySelector('.deck.done'))) break; await p.keyboard.press(l); await p.waitForTimeout(350); }
+        await until(p, () => document.querySelector('.deck.done'));
+    },
+    everywhere: async p => {
+        await until(p, () => document.querySelector('#lines select'));
+        await p.evaluate(() => { const s = [...document.querySelectorAll('#lines select')].at(-1); s.value = [...s.options].find(o => /step|forward/i.test(o.text)).value; s.dispatchEvent(new Event('change')); document.getElementById('run').click(); });
+        await until(p, () => !document.getElementById('onward').hidden);
+    },
+    // games without an end have them in the pause menu, here opened the way a player does
+    bottom_of_the_sea: async p => {
+        await until(p, () => !document.getElementById('title').classList.contains('hidden'), null, 60000);
+        await p.evaluate(() => document.getElementById('play').click()); await p.waitForTimeout(1500);
+        await p.evaluate(() => document.getElementById('menuBtn').click());
+    },
+    contents_may_vary: async p => {
+        await until(p, () => !document.getElementById('title').hidden);
+        await p.evaluate(() => document.getElementById('tGo').click());
+        await until(p, () => !document.getElementById('menuBtn').hidden);
+        await p.evaluate(() => document.getElementById('menuBtn').click());
+        await until(p, () => !document.getElementById('menu').hidden);
+    },
+    timberbound: async p => {
+        await until(p, () => !document.getElementById('play-btn').disabled, null, 60000);
+        await p.evaluate(() => document.getElementById('play-btn').click());
+        if (await p.evaluate(() => matchMedia('(pointer:coarse)').matches)) await p.locator('#mobile-pause').dispatchEvent('pointerdown');
+        else { await until(p, () => document.pointerLockElement, null, 60000); await p.waitForTimeout(500); await p.evaluate(() => document.exitPointerLock()); }
+        await until(p, () => !document.getElementById('menu').classList.contains('hidden'), null, 60000);
+    },
+    webcraft: async p => {
+        await until(p, () => window.LANTERN && LANTERN.state === 'title', null, 60000);
+        await p.evaluate(() => document.getElementById('go').click()); await p.waitForTimeout(1500);
+        await p.evaluate(() => LANTERN.forceState('pause'));
+    },
+    lanternwind: async p => {
+        await until(p, () => { const b = document.getElementById('play'); return b && b.checkVisibility() && !b.disabled; }, null, 60000);
+        await p.evaluate(() => document.getElementById('play').click()); await p.waitForTimeout(2500);
+        await p.keyboard.press('Escape');
+        await until(p, () => !document.getElementById('pause').classList.contains('hidden'));
     },
     // a toy without an end: the links are in the dialog for a new land
     watershed: async p => { await until(p, () => window.watershed && watershed.cam.basis); await p.evaluate(() => document.querySelector('#bMore').click()); },
@@ -201,14 +242,43 @@ const ENDS = {
     solitaire: ['win', '', 'S.found = [0, 1, 2, 3].map(i => Array.from({length: 13}, (_, k) => i * 13 + k)); win()'],
     sunset_hoops: ['finish', '', 'finish()'],
     typing_game: ['finish', '', "race.start = performance.now() - 30000; __regatta.type([...race.text].join('')); if (!res) finish(performance.now())"],
-    word_search: ['finishPuzzle', '', 'finishPuzzle(true)']
+    word_search: ['finishPuzzle', '', 'finishPuzzle(true)'],
+    // on the start screen, once a hunt is over and Done was pressed: paws hit the end card
+    animals: ['endHunt', '#go', "endHunt(); setTimeout(() => document.getElementById('done').click(), 1800)"],
+    ball_bouncing: ['setPaused', '', 'setPaused(true)'],
+    blockdrop: ['onOver', "start('marathon')", 'setTimeout(() => { G.over = true; onOver({}, performance.now()); }, 1800)'],
+    bubble_break: ['show', '', "show('sPause')"],
+    dead_letter: ['enter', '', "map = Object.fromEntries(p.letters.map(a => [a, a])); render()"],
+    deep_miner: ['', '', '__wick.relics()'],
+    doodling: ['openBook', '', 'openBook()'],
+    emoji_horde: ['openSheet', '#vgo', "openSheet('settings')"],
+    firefly_jar: ['show', '', "show('sPause')"],
+    fishing: ['', '', "document.getElementById('mbtn').click()"],
+    five_rungs: ['renderResult', "VIEW.page = 'puzzle'; VIEW.id = PUZZLES[0].id; render()", "renderResult(PUZZLES[0], document.querySelector('.stage'), {st: 'won', marks: ['g', 'g', 'r', 'g']})"],
+    fling: ['showResult', 'startLevel(0)', 'showResult(true)'],
+    interactive_buddy: ['openSheet', '', 'openSheet()'],
+    lumenwright: ['openSheet', '', "openSheet('menu')"],
+    memory_match: ['setPaused', '', 'setPaused(true)'],
+    mind_meter: ['showResult', 'openTest(TESTS[0].id); startRun()', 'showResult(TESTS[0].id, 300)'],
+    pingu_throw: ['finish', 'press()', "setTimeout(() => { S.contact = {dy: .1, ms: 12}; S.dist = 181.4; finish(); }, 400)"],
+    pulseforge: ['finish', '#strike', 'finish()'],
+    push_mine: ['endSet', "startSet('tap')", 'game.set.reps = 12; endSet()'],
+    rubiks_cube: ['side', "__rubik.startLevel('easy')", "(function go() { __rubik.mode === 'play' ? solved() : setTimeout(go, 100); })()"],
+    scatter: ['hud', '', "game.state = 'over'; hud()"],
+    selfsame: ['showWin', '#tBegin', 'showWin(2, 19, false)'],
+    simon_says: ['fail', '#hub', 'setTimeout(() => { S.score = 4; fail(0, 1, 0, 4); }, 1500)'],
+    sprocket: ['finish', '#play', 'finish()'],
+    strata: ['list', '', 'list(true)'],
+    time_travel_agency: ['finale', '', 'finale()'],
+    topple: ['toLobby', '#go', 'setTimeout(toLobby, 1500)'],
+    tower_of_hanoi: ['win', '', 'win(0)']
 };
 for (const [id, [, start, end]] of Object.entries(ENDS)) GAMES[id] = async p => {
     const run = code => p.evaluate(s => { (window.__in || (0, eval))(s); }, code);
     if (start.startsWith('#')) await p.locator(start).click({force: true}); else if (start) await run(start);
     await p.waitForTimeout(600);
     await run(end);
-    await until(p, () => { const e = document.querySelector('related-pages'); return e && e.checkVisibility({checkOpacity: true, checkVisibilityCSS: true}); });
+    await until(p, () => [...document.querySelectorAll('related-pages')].some(e => e.checkVisibility({checkOpacity: true, checkVisibilityCSS: true})));
     await p.waitForTimeout(600);
 };
 // every tool page that has the element; a few are looked at in all three windows, the rest on a phone and a desktop
@@ -219,6 +289,9 @@ const OPEN = {fractal_viewer_3d: async p => {
 }};
 
 const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png'};
+// 3D worlds that draw one or two frames a second without a graphics card: one at a time and with patience
+const HEAVY = ['timberbound', 'lanternwind', 'webcraft', 'bottom_of_the_sea'];
+const SIDEWAYS = ['timberbound']; // asks for the phone to be turned
 const VIEWS = {phone: {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true}, small: {viewport: {width: 360, height: 640}, isMobile: true, hasTouch: true}, desktop: {viewport: {width: 1280, height: 800}}};
 
 async function pages() {
@@ -237,12 +310,13 @@ async function pages() {
         .filter(([, id]) => !only.length || only.includes(id)).flatMap(j => Object.keys(VIEWS).map(v => [...j, v]))
         .filter(([dir, id, v]) => dir === 'games' || FULL.includes(id) || only.length || v !== 'small')
         .filter(([, id, v]) => !['asteroids_3d', 'death_by_ai'].includes(id) || v !== 'small'); // no room for it there, the page leaves it out
-    const worker = async () => {
+    const worker = async jobs => {
         for (let job = jobs.shift(); job; job = jobs.shift()) {
             const [dir, id, view] = job, what = `${id} (${view})`;
-            const ctx = await browser.newContext({...VIEWS[view], ...(id === 'family_feud' && {reducedMotion: 'reduce'}), deviceScaleFactor: shots ? 2 : 1});
+            const {width, height} = VIEWS[view].viewport, turned = SIDEWAYS.includes(id) && view !== 'desktop' && {viewport: {width: height, height: width}}, slow = HEAVY.includes(id) ? 90000 : 0;
+            const ctx = await browser.newContext({...VIEWS[view], ...turned, ...(id === 'family_feud' && {reducedMotion: 'reduce'}), deviceScaleFactor: shots && !slow ? 2 : 1});
             const p = await ctx.newPage(), errors = [];
-            p.setDefaultTimeout(25000);
+            p.setDefaultTimeout(slow || 25000);
             if (dir === 'games' && ENDS[id]) await p.route(`**/games/${id}.html`, r => {
                 const page = readFileSync(join(ROOT, `games/${id}.html`), 'utf8'), at = ENDS[id][0] ? page.search(new RegExp(`(async )?function ${ENDS[id][0]}\\s*\\(`)) : 0;
                 if (at < 0) throw new Error(`${id} has no function ${ENDS[id][0]}`);
@@ -256,10 +330,10 @@ async function pages() {
                 await p.waitForTimeout(700);
                 if (dir === 'games') {
                     ok(!fetched && !await p.evaluate(() => [...document.querySelectorAll('related-pages')].some(e => { const b = e.getBoundingClientRect(); return e.checkVisibility({checkOpacity: true, checkVisibilityCSS: true}) && b.height && b.bottom > 0 && b.top < innerHeight; })), what + ': nothing of it before the round is over');
-                    // looks every frame, so the moment the links appear is not missed
+                    // looks all the time and not once a frame: a 3D game without a graphics card draws less than one a second, and the moment the links appear was missed
                     await p.evaluate(() => { (function look() {
                         const n = [...document.querySelectorAll('related-pages')].map(e => e.shadowRoot && e.shadowRoot.querySelector('nav')).find(n => n && n.querySelector('a'));
-                        if (n) window.__early = getComputedStyle(n).pointerEvents; else requestAnimationFrame(look);
+                        if (n) window.__early = getComputedStyle(n).pointerEvents; else setTimeout(look, 20);
                     })(); });
                     await GAMES[id](p);
                     ok(await p.evaluate(() => !!document.querySelector('related-pages:not([hidden])')), what + ': the end screen has its slot');
@@ -267,7 +341,8 @@ async function pages() {
                 const el = p.locator('related-pages:visible').last();
                 await el.evaluate(e => e.scrollIntoView({block: 'center', behavior: 'instant'}));
                 await p.waitForTimeout(1300);
-                if (dir === 'games') { const early = await p.evaluate(() => window.__early); ok(early === 'none', what + ': the links wait a moment before they can be tapped', String(early)); }
+                // a 3D game without a graphics card is slow to notice them: wait for the links themselves, then for them to wake
+                if (dir === 'games') { await until(p, () => window.__early).catch(() => {}); const early = await p.evaluate(() => window.__early); ok(early === 'none', what + ': the links wait a moment before they can be tapped', String(early)); }
                 if (shots) await p.screenshot({path: join(shots, `${id}_${view}.png`)});
                 if (id === 'stack_tower') {
                     // a card that is only faded out: its links must not catch the taps of the next round
@@ -281,8 +356,11 @@ async function pages() {
                     ok(await p.evaluate(() => !document.getElementById('dock').classList.contains('won') && document.getElementById('onward').hidden && !document.getElementById('tm').textContent.endsWith('00:00')), what + ': the next picture has its tools and a running clock');
                     await GAMES[id](p); await p.waitForTimeout(1300);
                 }
+                if (dir === 'games') await el.evaluate(async e => { for (let i = 0; i < 100 && !e.shadowRoot.querySelector('nav.ready'); i++) await new Promise(q => setTimeout(q, 100)); });
                 const last = el.locator('li a').last();
-                await last.scrollIntoViewIfNeeded();
+                // Playwright's own scroll and click wait for frames in which nothing moves, and a heavy page has hardly any
+                const show = () => slow ? last.evaluate(a => a.scrollIntoView({block: 'center', behavior: 'instant'})) : last.scrollIntoViewIfNeeded();
+                await show();
                 const r = await el.evaluate(e => {
                     const out = [], w = document.documentElement.clientWidth;
                     for (const a of e.shadowRoot.querySelectorAll('a')) {
@@ -300,8 +378,9 @@ async function pages() {
                 ok(!r.out.length, what + ': every link is in the window and on top', r.out.join('\n          '));
                 await p.mouse.move(150, 300); await p.mouse.wheel(300, 0); await p.waitForTimeout(120);
                 ok(!await p.evaluate(() => scrollX), what + ': no sideways scrolling');
-                await last.scrollIntoViewIfNeeded();
-                await Promise.all([p.waitForURL(u => !u.pathname.includes('/' + id + '.html'), {timeout: 20000, waitUntil: 'commit'}), last.click()]);
+                await show();
+                const press = async () => { if (!slow) return last.click(); const b = await last.evaluate(a => { const b = a.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }); await p.mouse.click(...b); };
+                await Promise.all([p.waitForURL(u => !u.pathname.includes('/' + id + '.html'), {timeout: slow || 20000, waitUntil: 'commit'}), press()]);
                 ok(true, what);
                 if (view === 'phone') {
                     // the same page without the file: no gap, no error
@@ -320,7 +399,9 @@ async function pages() {
             await ctx.close();
         }
     };
-    await Promise.all([worker(), worker(), worker(), worker()]);
+    const light = jobs.filter(([, id]) => !HEAVY.includes(id));
+    await Promise.all([light, light, light, light].map(worker));
+    await worker(jobs.filter(([, id]) => HEAVY.includes(id)));
     await browser.close();
     server.close();
 }

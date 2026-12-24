@@ -59,6 +59,8 @@ The top of the homepage is a showcase: one big game in motion and five more, eac
 list, `showcase` in `data/home.json`** (the first is the big one, `line` is the sentence on it, `short` the few words a phone shows instead). After changing it run `node util/showcase.mjs`: it plays
 and films every game there that has no pictures in `img/showcase/` yet and writes the tiles into `index.html`. Pick six of different kinds that
 convince within a minute. The page arrives with stills; `arcade.js` loads the clips after it, and never with reduced motion.
+`five_minutes` in the same file is the hand-picked list behind "Five minutes to kill" (`?list=five-minutes`), in the order shown: about eight games that
+run after one tap, without rules or a choice first. "Random" opens games only.
 The search and the tool shortcuts stay on the first screen, on a phone too: many visitors come for a tool.
 
 `daily/index.html` is the page of the day: five games from the rota in `daily.js`, the other games with a daily round
@@ -207,7 +209,8 @@ edits). By hand it means seven edits:
    and on a game's end screen. `--show <id>` prints a page's suggestions; if they miss, add the id to a line of
    `SUBJECTS` there. Run it after a changed title or description, too (`npm run test:related` fails otherwise).
    In the page: `<script src="../related.js" defer></script>` and `<related-pages></related-pages>` under the tool, or
-   `<related-pages compact>` inside the card a game shows when a round is over, never where it can be seen in play.
+   `<related-pages compact>` inside the card a game shows when a round is over, never where it can be seen in play. Every game has one:
+   a game without an end has it in its pause or settings menu, and a line in `GAMES` or `ENDS` of `test/related.mjs` that opens it.
 
 ## Changing an existing game or tool
 
