@@ -113,8 +113,8 @@ if (only !== 'rules') {
             ok(m === 'phone' && Math.abs(x0) < .01 && Math.abs(y0) < .01, `${name}: as it is held is level (${m} ${x0} ${y0})`);
             ok(x1 > .04 && Math.abs(y1) < .03 && x3 < -.04, `${name}: right edge down rolls right (${x1}, ${y1}, ${x3})`);
             ok(y2 > .04 && Math.abs(x2) < .03 && y4 < -.04, `${name}: lower edge down rolls down (${x2}, ${y2}, ${y4})`);
-            await ev(() => { window.pose = [0, .3]; }); await p.tap('#menu'); await p.tap('#resume'); await p.waitForTimeout(250);
-            ok(Math.hypot(...await ev(() => [Hand.x, Hand.y])) < .02, `${name}: carrying on after a pause sets it level again`);
+            await ev(() => { window.pose = [0, .3]; }); await p.waitForTimeout(100); await p.tap('#menu'); await p.tap('#resume');
+            ok(await until(() => !G.paused && Hand.zero && Math.hypot(Hand.x, Hand.y) < .02, 5000).then(() => true, () => false), `${name}: carrying on after a pause sets it level again`);
         }); }),
         visit('phone without a sensor', PHONE, null, async (p, ev, until) => {
             await p.tap('#go'); await until(rolling);
