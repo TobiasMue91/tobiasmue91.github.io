@@ -282,11 +282,11 @@ const RT = (() => {
         const rows = [1, 2, 3, 0].map(i => ({name: PERIODS[i], n: by[i].length, ms: by[i].length > 1 ? Math.round(mean(by[i])) : null}));
         return {rows, best: rows.filter(r => r.ms).reduce((a, b) => b.ms < a.ms ? b : a)};
     }
-    // What the wait fields mean: whole numbers within bounds, the longer one at least half a second longer
-    function waits(min, max) {
+    // What the wait fields mean: whole numbers within bounds, half a second apart at least; the field just typed into (keep) wins
+    function waits(min, max, keep) {
         const n = (v, d, lo, hi) => Math.min(hi, Math.max(lo, Math.round(+v || d)));
-        const lo = n(min, 1500, 500, 8000);
-        return [lo, Math.max(lo + 500, n(max, 4000, 1000, 10000))];
+        const lo = n(min, 1500, 500, 8000), hi = n(max, 4000, 1000, 10000);
+        return keep === 'max' ? [Math.min(lo, hi - 500), hi] : [lo, Math.max(lo + 500, hi)];
     }
     return {MODES, GUESS, MISS, GAP, parse, judge, times, sessionFor, put, warmup, sum, comparable, bestBefore, before, patterns, waits};
 })();
@@ -306,7 +306,7 @@ const RT = (() => {
     const drawSet = () => { [$('delay-min').value, $('delay-max').value] = wait; $('decoys').checked = !!set.decoys; };
     const keepSet = () => write(SET, JSON.stringify(set = {mode, min: wait[0], max: wait[1], decoys: $('decoys').checked}));
     drawSet();
-    for (const id of ['delay-min', 'delay-max', 'decoys']) $(id).addEventListener('change', () => { wait = RT.waits($('delay-min').value, $('delay-max').value); keepSet(); drawSet(); });
+    for (const id of ['delay-min', 'delay-max', 'decoys']) $(id).addEventListener('change', () => { wait = RT.waits($('delay-min').value, $('delay-max').value, id.slice(6)); keepSet(); drawSet(); });
 
     /* the box */
     function show(s, main, sub = '') {
@@ -315,6 +315,7 @@ const RT = (() => {
         $('main-text').className = ''; $('main-text').textContent = main; $('sub-text').textContent = sub; $('new-best').hidden = true;
     }
     const start = () => coarse.matches ? 'Tap to start' : 'Click or press Space to start', next = () => coarse.matches ? 'Tap for the next' : 'Click or press Space for the next';
+    const again = () => coarse.matches ? 'Tap to try again' : 'Click or press Space to try again';
     const HOW = {color: 'Press when the box turns green', shape: 'Press when a shape appears', sound: 'Press when you hear the tone'};
     const idle = (text = start(), sub = HOW[mode]) => { stop(); show('idle', text, sub); };
     const stop = () => { timers.forEach(clearTimeout); timers = []; cancelAnimationFrame(frame); };
@@ -374,8 +375,9 @@ const RT = (() => {
         s.trials.push({time: early ? 0 : ms, falseStart: early, timestamp: new Date().toISOString()});
         list = RT.put(list, s); write(KEY, JSON.stringify(list));
         if (early) {
-            show('early', 'Too early', close ? 'Right at the signal: a guess, not a reaction' : 'Wait for the signal. The next try follows.');
-            later(begin, 1300);
+            show('early', 'Too early', close ? 'Right at the signal: a guess, not a reaction' : 'Wait for the signal');
+            // the next try waits for a tap: started by itself it catches people looking away. The pause is for a finger that hammers on.
+            later(() => { state = 'idle'; $('sub-text').textContent += '. ' + again(); }, 700);
         } else {
             show('result', '', next());
             $('main-text').className = 'time'; $('main-text').innerHTML = ms + '<small>ms</small>';
@@ -403,7 +405,7 @@ const RT = (() => {
         if (e.repeat || state === 'early') return;
         if (state === 'waiting' || state === 'active') press(e.timeStamp); else begin();
     });
-    document.addEventListener('visibilitychange', () => { if (document.hidden && ['waiting', 'active', 'early'].includes(state)) idle('Paused', start()); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && ['waiting', 'active'].includes(state)) idle('Paused', start()); });
     document.querySelectorAll('.mode-btn').forEach(b => b.addEventListener('click', e => {
         mode = b.dataset.mode; session = null; keepSet(); modes(); idle(); recall(); numbers(); journal();
         if (e.detail) area.focus({preventScroll: true});          // so that Space goes to the test, not to the switch
@@ -417,11 +419,11 @@ const RT = (() => {
         const s = session && RT.sum(session);
         $('last').innerHTML = unit(s?.last); $('avg').innerHTML = unit(s?.base);
         const top = Math.min(...list.filter(x => x.v === 2 && x.mode === mode).flatMap(RT.times)); $('best').innerHTML = unit(isFinite(top) ? top : null);
-        if (!s?.n) { $('note').textContent = 'Five tries make an average. They are kept in this browser and nowhere else.'; return; }
+        if (!s?.n) { const b = RT.comparable(list, mode).at(-1); $('note').innerHTML = b ? `Your last session with this signal: <b>${RT.sum(b).base} ms</b> on average. Five tries make the next one.` : 'Five tries make an average. They are kept in this browser and nowhere else.'; return; }
         if (s.n < 5) { $('note').textContent = `One try says little: ${5 - s.n} more for an average that counts.`; return; }
         const was = RT.before(list, session), d = was && RT.sum(was).base - s.base;
-        $('note').innerHTML = (was ? d ? `On average <b>${Math.abs(d)} ms ${d > 0 ? 'faster' : 'slower'}</b> than in your last session. ` : 'On average as fast as in your last session. ' : `Average of ${tries(s.n - s.warm)}. `)
-            + (s.warm ? `Your first ${s.warm === 1 ? 'try was warm-up and is' : s.warm + ' tries were warm-up and are'} not in it.` : '');
+        $('note').innerHTML = (was ? d ? `On average <b>${Math.abs(d)} ms ${d > 0 ? 'faster' : 'slower'}</b> than in your last session. ` : 'On average as fast as in your last session. ' : s.warm ? '' : `Average of ${tries(s.n)}.`)
+            + (s.warm ? `Your first ${s.warm === 1 ? 'try' : s.warm + ' tries'} ${s.warm === 1 ? 'was warm-up and does' : 'were warm-up and do'} not count.` : '');
     }
     // A line through values in ms, the fastest at the bottom; what each point is stands in its title
     function chart(ms, titles, label) {
@@ -440,7 +442,7 @@ const RT = (() => {
             const r = RT.sum(s), old = s.v === 2 ? '' : '*';
             return `<details data-id="${+s.id}"${open.has(String(+s.id)) ? ' open' : ''}><summary><span>${when(s.startedAt)}</span><b>${r.base} ms${old}</b><span>${tries(r.n)}</span><span>${NAMES[s.mode]}</span></summary><div>${
                 r.n > 1 ? chart(RT.times(s), RT.times(s).map((_, i) => 'Try ' + (i + 1)), `Every try of this session, from ${r.best} to ${Math.max(...RT.times(s))} ms`) : ''
-            }<p class="small">Best ${r.best} ms, average ${r.base} ms${r.warm ? ` without the first ${tries(r.warm)}, ${r.avg} ms with ${r.warm === 1 ? 'it' : 'them'}` : ''}. Pressed too early: ${r.early}.</p></div></details>`;
+            }<p class="small">Best ${r.best} ms, average ${r.base} ms${r.warm ? ` without the first ${r.warm === 1 ? 'try' : tries(r.warm)}, ${r.avg} ms with ${r.warm === 1 ? 'it' : 'them'}` : ''}. Pressed too early: ${r.early}.</p></div></details>`;
         }).join('') || '<p class="empty">Your sessions will be listed here.</p>';
         $('old-note').hidden = !rows.some(s => s.v !== 2);
 

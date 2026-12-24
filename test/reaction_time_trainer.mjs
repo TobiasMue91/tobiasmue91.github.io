@@ -49,8 +49,8 @@ ok('a damaged save loses the damaged part only', () => {
     assert.deepEqual(RT.parse(JSON.stringify([null, {}, {...good, startedAt: 'x'}, {...good, trials: [null, {time: '<b>'}, {time: -1}, ...good.trials]}, {...good, trials: []}])), [good]);
     assert.equal(RT.parse(JSON.stringify([{...good, mode: '<img>'}]))[0].mode, 'color');
 });
-ok('the wait fields: bounds, empty, the wrong way round', () => assert.deepEqual([['', ''], ['100', '99999'], ['5000', '2000'], ['1500.4', 'x'], [8000, 8000]].map(a => RT.waits(...a)),
-    [[1500, 4000], [500, 10000], [5000, 5500], [1500, 4000], [8000, 8500]]));
+ok('the wait fields: bounds, empty, the wrong way round', () => assert.deepEqual([['', ''], ['100', '99999'], ['5000', '2000'], ['1500.4', 'x'], [8000, 8000], [1500, 1000, 'max']].map(a => RT.waits(...a)),
+    [[1500, 4000], [500, 10000], [5000, 5500], [1500, 4000], [8000, 8500], [500, 1000]]));
 
 if (!process.argv.includes('--core')) {
     const {chromium} = createRequire(import.meta.url)('playwright');
@@ -105,10 +105,10 @@ if (!process.argv.includes('--core')) {
             await s.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []}); await p.waitForTimeout(200);
             assert.ok(await p.evaluate(() => scrollY) > 50); assert.equal(await p.text('main-text'), 'Tap to start');
         },
-        async 'too early is a false start and the next try comes by itself; a press at the signal is a guess'() {
+        async 'too early is a false start, and the next try waits for a press; a press at the signal is a guess'() {
             const p = await open(DESK, null, {min: 1500, max: 2000}), press = mouse(p, 0);
             await press(0); await p.waitForTimeout(150); await press(1); assert.equal(await p.state(), 'early'); assert.equal(await p.text('avg'), '–');
-            await p.until('waiting'); await p.until('active'); await p.evaluate(() => area.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true})));
+            await press(1); assert.equal(await p.state(), 'early'); await p.waitForTimeout(900); assert.match(await p.text('sub-text'), /try again/); assert.equal(await p.state(), 'early'); await press(0); await p.until('active'); await p.evaluate(() => area.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true})));
             assert.match(await p.text('sub-text'), /guess/); assert.deepEqual((await p.saved())[0].trials.map(t => t.falseStart), [true, true]);
         },
         async 'the tone: nothing on the screen gives it away, and it is timed'() {
