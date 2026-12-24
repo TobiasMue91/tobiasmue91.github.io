@@ -181,6 +181,11 @@
             return d && d.date === day ? done(s1(d.best, 'point')) : null;
         }},
         {id: 'emoji_puzzle_mania', name: 'Peel & Seek', group: 'arcade', link: () => '?daily', read: (s, day) => points((s.json('peelAndSeek').daily || {})[day])},
+        {id: 'peggle', name: 'Peg Fever', group: 'arcade', link: () => '?daily', read(s, day) {
+            const o = s.json('pegfever.v2'), d = (o.days || {})[day], g = o.game;
+            if (d && d.w) return done(s1(d.s, 'point'));
+            return d ? open(s1(d.l, 'peg') + ' short') : g && g.mode === 'daily' && g.id === num(day) ? open() : null;
+        }},
         {id: 'redshift', name: 'Marble Slalom', group: 'arcade', utc: true, read(s, day) {
             const t = +s.get('redshift.rift.' + day);
             return t > 0 ? done(t.toFixed(2) + ' s') : null;
@@ -215,7 +220,7 @@
         logic: ['mastermind', 'color_flood', 'number_guess', 'lumenwright', 'glyphgate', 'nonogram', 'escape_the_maze'],
         wits: ['color_guessing_game', 'who_wants_to_be_a_millionaire', 'two_truths_one_lie', 'family_feud', 'brain_training'],
         table: ['nine_holes', 'yahtzee', 'freecell', 'bingo', 'sunset_hoops', 'curling', 'mahjong_solitaire', 'darts'],
-        arcade: ['2048', 'bubble_shooter', 'flappy_bird', 'emoji_puzzle_mania', 'blockdrop', 'duck_hunt', 'redshift', 'simon_says']
+        arcade: ['2048', 'bubble_shooter', 'flappy_bird', 'emoji_puzzle_mania', 'blockdrop', 'duck_hunt', 'redshift', 'simon_says', 'peggle']
     };
     const number = day => between(FIRST, day) + 1;
     const five = day => Object.values(ROTA).map(ids => byId[ids[(((number(day) - 1) % ids.length) + ids.length) % ids.length]]);

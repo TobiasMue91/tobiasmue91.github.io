@@ -33,7 +33,7 @@ export default {
     moorhuhn: {url: 'games/moorhuhn.html', len: 60, warm: 80, start: PLAY(/^start/i), act: async (n, p) => { const x = 640 + 380 * Math.sin(n / 23), y = 330 + 110 * Math.cos(n / 17); await p.mouse.move(x, y); if (n % 32 === 8) await p.mouse.click(x, y); }},
     cube: {url: 'games/rubiks_cube.html', len: 60, warm: 40, start: PLAY(/^play/i), act: DRAG([[-20, 610, 300, 700, 270, 14], [2, 600, 420, 690, 390, 14], [24, 650, 300, 640, 420, 14], [44, 600, 360, 700, 330, 14]])},
     procession: {url: 'games/procession.html', len: 90, warm: 160, start: PLAY(/^start/i), act: async (n, p) => { if (n === -40) await p.mouse.click(740, 640); if (n === 20) await p.mouse.click(620, 640); }},
-    peggle: {url: 'games/peggle.html', len: 90, warm: 160, start: PLAY(/^play/i), act: async (n, p) => { if (n === -150) await p.mouse.move(560, 420); if (n === -110) await p.mouse.click(560, 420); }},
+    peggle: {url: 'games/peggle.html', rev: '71c004d0fd7011e4badb0f8451267e9451480ce2', len: 90, warm: 160, start: PLAY(/^play/i), act: async (n, p) => { if (n === -150) await p.mouse.move(560, 420); if (n === -110) await p.mouse.click(560, 420); }},
     stack: {url: 'games/stack_tower.html', len: 90, warm: 700, act: async (n, p) => { if (n % 50 === 0) await p.mouse.click(640, 400); }},
     qix: {url: 'games/qix.html', len: 60, warm: 120, start: PLAY(/^play/i)},
     bird: {url: 'games/downhill_dreamer.html', len: 90, warm: 300, start: PLAY(/flight/i), bot: "const q=(n+300)%70;if(q===0)dispatchEvent(new KeyboardEvent('keydown',{code:'Space',key:' ',bubbles:true}));if(q===34)dispatchEvent(new KeyboardEvent('keyup',{code:'Space',key:' ',bubbles:true}))"},

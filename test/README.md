@@ -815,6 +815,29 @@ with the wrong panes.
 `bots` prints each bot's night - windows, minutes, candles lost, longest window, longest dry
 rally - which is the place to look after changing a window, a speed or the stall assist.
 
+## Peg Fever (Peggle)
+
+```sh
+npm run test:peggle                      # or: node test/peggle.mjs
+node test/peggle.mjs boards flight       # one or more named suites
+```
+
+`peggle.mjs` runs the DOM-free `<script id="core">` block of `games/peggle.html` (Peg Fever) in Node.
+The page is a peg shooter on a wall of tile panels: twenty drawn boards, numbered patterns, six powers.
+A peg moved by thirty units can close a pocket no ball leaves, a changed bounce makes the aiming dots
+lie, a new point value floods the free balls, and none of it shows on a first look.
+
+| suite | what it checks |
+| --- | --- |
+| `boards` | twenty panels in four rooms and hundreds of patterns: 25 orange pegs, two green, one purple, nothing in the walls or under the launcher (the page writes its words there), no two pegs in each other, moving ones included; a number always gives the same pattern |
+| `flight` | 240 shots: never out of the frame, not into a peg, every one ends, the same shot flies the same way, the aiming dots name the first peg that is hit |
+| `rules` | points and the steps to x10, sum times pegs, free balls, bowl, trick shots, a shot that hits nothing, the last orange peg, the jars, spare balls |
+| `powers` | each of the six does what its line says, and wears off |
+| `save` | a round comes back peg for peg and plays on the same; broken saves are refused |
+| `bots` | a careful player can win every panel and wins most rounds, a random one loses but comes close, the gold frame at 300,000 takes a good round |
+
+`bots` prints the wins per panel: the place to look after moving a peg or changing a bounce.
+
 ## Asteroids: Afterglow
 
 ```sh
@@ -1677,6 +1700,7 @@ npm run test:emoji          # Peel & Seek suite (plain Node, no server or browse
 npm run test:rps            # Hands Up suite (plain Node; its page suite uses Playwright's Chromium)
 npm run test:mystery        # Under the Lamp suite (plain Node, no server or browser)
 npm run test:breakout       # Vigil (Breakout) suite (plain Node, no server or browser)
+npm run test:peggle         # Peg Fever (Peggle) suite (plain Node, no server or browser)
 npm run test:hangman        # Last Words (Hangman) suite (plain Node, no server or browser)
 npm run test:wordsearch     # Highlight (Word Search) suite (plain Node, no server or browser)
 npm run test:tells          # Tells (Rock Paper Scissors) suite (plain Node, no server or browser)
@@ -1912,6 +1936,9 @@ reached without passing lead, thousands of seeded sparks never slip into a pane,
 or off their speed, the combo, jewels and candles do what the page shows, a save comes back pane
 for pane, and bots of three skills keep the whole night without a rally going dry for long. Run it
 after touching `WINDOWS`, the physics or the stall assist.
+`test/peggle.mjs` runs the DOM-free `<script id="core">` block of `games/peggle.html` (Peg Fever): its twenty
+panels and numbered patterns are fair boards, no ball gets stuck or out, the aiming dots tell the truth, points,
+powers and saves hold, and bots win as often as they should. Run it after moving a peg or touching the physics.
 `test/hangman.mjs` runs the DOM-free `<script id="core">` block of `games/hangman.html` (Last Words),
 Hangman on an execution broadside: every word of the 800 is reachable from its clue by a player who
 knows the clue's words, today's sheet is the same for everyone and runs through every fair word before
