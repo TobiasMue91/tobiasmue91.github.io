@@ -100,7 +100,7 @@
         image_to_sketch_converter: 'photo to drawing, pencil drawing, make a photo look like a drawing', image_to_text_converter: 'ocr, text from picture, copy text from image',
         interactive_periodic_table: 'chemistry, chemical elements', invoice_generator: 'bill maker',
         json_formatter: 'json beautifier, pretty print json, json viewer, json validator', jwt_decoder: 'token decoder, json web token, jwt debugger, jwt verifier, verify jwt signature, bearer token, decode access token, id token', keyboard_tester: 'keyboard test, check if my keyboard keys work, broken key',
-        latex_editor: 'overleaf', letter_frequency_counter: 'letter counter', lorem_ipsum: 'dummy text, filler text, blindtext',
+        latex_editor: 'overleaf', learn_piano: 'piano lessons, piano course, piano tutorial, learn keyboard, keyboard lessons, play piano, piano for beginners, virtual piano, online piano, piano app, synthesia, simply piano, flowkey, skoove, sight reading, note reading, read sheet music, sheet music, learn notes, piano songs, music lessons', letter_frequency_counter: 'letter counter', lorem_ipsum: 'dummy text, filler text, blindtext',
         metadata_cleaner: 'remove location from photo, remove exif, strip metadata', minify: 'compress',
         mojibake_fixer: 'strange symbols instead of letters, encoding repair, utf 8 broken text, fix weird characters in my text', mouse_accuracy_test: 'aim trainer',
         movie_script_generator: 'screenplay', music_video_maker: 'music visualizer', name_generator: 'baby names, girl names, boy names',

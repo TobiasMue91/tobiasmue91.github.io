@@ -543,6 +543,13 @@ to detect chords from the spectrum was removed after it turned out to fire on hu
 microphone that rolls off the fundamental leaves a spectrum shaped much like a chord's, and every
 statistic that separated the two also mistook quiet fundamentals for chords.
 
+Filled since: **learning an instrument**, by `tools/learn_piano.html` (lessons that wait for the right key, on the screen, a MIDI
+keyboard or a real piano through the microphone). Two things generalise. **Polyphony is tractable once you know what should be played**:
+the page never asks "what is this?", only "is it the note of the lesson, and if not, which neighbour?", on the difference between the
+spectra just after and just before an attack, so strings still ringing do not count. That hears 80 to 100% of notes and chords on recorded
+grands, where naming a chord from nothing failed above. What remained hard were octaves and the same note struck again. **Help has to be
+taken away in steps** (lit keys, then names, then the sheet alone): the known weakness of falling-note apps is that nobody learns to read.
+
 Filled since: **programming games**, by `games/everywhere.html` — the structural gap on the game side, where
 91 games contained nothing in which the player writes something that then runs without them. The first framing
 was the obvious one, a procedurally generated RoboZZle: one board, find the short looping program. It was
