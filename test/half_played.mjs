@@ -4,7 +4,7 @@
 //   node test/half_played.mjs minesweeper           # named games only
 //   node test/half_played.mjs --site=/path/to/copy  # against another copy of the site
 //
-// Promises, for each game: a round under way comes back exactly as it was left (board, clock, settings, whose turn) and
+// Promises, for each game: a round under way comes back, from two reloads in a row, exactly as it was left (board, clock, settings, whose turn) and
 // can be played on; a round that is over, or that the player gave up for a new one, does not come back; a damaged or
 // foreign save starts a fresh round and throws nothing; without storage the game still plays. Extra per game: Connect
 // Four's computer still answers when the page went while it was thinking; Mastermind's daily code and free game do not
@@ -235,7 +235,8 @@ await Promise.all(Object.keys(GAMES).filter(g => !names.length || names.includes
     try {
         const p = await start();
         await GAMES[game](p, {
-            check, open: (q = '') => p.goto(url + q, {waitUntil: 'load'}), reload: () => p.reload({waitUntil: 'load'}),
+            check, open: (q = '') => p.goto(url + q, {waitUntil: 'load'}), // twice: Sudoku came back from the first reload with a save that the second one no longer knew
+            async reload() { for (let n = 0; n < 2; n++) await p.reload({waitUntil: 'load'}); },
             async damaged(key, values, fresh) {
                 for (const v of values) {
                     // written from the 404 page, so that no game is there to save over it on the way out
