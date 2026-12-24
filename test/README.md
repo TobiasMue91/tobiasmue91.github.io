@@ -1781,6 +1781,7 @@ npm run test:aspect         # Aspect Ratio Calculator suite (plain Node; its pag
 npm run test:gallery        # Virtual Art Gallery suite (plain Node; its page suite needs Playwright's Chromium, a server on :8099 and the network for three.js)
 npm run test:datecalc       # Date Calculator suite (plain Node; its page suite needs Playwright's Chromium and a server on :8099)
 npm run test:subnet         # Subnet Calculator suite (plain Node; its page suite needs Playwright's Chromium and a server on :8099)
+npm run test:enumber        # E Number Converter suite (plain Node; its page suite needs Playwright's Chromium and a server on :8099)
 npm run test:roman          # Roman Numeral Converter suite (plain Node; its page suite needs Playwright's Chromium and a server on :8099)
 npm run test:maze           # Escape the Maze suite (plain Node, no server or browser)
 npm run test:imagecompare   # Image Comparison Slider suite (plain Node; npm i --no-save pixelmatch@5.3.0 adds the pixelmatch cross-check)
@@ -3446,6 +3447,23 @@ ten spellings by Node's own `Date` are read back, hours the clocks skip or repea
 back as itself. `page` drives it in Chromium with a server of its own: the timestamp is on a phone's first screen, nothing on
 the page goes on showing an earlier answer when an input cannot be read, a pasted list gets a table, old links and saved zones work.
 When a new spelling is misread, add it to `vectors` (or `refuse`) first.
+
+## E Number Converter
+
+```sh
+npm run test:enumber                          # or: node test/e_number_converter.mjs, about ten seconds
+node test/e_number_converter.mjs exact input  # named suites only
+npx http-server -p 8099                       # the page suite needs it
+```
+
+`e_number_converter.mjs` runs the DOM-free `<script id="core">` block of `tools/e_number_converter.html` in Node's `vm`.
+The page promises that a number in E notation, scientific notation, words, a game suffix, aa letters or plain digits comes
+out in every other form exact to the last digit, and that it says how it read what games or countries write differently.
+Names come from Wikipedia's "Names of large numbers" (short and long scale, Conway-Wechsler above vigintillion), the default
+start of aa (10^15) from the FAQs of two publishers, and the digits are checked against BigInt, never against the page's own
+code. A spelling that is misread goes into `input` first. `old` holds what the page gave before its remake, when aa began
+at 10^6: its `#v=` links still mean that. `huge` guards the time as well: a regular expression over a million pasted
+characters once took minutes.
 
 ## Roman Numeral Converter
 
