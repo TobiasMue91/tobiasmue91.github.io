@@ -1204,7 +1204,7 @@ if (suites.includes('browser')) {
     const base = `http://127.0.0.1:${srv.address().port}/games/contents_may_vary.html`;
     const launch = process.env.HTTPS_PROXY ? { args: [`--proxy-server=${process.env.HTTPS_PROXY}`, '--proxy-bypass-list=localhost;127.0.0.1'] } : {};
     const b = await chromium.launch(launch);
-    const page = async (q, w = 390, h = 844) => { const p = await b.newPage({ viewport: { width: w, height: h } }); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && p.errs.push(m.text())); await p.goto(base + (q || '')); return p; };
+    const page = async (q, w = 390, h = 844, dpr = 1) => { const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: dpr }); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && p.errs.push(m.text())); await p.goto(base + (q || '')); return p; };
     const until = async (p, fn, ms = 15000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(fn, arg).catch(() => false)) return true; await new Promise(r => setTimeout(r, 100)); } return false; };
     {
       const p = await page('');
@@ -1425,6 +1425,44 @@ if (suites.includes('browser')) {
         }
       }
       await p.close();
+    }
+    if (worlds.find(w => w.id === 'china')) {
+      // the card over a fallen house (its clock stood still under the jar, so it hung over the next house), and the
+      // resolution, which slow frames took away for good
+      const p = await page('?world=china&scene=fall', 390, 844, 2.6);
+      check(await until(p, () => CMV.state === 'playing'), 'china: starts for the fall');
+      const f = p.frames()[1], r = await f.evaluate(() => {
+        const D = K.debug; D.hold(); let sum = false, i = 0;
+        for (; i < 400 && D.state().ph !== 'jar'; i++) { D.tick(.1, 3); sum = sum || D.big(); }
+        D.tick(.1, 3); const jar = D.big(), ph = D.state().ph; D.walkIn(); D.tick(.5, 15);
+        return { sum, ph, jar, next: D.big(), p: D.state().p, idle: D.state().ph };
+      });
+      check(r.sum && r.ph === 'jar' && !r.jar, 'china: the sum stands over the fallen house and is gone at the jar', JSON.stringify(r));
+      check(r.p === 1 && r.idle === 'idle' && !r.next, 'china: the next house opens without the last one\'s sum over it', JSON.stringify(r));
+      const q = await f.evaluate(() => {
+        const D = K.debug, top = D.sharp()[2], low = D.sharp()[1], o = { top, low };
+        D.rest(1); D.slow(40, 60); o.one = D.slow(16, 120); o.once = D.sharp()[0];
+        D.rest(1); D.slow(40, 120); o.less = D.sharp()[0]; return o;
+      });
+      check(q.top > 1.25 && q.once === q.top && q.less < q.top && q.less >= q.low, 'china: one slow stretch costs nothing, two take a little resolution', JSON.stringify(q));
+      const g = await f.evaluate(() => { const D = K.debug, o = {}; o.stuck = D.slow(40, 600); D.slow(16, 400); D.rest(); D.rest(); o.after = D.sharp()[0]; o.top = D.sharp()[2]; return o; });
+      check(g.stuck === g.top, 'china: a device that gets no faster by it gets its resolution back', JSON.stringify(g));
+      check(p.errs.length === 0, 'china: no errors on the way into the next house', p.errs.join(' | '));
+      await p.close();
+      // a tap in the middle of a shard picks that shard, on a phone and a desktop, with the jar half mended (the test on the
+      // canvas looked through whatever scale the last drawing had left: a Stamp one could pay for could not be bought)
+      for (const [w, h] of [[390, 760], [412, 915], [844, 390], [1280, 800]]) {
+        const p = await page('?world=china&scene=jar'); await p.setViewportSize({ width: w, height: h });
+        await until(p, () => CMV.state === 'playing'); const f = p.frames()[1];
+        await until(f, () => { const q = K.debug.shards(); return innerWidth && Object.values(q).every(a => isFinite(a[0]) && a[1] > 0); });
+        const r = await f.evaluate(() => { const D = K.debug, S = D.state(); D.hold(); for (const k of ['din', 'cow', 'polish']) S.lv[k] = 1;
+          for (let i = 0; i < 3; i++) D.tick(.1, 1, 1); const wrong = [], q = D.shards();
+          for (const id in q) for (const [dx, dy] of [[0, 0], [5, 4], [-5, -4]]) { D.tick(.02, 1, 1); const got = D.hit(q[id][0] + dx, q[id][1] + dy); if (got !== id) wrong.push(id + '>' + got); }
+          D.tick(.02, 1, 1); document.querySelector('#jar').dispatchEvent(new PointerEvent('pointerdown', { clientX: q.stamp[0], clientY: q.stamp[1], bubbles: true }));
+          return { n: Object.keys(q).length, wrong, stamp: D.picked() }; });
+        check(r.n === 20 && !r.wrong.length && r.stamp === 'stamp', `china: every shard of the jar answers to a tap on it (${w}×${h})`, JSON.stringify(r));
+        await p.close();
+      }
     }
     {
       // stickers, return to sender and the post office: the anthology's own round, played with real input

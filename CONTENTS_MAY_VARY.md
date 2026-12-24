@@ -54,7 +54,7 @@ sourdough kitchen can be followed by a haunted house in a silent film, and that 
    The owner raised it to **350 KB** (November 2026) for the work toward a commercial feel (the catch's ceremony, gestures with a
    licensed hand, upgrades that show what they do), when the box stood at 287 KB with three small CC0 photographs in it.
    All Breakages Must Be Paid For has **no cap**: while it was being built (December 2026) the owner wrote that a 3D game
-   this elaborate may ignore the limit. It shipped at 202 KB (a renderer, a solid physics world and every prop in code).
+   this elaborate may ignore the limit. It shipped at 204 KB (a renderer, a solid physics world and every prop in code).
 3. **As different as possible.** Every box differs from every box before it. The ledger below
    records each box on seven axes — the verb (what the hands do), the loop, the art medium, the
    palette, the era or genre, the sound, and the interface metaphor. A new box must be new on at least
@@ -4262,6 +4262,11 @@ box or two. Starter, box 1 until then, opens on a still jar and earns "about 0¢
   does the rest. Windows, frames and tiles on it break along with it, as the pattern asks only where on the wall a point is.
 - **Look at a surface from the side it is seen from.** The side walls took their pattern from the normal in the world and showed smeared stripes
   while they stood; everybody, four critics included, took them for panelling. It came out when they fell over and suddenly had windows and tiles.
+- **Walk through the door after every big moment.** The owner found four faults in one evening on a phone that no critic, film or suite had:
+  the sum over a fallen house hung on over the next one, because its clock stood still under the jar and every film ended there; a shard one
+  could pay for could not be tapped, as `isPointInPath` looks at the path through whatever scale the last drawing had left; the picture went soft
+  for good, because the resolution only ever went down; names ran off their shards. Play on past each ending, tap every target at several
+  sizes, and let whatever adapts to a slow moment recover.
 - **Equal boxes stacked exactly wander.** Contact points at the very corners of two equal boxes flicker between in and out. Move them in by a few
   per cent.
 - **Whoever pushes with his head needs a way out.** The bull stood wedged between a pillar and a table until his temper was gone. Now he
