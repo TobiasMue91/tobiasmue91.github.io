@@ -1805,6 +1805,7 @@ npm run test:aspect         # Aspect Ratio Calculator suite (plain Node; its pag
 npm run test:gallery        # Virtual Art Gallery suite (plain Node; its page suite needs Playwright's Chromium, a server on :8099 and the network for three.js)
 npm run test:datecalc       # Date Calculator suite (plain Node; its page suite needs Playwright's Chromium and a server on :8099)
 npm run test:subnet         # Subnet Calculator suite (plain Node; its page suite needs Playwright's Chromium and a server on :8099)
+npm run test:bloomplan      # Plant care plan (Bloomplan) suite (plain Node; its page suite needs Playwright's Chromium and brings its own server)
 npm run test:enumber        # E Number Converter suite (plain Node; its page suite needs Playwright's Chromium and a server on :8099)
 npm run test:roman          # Roman Numeral Converter suite (plain Node; its page suite needs Playwright's Chromium and a server on :8099)
 npm run test:maze           # Escape the Maze suite (plain Node, no server or browser)
@@ -3474,6 +3475,21 @@ ten spellings by Node's own `Date` are read back, hours the clocks skip or repea
 back as itself. `page` drives it in Chromium with a server of its own: the timestamp is on a phone's first screen, nothing on
 the page goes on showing an earlier answer when an input cannot be read, a pasted list gets a table, old links and saved zones work.
 When a new spelling is misread, add it to `vectors` (or `refuse`) first.
+
+## Plant care plan (Bloomplan)
+
+```sh
+npm run test:bloomplan            # or: node test/bloomplan.mjs, about ten seconds
+node test/bloomplan.mjs find days # named suites only
+```
+
+`bloomplan.mjs` runs the DOM-free `<script id="core">` block of `tools/bloomplan.html` in Node: the table of 117 plants, the search by name,
+the days, the reading of an AI answer, the calendar file and the PDF, which the page writes itself. The suite holds two lists of ids, the
+plants of the table that stand on the ASPCA's lists of toxic and of non-toxic plants for cats and dogs (read in December 2026, by genus and
+older names). **A plant added to the table goes into one of them after a look at aspca.org, or gets the code `unk` or `bad`**; the language
+model's word on pets is never used, it called a philodendron harmless. `days` compares three years of every plant in six settings with the
+interval the page prints. `page` starts its own server, plays the AI itself and checks that no request leaves the browser unless AI is asked,
+and that it then carries only the name. The days themselves are estimates and are not proven by any test.
 
 ## E Number Converter
 
