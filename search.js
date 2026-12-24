@@ -105,6 +105,7 @@
         mojibake_fixer: 'strange symbols instead of letters, encoding repair, utf 8 broken text, fix weird characters in my text', mouse_accuracy_test: 'aim trainer',
         movie_script_generator: 'screenplay', music_video_maker: 'music visualizer', name_generator: 'baby names, girl names, boy names',
         number_converter: 'binary to decimal, decimal to binary, hex to decimal, binary converter',
+        e_number_converter: 'scientific notation converter, scientific notation calculator, standard form, big number converter, exponential notation, engineering notation, number suffixes, what comes after trillion',
         number_to_words_converter: 'numwords, write a cheque in words, check amount', online_business_card_maker: 'visiting card',
         online_color_palette_generator: 'colour scheme, color combinations, matching colors, colour wheel, color pallete', online_dice_roller: 'roll a die, dice, d20, dnd dice',
         online_kanban_board: 'trello', online_notepad: 'notes, text editor', online_pixel_art_editor: 'piskel, aseprite',
