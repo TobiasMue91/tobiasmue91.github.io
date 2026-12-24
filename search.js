@@ -66,7 +66,7 @@
         animal_age_calculator: 'cat age in human years, dog age in human years, how old is my cat dog',
         animal_size_comparison: 'how big is a blue whale, dinosaur size, size of dinosaurs', app_creator: 'vibe coding',
         archive_tool: 'zip rar 7z tar unzip', audio_cutter: 'trim mp3, ringtone maker, cut a piece out of a song, cut song, shorten song', audio_normalizer: 'make mp3 louder, volume booster, increase volume',
-        audio_pitch_shifter: 'change key of song, nightcore, transpose', binary_to_text_converter: 'binary code translator, 01, binary decoder, ascii to binary, my name in binary', bloomplan: 'plant watering, how often to water plants',
+        audio_pitch_shifter: 'change key of song, nightcore, transpose', binary_to_text_converter: 'binary code translator, 01, binary decoder, ascii to binary, my name in binary', bloomplan: 'plant watering, how often to water plants, watering calendar, houseplant care, watering reminder, plants toxic to cats, plants safe for dogs, monstera, orchid, succulent',
         bmi_calculator: 'body mass index, am i overweight', calculator: 'calc, fraction calculator, sin cos tan, math, maths',
         character_map_explorer: 'special characters, symbols, copy paste symbols, unicode', chord_identifier: 'guitar chord finder, chord finder, what chord am i playing',
         clock: 'alarm clock, world time, what time is it', code_case_converter: 'camel case, snake case',
