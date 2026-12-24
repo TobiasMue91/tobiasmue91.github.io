@@ -4120,16 +4120,19 @@ about a fifth of a careful bot's shots drop a cluster.
 ## Blind Crest
 
 ```sh
-npm run test:blindcrest                  # or: node test/blind_crest.mjs [tracks|physics|race]
+npm run test:blindcrest                  # or: node test/blind_crest.mjs [notes|car|hands|clock|medals|ghosts|daily]
+node test/blind_crest.mjs --times        # prints `const TIMES = ...` for the page, after a change to a road or to the car
 ```
 
-`blind_crest.mjs` runs the page's `<script id="core">` in Node, no browser. It promises six circuits that
-come out the same every time, with hills that join at the line, real hairpins and real straights; an idle
-car that stops and grass that slows but never traps; a hairpin that throws you wide flat out but holds
-slower or drifted; a long drift that releases the big boost and a boost that covers more road; a barrier
-nothing passes; and on every circuit eight cars that all finish three laps, no rival riding the barrier,
-no cars staying inside each other, a good driver winning the first circuit and a timid one off the podium
-on the last.
+`blind_crest.mjs` runs the page's `<script id="core">` in Node, no browser, spread over the cores; about a minute.
+It promises that the notes a road is written in are read the same way for ever (shared links hold them); that nobody
+steers but the player: with the gas held and the wheel let go the car leaves every one of the 25 roads at its first
+bend; that a slide turns tighter than grip and costs speed, ice and gravel hold less than tar, a loop needs speed;
+that the same input gives the same time to the millisecond and a skipped gate does not count; that the medal times
+baked into the page are what its bots drive today, and that somebody with keys and slow eyes gets round every road;
+that a ghost's tape follows the drive to the finish; and that sixty roads of the day never run into themselves.
+Any change to a road or a tyre moves the medals: run `--times` and put its line into the page.
+
 ## Snake (Serpentine)
 
 ```sh

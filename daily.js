@@ -186,6 +186,10 @@
             if (d && d.w) return done(s1(d.s, 'point'));
             return d ? open(s1(d.l, 'peg') + ' short') : g && g.mode === 'daily' && g.id === num(day) ? open() : null;
         }},
+        {id: 'blind_crest', name: 'Racing Game', group: 'arcade', link: () => '?daily', read(s, day) {
+            const d = (s.json('blind_crest.v3').days || {})[day];
+            return d && d.t > 0 ? done(clock(d.t / 1000) + '.' + String(d.t % 1000).padStart(3, '0')) : null;
+        }},
         {id: 'redshift', name: 'Marble Slalom', group: 'arcade', utc: true, read(s, day) {
             const t = +s.get('redshift.rift.' + day);
             return t > 0 ? done(t.toFixed(2) + ' s') : null;

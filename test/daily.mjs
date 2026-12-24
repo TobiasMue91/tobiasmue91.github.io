@@ -65,6 +65,7 @@ const SAMPLE = {
     duck_hunt: [{'flyway.v1': {best: 0, bestStop: 0, daily: {date: T, best: 7350}, mute: false, seasons: 1}}, '7,350 points'],
     emoji_puzzle_mania: [{peelAndSeek: {best: 0, daily: {[T]: 2310}, muted: false, runs: 1}}, '2,310 points'],
     peggle: [{'pegfever.v2': {power: 'guide', prog: {}, game: null, cur: 'sun', days: {[T]: {s: 287400, w: 1}}, run: null, sound: true, seen: {aim: 1, goal: 1}}}, '287,400 points'],
+    blind_crest: [{'blind_crest.v3': {v: 3, days: {[T]: {t: 34207, m: 2, on: 1}}, r: {['d' + Date.parse(T) / 864e5]: {t: 34207, s: [34207], n: 1}}, seen: {gas: 1}}}, '0:34.207'],
     redshift: [{['redshift.rift.' + U]: 48.37}, '48.37 s'],
     void_runner: [{'voidRunner.v2': {sector: 0, best: 0, daily: {day: T, best: 9120}, seen: {}, used: {}, runs: 1, mute: false}}, '9,120 points'],
     simon_says: [{simon_says_v2: {best: 0, days: {[T]: 11}}, simon_says_v2_prefs: {daily: true, mute: false}}, '11 steps'],
@@ -102,6 +103,7 @@ const SEES = {
     duck_hunt: [[], '7,350'],
     void_runner: [[], 'best 9,120'],
     peggle: [['#panels'], 'Today: 287,400'],
+    blind_crest: [[], '0:34.207'],
     redshift: [[], '48.37'],
     simon_says: [[], 'Today'],
     asteroids_3d: [[], 'Tonight: 4,310'],
@@ -138,6 +140,7 @@ const STARTS = {
     jigsaw: "sel.key === 'day:" + T + "' && document.getElementById('hero').textContent.includes('Today')",
     blockdrop: "__bw.G.timeLimit === 120000",
     flappy_bird: "__fugue.mode === 'daily'",
+    blind_crest: "__bc.mode === 'menu' && document.querySelector('#roads [aria-selected=true]').dataset.road === 'd' + Date.parse('" + T + "') / 864e5",
     peggle: "PegFever.G.mode === 'daily' && PegFever.G.id === " + num,
     duck_hunt: "!!__flyway.game && __flyway.game.daily === true",
     simon_says: "document.querySelector('[data-m=daily]').getAttribute('aria-pressed') === 'true'"
