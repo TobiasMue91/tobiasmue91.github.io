@@ -20,17 +20,14 @@ fresh find may well be better than anything here.
 * **14 pages stand in `games/` and `tools/` and in no list** (`util/check_site.py` names them). All were opened once on a desktop and a phone, none was used, 2026-12-24. `spotify_music_quiz_cards` and `spotify_test` show nothing but Spotify's login; `spotify_qr_scanner`
   and `spotify_qr` belong to them, the scanner is blank and throws without a camera; `prompt_generator` offers "Jailbreaks" and ChatGPT prompts of 2023; `code_editor`, `label_editor` (9 mm labels), `random_word_generator`, `prompt_token_optimizer` and `twitch_multiwatch` are bare forms of 2023 to 2025; `agario` is a circle
   that eats dots. Finished work in the site's own style: `minecraft_skin_editor`, `punbot` ("The Groan Machine", an AI page) and `idle_factory`. A likely cut: look at those three as new entries, redirect the rest to the nearest page. The fifteenth, `webcam_test`, became the Webcam & Mic Test in #752.
-  New in #749. Passed over: #750, #751, #752.
-* **Nothing opens without a connection.** A phone drops a page it no longer shows; on a train the game or tool that was open a minute ago is then gone. `sw.js` at the root only removes an old worker. One that fetches from the network
-  first and falls back to what was opened before would do it, registered from `related.js` (on 133 of 138 games and 200 of 242 tools); the risk is a stale page after a deploy, on every device that has it. How often it happens is a guess.
-  From the code, 2026-12-24. New in #749. Passed over: #750, #751, #752.
+  New in #749. Passed over: #750, #751, #752, #PR.
 * **`test/drop.mjs` fails for the CSS Border Radius Generator** (a picture dropped anywhere on the page goes nowhere), three times alone and on a page and `drop.js` that are as on main. Whether page or test is at fault was
-  not looked at. 2026-12-24. New in #728. Passed over: #748, #750, #752.
+  not looked at. 2026-12-24. New in #728. Passed over: #748, #750, #752, #PR.
 * **18 pages throw while they open when the browser refuses localStorage** (all cookies blocked): Regex Tester, Tip Calculator, Graphing Calculator, Code Case Converter,
-  Icy Tower, Moorhuhn, Living RPS among them: `probes/no_storage.mjs [--tools]`, 2026-12-23. None was used by hand, and few people browse that way. The cure is a `try` around each access. New in #715. Passed over: #718, #719, #727, #745.
+  Icy Tower, Moorhuhn, Living RPS among them: `probes/no_storage.mjs [--tools]`, 2026-12-23. None was used by hand, and few people browse that way. The cure is a `try` around each access. New in #715. Passed over: #718, #719, #727, #745, #PR.
 * **Eight pages do not work without a script from another host** (a blocker, a company's firewall, a CDN that is down): Argumentator, Code Minifier, HTML Table Generator, Image Noise Reducer, LaTeX Editor, PDF Editor, PHP Minifier and Timberbound throw while they
   open: `probes/no_cdn.mjs [--tools]`, 2026-12-23. None was used by hand, so which of them still do something is open, and how many visitors block
-  such a host is unknown. The cure is a copy of the library in the repository, hundreds of KB for some. New in #712. Passed over: #716, #721, #727.
+  such a host is unknown. The cure is a copy of the library in the repository, hundreds of KB for some. New in #712. Passed over: #716, #721, #727, #PR.
 
 ## Open
 
@@ -38,7 +35,7 @@ fresh find may well be better than anything here.
   FLAC, M4A, OGG and Opus files are all "Unknown artist", MP3s too once their ID3v2.4 tag holds a field over 127 bytes, a cover for example (sizes there are 7 bits a byte). Adding 14 songs of 4 minutes took 1 GB more memory: all are
   decoded side by side for their wave pictures. The library is gone after a reload unless saved as a playlist, the bin beside "Add tracks" empties it without a question, and on a phone the first screen is a Play that does nothing, with
   "Add tracks" behind the menu. All by script with files from ffmpeg, 2026-12-24; no suite. From the code only: "gapless" in its description is not so, and an iPhone probably falls silent when locked, as all sound runs through Web Audio.
-  A remake, the best candidate of its day beside the one taken. New in #751. Its empty first screen on a phone seen again, 2026-12-24. Passed over: #752.
+  A remake, the best candidate of its day beside the one taken. New in #751. Its empty first screen on a phone seen again, 2026-12-24. Passed over: #752, #PR.
 * **Household Planner asks for a plan name or a "plan ID" before it shows anything**, and explains itself in seven points below. Seen once on a phone and read in the code, 2026-12-24. The plans are other people's, live in Firebase: their
   links have to go on working. New in #751.
 * **Everything Converter on a phone**: the box for a file starts at about 490 px of 664, under six badges, three counters and a search field, and its button is off the first screen. Seen once, 2026-12-24. New in #751.
@@ -131,8 +128,16 @@ fresh find may well be better than anything here.
 * **Sensitive Data Redactor on a phone**: at 390 px its name runs under the button "Image / PDF", and the text field starts at about 500 px of 664, under a headline and a paragraph. One look, 2026-12-24. New in #752.
 * **The Webcam & Mic Test was never tried with a real device**: its limits for "quiet", "noisy" and "light behind you" come from made-up signals and Chromium's pretend devices, and the menu paths it prints from the vendors' help pages (December 2026), which change. New in #752.
 
+* **No countdown to a date.** On 24 December the homepage search finds nothing for "new year countdown" or "christmas"; Online Timer counts minutes, Date Calculator days. A page that counts to New Year, a birthday or a holiday, with a link to share, is missing.
+  Typed, 2026-12-24; demand is a guess, and most of it comes in one week of the year. New in #PR.
+* **"convert heic to jpg" on the homepage puts JPG to PDF first** and the Everything Converter, which does it, second. Typed once, 2026-12-24. New in #PR.
+* **The CSS Flexbox Generator on a phone** shows its preview first; the controls start at about 900 px of 3,886. One screenshot, 2026-12-24. New in #PR.
+* **What `sw.js` and `offline/` were not tried on**: a real iPhone or Android phone, Firefox and Safari. A round played to its end offline was not either; no game's source asks for a file late, by a search for such calls, 2026-12-24. Video of the homepage's showcase is not kept,
+  so offline it shows stills. New in #PR.
+
 ## For Tobias
 
+* **Two minutes with a real phone for `offline/`**: save all games, switch to flight mode, close the browser, open it again, go to gptgames.dev and play one; then the same from the Home Screen icon on an iPhone. #PR.
 * **Should tools that only convert keep pasted text?** 20 tools came up as losing it, a few of them wrongly (the probe's
   header says why): `node .claude/skills/free-choice/probes/typed_text.mjs`, 2026-12-23. It would help on a reload and
   would show the text to the next person on a shared computer. The Signature Maker raises the same question. #695.

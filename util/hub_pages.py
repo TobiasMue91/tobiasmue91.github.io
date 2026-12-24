@@ -17,6 +17,10 @@ games that take turns by the day. The page gets all of them as data, and the scr
 without a script the first of every list stands there. `line` stands under a game's name, `short` takes its place on a phone,
 `name` replaces a name too long for a tile. Pictures and clips are made by util/showcase.mjs.
 
+And it writes the list of offline/index.html (between <!--offline-games--> and <!--/offline-games-->): every game that needs
+nobody but the visitor's own device, which is all but the aiPowered ones and those whose page names Firebase or the AI proxy.
+The rest of that page is written by hand.
+
 The three lists are generated, never edited by hand. Run after adding, renaming or removing an entry:
 
     python util/hub_pages.py          # rewrite all three pages from data/games.json and data/tools.json
@@ -175,10 +179,11 @@ def build(kind, entries, counts, categories):
 <meta property="og:image" content="{SITE}img/og-cover.png">
 <link rel="icon" type="image/png" sizes="32x32" href="../img/favicon-32x32.png">
 <style>{STYLE}</style>
+<script src="../offline.js" defer></script>
 </head>
 <body>
 <main>
-<nav class="top" aria-label="Site"><a href="../">GPTGames home</a><a href="../daily/">Daily games</a><a href="../{other_kind}/">{esc(other_text.format(n=counts[other_kind]))}</a>{ai_link}</nav>
+<nav class="top" aria-label="Site"><a href="../">GPTGames home</a><a href="../daily/">Daily games</a><a href="../offline/">Play offline</a><a href="../{other_kind}/">{esc(other_text.format(n=counts[other_kind]))}</a>{ai_link}</nav>
 <h1>{esc(cfg['h1'].format(n=n))}</h1>
 <p class="intro">{esc(cfg['intro'])}</p>
 <ul class="toc">
@@ -211,6 +216,7 @@ def head(title, desc, url, note):
 <meta property="og:image" content="{SITE}img/og-cover.png">
 <link rel="icon" type="image/png" sizes="32x32" href="../img/favicon-32x32.png">
 <style>{STYLE}</style>
+<script src="../offline.js" defer></script>
 </head>
 """
 
@@ -243,7 +249,7 @@ def build_ai(data, counts):
     intro = '\n'.join(f'<p class="intro">{esc(p)}</p>' for p in cfg['intro'])
     return head(cfg['title'].format(n=n), cfg['description'].format(n=n), url, 'data/games.json and data/tools.json') + f"""<body>
 <main>
-<nav class="top" aria-label="Site"><a href="../">GPTGames home</a><a href="../daily/">Daily games</a><a href="../games/">{esc(f'all {counts["games"]} free browser games')}</a><a href="../tools/">{esc(f'all {counts["tools"]} free online tools')}</a></nav>
+<nav class="top" aria-label="Site"><a href="../">GPTGames home</a><a href="../daily/">Daily games</a><a href="../offline/">Play offline</a><a href="../games/">{esc(f'all {counts["games"]} free browser games')}</a><a href="../tools/">{esc(f'all {counts["tools"]} free online tools')}</a></nav>
 <h1>{esc(cfg['h1'].format(n=n))}</h1>
 {intro}
 <ul class="toc">
@@ -290,6 +296,29 @@ def stamp_showcase(page, games, home, names):
     return re.sub(r'<!--showcase-->.*?<!--/showcase-->', lambda m: f'<!--showcase-->{block}<!--/showcase-->', page, flags=re.S)
 
 
+ONLINE = re.compile(r'firebase\.js|firebasejs|workers\.dev')
+
+
+def stamp_offline(page, games, categories, names):
+    esc = html.escape
+    alone = [e for e in games if not e.get('aiPowered') and not ONLINE.search((ROOT / e['url']).read_text(encoding='utf-8', errors='replace'))]
+    out = []
+    for c in categories:
+        lis = []
+        for e in alone:
+            if e.get('category') != c['id']:
+                continue
+            key = e['url'].removesuffix('.html')
+            name, blurb = (names.get(key) or [plain(e['title']), first_sentence(e.get('description'), 90)])[:2]
+            lis.append((name.lower(), f'<li data-k="{esc(key)}"><a href="../{esc(e["url"])}"><img src="../{esc(e["screenshot"])}" alt="" width="260" height="260" loading="lazy">'
+                                      f'<span><b>{esc(name)}</b><span>{esc(blurb)}</span></span></a><button class="tick" type="button" role="checkbox" aria-checked="false" '
+                                      f'aria-label="Keep {esc(name)} on this device"></button></li>'))
+        if lis:
+            out.append(f'<section>\n<h2>{esc(c["name"])}</h2>\n<ul class="games">\n' + '\n'.join(li for _, li in sorted(lis)) + '\n</ul>\n</section>')
+    page = re.sub(r'<!--offline-games-->.*?<!--/offline-games-->', lambda m: '<!--offline-games-->' + '\n'.join(out) + '<!--/offline-games-->', page, flags=re.S)
+    return re.sub(r'<!--offline-n-->.*?<!--/offline-n-->', f'<!--offline-n-->{len(alone)}<!--/offline-n-->', page)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--check', action='store_true', help='report stale pages, write nothing')
@@ -302,6 +331,8 @@ def main():
     home = (ROOT / 'index.html').read_text(encoding='utf-8').replace('\r\n', '\n')
     shown, names = (json.loads((ROOT / 'data' / f).read_text(encoding='utf-8')) for f in ('home.json', 'related.json'))
     pages['index.html'] = stamp_showcase(stamp_counts(home, data), data['games'], shown, names)
+    offline = (ROOT / 'offline' / 'index.html').read_text(encoding='utf-8').replace('\r\n', '\n')
+    pages['offline/index.html'] = stamp_offline(offline, data['games'], categories['games'], names)
     stale = []
     for rel, page in pages.items():
         path = ROOT / rel

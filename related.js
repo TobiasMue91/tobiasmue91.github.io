@@ -21,6 +21,13 @@ if (/iPhone|iPod/.test(navigator.userAgent)) {
     if (view) view.content = view.content.replace(/,?\s*maximum-scale=[^,]*/, '') + ', maximum-scale=1';
 }
 
+// On a first visit: from now on this page opens without a connection, too (offline.js, sw.js)
+if (location.protocol === 'https:' && navigator.serviceWorker && !navigator.serviceWorker.controller) {
+    const s = document.createElement('script');
+    s.src = new URL('offline.js', document.currentScript.src);
+    document.head.append(s);
+}
+
 (() => {
     if (!window.customElements || customElements.get('related-pages')) return;
     const ROOT = new URL('.', document.currentScript.src);

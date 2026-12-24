@@ -8,6 +8,7 @@
 // If nothing contains all the words, these are tried in turn and `fuzzy` is true: words written
 // apart or together ("stop watch"), words one or two typos away, and last the entries that have
 // the weightier words of the query. A single word nothing knows still finds nothing.
+// CatalogueSearch.place(query) -> a page beside the catalogue the query asks for ("offline games"), or undefined.
 // Test: node test/catalogue_search.mjs (test/catalogue_queries.tsv holds what people type)
 (function (root) {
     // Words people add to a query that say nothing about which page they want.
@@ -312,5 +313,10 @@
         title: words(x.title).map(stem), id: words(String(x.id || '').replace(/_/g, ' ')).map(stem), desc: words(x.description).map(stem)
     });
 
-    root.CatalogueSearch = {find, terms};
+    // Pages of the site that are no game or tool and so stand in no catalogue, by what people ask for them.
+    const PLACES = [{url: 'offline/', title: 'Play offline', line: 'Save the games to this device and play without Wi-Fi',
+        asks: /\boff ?line\b|\b(no|without|with no) (a |any )?(wi ?fi|internet|connection|network|data)\b|\b(air|aero)?plane mode\b|\bon (a|the) (air|aero)?plane\b|^(air|aero)?plane$/}];
+    const place = query => PLACES.find(p => p.asks.test(String(query).toLowerCase().replace(/[-\u2010-\u2015\s]+/g, ' ')));
+
+    root.CatalogueSearch = {find, terms, place};
 })(typeof globalThis !== 'undefined' ? globalThis : window);
