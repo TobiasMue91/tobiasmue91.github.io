@@ -29,6 +29,7 @@ Tests for individual pages. Distinct from `util/`, which is the site-maintenance
 - `npm run test:reach` opens every page on a small phone, upright and turned on its side (and on a long phone), in games also behind the start button: every visible control is on the screen or can be scrolled to with a finger (about two minutes; `--part 1/2` and `--part 2/2` side by side halve that, `node test/reach.mjs hangman` for named pages). It works out what a finger can scroll, so `overflow:hidden` pages, which look fine to a width check, are covered.
 - `npm run test:opening` opens every page at phone size and adds up the JavaScript that runs before a visitor can scroll or tap (about 90 seconds; `node test/opening.mjs 8-ball` for named pages, with the functions that take the time). Over 1.5 s here is about six seconds of a frozen page on a phone. Waiting for the graphics card is not counted, and a page over the limit is measured again on its own.
 - `npm run test:cps` checks the CPS Test: a score is presses by seconds, the fastest second and the longest pause against a slow count, saves of the first version; in Chromium that two overlapping thumbs are all counted, that hammering on after the end keeps the result, a swipe that scrolls, right click, keys, undo of Clear (12 seconds; `node test/cps_test.mjs --core` without a browser).
+- `npm run test:reaction` checks the Reaction Time Trainer: averages, warm-up, sessions and times of day by hand-counted examples, that saves of the first version are kept, marked and never compared; in Chromium that a finger can start and react, that how long a press is held changes nothing, a swipe scrolls, nothing on the screen gives the tone away, no press is no result, and two tabs keep each other's tries. `-- --core` runs without a browser.
 - `npm run test:mdtable` checks the Markdown Table Generator: what people paste (Excel cells with line breaks, CSV with decimal commas, psql output, Markdown in a longer text), 500 random tables written and read back, the preview against the GFM specification's examples, and the page itself in Chromium.
 - `npm run test:subtitles` checks the Subtitle Timing Shifter: files in 25 languages and code pages read in their own alphabet (`test/subtitles.fixtures.json`, bytes made by Python's codecs), SRT without blank lines or numbers, unmoved files written as they came, moves below zero and back, stretching between two lines, conversions; in Chromium opening, undo, a wrong file, paste, a film, 4000 lines (about 5 seconds). `node test/subtitles.mjs letters` runs one part.
 - `npm run test:cron` checks the Cron Expression Builder: 600 random crontabs minute by minute against a second cron written in the test from cronie's rules, the sentences, everything people paste (crontab lines, YAML, `@Scheduled`, `cron(...)`, a whole crontab), refusals and their repairs, Quartz, Spring and AWS and converting between them, daylight saving, and in Chromium the builder, copy, link and reload (about 20 seconds). `node test/cron_expression_builder.mjs brute words` runs suites by name; only `page` needs the browser.
@@ -4121,16 +4122,20 @@ about a fifth of a careful bot's shots drop a cluster.
 ## Blind Crest
 
 ```sh
-npm run test:blindcrest                  # or: node test/blind_crest.mjs [tracks|physics|race]
+npm run test:blindcrest                  # or: node test/blind_crest.mjs [notes|car|hands|clock|sight|medals|ghosts|daily]
+node test/blind_crest.mjs --times        # prints `const TIMES = ...` for the page, after a change to a road or to the car
 ```
 
-`blind_crest.mjs` runs the page's `<script id="core">` in Node, no browser. It promises six circuits that
-come out the same every time, with hills that join at the line, real hairpins and real straights; an idle
-car that stops and grass that slows but never traps; a hairpin that throws you wide flat out but holds
-slower or drifted; a long drift that releases the big boost and a boost that covers more road; a barrier
-nothing passes; and on every circuit eight cars that all finish three laps, no rival riding the barrier,
-no cars staying inside each other, a good driver winning the first circuit and a timid one off the podium
-on the last.
+`blind_crest.mjs` runs the page's `<script id="core">` in Node, no browser, spread over the cores; about a minute.
+It promises that the notes a road is written in are read the same way for ever (shared links hold them); that nobody
+steers but the player: with the gas held and the wheel let go the car leaves every one of the 25 roads at its first
+bend; that a slide turns tighter than grip and costs speed, ice and gravel hold less than tar, a loop needs speed
+and lets a car that goes in straight come out straight, a long jump set down on the wheels is no crash;
+that the same input gives the same time to the millisecond and a skipped gate does not count and is reported; that nothing in view is left undrawn on any shape of screen; that the medal times
+baked into the page are what its bots drive today, and that somebody with keys and slow eyes gets round every road;
+that a ghost's tape follows the drive to the finish; and that sixty roads of the day never run into themselves.
+Any change to a road or a tyre moves the medals: run `--times` and put its line into the page.
+
 ## Snake (Serpentine)
 
 ```sh
@@ -5140,3 +5145,15 @@ checksum, because a seed in a link and a time kept for it stand for those very b
 speed, comes to rest on a level board and falls only where a hole is. `page`: in Chromium, that a phone's own way of being held is level and each side of it rolls the
 ball the right way in all four screen turns, that a phone without a sensor is steered by dragging, mouse and keys, a fall, a course finished and kept, a round carried on after a reload.
 If a pinned checksum changes, old links and records point to other boards: change the store's keys with it, or do not change the boards.
+
+## Reaction time and attention test (The Gap)
+
+```sh
+npm run test:the_gap
+node test/the_gap.mjs core   # without a browser, under a second
+```
+
+`the_gap.mjs` reads the rules of `tools/the_gap.html` out of its `<script id="core">`. `core`: which presses count (too early, a guess, in time, a lapse, missed), the figures by
+hand, that what the verdict says follows from the presses listed, that people who do not change are rarely told they slowed down, and the comparison curve against a numerical
+convolution. `page`: in Chromium, a stand-in person with a fixed delay is measured at that delay, the press counts and not letting go, a held key is one press, nobody there or a hidden tab
+pauses the run, decoys, runs stored by the page of 2026-06, damaged saves, two tabs. How late a real screen or touchscreen is cannot be tested here; the page says so.
