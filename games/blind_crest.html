@@ -536,7 +536,8 @@ function step(T, c, inp) {
             if (v < 13 || c.drift > .22 && Math.abs(beta) < .1 && (Math.abs(c.st) < .3 || c.st * c.dir < 0)) c.drift = 0;
         } else {
             const turn = Math.min(v / 8.5, G.yaw * more / Math.max(v, 1), 2.4) * (vf < -.5 ? -1 : 1);
-            wn += (-c.st * turn - wn) * (1 - Math.exp(-dt * 15 * ctl));
+            // the nose follows the wheel at once, and stops turning even sooner when it is let go: a car that turns on by itself feels like jelly
+            const aim = -c.st * turn; wn += (aim - wn) * (1 - Math.exp(-dt * (Math.abs(aim) < Math.abs(wn) ? 32 : 24) * ctl));
             vs += clamp(-vs * (1 - Math.exp(-dt / G.tau)), -G.grip * more * ctl * dt, G.grip * more * ctl * dt);
             let a = drive - Math.sign(vf) * G.scrub * Math.abs(wn) * v * ctl;
             if (inp.brake) a = vf > 1 ? -G.stop * ctl : vf > -11 ? -11 : 0;
@@ -692,6 +693,12 @@ function simulate(T, o = {}, keep = false, limit = 150) {
     return {time: run.time, splits: run.splits, resets: run.resets, tape: rec, run, log};
 }
 
+// ---------------------------------------------------------------- what is in the picture
+// The four sides of it as planes, each with its true length: a phone held upright sees far less to the side than up and down.
+const sides = m => [[0, 1], [0, -1], [1, 1], [1, -1]].map(([k, q]) => { const a = m[3] + q * m[k], b = m[7] + q * m[4 + k], c = m[11] + q * m[8 + k]; return [a, b, c, m[15] + q * m[12 + k], Math.hypot(a, b, c)]; });
+// o: middle and radius of a ball around a piece of the world; false only if no part of the ball can show
+const seen = (S, o) => { for (const p of S) if (p[0] * o[0] + p[1] * o[1] + p[2] * o[2] + p[3] < -o[3] * p[4]) return false; return true; };
+
 // ---------------------------------------------------------------- ghosts
 // Position and attitude fifteen times a second; between them a curve through the neighbours.
 const EVERY = 8;
@@ -759,7 +766,7 @@ const ROADS = [
     ['n5', 'Blind Crest', 's80 t s40+3 s36-3 s130+0 l4.90b c s36+3 j56,-6,-4 s110+0 =dirt r4.130 =road s60 l2.150 c t or s50 =ice r5.90 =road c s40+4 s32-4 s110+0 l3.100 s90', 51]
 ].map(([id, name, notes, seed], i) => ({id, no: id.toUpperCase(), name, notes, seed, series: SERIES[i / 5 | 0], a: 0}));
 // how long the seven take, and with which skill each drives: npm run test:blindcrest -- --times prints this line anew
-const TIMES = {"b1":[16676,[1,15,19,25,27,29,31],[16676,17160,17222,18436,19291,21211,24603]],"b2":[20359,[1,12,17,23,25,29,31],[20359,20958,21498,22268,23829,25961,28483]],"b3":[20984,[4,13,19,24,27,29,31],[20984,21541,22234,23002,24831,27145,31091]],"b4":[20735,[0,11,22,24,27,29,30],[20735,21352,21891,22622,24083,26622,28554]],"b5":[25067,[0,7,17,23,25,29,31],[25067,25791,26488,27533,29638,32245,35766]],"a1":[23796,[8,15,23,24,26,27,29],[23796,24486,24584,25534,28183,29745,35069]],"a2":[21701,[4,19,23,25,27,28,30],[21701,22336,22514,23763,25861,27653,32036]],"a3":[22611,[20,18,23,25,25,26,27],[22611,23156,23418,24867,24867,28386,31327]],"a4":[23542,[1,12,14,23,25,28,31],[23542,24231,24876,26072,28221,31028,33921]],"a5":[24965,[8,21,4,25,26,28,29],[24965,25579,26379,27625,29617,33189,35726]],"q1":[21051,[0,6,20,23,25,29,31],[21051,21673,22277,23013,24793,26972,29492]],"q2":[21488,[0,8,13,23,24,28,31],[21488,22120,22728,24050,25196,28491,30708]],"q3":[22587,[0,9,16,23,24,28,30],[22587,23260,23811,25287,26255,29830,32513]],"q4":[29663,[0,6,17,23,24,29,31],[29663,30391,31390,32893,34108,38846,41992]],"q5":[24826,[0,4,16,23,25,29,30],[24826,25235,26308,27559,29489,32844,35023]],"w1":[25812,[12,20,15,24,25,30,33],[25812,26420,27341,28748,30093,34262,38077]],"w2":[32172,[16,18,19,24,25,30,33],[32172,33115,33888,35834,37496,42768,47633]],"w3":[26723,[0,10,23,24,27,31,33],[26723,27455,28124,29102,31415,35148,39080]],"w4":[31572,[12,3,15,24,25,29,32],[31572,32514,33192,35017,36691,40898,47139]],"w5":[34269,[0,10,19,24,25,29,31],[34269,35282,36094,37937,39393,44749,48555]],"n1":[19149,[0,12,17,23,27,29,31],[19149,19686,20146,20953,22921,25055,28111]],"n2":[20565,[5,16,21,25,25,28,30],[20565,20988,21704,22958,22958,26559,30817]],"n3":[27497,[4,12,7,23,25,28,30],[27497,28145,29085,29632,32079,36222,40465]],"n4":[26295,[0,8,16,23,25,27,30],[26295,26911,27759,29390,31503,33243,39431]],"n5":[36261,[1,3,22,24,27,29,31],[36261,37334,38282,40194,43467,47205,53478]]};
+const TIMES = {"b1":[16563,[0,18,23,25,27,29,31],[16563,17057,17197,18426,19276,21144,24603]],"b2":[20344,[1,7,20,23,25,29,31],[20344,20948,21541,22239,23839,25908,28483]],"b3":[20994,[4,16,23,24,27,29,31],[20994,21615,22232,22942,24801,27134,31087]],"b4":[20725,[0,11,22,24,27,29,30],[20725,21319,21868,22600,24033,26615,28543]],"b5":[25206,[5,10,15,23,25,29,31],[25206,25858,26588,27502,29605,32361,35788]],"a1":[23774,[8,15,23,24,26,27,29],[23774,24481,24602,25553,28164,29739,35070]],"a2":[21643,[0,19,23,25,27,28,30],[21643,22261,22499,23767,25864,27650,32035]],"a3":[22615,[20,23,19,25,25,26,27],[22615,23249,23330,24847,24847,28379,31328]],"a4":[23464,[1,6,14,23,24,28,31],[23464,23934,24832,26062,27025,31057,33919]],"a5":[24823,[8,15,23,25,26,27,29],[24823,25547,26106,27523,29605,31028,35788]],"q1":[21092,[0,9,17,23,25,29,31],[21092,21710,22267,23028,24824,26967,29561]],"q2":[21493,[0,3,13,22,24,28,31],[21493,22135,22778,23749,25180,28477,30622]],"q3":[22656,[0,9,14,23,24,28,30],[22656,23322,23998,25287,26223,29838,32570]],"q4":[29542,[0,6,16,23,24,29,31],[29542,30386,31306,32899,34178,38788,41977]],"q5":[24804,[0,5,10,23,25,29,30],[24804,25418,26283,27749,29743,32850,35013]],"w1":[25694,[8,20,19,24,25,29,33],[25694,26363,27192,28733,30086,32779,38071]],"w2":[32950,[16,22,23,24,27,31,33],[32950,33849,34436,35903,39187,43461,47638]],"w3":[26714,[0,14,23,24,27,31,33],[26714,27443,28074,29103,31443,35212,39080]],"w4":[31529,[0,5,15,24,25,29,32],[31529,32396,33404,35040,36621,40917,47187]],"w5":[34342,[0,10,23,24,25,29,31],[34342,35296,36086,37804,39416,44725,48543]],"n1":[19134,[0,12,20,23,27,29,31],[19134,19670,20250,20881,22912,25043,28116]],"n2":[20689,[0,15,23,25,25,28,30],[20689,21296,21848,22916,22916,26571,30867]],"n3":[27457,[0,6,7,23,25,28,30],[27457,28242,29037,29556,31998,36233,40504]],"n4":[26314,[0,8,14,23,24,27,30],[26314,26949,27861,29422,30561,33182,39403]],"n5":[36193,[4,11,22,24,26,29,31],[36193,37251,38244,40172,43094,47293,53440]]};
 for (const r of ROADS) if (TIMES[r.id]) [r.a, r.k, r.t] = TIMES[r.id];
 
 // ---------------------------------------------------------------- a road for every day
@@ -791,7 +798,7 @@ const LADDER = [1, 1.03, 1.06, 1.12, 1.2, 1.33, 1.5];
 
 
 return {TAU, DT, CELL, GRADE, WIDTH, RADIUS, SURF, TYRE, WHEELS, REST, TOP, GRAV, Q, clamp, lerp, smooth, rng, noise, hash2, parse, buildRoad, clash, buildLand, landY, onRoad, onLand, newCar, copyCar, place, step, newRun, advance, respawn,
-    plan, newDriver, drive, simulate, newTape, tape, pose, packTape, unpackTape, medalTimes, medalFor, fmt, gap , ROADS, SERIES, RIVALS, DAY_NAMES, daily, SKILLS, LADDER, FITTERS};
+    sides, seen, plan, newDriver, drive, simulate, newTape, tape, pose, packTape, unpackTape, medalTimes, medalFor, fmt, gap , ROADS, SERIES, RIVALS, DAY_NAMES, daily, SKILLS, LADDER, FITTERS};
 })();
 </script>
 <script id="world">
@@ -1027,7 +1034,8 @@ const SH = {
     lit: [`layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aC; out vec3 vP; out vec3 vN; out vec4 vC;
 void main(){ vP=aP; vN=aN; vC=aC; gl_Position=uVP*vec4(aP,1.); }`,
     `in vec3 vP; in vec3 vN; in vec4 vC; out vec4 o;
-void main(){ vec3 n=normalize(vN); vec3 c=vC.rgb*vC.rgb; float d=distance(vP,uEye);
+uniform vec4 uGap; bool gapAt(vec3 p){ vec3 d=uGap.xyz-uEye; float t=dot(p-uEye,d)/dot(d,d); if(uGap.w<.5||t<0.||t>.62) return false; float r=distance(p,uEye+d*t)/3.6; return r<.85+.25*fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584)))); }
+void main(){ if(gapAt(vP)) discard; vec3 n=normalize(vN); vec3 c=vC.rgb*vC.rgb; float d=distance(vP,uEye);
  if(vC.a>.35&&vC.a<.65){ vec2 p=vP.xz; float q=(vn(p*.62)*.42+vn(p*1.7+5.)*.33+vn(p*vec2(5.2,4.4))*.25)*7.; float w=clamp(fwidth(q)*1.2,.04,.5), st=floor(q)+smoothstep(.5-w,.5+w,fract(q)); float near=smoothstep(260.,30.,d); c*=1.+near*(st/7.-.5)*1.15; float m=vn(p*.15+20.)*.62+vn(p*.9)*.38, mw=clamp(fwidth(m)*1.5,.004,.1); c=mix(c,vec3(.060,.040,.034),smoothstep(.66-mw*3.,.66+mw*3.,m)*.22*near); }
  float sh=shade(vP,n); vec3 r = vC.a<.1 ? c*(1.2+2.6*uNight) : lit(c,n,vP,sh); o=vec4(tone(air(r,vP)),1.); }`],
     road: [`layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aU; layout(location=3) in vec4 aK; out vec3 vP; out vec3 vN; out vec4 vU; out vec4 vK; uniform vec3 uTar;
@@ -1077,7 +1085,8 @@ void main(){ vec3 n=normalize(vN), v=normalize(uEye-vP); float a=vC.a; vec3 c=vC
  r+=uNight*vec3(.16,.21,.34)*(pow(1.-max(dot(n,v),0.),2.2)*1.6+.45*max(n.y,0.))*(.35+c); if(a<.1) r=c*(1.4+2.*uNight); else if(a<.3) r=c*(.5+2.8*uBrake+uNight*.9); o=vec4(tone(air(r,vP)),1.); }`],
     sign: [`layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec2 aT; out vec3 vP; out vec3 vN; out vec2 vT; uniform mat4 uM; void main(){ vec4 p=uM*vec4(aP,1.); vP=p.xyz; vN=mat3(uM)*aN; vT=aT; gl_Position=uVP*p; }`,
     `in vec3 vP; in vec3 vN; in vec2 vT; out vec4 o; uniform sampler2D uAtlas;
-void main(){ vec4 t=texture(uAtlas,vT); if(t.a<.05||dot(vN,uEye-vP)<0.) discard; vec3 n=normalize(vN); vec3 c=pow(t.rgb/max(t.a,.01),vec3(2.2)); float sh=shade(vP,n); vec3 r=lit(c,n,vP,sh)+c*lamps(vP,n)*.9; o=vec4(tone(air(r,vP))*t.a,t.a); }`],
+uniform vec4 uGap; bool gapAt(vec3 p){ vec3 d=uGap.xyz-uEye; float t=dot(p-uEye,d)/dot(d,d); if(uGap.w<.5||t<0.||t>.62) return false; float r=distance(p,uEye+d*t)/3.6; return r<.85+.25*fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584)))); }
+void main(){ vec4 t=texture(uAtlas,vT); if(gapAt(vP)||t.a<.05||dot(vN,uEye-vP)<0.) discard; vec3 n=normalize(vN); vec3 c=pow(t.rgb/max(t.a,.01),vec3(2.2)); float sh=shade(vP,n); vec3 r=lit(c,n,vP,sh)+c*lamps(vP,n)*.9; o=vec4(tone(air(r,vP))*t.a,t.a); }`],
     depth: [`layout(location=0) in vec3 aP; uniform mat4 uM; void main(){ gl_Position=uSVP*uM*vec4(aP,1.); }`, `out vec4 o; void main(){ o=vec4(1.); }`],
     puff: [`layout(location=0) in vec2 aQ; layout(location=1) in vec4 iP; layout(location=2) in vec4 iC; layout(location=3) in vec2 iE; out vec2 vQ; out vec4 vC; out vec3 vP; flat out vec2 vE; uniform vec3 uRt,uUp; void main(){ vE=iE; float z=iE.y>1.5?1.:smoothstep(1.8,6.5,distance(iP.xyz,uEye)); vec3 p=iP.xyz+(uRt*aQ.x+uUp*aQ.y)*iP.w*z; vP=p; vQ=aQ; vC=iC; gl_Position=uVP*vec4(p,1.); if(iE.y>2.5){ vec4 q=uVP*vec4(p+normalize(uEye-p)*min(iP.w*1.8+.3,1.6),1.); gl_Position.z=q.z/q.w*gl_Position.w; } }`,
     `in vec2 vQ; in vec4 vC; in vec3 vP; flat in vec2 vE; out vec4 o; uniform vec3 uRt,uUp;
@@ -1228,7 +1237,8 @@ function Stage(canvas) {
         const SVP = M4.mul(M4.ortho(R, 10, 420), sv);
         frame = {hot: [c.x - c.fx * 3.2 - c.ux * .1, c.y - c.fy * 3.2 - c.uy * .1, c.z - c.fz * 3.2 - c.uz * .1, c.boost > 0 ? .82 + .3 * Math.random() : me.brake ? .12 : look.night ? .42 : 0], hotC: c.boost > 0 ? look.night ? [6, 2.4, .5] : [11, 4, .7] : me.brake ? [4, .25, .15] : [1.0, 1.2, 1.75], VP, SVP, eye: V.eye, time: V.time, done: new Set(), lamp: look.night ? 1 : 0, lp0: V.under || [c.x - c.ux * .5, c.y - c.uy * .5, c.z - c.uz * .5], ao: V.under ? .78 : c.wheels ? .72 : 0, lp: [c.x + c.fx * 1.6 + c.ux * .5, c.y + c.fy * 1.6 + c.uy * .5, c.z + c.fz * 1.6 + c.uz * .5], ld: (() => { const a = [c.fx - c.ux * .045, c.fy - c.uy * .045, c.fz - c.uz * .045], l = Math.hypot(...a); return a.map(v => v / l); })()};
         const solid = V.cars.filter(k => !k.ghost).map(k => ({k, M: carMat(k.car), B: bodyMat(k.car)}));
-        const seen = (o, m, lim) => { const [x, y, z, r] = o, cx = m[0] * x + m[4] * y + m[8] * z + m[12], cy = m[1] * x + m[5] * y + m[9] * z + m[13], cw = m[3] * x + m[7] * y + m[11] * z + m[15]; return cw > -r && Math.abs(cx) < cw + r * lim && Math.abs(cy) < cw + r * lim; };
+        // the four sides of the picture as planes, each with its true length: a phone held upright sees far less to the side than it does up and down
+        const planes = BC.sides(VP), seen = o => BC.seen(planes, o);
         gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
         // shadows
         gl.bindFramebuffer(gl.FRAMEBUFFER, smFb); gl.viewport(0, 0, SM, SM); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 3);
@@ -1237,8 +1247,10 @@ function Stage(canvas) {
         for (const {k, M, B} of solid) { gl.uniformMatrix4fv(u.uM, false, B); gl.bindVertexArray(carBody.v); gl.drawArrays(gl.TRIANGLES, 0, carBody.n); gl.bindVertexArray(carWheel.v); for (const m of k.w = wheels(k.car, M)) { gl.uniformMatrix4fv(u.uM, false, m); gl.drawArrays(gl.TRIANGLES, 0, carWheel.n); } }
         gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, smTex); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, atlas); gl.activeTexture(gl.TEXTURE0);
-        u = use('lit'); gl.bindVertexArray(W.props.v); for (const k of W.chunks) if (seen(k, VP, 1.6)) gl.drawArrays(gl.TRIANGLES, k[4], k[5]);
-        gl.bindVertexArray(W.land.v); for (const k of W.landChunks) if (seen(k, VP, 1.6)) gl.drawArrays(gl.TRIANGLES, k[4], k[5]);
+        // a sign or a tree that comes between the eye and the car is drawn with a gap, so that nobody drives blind
+        const gapFor = (u, on) => gl.uniform4f(u.uGap, c.x, c.y, c.z, on && Math.hypot(c.x - V.eye[0], c.y - V.eye[1], c.z - V.eye[2]) > 3 ? 1 : 0);
+        u = use('lit'); gapFor(u, 1); gl.bindVertexArray(W.props.v); for (const k of W.chunks) if (seen(k)) gl.drawArrays(gl.TRIANGLES, k[4], k[5]);
+        gapFor(u, 0); gl.bindVertexArray(W.land.v); for (const k of W.landChunks) if (seen(k)) gl.drawArrays(gl.TRIANGLES, k[4], k[5]);
         u = use('road'); gl.uniform3fv(u.uTar, lin(look.tar)); gl.bindVertexArray(W.road.v); gl.drawArrays(gl.TRIANGLES, 0, W.road.n);
         u = use('car'); gl.uniform1f(u.uGhost, 0); gl.uniform1f(u.uNight, look.night || 0);
         for (const {k, M, B} of solid) { gl.uniform3fv(u.uPaint, k.paint); gl.uniform3fv(u.uTrim, k.trim); gl.uniform1f(u.uBrake, k.brake ? 1 : 0); if (k.car.boost > 0) for (const s of [-.52, .52]) { const j = .75 + .5 * Math.random(); gl.uniformMatrix4fv(u.uM, false, M4.mul(B, new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, j, 0, s, -.13, -2.08, 1]))); gl.bindVertexArray(carFire.v); gl.drawArrays(gl.TRIANGLES, 0, carFire.n); } gl.uniformMatrix4fv(u.uM, false, B); gl.bindVertexArray(carBody.v); gl.drawArrays(gl.TRIANGLES, 0, carBody.n); gl.bindVertexArray(carWheel.v); for (const m of k.w) { gl.uniformMatrix4fv(u.uM, false, m); gl.drawArrays(gl.TRIANGLES, 0, carWheel.n); } }
@@ -1246,8 +1258,8 @@ function Stage(canvas) {
         u = use('sky'); gl.uniformMatrix4fv(u.uInv, false, M4.inv(VP)); { const q = [V.eye[0] + S[0] * 1000, V.eye[1] + S[1] * 1000, V.eye[2] + S[2] * 1000], cw = VP[3] * q[0] + VP[7] * q[1] + VP[11] * q[2] + VP[15]; gl.uniform4f(u.uSunS, (VP[0] * q[0] + VP[4] * q[1] + VP[8] * q[2] + VP[12]) / cw, (VP[1] * q[0] + VP[5] * q[1] + VP[9] * q[2] + VP[13]) / cw, cw > 0 ? 1 : 0, w / h); } gl.bindVertexArray(quad.v); gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -4);
         if (skidN) { u = use('skid'); gl.uniform3fv(u.uSk, look.night ? [.004, .004, .006] : [.02, .02, .022]); gl.bindVertexArray(skid.v); gl.drawArrays(gl.TRIANGLES, 0, skidN * 6); }
-        u = use('sign'); gl.uniformMatrix4fv(u.uM, false, ID); gl.bindVertexArray(W.signs.v); gl.drawArrays(gl.TRIANGLES, 0, W.signs.n);
-        gl.bindVertexArray(carSigns.v); for (const {B} of solid) { gl.uniformMatrix4fv(u.uM, false, B); gl.drawArrays(gl.TRIANGLES, 0, carSigns.n); }
+        u = use('sign'); gapFor(u, 1); gl.uniformMatrix4fv(u.uM, false, ID); gl.bindVertexArray(W.signs.v); gl.drawArrays(gl.TRIANGLES, 0, W.signs.n);
+        gapFor(u, 0); gl.bindVertexArray(carSigns.v); for (const {B} of solid) { gl.uniformMatrix4fv(u.uM, false, B); gl.drawArrays(gl.TRIANGLES, 0, carSigns.n); }
         gl.disable(gl.POLYGON_OFFSET_FILL);
         const gs = V.cars.filter(k => k.ghost); if (gs.length) {
             u = use('car'); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(true);
@@ -1529,7 +1541,7 @@ function springs(c, dt, land) {
     const s = c.sp || (c.sp = {h: 0, hv: 0, n: 0, nv: 0, l: 0, lv: 0, v: 0, a: 0, y: 0}); if (!(dt > 0)) return; const v = c.vx * c.fx + c.vy * c.fy + c.vz * c.fz, k = 1 - Math.exp(-dt * 12), head = Math.atan2(c.fx, c.fz); let turn = head - s.y; if (turn > 3.2) turn -= 6.283; if (turn < -3.2) turn += 6.283; s.y = head;
     if (Math.abs(v - s.v) < 12) s.a += ((v - s.v) / dt - s.a) * k; s.v = v; s.g = (s.g || 0) + (clamp(turn / dt * v, -40, 40) - (s.g || 0)) * k; const up = !c.wheels; c.droop = (c.droop || 0) + ((up ? .24 : 0) - (c.droop || 0)) * (1 - Math.exp(-dt * (up ? 9 : 30)));
     s.thud = Math.max(0, (s.thud || 0) - dt); if (land) { const p = clamp(land, .2, 1.3); s.hv -= 3.6 + 4.6 * p; s.nv -= 1.6 * p; s.thud = .16 + .1 * p; }
-    const H = up ? .10 : 0, N = up ? clamp(c.vy * .026 - .02, -.27, .24) : clamp(s.a * .003, -.10, .06), L = up ? -c.st * .16 + clamp((s.g || 0) * .004, -.1, .1) : clamp(s.g * .0036, -.13, .13); for (let t = dt; t > 0; t -= 1 / 120) { const e = Math.min(t, 1 / 120), W = up ? 42 : 170, D = up ? 10 : 8.5; s.hv += ((H - s.h) * W - s.hv * D) * e; s.nv += ((N - s.n) * W - s.nv * D) * e; s.lv += ((L - s.l) * W - s.lv * D) * e; s.h = clamp(s.h + s.hv * e, -.27, .18); s.n += s.nv * e; s.l += s.lv * e; }
+    const H = up ? .10 : 0, N = up ? clamp(c.vy * .026 - .02, -.27, .24) : clamp(s.a * .003, -.10, .06), L = up ? -c.st * .16 + clamp((s.g || 0) * .004, -.1, .1) : clamp(s.g * .0021, -.07, .07); for (let t = dt; t > 0; t -= 1 / 120) { const e = Math.min(t, 1 / 120), W = up ? 42 : 170, D = up ? 10 : 14; s.hv += ((H - s.h) * W - s.hv * D) * e; s.nv += ((N - s.n) * W - s.nv * (D + 4)) * e; /* leans with the wheel and stops there: a body that rocks on after every tap feels like jelly */ s.lv += ((L - s.l) * (up ? 42 : 420) - s.lv * (up ? 13 : 41)) * e; s.h = clamp(s.h + s.hv * e, -.27, .18); s.n += s.nv * e; s.l += s.lv * e; }
 }
 
 // ================================================================ the eye
@@ -1539,7 +1551,7 @@ const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; v[0] /= l; v[1]
 function chase(c, dt, o = {}) {
     const still = calm.matches, v = c.speed, tall = innerHeight > innerWidth, w = clamp((v - 6) / 14, 0, 1) * (c.wheels ? .62 : .35), dir = norm([c.fx * (1 - w) + c.vx / Math.max(v, 1) * w, c.fy * (1 - w) + c.vy / Math.max(v, 1) * w, c.fz * (1 - w) + c.vz / Math.max(v, 1) * w]);
     const steep = c.uy < .72 ? 1 : clamp((.95 - c.uy) / .2, 0, .5), up = norm([c.ux * steep, c.uy * steep + (1 - steep), c.uz * steep]);
-    if (cam.cold) { cam.f = dir.slice(); cam.u = up.slice(); cam.cold = false; cam.kick = cam.shake = 0; cam.fov = 1.2; cam.dip = cam.sink = cam.wide = 0; }
+    if (cam.cold) { cam.f = dir.slice(); cam.u = up.slice(); cam.cold = false; cam.kick = cam.shake = 0; cam.fov = 1.2; cam.dip = cam.sink = cam.wide = cam.lean = 0; }
     ease(cam.f, dir, 1 - Math.exp(-dt * (c.uy < .72 ? 16 : 9.5))); ease(cam.u, up, 1 - Math.exp(-dt * (c.uy < .72 ? 14 : 5)));
     const f = cam.f, u = cam.u.slice(), q = u[0] * f[0] + u[1] * f[1] + u[2] * f[2]; for (let i = 0; i < 3; i++) u[i] -= q * f[i]; norm(u); const r = [f[1] * u[2] - f[2] * u[1], f[2] * u[0] - f[0] * u[2], f[0] * u[1] - f[1] * u[0]];
     const kind = o.kind === undefined ? save.set.cam : o.kind, fast = clamp(v / 85, 0, 1.2);
@@ -1554,7 +1566,7 @@ function chase(c, dt, o = {}) {
         eye = P.map((p, i) => p - b[i] * (back + (o.far || 0)) + u[i] * (high + (o.high || 0))); at = P.map((p, i) => p + b[i] * (o.turn ? 1 : 6) + u[i] * (look + (o.look || 0) - cam.dip * .9) + (r[i] * ca - f[i] * sa) * (o.side || 0));
         if (u[1] > .8 && T.land) { let g = BC.landY(T.land, eye[0], eye[2]) + .9; if (BC.onRoad(T, eye[0], eye[1], eye[2], 0, 1, 0, -3.5, 3, 0) && Q.h < 1) g = Math.max(g, eye[1] - Q.h + 1); if (eye[1] < g) { cam.y += (g - eye[1] - cam.y) * (1 - Math.exp(-dt * 14)); eye[1] = Math.max(eye[1] + cam.y, g - .5); } else cam.y *= Math.exp(-dt * 6); }
         if (!still && (cam.shake > .01 || v > 52)) { const s = cam.shake * .12 + (c.wheels ? clamp((v - 52) / 40, 0, 1) * .014 * (c.surf === 1 ? 2.5 : 1) : 0), t = clock.now * 47; eye[0] += r[0] * Math.sin(t) * s; eye[1] += Math.sin(t * 1.3 + 1) * s; eye[2] += r[2] * Math.sin(t) * s; }
-        if (!still && !o.turn) { const lean = clamp(c.st * v / 90, -1, 1) * .035; for (let i = 0; i < 3; i++) u[i] += r[i] * lean; }
+        if (!still && !o.turn) { cam.lean = (cam.lean || 0) + (clamp(c.st * v / 90, -1, 1) * .026 - (cam.lean || 0)) * (1 - Math.exp(-dt * 3.5)); const lean = cam.lean; for (let i = 0; i < 3; i++) u[i] += r[i] * lean; }
     }
     cam.eye = eye; cam.at = at; cam.up = u; return cam;
 }
@@ -1928,7 +1940,7 @@ $('mSet').innerHTML = icon('gear'); raise(); units(); soundIcon();
     document.body.classList.add('ready'); requestAnimationFrame(t => { last = t; frame(t); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => stage && stage.repaint());
 }
-window.__bc = {get mode() { return mode; }, get phase() { return phase; }, get run() { return run; }, get T() { return T; }, get road() { return road; }, get open() { return open; }, get ghosts() { return ghosts; }, get cup() { return cup; }, get draft() { return draft; }, get stage() { return stage; }, cam, inp, BC, drive: (id, o) => drive(findRoad(id), o), step: dt => { clock.now += dt; look(dt); }, menu: toMenu,
+window.__bc = {get shown() { return shown; }, get mode() { return mode; }, get phase() { return phase; }, get run() { return run; }, get T() { return T; }, get road() { return road; }, get open() { return open; }, get ghosts() { return ghosts; }, get cup() { return cup; }, get draft() { return draft; }, get stage() { return stage; }, cam, inp, BC, drive: (id, o) => drive(findRoad(id), o), step: dt => { clock.now += dt; look(dt); }, menu: toMenu,
     // for the tests: straight to the card at the end of a run
     result(ms) { return drive(mode === 'run' ? road : BC.ROADS[0]).then(() => { while (!run.done) { const l = run.T.gates[run.gate].i; BC.place(run.T, run.car, l - 1); run.car.vx = run.car.fx * 40; run.car.vy = run.car.fy * 40; run.car.vz = run.car.fz * 40; run.steps += 700; for (let i = 0; i < 40 && !run.done; i++) { const g = run.gate; BC.advance(run, inp); if (run.gate !== g) break; } } if (ms) run.time = ms; phase = 'done'; endT = 0; finish(); after = 9; report(); }); }};
 }

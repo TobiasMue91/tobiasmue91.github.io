@@ -22,6 +22,7 @@
 //   clock   - gates count in order and between two steps; a run repeated with the same input gives the same time to the
 //             millisecond; back to the last gate keeps the speed, asked twice it stands; a skipped gate does not count and is
 //             reported at once
+//   sight   - no piece of the world that shows is left undrawn, whatever the shape of the screen
 //   medals  - the baked times are what the bots drive today, on every road; the ladder falls from author to last rival,
 //             and a player with keys that are down or up and eyes 160 ms behind gets round every road: cleanly on the first ones
 //   ghosts  - a tape survives packing, follows the drive to a hand's breadth and ends where the finish is
@@ -115,6 +116,13 @@ async function main() {
             const s = BC.newRun(T); BC.place(T, s.car, T.gates[1].i - 3); s.car.vx = s.car.fx * 40; s.car.vz = s.car.fz * 40; roll(s, GAS, 1); check(!s.done && !s.splits.length, 'the finish without the gate does not count');
             { const q = BC.newRun(T); BC.place(T, q.car, T.gates[0].i - 6, T.hw[T.gates[0].i] + 9); const w = q.car; w.vx = w.fx * 40; w.vz = w.fz * 40; let told = 0; for (let k = 0; k < 2 / BC.DT; k++) if (BC.advance(q, GAS) === 'missed') told++; check(told === 1 && !q.gate, 'a gate driven past says so, once', told); let wrong = 0; for (const r of BC.ROADS) { const U = roadOf(r), k = BC.newRun(U), E = BC.newDriver(U, BC.SKILLS[8]); while (!k.done && k.t < 60) if (BC.advance(k, BC.drive(E, k.car)) === 'missed') wrong++; } check(!wrong, 'and never on a clean run', wrong); }
             check(BC.fmt(83456) === '1:23.456' && BC.gap(-120) === '\u22120.120' && BC.gap(5) === '+0.005', 'how times are written'); const M = BC.medalTimes(20000); check(M.gold === 21200 && M.silver === 24000 && M.bronze === 30000 && BC.medalFor(20000, 20000) === 4 && BC.medalFor(21201, 20000) === 2 && BC.medalFor(30001, 20000) === 0 && BC.medalFor(0, 20000) === 0, 'medals stand at 6, 20 and 50 per cent');
+        },
+        sight() {
+            // a ball that touches the picture must be drawn; the page once left out the ground under the car on phones held upright
+            const box = html.match(/const M4 = \{[\s\S]*?\n\};/); check(!!box, 'the page has its matrices'); const M4 = vm.runInNewContext('(' + box[0].slice(11, -1) + ')', {Math, Float32Array}), rnd = BC.rng(7); let lost = 0, kept = 0, far = 0;
+            for (const [w, h] of [[390, 844], [844, 390], [1280, 720], [360, 560]]) for (const fov of [1, 1.35, 1.6]) for (const shift of [null, [0, .17]]) { const eye = [3, 5, -4], M = M4.mul(M4.persp(fov, w / h, .25, 2600, shift), M4.look(eye, [6, 3.5, 5], [0, 1, 0])), S = BC.sides(M);
+                for (let n = 0; n < 3000; n++) { const r = 5 + rnd() * 45, o = [eye[0] + (rnd() - .5) * 200, eye[1] + (rnd() - .5) * 60, eye[2] + (rnd() - .5) * 200, r]; let shows = false; for (let k = 0; k < 24 && !shows; k++) { const a = rnd() * 6.283, z = rnd() * 2 - 1, q = Math.sqrt(1 - z * z), x = o[0] + r * q * Math.cos(a), y = o[1] + r * z, e = o[2] + r * q * Math.sin(a), W = M[3] * x + M[7] * y + M[11] * e + M[15]; shows = W > .25 && Math.abs(M[0] * x + M[4] * y + M[8] * e + M[12]) < W && Math.abs(M[1] * x + M[5] * y + M[9] * e + M[13]) < W; } const s = BC.seen(S, o); if (shows && !s) lost++; if (s) kept++; else far++; } }
+            check(!lost, 'nothing that shows is left out, upright or sideways', lost); check(far > kept * .5, 'and what is behind is', [kept, far].join(' '));
         },
         async medals() {
             const res = await pool([...ids.map(id => ['fit', id]), ...ids.map(id => ['person', id])]), sums = {};
