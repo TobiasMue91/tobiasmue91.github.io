@@ -20,7 +20,7 @@ export default {
     starter: box('starter', 'at=30'), moon: box('warren', 'scene=crowd'),
     lantern: {url: 'games/lanternwind.html', settle: 5000, len: 54, warm: 100, dpr: 1, half: 3, css: '#hud,.hud{opacity:0!important}', start: p => p.evaluate(() => __lw.startGame()),
         bot: "if(n===-100){const b=__lw.beacons[0],q=b.pos||b;__lw.setMode('play');__lw.setTod(.42);__lw.teleport(q.x+130,q.y+34,q.z+130,Math.PI/4);__lw.ignite(0)}"},
-    race: {url: 'games/blind_crest.html', len: 100, warm: 700, start: async p => { await p.getByRole('button', {name: /^start/i}).first().click(); await p.waitForTimeout(500); }, bot: KEY('ArrowUp', -700)},
+    race: {url: 'games/blind_crest.html', len: 100, warm: 420, start: async p => { await p.waitForFunction(() => window.__bc && __bc.T); await p.evaluate(() => { window.__bcAuto = {o: __bc.BC.SKILLS[8]}; document.querySelector('#drive').click(); }); await p.waitForTimeout(500); }},
     fractal: {url: 'tools/fractal_viewer_3d.html', len: 60, warm: 6, half: 3, dpr: 1, settle: 3000, css: 'body>*:not(canvas):not(:has(canvas)){opacity:0!important}'},
     robot: {url: 'games/sprocket.html', len: 90, warm: 70, start: async p => { await p.getByRole('button', {name: /^play/i}).first().click(); await p.waitForTimeout(600); }, bot: KEY('ArrowRight', -70) + ";if(n%38===0)dispatchEvent(new KeyboardEvent('keydown',{code:'Space',key:' ',bubbles:true}));if(n%38===20)dispatchEvent(new KeyboardEvent('keyup',{code:'Space',key:' ',bubbles:true}))"},
     runner: {url: 'games/void_runner.html', len: 90, warm: 160, bot: "if(n===-160||n%44===0)dispatchEvent(new KeyboardEvent('keydown',{code:'Space',key:' ',bubbles:true}));if(n%44===14)dispatchEvent(new KeyboardEvent('keyup',{code:'Space',key:' ',bubbles:true}))"},

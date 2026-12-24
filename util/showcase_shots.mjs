@@ -46,7 +46,9 @@ export default {
         bot: n => (n === -40 ? 'const p=LANTERN.sim.p;window.__yaw=p.yaw;' : '') + `const s=LANTERN.sim;s.mobs.length=0;s.p.yaw=__yaw+.12*Math.sin(t/90);s.p.pitch=.03+.03*Math.sin(t/60);${n % 6 === 0 && n > -40 ? 'const b=__house.shift();if(b){s.sel=b[3]===12?0:1;s.placeAt(b[0],b[1],b[2],{id:b[3],n:9})}' : ''}LANTERN.setTime(.575+Math.max(0,${n})*.00012);`},
 
     // ---- sport ----
-    blind_crest: {warm: 1090, len: 7, start: async p => { await p.evaluate(() => { document.querySelector('#goBtn').click(); window.__bcAuto = {skill: 1.05, drift: 1}; }); await p.waitForTimeout(300); }},
+    blind_crest: {warm: 30, len: 7, init: "localStorage['blind_crest.v3'] = JSON.stringify({v: 3, set: {sound: false, ghosts: 'all'}, seen: {gas: 1, steer: 1, brake: 1, drift: 1, air: 1}})",
+        start: async p => { await p.waitForFunction(() => window.__bc && __bc.T); await p.evaluate(() => { window.__bcAuto = {o: __bc.BC.SKILLS[8]}; return __bc.drive('b3'); });
+            await p.evaluate(() => { window.__bcHold = window.__bcBlind = 1; for (let n = 0; n < 3000 && !(__bc.run.t > 3.4); n++) __bc.step(1 / 60); window.__bcHold = window.__bcBlind = 0; }); }},
     sunset_hoops: dotted('hoops', {sees: 1, warm: 12, len: 6, bot: () => "if(__phase()==='ready'&&t%60===20)__shoot()"}),
     curling: dotted('curling', {warm: 170, len: 6, speed: 2}),
     nine_holes: dotted('nine_holes', {warm: 45, len: 5, query: '?seed=pier', css: '#hint{display:none!important}'}),

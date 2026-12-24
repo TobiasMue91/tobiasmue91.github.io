@@ -223,7 +223,7 @@ const ENDS = {
     worms: ['endCard', '#startBtn', "S.worms.forEach(w => { if (w.t) { w.hp = 0; w.alive = false; } }); S.phase = 'settle'; S.ph = 0"],
     alibi: ['flyToMeter', '', "G = {st: A.start(1234, ['Ada', 'Bo'])}; while (!A.done(G.st)) G.st = A.answer(G.st, 0, 1).state; verdict(true)"],
     blackjack: ['broke', '', 'broke()'],
-    blind_crest: ['showResult', 'startRace(0)', 'showResult(1, 60000, false, false)'],
+    blind_crest: ['report', '', '__bc.result(20000)'],
     breakout: ['gameOver', 'newGame(0)', 'gameOver()'],
     chain_reaction: ['finishLevel', "startRun('free')", 'setTimeout(() => { G.sim.caught = 0; G.run.lights = 1; finishLevel(); }, 500)'],
     crazy_eights: ['handOver', '', 'M.h.over = true; M.h.out = 0; M.over = true; M.winners = [0]; M.scores = [20, 104, 60, 40]; M.h.penalties = [0, 30, 12, 9]; handOver(++GEN)'],
