@@ -16,6 +16,78 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden) showToday(); });
     window.addEventListener('pageshow', e => { if (e.persisted) showToday(); });
 
+    // ── Showcase ──
+    // The page arrives with still pictures (util/hub_pages.py). Once it has loaded, the big game's clip is laid over its
+    // still, and on a wide screen the small ones take turns, or the one under the pointer or the focus moves. Nothing
+    // moves for visitors who ask for reduced motion or to save data, out of sight, or after the pause button.
+    (() => {
+        const show = document.getElementById('featured'), big = show.querySelector('.big a'), small = [...show.querySelectorAll('li:not(.big) [data-clip]')];
+        const calm = matchMedia('(prefers-reduced-motion: reduce)'), wide = matchMedia('(min-width: 1001px)'), net = navigator.connection || {};
+        const KEY = 'home.showcase.v1', stop = document.createElement('button');
+        let halted = false, inView = true, loaded = false, turn = 0, now = null;
+        try { halted = localStorage.getItem(KEY) === 'still'; } catch (e) { /* no storage: it moves */ }
+
+        const clip = a => {
+            let v = a.querySelector('video');
+            if (v) return v;
+            v = document.createElement('video');
+            v.muted = v.playsInline = v.disablePictureInPicture = true;
+            v.loop = a === big;
+            v.preload = 'auto';
+            v.tabIndex = -1;
+            v.setAttribute('aria-hidden', 'true');
+            for (const type of ['webm', 'mp4']) {
+                const s = document.createElement('source');
+                s.type = 'video/' + type;
+                s.src = `img/showcase/${a.dataset.clip}${a === big ? '' : '_s'}.${type}`;
+                v.append(s);
+            }
+            v.addEventListener('playing', () => v.classList.add('on'));
+            if (a !== big) v.addEventListener('ended', () => { if (now === a) next(); });
+            a.querySelector('img').after(v);
+            return v;
+        };
+        const play = a => clip(a).play().catch(() => { /* the browser saves power: the still stays */ });
+        const rest = a => { const v = a.querySelector('video'); if (v) v.pause(); };
+        const moving = () => loaded && inView && !halted && !calm.matches && !document.hidden;
+        function spot(a) {
+            if (now && now !== a) rest(now);
+            now = a;
+            if (a) play(a);
+        }
+        const next = () => spot(small[turn++ % small.length]);
+        function update() {
+            stop.hidden = calm.matches || !loaded;
+            stop.title = halted ? 'Play the previews' : 'Pause the previews';
+            stop.setAttribute('aria-label', stop.title);
+            stop.innerHTML = `<svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">${halted ? '<path d="M2 0l12 7-12 7z"/>' : '<path d="M1 0h4v14H1zM9 0h4v14H9z"/>'}</svg>`;
+            if (!moving()) return [big, ...small].forEach(rest);
+            play(big);
+            if (!wide.matches) spot(null);
+            else if (now) play(now);
+            else next();
+        }
+        stop.type = 'button';
+        stop.className = 'show-stop';
+        stop.addEventListener('click', () => {
+            halted = !halted;
+            try { halted ? localStorage.setItem(KEY, 'still') : localStorage.removeItem(KEY); } catch (e) { /* for this visit only */ }
+            update();
+        });
+        big.after(stop);
+        small.forEach(a => ['pointerenter', 'focus'].forEach(t => a.addEventListener(t, e => { if (moving() && e.pointerType !== 'touch' && now !== a) { turn = small.indexOf(a) + 1; spot(a); } })));
+        const start = () => {
+            if (net.saveData || /2g/.test(net.effectiveType)) return;
+            loaded = true;
+            new IntersectionObserver(([e]) => { inView = e.isIntersecting; update(); }, {threshold: .2}).observe(big);
+            document.addEventListener('visibilitychange', update);
+            [calm, wide].forEach(q => q.addEventListener('change', update));
+            update();
+        };
+        const later = () => (window.requestIdleCallback || setTimeout)(start);
+        if (document.readyState === 'complete') later(); else window.addEventListener('load', later);
+    })();
+
     const SITE = 'https://www.gptgames.dev/';
     const [games, tools, related] = await Promise.all([
         fetch('data/games.json').then(r => r.json()),
@@ -51,105 +123,10 @@
     const featList = all.filter(x => x.featured);
     set('hGames', games.length);
     set('hTools', tools.length);
-    set('featCount', featList.length);
-    const featTools = featList.filter(x => x.type === 'tool').length;
-    const featGames = featList.filter(x => x.type === 'game').length;
-    set('featMix', `${featTools} tools · ${featGames} games`);
     set('browseTotal', all.length);
     set('ledgerCount', tools.length);
     set('topRight', `CRT-01 · ONLINE · ${all.length} ENTRIES LOADED`);
     set('year', new Date().getFullYear());
-
-    // ── Daily pick ─────
-    const today = new Date();
-    const doy = Math.floor((today - new Date(today.getFullYear(), 0, 0)) / 86400000);
-    const pool = featList.length ? featList : all;
-    const dailyIdx = doy % pool.length;
-    const daily = pool[dailyIdx];
-    set('dateLabel', today.toLocaleDateString('en-US', {
-        weekday: 'short',
-        month: 'short',
-        day: 'numeric'
-    }).toUpperCase());
-    html('dailypick', `
-    <a class="dailypick-img" href="${href(daily)}" target="_blank" rel="noopener" aria-label="${esc(name(daily))}"><img src="${img(daily)}" alt="" width="800" height="500" loading="eager"></a>
-    <div class="dailypick-body">
-      <div class="dailypick-kicker">
-        <span>◆ ${daily.type === 'game' ? 'GAME' : 'TOOL'}${daily.aiPowered ? ' · AI-NATIVE' : ''}</span>
-        <span class="date">PICKED ${today.toLocaleDateString('en-US', {month: 'short', day: 'numeric'}).toUpperCase()}</span>
-      </div>
-      <h3>${esc(name(daily))}</h3>
-      <p>${esc(desc(daily))}</p>
-      <div class="dailypick-cta">
-        <a class="pixbtn hot" href="${href(daily)}" target="_blank" rel="noopener" style="font-size:12px;padding:10px 18px">▶ &nbsp;Open</a>
-        <div class="chips">${(daily.tags || []).slice(0, 4).map(t => `<span>${esc(t)}</span>`).join('')}</div>
-      </div>
-    </div>`);
-
-    // ── Featured strip ─────
-    const featSorted = [...featList].sort((a, b) => new Date(b.date) - new Date(a.date)).filter(x => x.id !== daily.id);
-    const featToolsArr = featSorted.filter(x => x.type === 'tool');
-    const featGamesArr = featSorted.filter(x => x.type === 'game');
-    const strip = [];
-    if (featToolsArr[0]) strip.push(featToolsArr[0]);
-    if (featGamesArr[0]) strip.push(featGamesArr[0]);
-    if (featToolsArr[1]) strip.push(featToolsArr[1]);
-    while (strip.length < 3 && featSorted.length) {
-        const next = featSorted.find(x => !strip.includes(x));
-        if (!next) break;
-        strip.push(next);
-    }
-    html('featGrid', strip.slice(0, 3).map((x, i) => `
-    <a class="feat" href="${href(x)}" target="_blank" rel="noopener" aria-label="${esc(name(x))}">
-      <div class="feat-img">
-        <div class="feat-top">
-          <span class="feat-num">№${String(i + 1).padStart(2, '0')}</span>
-          <span class="feat-badge ${x.type}">${x.type.toUpperCase()}</span>
-        </div>
-        <img src="${img(x)}" alt="" width="400" height="250" loading="lazy">
-      </div>
-      <div class="feat-body">
-        <div class="feat-title">${esc(name(x))}</div>
-        <div class="feat-desc">${esc(desc(x))}</div>
-        <div class="feat-meta">
-          <span class="t">${esc((x.tags || [])[0] || x.type)}</span>
-          <span>· ${new Date(x.date).toLocaleDateString('en-US', {month: 'short', year: 'numeric'}).toUpperCase()}</span>
-        </div>
-      </div>
-    </a>`).join(''));
-    augmentDescriptions(document.getElementById('featGrid'));
-
-    // ── Ticker ─────
-    const recent = [...all].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 24);
-    const tickItem = x => `<a class="ticker-item" href="${href(x)}" target="_blank" rel="noopener"><span class="star" aria-hidden="true">★</span><span>${esc(name(x))}</span><span class="tag ${x.type}">${x.type}</span></a>`;
-    const tickHtml = recent.map(tickItem).join('');
-    const track = document.getElementById('ticker');
-    track.innerHTML = tickHtml + tickHtml;
-    // The second round only closes the loop: not for the keyboard or a screen reader.
-    [...track.children].slice(recent.length).forEach(a => {
-        a.tabIndex = -1;
-        a.setAttribute('aria-hidden', 'true');
-    });
-
-    function measureTicker() {
-        const half = track.scrollWidth / 2;
-        const duration = Math.max(40, half / 60);
-        const styleId = 'tickerKF';
-        let styleEl = document.getElementById(styleId);
-        if (!styleEl) {
-            styleEl = document.createElement('style');
-            styleEl.id = styleId;
-            document.head.appendChild(styleEl)
-        }
-        styleEl.textContent = `@keyframes tickerMarq{from{transform:translateX(0)}to{transform:translateX(-${half}px)}}`;
-        track.style.animation = `tickerMarq ${duration}s linear infinite`;
-    }
-
-    if (document.fonts && document.fonts.ready) {
-        document.fonts.ready.then(() => requestAnimationFrame(measureTicker));
-    } else {
-        requestAnimationFrame(measureTicker);
-    }
 
     // ── Sidebar / Drawer content ──
     // State is single source of truth. List items live in desktop aside AND mobile
@@ -647,7 +624,7 @@
     ['filterBannerClear', 'drawerClear'].forEach(id =>
         document.getElementById(id).addEventListener('click', clearAll));
 
-    // Play, Use a tool, "Card games" & co.: data-go holds the library's URL parameters. Without this script,
+    // "Edit a PDF", "Card games" & co.: data-go holds the library's URL parameters. Without this script,
     // or opened in a new tab, they lead to games/ and tools/.
     document.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', e => {
         if (e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -785,7 +762,7 @@
         // geometry, then perform all DOM writes. Interleaving reads and writes
         // forces the browser to re-layout on every iteration.
         const toClip = [];
-        scope.querySelectorAll('.cab-desc, .feat-desc').forEach(d => {
+        scope.querySelectorAll('.cab-desc').forEach(d => {
             if (d.classList.contains('expanded')) return;
             if (d.nextElementSibling && d.nextElementSibling.classList.contains('more-toggle')) return;
             if (d.scrollHeight - d.clientHeight < 2) return; // not clipped (read phase)
@@ -818,7 +795,6 @@
     // Re-evaluate clamps when fonts finish loading or the viewport changes width.
     function reAugmentAll() {
         augmentDescriptions(document.getElementById('cards'));
-        augmentDescriptions(document.getElementById('featGrid'));
     }
 
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(reAugmentAll);
@@ -872,7 +848,7 @@
         }
     });
 
-    set('hiScoreRow', `NEWEST · ${recent[0] ? name(recent[0]).toUpperCase() : '—'}`);
+    set('hiScoreRow', `NEWEST · ${name(all.reduce((a, b) => new Date(b.date) > new Date(a.date) ? b : a)).toUpperCase()}`);
 
     // Back/forward: re-read the URL and rebuild the view from it.
     window.addEventListener('popstate', () => {

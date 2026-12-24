@@ -55,6 +55,12 @@ search for that a page's title and description lack goes into its `ALIASES` (onl
 does it), a true synonym of a common word into `SAME`; `npm run test:search` holds the ranking to `test/catalogue_queries.tsv`
 and `test/catalogue_sentences.tsv`.
 
+The top of the homepage is a showcase: one big game in motion and five more, each a picture that opens its game. **Which six is one
+list, `showcase` in `data/home.json`** (the first is the big one, `line` is the sentence on it, `short` the few words a phone shows instead). After changing it run `node util/showcase.mjs`: it plays
+and films every game there that has no pictures in `img/showcase/` yet and writes the tiles into `index.html`. Pick six of different kinds that
+convince within a minute. The page arrives with stills; `arcade.js` loads the clips after it, and never with reduced motion.
+The search and the tool shortcuts stay on the first screen, on a phone too: many visitors come for a tool.
+
 `daily/index.html` is the page of the day: five games from the rota in `daily.js`, the other games with a daily round
 below, and the visitor's results and streak. `daily.js` only reads what each game keeps in localStorage. A game that
 changes its save key or format, or gains a daily round, needs its `read()` there, its row in `daily/index.html` and its
@@ -227,6 +233,7 @@ python util/claim.py        # claim a game (--tools: a tool) before reworking it
 python util/seo_report.py exports/  # Search Console / Bing CSV exports -> title rewrites, near-page-one pages, unanswered queries (exports/ is gitignored: search data never goes in the repo)
 python util/check_site.py   # do catalogue, sitemap, sidebar, canonicals, og images and lists agree? --fix adds missing og: tags and sets the sitemap dates from `updated`
 python util/touch.py snake  # these pages change now: `updated` and the sitemap's <lastmod>; without ids it gives day-only entries their time from git
+node util/showcase.mjs      # film the games of the homepage's showcase (data/home.json) that have no clip yet; --check <id> shows a clip as one sheet
 python util/hub_pages.py    # rewrite games/, tools/ and ai-games/ index.html, the static lists of every entry, and the counts in index.html (--check: exit 1 if stale)
 node util/cmv_props.mjs starter out/ # Contents May Vary: every prop of a box shot large, to find drawing faults
 ```

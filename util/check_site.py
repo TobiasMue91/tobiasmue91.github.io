@@ -7,7 +7,7 @@
 Errors: entries without a page, screenshot or description, doubled ids, links missing from sitemap.xml or
 sidebar.html (or left there after a page went), a <lastmod> that is not the entry's `updated` date, a
 canonical or og:url that is not the page's own www address, a missing og: tag, an og:image that does not exist, stale lists
-or counts from util/hub_pages.py, a script of the site's own that a page loads and that is not there, an `updated` without its time (util/touch.py fills it in from git). Pages in games/ and tools/ that no entry lists are only named.
+or counts from util/hub_pages.py, a game in data/home.json that does not exist or lacks a picture or clip, a script of the site's own that a page loads and that is not there, an `updated` without its time (util/touch.py fills it in from git). Pages in games/ and tools/ that no entry lists are only named.
 """
 import argparse
 import html
@@ -150,6 +150,17 @@ def check(entries):
         local = re.match(r'https://(?:www\.)?gptgames\.dev/([^?#]+)', image or '')
         if local and not (ROOT / local[1]).exists():
             errors.append(f'{where}: og:image {local[1]} does not exist')
+
+    games = {e['id'] for e in entries if e['url'].startswith('games/')}
+    for shown in json.loads(read('data/home.json'))['showcase']:
+        where = f'data/home.json: {shown["id"]}'
+        if shown['id'] not in games:
+            errors.append(f'{where} is no game')
+            continue
+        lacking = [f for f in (f'{shown["id"]}{size}.{kind}' for size in ('', '_s') for kind in ('webp', 'webm', 'mp4'))
+                   if not (ROOT / 'img' / 'showcase' / f).exists()]
+        if lacking:
+            errors.append(f'{where} has no {", ".join(lacking)} in img/showcase/ (node util/showcase.mjs {shown["id"]})')
 
     hubs = subprocess.run([sys.executable, str(ROOT / 'util' / 'hub_pages.py'), '--check'], capture_output=True, text=True)
     if hubs.returncode:

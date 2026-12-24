@@ -10,7 +10,10 @@ games marked aiPowered in data/games.json (split into those that play with a lan
 use other machine learning, see AI_ROLE) and the playful AI tools named in AI_TOOLS.
 
 It also stamps the entry counts into the homepage (between <!--n:games--> and <!--/n--> in index.html), so a
-visitor and a crawler see true numbers before the script has run.
+visitor and a crawler see true numbers before the script has run, and writes the showcase at the top of the homepage
+(between <!--showcase--> and <!--/showcase-->) from data/home.json: the first game there is the big one, `line` stands under
+its name, `short` takes its place on a phone, `name` replaces a name too long for a tile. Pictures and clips are made by
+util/showcase.mjs.
 
 The three lists are generated, never edited by hand. Run after adding, renaming or removing an entry:
 
@@ -256,6 +259,30 @@ def stamp_counts(page, data):
     return re.sub(r'<!--n:(\w+)-->.*?<!--/n-->', lambda m: f'<!--n:{m[1]}-->{n[m[1]]}<!--/n-->', page)
 
 
+def stamp_showcase(page, games, home, names):
+    esc = html.escape
+    by_id = {e['id']: e for e in games}
+    tiles = []
+    for i, shown in enumerate(home['showcase']):
+        gid = shown['id']
+        if gid not in by_id:
+            sys.exit(f'data/home.json: the showcase names {gid}, which is no game in data/games.json')
+        name = shown.get('name') or (names.get(f'games/{gid}') or [plain(by_id[gid]['title'])])[0]
+        pic = f'img/showcase/{gid}'
+        text = f'<span class="show-text"><b>{esc(name)}</b><span>{esc(shown["line"])}</span><small>{esc(shown["short"])}</small>'
+        if i == 0:
+            img = (f'<img src="{pic}.webp" srcset="{pic}_s.webp 640w, {pic}.webp 1280w" sizes="(max-width:1000px) 100vw, 60vw" '
+                   'width="1280" height="720" alt="" fetchpriority="high">')
+            text += '<i><span aria-hidden="true">▶</span>Play</i>'
+        else:
+            img = f'<img src="{pic}_s.webp" width="640" height="360" alt="">'
+        tiles.append(f'            <li{" class=\"big\"" if i == 0 else ""}><a href="{esc(by_id[gid]["url"])}" target="_blank" rel="noopener" '
+                     f'data-clip="{gid}">{img}{text}</span></a></li>')
+    tiles.append(f'            <li class="all"><a href="games/" data-go="type=game"><b>All {len(games)}</b><span>games</span></a></li>')
+    block = '<ul class="show" id="featured" aria-label="Six games to start with">\n' + '\n'.join(tiles) + '\n        </ul>'
+    return re.sub(r'<!--showcase-->.*?<!--/showcase-->', lambda m: f'<!--showcase-->{block}<!--/showcase-->', page, flags=re.S)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--check', action='store_true', help='report stale pages, write nothing')
@@ -265,7 +292,8 @@ def main():
     pages = {f'{k}/index.html': build(k, v, counts) for k, v in data.items()}
     pages[f'{AI_PAGE["path"]}/index.html'] = build_ai(data, counts)
     home = (ROOT / 'index.html').read_text(encoding='utf-8').replace('\r\n', '\n')
-    pages['index.html'] = stamp_counts(home, data)
+    shown, names = (json.loads((ROOT / 'data' / f).read_text(encoding='utf-8')) for f in ('home.json', 'related.json'))
+    pages['index.html'] = stamp_showcase(stamp_counts(home, data), data['games'], shown, names)
     stale = []
     for rel, page in pages.items():
         path = ROOT / rel

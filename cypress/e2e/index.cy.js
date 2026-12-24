@@ -2,7 +2,9 @@
 // - the page loads with no console.error and no uncaught exception;
 // - the search box filters the library cards (#cards a.cab) to entries matching the query;
 // - its first hits open right under it, in the order of search.js, and work from the keyboard;
-// - Play, Use a tool and the shortcuts below them set the library's filters;
+// - the showcase shows the games of data/home.json in their order, each opens its own game, its pictures exist, and its
+//   clips come only after the page has loaded, can be paused for good and never start with reduced motion;
+// - "All games" and the shortcuts under the search set the library's filters;
 // - "Last used" is absent until a page was opened from here, then there on the next visit, and can be cleared;
 // - every card links to a page that exists (HTTP 200), one card per entry in data/*.json;
 // - the footer links statically (in the served HTML, not built by JS) to games/ and tools/,
@@ -97,9 +99,46 @@ describe('Homepage', () => {
         cy.get('#hits').should('not.be.visible');
     });
 
+    it('the showcase opens its own games', () => {
+        visitHome();
+        cy.request('data/home.json').then(({ body: home }) => {
+            cy.get('#featured a[data-clip]').then(($tiles) => {
+                expect($tiles.map((i, a) => a.getAttribute('href')).get()).to.deep.equal(home.showcase.map((x) => `games/${x.id}.html`));
+            });
+            home.showcase.forEach(({ id }, i) => {
+                ['webp', 'webm', 'mp4'].forEach((type) => {
+                    cy.request({ url: `img/showcase/${id}${i ? '_s' : ''}.${type}`, encoding: 'binary' }).its('status').should('equal', 200);
+                });
+            });
+        });
+        // The served page holds stills only; the big clip is added by the script and can be stopped, also for the next visit.
+        cy.request('/').its('body').should('not.contain', '<video');
+        cy.get('#featured .big video').should('exist');
+        cy.get('.show-stop').click().should('have.attr', 'aria-label', 'Play the previews');
+        cy.get('#featured .big video').should(($v) => expect($v[0].paused).to.equal(true));
+        visitHome();
+        cy.get('.show-stop').should('have.attr', 'aria-label', 'Play the previews');
+        cy.get('#featured video').should('not.exist');
+    });
+
+    it('the showcase stands still for reduced motion', () => {
+        cy.visit('/', {
+            onBeforeLoad(win) {
+                cy.stub(win.console, 'error').as('consoleError');
+                const real = win.matchMedia.bind(win);
+                win.matchMedia = (q) => (/reduced-motion/.test(q)
+                    ? { matches: true, media: q, addEventListener() {}, removeEventListener() {} } : real(q));
+            },
+        });
+        cy.get('#cards a.cab').should('have.length.greaterThan', 0);
+        cy.wait(1500);
+        cy.get('#featured video').should('not.exist');
+        cy.get('.show-stop').should('not.be.visible');
+    });
+
     it('the ways in set the filters', () => {
         visitHome();
-        cy.get('.door.game').click();
+        cy.get('#featured .all a').click();
         cy.location('search').should('equal', '?type=game');
         cy.request('data/games.json').then(({ body: games }) => {
             cy.get('#cards a.cab').should('have.length', games.length);
