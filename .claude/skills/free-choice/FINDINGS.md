@@ -18,7 +18,7 @@ fresh find may well be better than anything here.
 ## Due
 
 * **Emoji Finder finds nothing for "usa", "holland", "dutch", ":joy:", "1f600"** or a typing slip ("chrismas"); about 90 other everyday words out of 100 were answered well. Typed by script, 2026-12-23.
-  The cure is a few keywords, the short codes and the code point in its index. New in #723. Passed over: #726, #727, #748, #749, #NEW.
+  The cure is a few keywords, the short codes and the code point in its index. New in #723. Passed over: #726, #727, #748, #749, #751.
 
 ## Open
 
@@ -26,10 +26,10 @@ fresh find may well be better than anything here.
   FLAC, M4A, OGG and Opus files are all "Unknown artist", MP3s too once their ID3v2.4 tag holds a field over 127 bytes, a cover for example (sizes there are 7 bits a byte). Adding 14 songs of 4 minutes took 1 GB more memory: all are
   decoded side by side for their wave pictures. The library is gone after a reload unless saved as a playlist, the bin beside "Add tracks" empties it without a question, and on a phone the first screen is a Play that does nothing, with
   "Add tracks" behind the menu. All by script with files from ffmpeg, 2026-12-24; no suite. From the code only: "gapless" in its description is not so, and an iPhone probably falls silent when locked, as all sound runs through Web Audio.
-  A remake, the best candidate of its day beside the one taken. New in #NEW.
+  A remake, the best candidate of its day beside the one taken. New in #751.
 * **Household Planner asks for a plan name or a "plan ID" before it shows anything**, and explains itself in seven points below. Seen once on a phone and read in the code, 2026-12-24. The plans are other people's, live in Firebase: their
-  links have to go on working. New in #NEW.
-* **Everything Converter on a phone**: the box for a file starts at about 490 px of 664, under six badges, three counters and a search field, and its button is off the first screen. Seen once, 2026-12-24. New in #NEW.
+  links have to go on working. New in #751.
+* **Everything Converter on a phone**: the box for a file starts at about 490 px of 664, under six badges, three counters and a search field, and its button is off the first screen. Seen once, 2026-12-24. New in #751.
 * **Emoji Search knows English only**: "lachen" and "corazon" find nothing. Typed, 2026-12-23; the page promises no other language, and the names would be a large file. New in #724.
 * **Number to Words refuses "$5", "1/2" and Arabic digits** with "Please enter a valid number". Typed, 2026-12-23. New in #724.
 * **18 pages throw while they open when the browser refuses localStorage** (all cookies blocked): Regex Tester, Tip Calculator, Graphing Calculator, Code Case Converter,
@@ -55,7 +55,7 @@ fresh find may well be better than anything here.
   before the chapter's text is there. In a container with 4 cores, 2026-12-23. New in #708.
 * **E-Number Converter answers `1,5e3` with dashes** and does not say why. Typed by hand, 2026-12-23. Passed over: #708.
 * **Connect Four looks like a form** beside the other board games; it plays to the end without a fault. One round on a phone,
-  2026-12-23, seen again beside eleven others 2026-12-24. Passed over: #708, #NEW.
+  2026-12-23, seen again beside eleven others 2026-12-24. Passed over: #708, #751.
 * **"Copied" although nothing was copied, on about 20 tools.** With the clipboard refused (stubbed, `execCommand` too) 23 of 106 tools
   that reacted still say so, Hash Generator, Tip Calculator and Date Calculator among them. A browser rarely refuses after a click, so few people meet it.
   By script, 2026-12-23. Passed over: #709.
@@ -114,9 +114,9 @@ fresh find may well be better than anything here.
 
 * **Nothing opens without a connection.** A phone drops a page it no longer shows; on a train the game or tool that was open a minute ago is then gone. `sw.js` at the root only removes an old worker. One that fetches from the network
   first and falls back to what was opened before would do it, registered from `related.js` (on 133 of 138 games and 200 of 242 tools); the risk is a stale page after a deploy, on every device that has it. How often it happens is a guess.
-  From the code, 2026-12-24. New in #749. Passed over: #NEW.
+  From the code, 2026-12-24. New in #749. Passed over: #751.
 * **15 pages stand in `games/` and `tools/` and in no list** (`util/check_site.py` names them: Agar.io, Idle Factory, Code Editor, Webcam Test, Punbot, four for Spotify and more). None was opened. Each wants a decision: mend and list it, or a redirect.
-  2026-12-24. New in #749. Passed over: #NEW.
+  2026-12-24. New in #749. Passed over: #751.
 * **Games on a 120 or 144 Hz screen: nothing to do.** Every loop in `games/` was gone through for steps that count frames instead of time: the rules of all of them run by the clock or in fixed ticks; what is left are sparks and confetti that settle
   sooner. By grep and by reading each hit, 2026-12-24. New in #749.
 * **Photos over 16.7 megapixels on an older iPhone.** Safari up to about iOS 17 leaves a canvas above 4096 x 4096 px blank, and newer iPhones take 24 MP photos. 23 tools name a limit in their code, about 20 other pages with a photo field do not;
