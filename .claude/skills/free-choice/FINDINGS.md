@@ -96,6 +96,8 @@ Nothing at the moment.
 * **Capital letters and curly quotes in code fields on an iPhone.** About 60 tools have a text area without `autocapitalize="off"`, by grep; which of them hold code (Regex Tester, Code Minifier, CSS Keyframe Editor,
   SVG Path Editor are likely) was not gone through, and whether a page can stop the curly quotes needs an iPhone. 2026-12-24. New in #NNN.
 * **Enter while a Japanese or Chinese word is still being composed** may send it half done: 164 pages ask for Enter, 6 of them for `isComposing`. By grep, none tried, most are games. 2026-12-24. New in #NNN.
+* **`test/drop.mjs` fails for the CSS Border Radius Generator** (a picture dropped anywhere on the page goes nowhere), three times alone and on a page and `drop.js` that are as on main. Whether page or test is at fault was
+  not looked at. 2026-12-24. New in #NNN.
 * **Number pads that may lack a key in smaller places**: `probes/keypad.mjs [--tools]` lists what fields take beyond their pad. Left out of #NNN on purpose, because buttons beside the field do the same: units on the Image
   Compressor's size and the Date Calculator's amount, the refund box of the Expense Splitter. The App Creator tells its model to use `inputmode="decimal"` for every number, so an app it
   makes cannot take a minus on an iPhone; a changed prompt has to be measured. 2026-12-24. New in #NNN.
