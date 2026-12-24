@@ -5041,6 +5041,18 @@ writes, a damaged save is put aside, a file that is no backup changes nothing. E
 leaves alone what another tab did since. The order somebody drags is the order that stays, by mouse, finger and arrow keys. The timer is
 tested against a clock the suite moves, with the page's own ticks held back as in a hidden tab, over a reload and with two tabs open.
 
+## Sudoku
+
+```sh
+npm run test:sudoku
+node test/sudoku.mjs core keep   # named suites; all but `core` need Chromium (own server)
+```
+
+`sudoku.mjs` guards `games/sudoku.html`: a begun puzzle survives every reload whatever its seed (half of them used to be lost on the second),
+old links open the puzzles they always did (golden table, made with the page as it was before; a changed generator breaks links, so do not
+re-record it), New game, a link and the daily keep what was begun, and a hint's steps are true, enough and in the words of the Sudoku Solver,
+whose methods the page holds as a copy: change them there first, then copy them over.
+
 ## Sudoku Solver
 
 ```sh

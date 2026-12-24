@@ -57,6 +57,12 @@
         {id: 'nonogram', name: 'Nonogram', group: 'logic', link: () => '?daily', read(s, day) {
             return s.json('tesserae.v1').dailyDone === day ? done('Solved') : null;
         }},
+        {id: 'sudoku', name: 'Sudoku', group: 'logic', link: () => '?daily', read(s, day) {
+            const t = s.json('sudoku.v2.days')[day], kept = s.json('sudoku.v2.kept');
+            if (t != null) return done(clock(t));
+            const g = [s.json('sudoku.v2.save'), ...(Array.isArray(kept) ? kept : [])].find(g => g && g.day === day);
+            return g && g.grid.some((v, i) => v && !g.given[i]) ? open(g.grid.filter(v => !v).length + ' left') : null;
+        }},
         {id: 'color_flood', name: 'Color Flood', group: 'logic', link: () => '?daily', read(s, day) {
             const d = ((s.json('colorFlood.v2').daily || {}).results || {})[day];
             return d ? done(s1(d.moves, 'move') + ' ' + '★'.repeat(d.stars)) : null;
@@ -225,7 +231,7 @@
     // through. Left out: games whose daily needs a menu dive, a language model or half an hour.
     const ROTA = {
         word: ['wordle', 'word_search', 'hangman'],
-        logic: ['mastermind', 'color_flood', 'number_guess', 'lumenwright', 'glyphgate', 'nonogram', 'escape_the_maze'],
+        logic: ['mastermind', 'color_flood', 'number_guess', 'lumenwright', 'glyphgate', 'nonogram', 'escape_the_maze', 'sudoku'],
         wits: ['color_guessing_game', 'who_wants_to_be_a_millionaire', 'two_truths_one_lie', 'family_feud', 'brain_training'],
         table: ['nine_holes', 'yahtzee', 'freecell', 'bingo', 'sunset_hoops', 'curling', 'mahjong_solitaire', 'darts'],
         arcade: ['2048', 'bubble_shooter', 'flappy_bird', 'emoji_puzzle_mania', 'blockdrop', 'duck_hunt', 'redshift', 'simon_says', 'peggle']
