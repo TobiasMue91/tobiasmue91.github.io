@@ -17,7 +17,20 @@ fresh find may well be better than anything here.
 
 ## Due
 
-Nothing at the moment.
+* **14 pages stand in `games/` and `tools/` and in no list** (`util/check_site.py` names them). All were opened once on a desktop and a phone, none was used, 2026-12-24. `spotify_music_quiz_cards` and `spotify_test` show nothing but Spotify's login; `spotify_qr_scanner`
+  and `spotify_qr` belong to them, the scanner is blank and throws without a camera; `prompt_generator` offers "Jailbreaks" and ChatGPT prompts of 2023; `code_editor`, `label_editor` (9 mm labels), `random_word_generator`, `prompt_token_optimizer` and `twitch_multiwatch` are bare forms of 2023 to 2025; `agario` is a circle
+  that eats dots. Finished work in the site's own style: `minecraft_skin_editor`, `punbot` ("The Groan Machine", an AI page) and `idle_factory`. A likely cut: look at those three as new entries, redirect the rest to the nearest page. The fifteenth, `webcam_test`, became the Webcam & Mic Test in #752.
+  New in #749. Passed over: #750, #751, #752.
+* **Nothing opens without a connection.** A phone drops a page it no longer shows; on a train the game or tool that was open a minute ago is then gone. `sw.js` at the root only removes an old worker. One that fetches from the network
+  first and falls back to what was opened before would do it, registered from `related.js` (on 133 of 138 games and 200 of 242 tools); the risk is a stale page after a deploy, on every device that has it. How often it happens is a guess.
+  From the code, 2026-12-24. New in #749. Passed over: #750, #751, #752.
+* **`test/drop.mjs` fails for the CSS Border Radius Generator** (a picture dropped anywhere on the page goes nowhere), three times alone and on a page and `drop.js` that are as on main. Whether page or test is at fault was
+  not looked at. 2026-12-24. New in #728. Passed over: #748, #750, #752.
+* **18 pages throw while they open when the browser refuses localStorage** (all cookies blocked): Regex Tester, Tip Calculator, Graphing Calculator, Code Case Converter,
+  Icy Tower, Moorhuhn, Living RPS among them: `probes/no_storage.mjs [--tools]`, 2026-12-23. None was used by hand, and few people browse that way. The cure is a `try` around each access. New in #715. Passed over: #718, #719, #727, #745.
+* **Eight pages do not work without a script from another host** (a blocker, a company's firewall, a CDN that is down): Argumentator, Code Minifier, HTML Table Generator, Image Noise Reducer, LaTeX Editor, PDF Editor, PHP Minifier and Timberbound throw while they
+  open: `probes/no_cdn.mjs [--tools]`, 2026-12-23. None was used by hand, so which of them still do something is open, and how many visitors block
+  such a host is unknown. The cure is a copy of the library in the repository, hundreds of KB for some. New in #712. Passed over: #716, #721, #727.
 
 ## Open
 
@@ -25,14 +38,12 @@ Nothing at the moment.
   FLAC, M4A, OGG and Opus files are all "Unknown artist", MP3s too once their ID3v2.4 tag holds a field over 127 bytes, a cover for example (sizes there are 7 bits a byte). Adding 14 songs of 4 minutes took 1 GB more memory: all are
   decoded side by side for their wave pictures. The library is gone after a reload unless saved as a playlist, the bin beside "Add tracks" empties it without a question, and on a phone the first screen is a Play that does nothing, with
   "Add tracks" behind the menu. All by script with files from ffmpeg, 2026-12-24; no suite. From the code only: "gapless" in its description is not so, and an iPhone probably falls silent when locked, as all sound runs through Web Audio.
-  A remake, the best candidate of its day beside the one taken. New in #751.
+  A remake, the best candidate of its day beside the one taken. New in #751. Its empty first screen on a phone seen again, 2026-12-24. Passed over: #752.
 * **Household Planner asks for a plan name or a "plan ID" before it shows anything**, and explains itself in seven points below. Seen once on a phone and read in the code, 2026-12-24. The plans are other people's, live in Firebase: their
   links have to go on working. New in #751.
 * **Everything Converter on a phone**: the box for a file starts at about 490 px of 664, under six badges, three counters and a search field, and its button is off the first screen. Seen once, 2026-12-24. New in #751.
 * **Emoji Search knows English only**: "lachen" and "corazon" find nothing. Typed, 2026-12-23; the page promises no other language, and the names would be a large file. New in #724.
 * **Number to Words refuses "$5", "1/2" and Arabic digits** with "Please enter a valid number". Typed, 2026-12-23. New in #724.
-* **18 pages throw while they open when the browser refuses localStorage** (all cookies blocked): Regex Tester, Tip Calculator, Graphing Calculator, Code Case Converter,
-  Icy Tower, Moorhuhn, Living RPS among them: `probes/no_storage.mjs [--tools]`, 2026-12-23. None was used by hand, and few people browse that way. The cure is a `try` around each access. New in #715. Passed over: #718, #719, #727, #745.
 * **HTML Table Generator: templates and swatches.** "Colorful" stays grey and "Modern" leaves its hover effect off,
   though the page promises both; at 1280 px its colour swatches are slivers 8 px wide. One tester, 2026-12-23. Seven
   of its controls have no name for a screen reader (`probes/names.mjs --tools`). Passed over: #695, #706.
@@ -47,7 +58,6 @@ Nothing at the moment.
 * **Text to Handwriting saves many pages as one PNG after another**, no PDF, and on a phone the written page starts about 1,250 px down. Five pages of
   text, seen once, 2026-12-23. New in #720.
 * **HTML Entity Converter converts only on a button**, "Convert in real-time" is off, and on a phone the result lies at the lower edge of the first screen. Typed by hand, 2026-12-23. New in #720.
-* **The catalogue has no CV or resume builder**; the search finds nothing for it. That people look for one here is a guess. 2026-12-23. New in #720. Passed over: #724, #727, #728, #745, #748.
 * **Files a page asks for by a field it makes on the click** cannot be found by `drop.js`: Timberbound and Bottom of the Sea
   open a saved game (`.txt`) that way, so one dropped on them opens in a new tab. From the code, 2026-12-23. New in #704.
 * **`test/epub_reader.mjs` fails now and then**, each time at another place (three runs in three, on plain main as well): it reads the book
@@ -72,10 +82,6 @@ Nothing at the moment.
 * **The Sudoku Solver cannot read a photo** of a printed puzzle; it has to be typed or pasted. The Document Scanner straightens a page already, a reader for
   printed digits is missing. Demand is a guess, 2026-12-23. New in #710.
 
-* **Eight pages do not work without a script from another host** (a blocker, a company's firewall, a CDN that is down): Argumentator, Code Minifier, HTML Table Generator, Image Noise Reducer, LaTeX Editor, PDF Editor, PHP Minifier and Timberbound throw while they
-  open: `probes/no_cdn.mjs [--tools]`, 2026-12-23. None was used by hand, so which of them still do something is open, and how many visitors block
-  such a host is unknown. The cure is a copy of the library in the repository, hundreds of KB for some. New in #712. Passed over: #716, #721, #727.
-
 * **Games that write their old best score when a round ends in an old tab.** `onetab.js` is on the 35 games that save by themselves or hold a long game; the others read
   their save once at the start and write it whole after a round, so a round finished in an old tab takes back a record or a streak made in another since (Wordle and Snake among them, by
   their code, not tried). Reloading on return, as `onetab.js` does, would cost them a round that is not saved: they need a merge of their own. 2026-12-23. New in #722.
@@ -87,7 +93,7 @@ Nothing at the moment.
   result under an empty field. None was used by hand, 2026-12-23. New in #719, measured in #721. Date Calculator, CSV to JSON and Sober Time Tracker were tried in #722: they say so or grey the old answer out.
 * **The Word Counter counts a sentence in Chinese, Japanese or Thai as one word**, because it splits at spaces, and says so. Read from its code and its suite (`猫!` is one
   word), 2026-12-23. `Intl.Segmenter` with `granularity: 'word'` would count them; it changes what the suite promises, and a word limit then means something else. New in #723.
-* **The homepage finds nothing for "whiteboard", "secret santa" or "darts"**, which the site lacks (40 everyday queries, 2026-12-23; the others led somewhere sensible). Forty more on 2026-12-24: nor for "currency converter", "meme", "screen recorder", "flip a coin", "sticky notes", "teleprompter", "collage", "webcam test", "speaker test" or "calorie calculator".
+* **The homepage finds nothing for "whiteboard", "secret santa" or "darts"**, which the site lacks (40 everyday queries, 2026-12-23; the others led somewhere sensible). Forty more on 2026-12-24: nor for "currency converter", "meme", "screen recorder", "flip a coin", "sticky notes", "teleprompter", "collage" or "calorie calculator" ("webcam test" and "speaker test" have a page since #752). Thirty-five more on the same day: nor for "gamepad tester", "hearing test", "crossword maker", "team generator", "coin flip" or "resume builder"; "bingo card generator" and "word search maker" lead to the games.
   That people look for them here is a guess. New in #723. Passed over: #726, #749.
 * **Age Calculator: born on 29 February**, the next birthday is given as 28 February without a word on why; many keep 1 March. One tester, 2026-12-23. New in #723.
 * **Paste (Files) to Text takes no paste.** Ctrl+V on the page does nothing although it is named after it; adding a file throws away what was edited in the result; a second file of the same name from another
@@ -105,17 +111,10 @@ Nothing at the moment.
 * **Capital letters and curly quotes in code fields on an iPhone.** About 60 tools have a text area without `autocapitalize="off"`, by grep; which of them hold code (Regex Tester, Code Minifier, CSS Keyframe Editor,
   SVG Path Editor are likely) was not gone through, and whether a page can stop the curly quotes needs an iPhone. 2026-12-24. New in #728. Passed over: #748.
 * **Enter while a Japanese or Chinese word is still being composed** may send it half done: 164 pages ask for Enter, 6 of them for `isComposing`. By grep, none tried, most are games. 2026-12-24. New in #728.
-* **`test/drop.mjs` fails for the CSS Border Radius Generator** (a picture dropped anywhere on the page goes nowhere), three times alone and on a page and `drop.js` that are as on main. Whether page or test is at fault was
-  not looked at. 2026-12-24. New in #728. Passed over: #748, #750.
 * **Number pads that may lack a key in smaller places**: `probes/keypad.mjs [--tools]` lists what fields take beyond their pad. Left out of #728 on purpose, because buttons beside the field do the same: units on the Image
   Compressor's size and the Date Calculator's amount, the refund box of the Expense Splitter. The App Creator tells its model to use `inputmode="decimal"` for every number, so an app it
   makes cannot take a minus on an iPhone; a changed prompt has to be measured. 2026-12-24. New in #728.
 
-* **Nothing opens without a connection.** A phone drops a page it no longer shows; on a train the game or tool that was open a minute ago is then gone. `sw.js` at the root only removes an old worker. One that fetches from the network
-  first and falls back to what was opened before would do it, registered from `related.js` (on 133 of 138 games and 200 of 242 tools); the risk is a stale page after a deploy, on every device that has it. How often it happens is a guess.
-  From the code, 2026-12-24. New in #749. Passed over: #750, #751.
-* **15 pages stand in `games/` and `tools/` and in no list** (`util/check_site.py` names them: Agar.io, Idle Factory, Code Editor, Webcam Test, Punbot, four for Spotify and more). None was opened. Each wants a decision: mend and list it, or a redirect.
-  2026-12-24. New in #749. Passed over: #750, #751.
 * **Games on a 120 or 144 Hz screen: nothing to do.** Every loop in `games/` was gone through for steps that count frames instead of time: the rules of all of them run by the clock or in fixed ticks; what is left are sparks and confetti that settle
   sooner. By grep and by reading each hit, 2026-12-24. New in #749.
 * **Photos over 16.7 megapixels on an older iPhone.** Safari up to about iOS 17 leaves a canvas above 4096 x 4096 px blank, and newer iPhones take 24 MP photos. 23 tools name a limit in their code, about 20 other pages with a photo field do not;
@@ -128,6 +127,9 @@ Nothing at the moment.
   would need a font library. Seen with 30 files from PDF.js's own tests, 2026-12-24. New in #750.
 * **The Calculator reads awkward input right** (`200+10%`, `2^3^2`, `-2^2`, `5!/0`, `sin(180)`): nothing to do, listed so that nobody types it again. 2026-12-24. #750.
 * **Beware on the homepage**: the first visible search field by script is `#srchMobile`, which stands off screen; the one people use is `#srch`. Typed into the wrong one, the list under the field looks broken. 2026-12-24. #750.
+
+* **Sensitive Data Redactor on a phone**: at 390 px its name runs under the button "Image / PDF", and the text field starts at about 500 px of 664, under a headline and a paragraph. One look, 2026-12-24. New in #752.
+* **The Webcam & Mic Test was never tried with a real device**: its limits for "quiet", "noisy" and "light behind you" come from made-up signals and Chromium's pretend devices, and the menu paths it prints from the vendors' help pages (December 2026), which change. New in #752.
 
 ## For Tobias
 
@@ -145,8 +147,12 @@ Nothing at the moment.
 * **One thing only a real iPhone can show**: that its number pad stays up while the added keys of `keys.js` are tapped (BMI Calculator, "ft · lb", tap Height, type 5, tap `ft`, type 11). If it closes, the key still
   types, and the field has to be tapped again. #728.
 
+* **Two minutes with a real phone for the Webcam & Mic Test**: is "Hear yourself" loud enough on an iPhone while its microphone is open (iOS may turn sound down then), and does "Try again" work after a refusal without a reload in Safari? #752.
+
 ## Dropped
 
+* **A CV or resume builder**, which the catalogue lacks. A good one is a layout engine with a PDF writer and several designs, against strong free ones, and nothing but a guess says that people look for it here: too much work for what it
+  is known to bring. Comes back with search data. #724, #727, #728, #745, #748, dropped in #752.
 * **Emoji Finder finds nothing for "usa", "uae", "holland", "britain", ":joy:" or "1f600"**, nor for "chrismas". Typed again, 2026-12-24: "united states", "america", "england", "netherlands", "joy", "lol" and "tears of joy" all find
   the right emoji first or among the first few, so what misses is a nickname or a code, and the next word a visitor tries works: hardly anybody would notice. The cure stays cheap (a few words more in its occasions list) for whoever works on the page next. #723, #726, #727, #748, #749, dropped in #750.
 * **A double tap may zoom the page on an iPhone in 35 games** without `touch-action`. WebKit's own post on it (webkit.org/blog/5610, "More Responsive Tapping on iOS") says that a page with
