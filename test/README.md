@@ -4461,11 +4461,12 @@ reproducible puzzle from each of the thirteen gates.
 
 ## PDF Compressor
 
-Run `npm run test:pdf_compressor` with Node alone. Checks the inline core's preset sampling dimensions, canvas limits,
-saved option validation, sizes, large-file threshold, download names and signed savings. The worker test forces hash
-collisions to verify that only byte-identical images share a PDF object. For a browser check, try a portrait and
-landscape scan together, enlarge the preview, cancel and retry in grayscale, then compare the downloaded page dimensions
-to the source.
+`npm run test:pdf_compressor` (about 6 s; `-- core` for the part that needs Node alone). Its header says what each of
+the three parts promises. The other two need `npm i --no-save pdf-lib@1.17.1 pdfjs-dist@4.9.155`, the last one
+Playwright's Chromium too, and they say so when they are skipped. The rule of the page: whatever is not a picture comes
+out as it went in, and a copy that does not look like the original is never offered. After a change to the engine also run a few
+real files through the page and hold them against the originals with another reader (`pdftotext`, `pdftoppm`): JPEG 2000,
+print colours (CMYK), a photo with an EXIF turn, a file locked against changes, one with a broken index.
 
 ## Sprocket
 

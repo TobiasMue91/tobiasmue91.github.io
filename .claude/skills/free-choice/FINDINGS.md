@@ -17,8 +17,7 @@ fresh find may well be better than anything here.
 
 ## Due
 
-* **Emoji Finder finds nothing for "usa", "holland", "dutch", ":joy:", "1f600"** or a typing slip ("chrismas"); about 90 other everyday words out of 100 were answered well. Typed by script, 2026-12-23.
-  The cure is a few keywords, the short codes and the code point in its index. New in #723. Passed over: #726, #727, #748, #749, #751.
+Nothing at the moment.
 
 ## Open
 
@@ -107,16 +106,16 @@ fresh find may well be better than anything here.
   SVG Path Editor are likely) was not gone through, and whether a page can stop the curly quotes needs an iPhone. 2026-12-24. New in #728. Passed over: #748.
 * **Enter while a Japanese or Chinese word is still being composed** may send it half done: 164 pages ask for Enter, 6 of them for `isComposing`. By grep, none tried, most are games. 2026-12-24. New in #728.
 * **`test/drop.mjs` fails for the CSS Border Radius Generator** (a picture dropped anywhere on the page goes nowhere), three times alone and on a page and `drop.js` that are as on main. Whether page or test is at fault was
-  not looked at. 2026-12-24. New in #728. Passed over: #748.
+  not looked at. 2026-12-24. New in #728. Passed over: #748, #750.
 * **Number pads that may lack a key in smaller places**: `probes/keypad.mjs [--tools]` lists what fields take beyond their pad. Left out of #728 on purpose, because buttons beside the field do the same: units on the Image
   Compressor's size and the Date Calculator's amount, the refund box of the Expense Splitter. The App Creator tells its model to use `inputmode="decimal"` for every number, so an app it
   makes cannot take a minus on an iPhone; a changed prompt has to be measured. 2026-12-24. New in #728.
 
 * **Nothing opens without a connection.** A phone drops a page it no longer shows; on a train the game or tool that was open a minute ago is then gone. `sw.js` at the root only removes an old worker. One that fetches from the network
   first and falls back to what was opened before would do it, registered from `related.js` (on 133 of 138 games and 200 of 242 tools); the risk is a stale page after a deploy, on every device that has it. How often it happens is a guess.
-  From the code, 2026-12-24. New in #749. Passed over: #751.
+  From the code, 2026-12-24. New in #749. Passed over: #750, #751.
 * **15 pages stand in `games/` and `tools/` and in no list** (`util/check_site.py` names them: Agar.io, Idle Factory, Code Editor, Webcam Test, Punbot, four for Spotify and more). None was opened. Each wants a decision: mend and list it, or a redirect.
-  2026-12-24. New in #749. Passed over: #751.
+  2026-12-24. New in #749. Passed over: #750, #751.
 * **Games on a 120 or 144 Hz screen: nothing to do.** Every loop in `games/` was gone through for steps that count frames instead of time: the rules of all of them run by the clock or in fixed ticks; what is left are sparks and confetti that settle
   sooner. By grep and by reading each hit, 2026-12-24. New in #749.
 * **Photos over 16.7 megapixels on an older iPhone.** Safari up to about iOS 17 leaves a canvas above 4096 x 4096 px blank, and newer iPhones take 24 MP photos. 23 tools name a limit in their code, about 20 other pages with a photo field do not;
@@ -124,6 +123,11 @@ fresh find may well be better than anything here.
 * **Enter and thousands separators in tools: nothing to do**, listed so that nobody measures it again. Enter starts what the button starts on every tool but the Dice Roller's modifier; `1,234` typed or pasted is taken for 1.234 only
   where no such number belongs (blur, angles, BMI, loan rate). By script on the first two or three fields of each tool, 2026-12-24. #748.
 * **Sudoku Solver and Sudoku: "one of the two marked squares. They are all in column 1"** ought to say "both". One tester, 2026-12-24. The sentence is in `locked()` of both pages, which `test/sudoku.mjs` holds to the same words. New in #748.
+* **The homepage search knows no other language**: "pdf komprimieren" finds nothing, though many visitors read the site through a translator. Typed, 2026-12-24; how often it happens is unknown. New in #750.
+* **What the PDF Compressor still leaves alone**: fonts that carry letters nobody uses (they are what is left of many small files), black and white scans in the old fax formats, and pictures with one see-through colour. A subset of a font
+  would need a font library. Seen with 30 files from PDF.js's own tests, 2026-12-24. New in #750.
+* **The Calculator reads awkward input right** (`200+10%`, `2^3^2`, `-2^2`, `5!/0`, `sin(180)`): nothing to do, listed so that nobody types it again. 2026-12-24. #750.
+* **Beware on the homepage**: the first visible search field by script is `#srchMobile`, which stands off screen; the one people use is `#srch`. Typed into the wrong one, the list under the field looks broken. 2026-12-24. #750.
 
 ## For Tobias
 
@@ -143,6 +147,8 @@ fresh find may well be better than anything here.
 
 ## Dropped
 
+* **Emoji Finder finds nothing for "usa", "uae", "holland", "britain", ":joy:" or "1f600"**, nor for "chrismas". Typed again, 2026-12-24: "united states", "america", "england", "netherlands", "joy", "lol" and "tears of joy" all find
+  the right emoji first or among the first few, so what misses is a nickname or a code, and the next word a visitor tries works: hardly anybody would notice. The cure stays cheap (a few words more in its occasions list) for whoever works on the page next. #723, #726, #727, #748, #749, dropped in #750.
 * **A double tap may zoom the page on an iPhone in 35 games** without `touch-action`. WebKit's own post on it (webkit.org/blog/5610, "More Responsive Tapping on iOS") says that a page with
   `width=device-width`, as all of them are, has double-tap zoom switched off while it stands at its initial scale; what is left is a page somebody has already zoomed by hand. The post is from 2015 and no
   iPhone was at hand, so a report from a real phone brings it back: `probes/double_tap.mjs` lists the pages. #708, #714, #726, dropped in #727. The cheap way,
