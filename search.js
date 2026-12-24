@@ -144,7 +144,7 @@
         unix_converter: 'epoch time, epoch converter', url_encoder: 'percent encoding, urldecode', verbose_o_matic: 'make sentence longer, fancy words',
         video_compressor: 'make video smaller, reduce video size', video_cutter: 'trim shorten',
         video_frame_extractor: 'screenshot from video, still from video, video to jpg, video to images', video_to_gif_converter: 'gif maker, make a gif',
-        whats_my_screen: 'screen size, screen resolution, my resolution', word_counter: 'how many words, character limit, essay length',
+        whats_my_screen: 'screen size, screen resolution, my resolution, monitor resolution, display size, screen size in inches, ppi calculator, dpi, viewport size, hz test, refresh rate test', word_counter: 'how many words, character limit, essay length',
         word_explainer: 'dictionary, define word', wordle_helper: 'wordle cheat, wordle solver, wordle hints', workout_rep_counter: 'push up counter',
         zalgo_text_generator: 'glitch text, cursed text, creepy text'
     };
