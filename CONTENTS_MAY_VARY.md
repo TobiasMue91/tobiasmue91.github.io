@@ -54,7 +54,7 @@ sourdough kitchen can be followed by a haunted house in a silent film, and that 
    The owner raised it to **350 KB** (November 2026) for the work toward a commercial feel (the catch's ceremony, gestures with a
    licensed hand, upgrades that show what they do), when the box stood at 287 KB with three small CC0 photographs in it.
    All Breakages Must Be Paid For has **no cap**: while it was being built (December 2026) the owner wrote that a 3D game
-   this elaborate may ignore the limit. It shipped at 200 KB (a renderer, a solid physics world and every prop in code).
+   this elaborate may ignore the limit. It shipped at 202 KB (a renderer, a solid physics world and every prop in code).
 3. **As different as possible.** Every box differs from every box before it. The ledger below
    records each box on seven axes — the verb (what the hands do), the loop, the art medium, the
    palette, the era or genre, the sound, and the interface metaphor. A new box must be new on at least
@@ -3018,10 +3018,11 @@ wax, the stamp, a cow, the elephant; minute 40 is a herd under a porcelain tower
 - **Critics, four rounds** (fresh each time; from the first to the last): first impression 7, 8, 8, 8; clarity 5, 6, 6, 7; art direction 8, 8, 8,
   8; phone 5, 6, 6, 6; feel -, 7, 6, 6. After the last: the cloth drawn in front of everything, dust in the colour of the house, pieces one knows
   again (half a plate, half a cup), a bull who turns on the spot, animals that look round when the first wall goes, the sum on a plaque
-  after the last, icons on finished shards, waves round the ship, less wall on a phone. No critic has seen those.
-- *Still open, most valuable first*: on a phone about half the house is outside the picture, and nothing points to a pillar that is; money can still pass
-  over an animal when four things break at once; a fallen wall lies there whole instead of breaking along its cracks; the bull
-  has no wind-up before he runs. Nobody has played it on a real phone yet, and nobody but instruments has listened to it.
+  after the last, icons on finished shards, waves round the ship, less wall on a phone. And, since the box has no limit to keep to:
+  walls that break along their cracks when they land, a bull who sinks back before he goes and whose hind end comes up when something
+  stops him, tags at the edge for pillars outside the picture. No critic has seen those.
+- *Still open, most valuable first*: on a phone about half the house is outside the picture; money can still pass over an animal
+  when four things break at once. Nobody has played it on a real phone yet, and nobody but instruments has listened to it.
 
 ### Working on a box that has shipped
 
@@ -4256,6 +4257,11 @@ box or two. Starter, box 1 until then, opens on a still jar and earns "about 0¢
   zero on a flat thing and marks only the edge. Give every thing a number of its own as well, or two white cups in a row melt into one.
 - **Grain follows the board.** A pattern that takes its direction from the normal in the world and its place from the thing itself turns into leopard
   spots as soon as the thing tumbles. Both from the thing itself, and the long side of each board says which way the wood runs.
+- **A flat wall can break without a new mesh.** The cracks were drawn by a pattern of cells in the shader; when the wall lands, the same
+  pattern throws away what lies near a cell's edge, drops one cell in ten and tilts the light of each a little. The outline pass
+  does the rest. Windows, frames and tiles on it break along with it, as the pattern asks only where on the wall a point is.
+- **Look at a surface from the side it is seen from.** The side walls took their pattern from the normal in the world and showed smeared stripes
+  while they stood; everybody, four critics included, took them for panelling. It came out when they fell over and suddenly had windows and tiles.
 - **Equal boxes stacked exactly wander.** Contact points at the very corners of two equal boxes flicker between in and out. Move them in by a few
   per cent.
 - **Whoever pushes with his head needs a way out.** The bull stood wedged between a pillar and a table until his temper was gone. Now he
