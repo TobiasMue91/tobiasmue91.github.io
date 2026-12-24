@@ -35,6 +35,11 @@ for (const [q, id] of Object.entries({sudoko: 'sudoku', wrdle: 'wordle', solitar
     const {list, fuzzy} = find(q);
     ok(fuzzy && list.length && (!id || list[0].id === id), `typo "${q}": got ${list.slice(0, 3).map(x => x.id)}`);
 }
+const place = q => box.CatalogueSearch.place(q)?.url;
+for (const q of ['offline games', 'Off-line', 'no wifi games', 'games without internet', 'games without Wi-Fi', 'play on a plane', 'airplane mode', 'plane'])
+    ok(place(q) === 'offline/', `"${q}" asks for offline/`);
+for (const q of ['wifi qr code', 'timeline', 'internet speed test', 'paper plane', 'json without comments'])
+    ok(!place(q), `"${q}" does not ask for offline/`);
 ok(find('xyzzyq').list.length === 0, 'nonsense finds nothing');
 ok(find('').list.length === all.length, 'an empty query is everything');
 ok(find('games').list.every(x => x.type === 'game') && find('games').list.length > 100, '"games" is the games');

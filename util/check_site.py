@@ -24,7 +24,7 @@ from touch import stamp
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = 'https://www.gptgames.dev/'
-HUBS = {'', 'games/', 'tools/', 'ai-games/', 'daily/'}
+HUBS = {'', 'games/', 'tools/', 'ai-games/', 'daily/', 'offline/'}
 FIELDS = ('id', 'title', 'description', 'url', 'screenshot', 'type', 'date', 'updated', 'category', 'tags')
 # Pages that also live on a domain of their own and name it in their tags on purpose.
 OWN_DOMAIN = {'bloomplan'}

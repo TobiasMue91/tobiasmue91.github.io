@@ -59,6 +59,11 @@ Many visitors read a page through Chrome's translator, which takes every text fo
 `1.580,17 €`. Put `translate="no"` (in a script `el.translate = false`) on what must stay as it is: words to type, letters and cards, code, the visitor's own text, output to copy,
 an amount that stands alone. Not on labels, and not on a word or amount inside a sentence, which it tears apart. `npm run test:translated` checks every page.
 
+Pages open without a connection. `sw.js` (registered by `offline.js`, which `related.js` loads, on https only) copies what passes, asks the network first, always, and
+shows a copy only when there is no answer; its header says what is kept and how to switch it off. `offline/index.html` saves all games that need no server, for a trip.
+It reads in a page's source what it needs, so a file a game loads has its whole path or address written out there, not put together from parts, and a library from a new host goes
+into `LIBS` in both files. `npm run test:offline` opens every game with the server gone (`--online`: with the real fonts and libraries; run it for a game that loads some).
+
 `index.html` + `arcade.js` are the catalogue front end. They fetch `data/games.json` and
 `data/tools.json` at runtime and render the cards, filters, search and daily pick — so a new page
 appears on the site only once it is in that JSON. The ranking lives in `search.js`, shared with `404.html`
@@ -217,7 +222,7 @@ edits). By hand it means seven edits:
 4. `sitemap.xml` — one `<url>` block, in alphabetical order by path.
 5. `screenshots/screenshot_<n>.webp` — next free number, captured at 800×800 with the floating logo
    hidden, then resized to 260×260 and saved as lossless WebP.
-6. `python util/hub_pages.py` — rewrites `games/index.html` / `tools/index.html` and `ai-games/index.html` (every
+6. `python util/hub_pages.py` (after step 7, whose short names it takes) — rewrites the list in `offline/index.html`, `games/index.html` / `tools/index.html` and `ai-games/index.html` (every
    `aiPowered` game, plus the AI toys listed in `AI_TOOLS`; a new AI game gets a line in its `AI_ROLE`). The homepage builds its
    cards with JavaScript, so these two generated lists are the plain links a crawler follows to every
    entry; run it again after a rename or removal, too.
@@ -253,7 +258,7 @@ python util/seo_report.py exports/  # Search Console / Bing CSV exports -> title
 python util/check_site.py   # do catalogue, sitemap, sidebar, canonicals, og images and lists agree? --fix adds missing og: tags and sets the sitemap dates from `updated`
 python util/touch.py snake  # these pages change now: `updated` and the sitemap's <lastmod>; without ids it gives day-only entries their time from git
 node util/showcase.mjs      # film the games of the homepage's showcase (data/home.json) that have no clip yet; --check <id> shows a clip as one sheet, --days what stands there when
-python util/hub_pages.py    # rewrite games/, tools/ and ai-games/ index.html, the static lists of every entry, and the counts in index.html (--check: exit 1 if stale)
+python util/hub_pages.py    # rewrite games/, tools/ and ai-games/ index.html, the static lists of every entry, the list in offline/index.html, and the counts in index.html (--check: exit 1 if stale)
 node util/cmv_props.mjs starter out/ # Contents May Vary: every prop of a box shot large, to find drawing faults
 ```
 
