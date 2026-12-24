@@ -136,7 +136,7 @@
         sports_plan_generator: 'workout plan, training plan', subtitle_timing_shifter: 'srt sync, subtitle sync, subtitles out of sync, srt to vtt, vtt to srt, ass to srt, garbled subtitles',
         sudoku_solver: 'solve my sudoku', synonym_finder: 'thesaurus, another word for',
         temperature_converter: 'celsius to fahrenheit, fahrenheit to celsius, kelvin',
-        text_to_speech: 'read text out loud', text_to_handwriting: 'fake handwriting, handwriting generator, handwritten homework', the_gap: 'attention test, focus test',
+        text_to_speech: 'read text out loud', text_to_handwriting: 'fake handwriting, handwriting generator, handwritten homework', the_gap: 'focus test, concentration test, vigilance test, pvt, reflex test',
         time_zone_converter: 'world clock, time difference, time in other cities, meeting planner, est to cet, pst',
         timer: 'egg timer, countdown timer, kitchen timer, set a timer', tip_calculator: 'restaurant bill',
         todo_list: 'task list, checklist, to do list, to do, todo',
