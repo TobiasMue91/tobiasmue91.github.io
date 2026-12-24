@@ -1315,6 +1315,26 @@ pays the wrong amount or a wave that never ends all look fine on a screenshot.
 | `waves` | forty seeds of twelve waves on both skies: the right number of warheads, each aimed at something standing, no splitters before wave 3, every wave ends; fall time does not depend on angle; same seed and taps, same game |
 | `bots` | players with a person's reaction time: one who never fires is gone by wave 3, a careful one outlasts a sloppy one, gets past wave 6 and sees chains of three |
 
+## Low Moon (Space Invaders)
+
+```sh
+npm run test:invaders                 # or: node test/space_invaders.mjs (about 10 seconds)
+node test/space_invaders.mjs march    # named suites only
+```
+
+`space_invaders.mjs` runs the DOM-free `<script id="core">` block of `games/space_invaders.html` in Node, on both racks: the arcade's
+11 by 5 and the 9 by 6 of a phone held upright. Its last suite, `page`, needs Playwright's Chromium, no server.
+
+| suite | what it checks |
+|---|---|
+| `racks` | both are worth 990 points and leave 40 pixels of free floor, which is what makes them play alike |
+| `march` | one invader walks per step, whatever their number, nobody leaves the field, they land on the cannon's line |
+| `shots` | never two enemy shots of a kind, no shot passes through an invader, one on top of the cannon is silent |
+| `score`, `bunkers`, `waves` | points by rank, 300 on shot 23 and every 15th after, one more cannon at 1500; bunkers only lose; how low each wave starts |
+| `save` | stored and taken back at any step the game goes on the same, a damaged save is refused |
+| `balance` | the same clumsy player scores about the same on both racks: run it with `VERBOSE=1` after changing a speed or a distance |
+| `page` | every invader keeps its shape in both poses, keys, finger, a reload in play, giving up, the best score of the old page, sizes on a phone, a phone that is turned |
+
 ## Chess
 
 ```sh
@@ -1722,6 +1742,7 @@ npm run test:bedtime        # Bedtime (Lights Out) suite (plain Node, no server 
 npm run test:ludo           # Ludo suite (plain Node, no server or browser)
 npm run test:patience       # Patience (Solitaire) suite (plain Node, no server or browser)
 npm run test:yahtzee        # Yacht (Yahtzee) suite (plain Node, no server or browser)
+npm run test:invaders       # Low Moon (Space Invaders) suite (the last part needs Chromium)
 npm run test:missile        # Lights On (Missile Command) suite (plain Node, no server or browser)
 npm run test:stack          # Stack Tower suite (plain Node, no server or browser)
 npm run test:lanternfall    # Lanternfall (WebCraft) suite (plain Node, no server or browser)
@@ -2769,6 +2790,23 @@ wrapper, styled spans, `aria-level` lists, `google.com/url` links, code-font par
 GitHub and VS Code code blocks and web pages convert to golden strings; every style option; plain text kept as written; the
 HTML shown in the page carries no script, handler or remote load and converts like the paste; and a paste a thousand times
 the usual size stays fast. Run it after touching the core.
+
+## Paste to Download
+
+```sh
+npm run test:pastedl                       # or: node test/paste_to_download.mjs
+node test/paste_to_download.mjs core       # without a browser, half a second
+```
+
+The page promises that what is pasted lands in the downloads at once, with the ending a person would expect and unchanged unless the page
+says so. `core` runs the `<script id="core">` block: 260 pasted texts in `test/paste_to_download.samples.mjs` with the ending each should
+get, of which 169 (`unseen`) were written by somebody who had not seen the detector and are not to be tuned to one by one; line ends that change
+nothing; a dozen hostile pastes answered in time; cells turned into CSV and quoted right; names every system takes; `data:` links; and
+which part of a clipboard is meant when Excel puts a picture beside its cells or a file manager a name beside its file. `page` (Chromium)
+pastes into the real page and reads the files that come out: a letter, cells in an English and a German browser, the same with formatting
+and as a picture, JPG and WebP by their bytes, three files at once, the button, a refused clipboard, names typed over, the switch for downloading
+at once, the old page's list, and that nothing but the page itself is requested. Run it after any change to the page.
+
 ## Box Shadow Generator
 
 ```sh
@@ -4424,11 +4462,12 @@ reproducible puzzle from each of the thirteen gates.
 
 ## PDF Compressor
 
-Run `npm run test:pdf_compressor` with Node alone. Checks the inline core's preset sampling dimensions, canvas limits,
-saved option validation, sizes, large-file threshold, download names and signed savings. The worker test forces hash
-collisions to verify that only byte-identical images share a PDF object. For a browser check, try a portrait and
-landscape scan together, enlarge the preview, cancel and retry in grayscale, then compare the downloaded page dimensions
-to the source.
+`npm run test:pdf_compressor` (about 6 s; `-- core` for the part that needs Node alone). Its header says what each of
+the three parts promises. The other two need `npm i --no-save pdf-lib@1.17.1 pdfjs-dist@4.9.155`, the last one
+Playwright's Chromium too, and they say so when they are skipped. The rule of the page: whatever is not a picture comes
+out as it went in, and a copy that does not look like the original is never offered. After a change to the engine also run a few
+real files through the page and hold them against the originals with another reader (`pdftotext`, `pdftoppm`): JPEG 2000,
+print colours (CMYK), a photo with an EXIF turn, a file locked against changes, one with a broken index.
 
 ## Sprocket
 
@@ -5041,6 +5080,18 @@ node test/todo_list.mjs core tabs   # named suites; `core` runs in Node, the res
 writes, a damaged save is put aside, a file that is no backup changes nothing. Every change can be undone, field by field, so that undoing
 leaves alone what another tab did since. The order somebody drags is the order that stays, by mouse, finger and arrow keys. The timer is
 tested against a clock the suite moves, with the page's own ticks held back as in a hidden tab, over a reload and with two tabs open.
+
+## Sudoku
+
+```sh
+npm run test:sudoku
+node test/sudoku.mjs core keep   # named suites; all but `core` need Chromium (own server)
+```
+
+`sudoku.mjs` guards `games/sudoku.html`: a begun puzzle survives every reload whatever its seed (half of them used to be lost on the second),
+old links open the puzzles they always did (golden table, made with the page as it was before; a changed generator breaks links, so do not
+re-record it), New game, a link and the daily keep what was begun, and a hint's steps are true, enough and in the words of the Sudoku Solver,
+whose methods the page holds as a copy: change them there first, then copy them over.
 
 ## Sudoku Solver
 

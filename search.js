@@ -118,7 +118,7 @@
         overtone: 'guitar tuner, tuner, pitch detector, vocal pitch monitor, singing pitch, tune my guitar',
         password_generator: 'random password, strong password, passphrase',
         password_strength_checker: 'is my password safe secure, how strong is my password, test password',
-        paste_table: 'copy table from website, table to excel', pdf_editor: 'write on pdf, fill pdf', pdf_merger: 'combine join, one pdf',
+        paste_to_download: 'save clipboard to file, clipboard to png jpg, paste screenshot, save screenshot, save text as file, excel to csv', paste_table: 'copy table from website, table to excel', pdf_compressor: 'shrink pdf, reduce pdf size, make pdf smaller, compress pdf to 200kb, compress pdf to 100kb, compress pdf to 1mb, pdf too big for email, pdf too large', pdf_editor: 'write on pdf, fill pdf', pdf_merger: 'combine join, one pdf',
         pdf_page_rotator: 'turn pdf upside down, sideways pdf', pdf_password_unlocker: 'unlock pdf, remove pdf password',
         pdf_sign: 'e signature, sign document', pdf_splitter: 'extract pdf pages, take one page out of a pdf, separate pdf pages',
         percentage_calculator: 'percent off, discount calculator, percentage increase', photo_filter_editor: 'instagram filters, black and white photo',
