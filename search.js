@@ -43,7 +43,7 @@
         emoji_match_three: 'match 3, match three, candy crush, bejeweled', emoji_puzzle_mania: 'hidden object, find the odd one out',
         escape_the_maze: 'maze, labyrinth', escapement: 'pinball', family_feud: 'family feud', fathom: 'typing practice',
         firefly_jar: 'cozy game, relaxing game', flappy_bird: 'flappy', fling: 'angry birds', frogger: 'cross the road, crossy road',
-        getting_up_here: 'getting over it', hangman: 'galgenmännchen', hummingbird: 'singing game, voice control', icy_tower: 'tower jump',
+        getting_up_here: 'getting over it', hangman: 'galgenmännchen', hummingbird: 'singing game, voice control', icy_tower: 'icy tower, tower jump, tower climbing game',
         interactive_buddy: 'kick the buddy, ragdoll', jump: 'doodle jump', kurve: 'zatacka, curve fever, tron curve game', lanternwind: 'flying game',
         lights_out: 'lights out', liquid_war: 'army game', living_rps: 'rock paper scissors simulation', lumenwright: 'laser puzzle, mirrors',
         mastermind: 'bulls and cows', memory_match: 'memory, memory game, matching pairs, pairs, concentration', menagerie: 'natural selection, evolution game',

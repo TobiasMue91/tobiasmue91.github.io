@@ -112,6 +112,13 @@ async function script() {
 // What it takes, beyond a few clicks and keys, until these have something to save.
 const PLAY = {
     firefly_jar: p => p.evaluate(() => save()),
+    icy_tower: async p => {
+        // always tower 7: in one of a few others no floor hangs where this blind climb jumps
+        if (await p.evaluate(() => strikeAnywhere.state === 'title')) await p.click('#startBtn');
+        await p.evaluate(() => { if (!strikeAnywhere.S.top) strikeAnywhere.begin(7); });
+        await p.keyboard.down('ArrowRight'); await p.keyboard.down('Space');
+        await p.waitForFunction(() => strikeAnywhere.S.top > 0); await p.keyboard.up('Space'); await p.keyboard.up('ArrowRight');
+    },
     worms: async p => { await p.click('#startBtn'); await p.waitForFunction(() => S && ui.screen === 'play'); await p.waitForTimeout(500); },
     jigsaw: async p => { await p.click('#go'); await p.waitForFunction(() => { dispatchEvent(new Event('pagehide')); return Object.keys(localStorage).some(k => k.startsWith('lastpiece.save.')); }, null, {polling: 300}); },
     contents_may_vary: async p => { await p.locator('#tGo').click({timeout: 1500}).catch(() => {}); await p.waitForTimeout(2500); },
