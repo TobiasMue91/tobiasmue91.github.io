@@ -1315,6 +1315,26 @@ pays the wrong amount or a wave that never ends all look fine on a screenshot.
 | `waves` | forty seeds of twelve waves on both skies: the right number of warheads, each aimed at something standing, no splitters before wave 3, every wave ends; fall time does not depend on angle; same seed and taps, same game |
 | `bots` | players with a person's reaction time: one who never fires is gone by wave 3, a careful one outlasts a sloppy one, gets past wave 6 and sees chains of three |
 
+## Low Moon (Space Invaders)
+
+```sh
+npm run test:invaders                 # or: node test/space_invaders.mjs (about 10 seconds)
+node test/space_invaders.mjs march    # named suites only
+```
+
+`space_invaders.mjs` runs the DOM-free `<script id="core">` block of `games/space_invaders.html` in Node, on both racks: the arcade's
+11 by 5 and the 9 by 6 of a phone held upright. Its last suite, `page`, needs Playwright's Chromium, no server.
+
+| suite | what it checks |
+|---|---|
+| `racks` | both are worth 990 points and leave 40 pixels of free floor, which is what makes them play alike |
+| `march` | one invader walks per step, whatever their number, nobody leaves the field, they land on the cannon's line |
+| `shots` | never two enemy shots of a kind, no shot passes through an invader, one on top of the cannon is silent |
+| `score`, `bunkers`, `waves` | points by rank, 300 on shot 23 and every 15th after, one more cannon at 1500; bunkers only lose; how low each wave starts |
+| `save` | stored and taken back at any step the game goes on the same, a damaged save is refused |
+| `balance` | the same clumsy player scores about the same on both racks: run it with `VERBOSE=1` after changing a speed or a distance |
+| `page` | every invader keeps its shape in both poses, keys, finger, a reload in play, giving up, the best score of the old page, sizes on a phone, a phone that is turned |
+
 ## Chess
 
 ```sh
@@ -1722,6 +1742,7 @@ npm run test:bedtime        # Bedtime (Lights Out) suite (plain Node, no server 
 npm run test:ludo           # Ludo suite (plain Node, no server or browser)
 npm run test:patience       # Patience (Solitaire) suite (plain Node, no server or browser)
 npm run test:yahtzee        # Yacht (Yahtzee) suite (plain Node, no server or browser)
+npm run test:invaders       # Low Moon (Space Invaders) suite (the last part needs Chromium)
 npm run test:missile        # Lights On (Missile Command) suite (plain Node, no server or browser)
 npm run test:stack          # Stack Tower suite (plain Node, no server or browser)
 npm run test:lanternfall    # Lanternfall (WebCraft) suite (plain Node, no server or browser)

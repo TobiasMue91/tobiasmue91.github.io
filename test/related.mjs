@@ -197,7 +197,7 @@ const ENDS = {
     reversi: ['finish', 'begin(1, E)', 'finish()'],
     skyline: ['endRun', 'startBuild()', 'endRun()'],
     snake: ['gameOver', 'startRun()', 'gameOver()'],
-    space_invaders: ['', '', "game.gameOver('The invaders landed')"],
+    space_invaders: ['finish', 'begin()', "S.score = 1230; finish('landed')"],
     stack_tower: ['showOver', '', "(function go() { if (document.querySelector('#over.show')) return; press(); setTimeout(go, 60); })()"],
     sudoku: ['checkWin', '', 'S.grid = S.solution.slice(); checkWin()'],
     suika: ['gameOver', '', 'gameOver()'],
