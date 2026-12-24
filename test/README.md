@@ -5085,6 +5085,19 @@ the one below with a standing jump. `rules`: speed is height, a struck wall keep
 squared, the water starts at floor 5 and never catches up with a jump because the jump was high, and a run put away and taken out goes on exactly as it
 would have. `pacing` lets bots with a person's delay climb a hundred towers: practice has to pay, and nobody climbs for ever. `VERBOSE=1` prints the table.
 
+## PNG to SVG Converter
+
+```sh
+npm run test:svg
+node test/image_to_svg_converter.mjs shapes ends   # named suites; `browser` needs Chromium and a server on 8099, the rest only Node
+```
+
+`image_to_svg_converter.mjs` draws shapes whose outline it knows (circles, rings, squares, stars, gradients, letters), turns them into pixels as a paint program or a
+JPEG would, and measures how far the curves found by `const Vectorize` stray from the truth, in fractions of a pixel, and how many points they take. `letters` and `ends` hold small type
+together: a thin leg keeps its colour, serifs end square, pen strokes round. `knots` wants no outline to cross itself, as a cutter would follow it. `files` reads the SVG, PDF, EPS and DXF back and compares sizes; `odd` holds the inputs that break
+tracers: one pixel, noise, nothing but transparency. `browser` opens files of every kind, changes, undoes, cancels and reloads, and wants a download asked for in the middle of a
+change to contain that change. A change to the tracing that passes here can still look worse: compare a few real logos by eye before and after.
+
 ## Achtung, die Kurve! (Kurve)
 
 ```sh

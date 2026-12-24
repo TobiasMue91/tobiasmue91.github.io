@@ -1750,7 +1750,6 @@ rather than only a judgement.
 - Online Slideshow Maker
 - Online Budget Planner
 - Online Grammar Checker
-- Online Image Vectorizer
 - Color Contrast Checker
 - Meta Tag Analyzer
 - Online Poster Maker
