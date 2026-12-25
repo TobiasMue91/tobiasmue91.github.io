@@ -94,13 +94,13 @@ const PAGES = {
     },
     text_to_handwriting: {
         async make(p) {
-            await p.fill('#text', 'Dear Anna,\n\nsee you in May.'); await p.selectOption('#font', 'Kalam');
-            await p.click('#inks button:nth-child(4)'); await p.click('#papers button:nth-child(2)'); await p.click('#mOff');
-            await p.fill('#size', '44'); await p.waitForTimeout(400);
+            await p.fill('#text', 'Dear Anna,\n\nsee you in May.'); await p.click('[data-id=Kalam]');
+            await p.click('#inks button:nth-child(4)'); await p.click('#papers [data-id=grid]'); await p.uncheck('#margin');
+            await p.fill('#size', '4.4'); await p.waitForTimeout(400);
         },
         see: () => { let h = 0; for (const c of document.getElementById('page').toDataURL()) h = h * 31 + c.charCodeAt(0) | 0;
-            return [document.getElementById('text').value, document.getElementById('font').value, [...document.querySelectorAll('[aria-pressed=true]')].map(e => e.textContent), document.getElementById('vSize').textContent, document.getElementById('status').textContent, h]; },
-        has: s => s[0].startsWith('Dear Anna') && s[2].includes('Red') && s[3] === '44 px',
+            return [document.getElementById('text').value, [...document.querySelectorAll('[aria-pressed=true]')].map(e => e.dataset.id), document.getElementById('vSize').textContent, document.getElementById('margin').checked, document.getElementById('status').textContent, h]; },
+        has: s => s[0].startsWith('Dear Anna') && s[1].includes('#9b2c24') && s[2] === '4.4 mm' && !s[3],
         random: true,   // each visit writes the letter in another hand, so only the text is compared after starting over
         damaged: {fields: 3}
     },
