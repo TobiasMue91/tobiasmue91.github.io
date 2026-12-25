@@ -22,7 +22,7 @@ import {dirname, join, extname} from 'path';
 // Two pages build a whole world first (6,500 trees; a million cells of sea and islands). Lower these when they learn to do
 // part of it later; do not add to them for a page that could do less.
 const LIMIT = 1500, SLOWER = {'games/timberbound.html': 5500, 'games/lanternwind.html': 2600};
-const NEEDS = ['games/timberbound.html', 'games/fresh_oil.html', 'games/bottom_of_the_sea.html', 'games/lanternwind.html', 'tools/virtual_art_gallery.html'];
+const NEEDS = ['games/mushy_peas.html', 'games/timberbound.html', 'games/fresh_oil.html', 'games/bottom_of_the_sea.html', 'games/lanternwind.html', 'tools/virtual_art_gallery.html'];
 // functions of a page that only wait for the graphics card, where the profiler books the wait on the caller
 const WAITS = {'tools/window_sunlight_calculator.html': /^(settle|makeRoom|draw)$/, 'games/one_evening.html': /^(Renderer|prog|tex|portrait)$/, 'games/fresh_oil.html': /^x$/};
 const NATIVE = /^(\(program\)|\(idle\)|\(root\)|tex(Sub)?(Image|Storage)|readPixels|draw(Elements|Arrays)|compileShader|linkProgram|get(Program|Shader|Uniform|Active|Extension|Context|Parameter|Error)|finish|bufferData|generateMipmap|clear$)/;

@@ -284,6 +284,27 @@ Each check has been seen failing: no dive tuck (the feel floors fall), a predict
 the push at an island border (the ring drifts), a border blend too short for Dreamland's hills
 (a cliff at island 29), and a fever one slide late.
 
+## Mushy Peas
+
+```sh
+npm run test:peas                        # or: node test/mushy_peas.mjs  (about fifteen seconds)
+npm run test:peas-browser                # the real page in Chromium (a few minutes; needs cdn.jsdelivr.net)
+node test/mushy_peas.mjs curve           # named suites only
+node test/mushy_peas_browser.mjs phone buttons
+```
+
+`test/mushy_peas.mjs` runs the DOM-free `<script id="core">` block of `games/mushy_peas.html` (the park, its physics, tools, prices
+and the ending). `stand`: 43,683 pieces, woken and left alone, lose nothing. `fall`: a water tower or a hotel without its foot comes
+down whole and leaves nothing in the air. `shop`: needs, prices and levels. `free`: the player walks away from forty places in a
+half-destroyed park. `save`: a round trip piece for piece, junk refused. `curve`: six casual players (`test/mushy_peas_bot.js`) reach
+the last pea; it prints when each had every tool and the best minute with each, and wants the tools in their windows, the masher to
+beat everything before it and the pin to have a minute of 5,000 pieces. Run it after touching any price or strength.
+
+`test/mushy_peas_browser.mjs` lets the same bot play the page from the Start button to the field after the ending through the page's own
+controls, on an upright phone, a sideways one and a desktop, with real taps for every order, and carries on past the ending (letter,
+walk, menu, reload, start over). `buttons` taps everything there is at seven sizes, `mouse` tries the captured mouse, `picture` the
+adapting resolution. `SHOTS=dir` leaves a picture at each tool and step of the ending.
+
 ## Bottom of the Sea
 
 ```sh
