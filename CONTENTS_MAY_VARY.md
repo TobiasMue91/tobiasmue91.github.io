@@ -53,6 +53,8 @@ sourdough kitchen can be followed by a haunted house in a silent film, and that 
    anyway; the box passed 130 KB with its leaf-card woods, the fish in 3D, the remade fight and the guitar.
    The owner raised it to **350 KB** (November 2026) for the work toward a commercial feel (the catch's ceremony, gestures with a
    licensed hand, upgrades that show what they do), when the box stood at 287 KB with three small CC0 photographs in it.
+   All Breakages Must Be Paid For has **no cap**: while it was being built (December 2026) the owner wrote that a 3D game
+   this elaborate may ignore the limit. It shipped at 204 KB (a renderer, a solid physics world and every prop in code).
 3. **As different as possible.** Every box differs from every box before it. The ledger below
    records each box on seven axes — the verb (what the hands do), the loop, the art medium, the
    palette, the era or genre, the sound, and the interface metaphor. A new box must be new on at least
@@ -300,10 +302,11 @@ Numbered as the boxes stand since the reorders of 2026-11-06 and 2026-11-13 (the
 | 3 (7) | `jetty` | Still Water · "Keep away from water." | walk the jetty, swipe up to cast, tap when the float goes under, then play the fish: hold to reel, let go when the line is red, slide the held finger to lean against a run, let go while it jumps, pump a sulk | no runs and no clock: a day of eight minutes turns over one lake; ten kinds by distance, hour and bait, each met with the tackle of its time and fighting its own way, sizes up to a trophy; the tackle board between casts; a bank rod in the reeds that rings and is walked to | first-person real-time 3D in hand-written WebGL 2: leaf-card woods, willows and reeds from a painted atlas, the sun's shadow, a lake that knows its depth and mirrors the banks; fish painted in ink and wash, the same painting wrapped round a 3D body | meadow and willow greens, peat water, a red float; gold dusk, blue night with fireflies | English summer, cosy angling, the uncanny in the deep | lapping water, birds, crickets, the reel's clicks; a fingerpicked acoustic guitar (Karplus-Strong) that thins at dawn, slows into B minor at dusk and plays harmonics at night | paper cards on the water: the tackle board, the logbook of painted fish, the catch card | the Old One takes the bait in the deep with a tobacco tin wired to its jaw, the next number on the lid; tap it and the lid lifts |
 | 8 (8) | `panes` | Not Responding · "Scan before opening." | hold a frozen error dialog and drag it: it smears copies of itself that eat the files under it, each copy costs memory; let go and it flies, falls and bounces for nothing, leaving a trail like a won game of patience; let go before the scanner's beam arrives, or eat its shield | runs of ten seconds to two minutes that end when the memory is gone (a crash, then a blue screen that counts), an upgrade tree between them; the KB eaten are both the money and the way forward: a disk eaten empty leads to the next of five machines (a family's PC, an insurance office with a scanner, a bank whose read-only files mind only thrown windows, mission control, the internet a few minutes before the year 2000) | one low-resolution pixel canvas: a bitmap face, icons and windows of its own, trails that fade by dither, a desktop that melts column by column | a teal desktop, window grey, navy title bars; amber, green and violet for the windows that open by themselves; a wallpaper per machine; blue-screen blue | office computing of 1995 to 1999, farce | a sound card's two-operator FM: dings, ticks under the smear, a modem; an original office-funk demo tune that gains a part per machine | the system itself: a disk bar, a task bar with a memory meter, a file explorer as the upgrade tree, the crash report | DIR finds one file left: a carton comes across the black screen as a cascade of cartons; Open it, and the view tips until it looks straight down inside |
 | 9 (9) | `offer` | But Wait, There's More · "Do not open with a knife." | swipe to slice things thrown into the air: a stroke is a plane, and it really cuts the solid; aim for the middle of a whole thing, for several at once, along a dotted line; press BUT WAIT when its meter is full | live shows of 16 to 45 seconds, each closed by a demonstration on a thing nobody has ever cut (a tin can, an anvil, a locomotive, a mountain, the Moon), which keeps its damage until it falls in two and a better channel calls; between shows 52 squares to buy, which add up to a television test card | real-time solids in hand-written WebGL 2, glossy as advertised, their insides drawn as solid textures (candy, nougat, circuit boards, cheese), before studios thrown out of focus, through a video tape | teleshopping yellow, red and blue; five sets from a peach kitchen to orbit | American late-night television, 1991, escalating to the absurd | an FM corporate jingle, a live audience that says ooh, telephones, a cash register | lower thirds, price stars, closed captions for the presenter Dale, an on-screen clock, a test card as the shop | the Moon is cheese and has a carton with the next number inside; "But wait." "There's more."; one stroke along its tape opens it |
+| 10 (10) | `china` | All Breakages Must Be Paid For · "Fragile." | hold a red cloth out for a bull and lift it at the last moment: he cannot brake, and what stands behind it is paid for | a run lasts as long as his temper, which noise feeds; the pillars of a house keep their cracks from run to run until the house falls; five houses, a herd that grows to an elephant | a real rigid-body room in hand-written WebGL 2, drawn as brush and wash on glazed tiles: outlines and shading laid on by a pass over the picture, china with painted decoration that really breaks | one glaze a house: Delft cobalt, mulberry and green, turquoise and gold, celadon and brown, amber and green; red belongs to the cloth, the temper and *¡Olé!* | the porcelain fever of 1768, told by its insurers | a harpsichord fandango in D minor that speeds up with him; every crash made of single pieces | claim slips on cream plaques; the upgrades are the shards of a jar, each set with a seam of gold (kintsugi) | the jar is whole; he walks up on tiptoe, touches it with his nose, *tink*; in the pieces stands a porcelain box with the next number |
 
 Pacing as measured by the test (eager / casual minutes, three seeds): Starter 30.5–32 / 55–58 (version 4, November 2026: round before rich; its stubborn hand 36–38, its impatient bot 41–42, its novice 58–62),
 Keep Off the Grass 33–36 / 57–62 (version 5, November 2026: round before rich, a deck that cuts a strip, a chequer at the cup; its impatient bot 44–47, its novice 70–73), Tilt 38–41 / 60–62, Snow Day 30–32 / 77–80 (after its second refinement; its spammer 25–26),
-Here Be Rabbits 42–43 / 77–78 (version 3, with knights, sappers and folios taken up where they broke; its impatient bot 35–36), Unwelcome Guests 31–32 / 57–60 (version 5, November 2026: fewer systems, extras in the film; its impatient bot 29.5–31, its hand that never lets go 38.7–39.6, measured before the last price change), Still Water 40–50 / 40–46, Not Responding 36–38 / 71–77 (its novice, who is slow and aims badly from first to last, 92–108; the same thumb without aiming 43–45), But Wait, There's More 38–40 / 51–54 (its novice 79–82).
+Here Be Rabbits 42–43 / 77–78 (version 3, with knights, sappers and folios taken up where they broke; its impatient bot 35–36), Unwelcome Guests 31–32 / 57–60 (version 5, November 2026: fewer systems, extras in the film; its impatient bot 29.5–31, its hand that never lets go 38.7–39.6, measured before the last price change), Still Water 40–50 / 40–46, Not Responding 36–38 / 71–77 (its novice, who is slow and aims badly from first to last, 92–108; the same thumb without aiming 43–45), But Wait, There's More 38–40 / 51–54 (its novice 79–82), All Breakages Must Be Paid For 34–38 / 58–63 (its stubborn hand, which never lets go in time, 40–45, its novice 91).
 
 Unwelcome Guests was built as box 2 and taken out of the stack again before it shipped: it shares
 Starter's rhythm (wait until something is ready, then tap it), so two boxes in a row felt like the same
@@ -1973,6 +1976,13 @@ gives the next boxes a small, themed head start (Snow Day's bobble hat a few sec
 Tilt's steel ball one more of something), shown on the packing slip, so finishing a box is felt in the next one. It
 needs a field in `K` and an answer from each box, so it belongs to a session about the shell.
 
+- **Resonance** (runner-up for box 10) — lay a hand on a tower, feel for its own rhythm and shake it at that until it comes down; a white
+  paper architecture model on a table. Against it: rubbing for forty minutes hurts, so it needs a verb that rests.
+- **Top C** (runner-up for box 10) — a soprano holds a note and slides it until a glass sings, then breaks it, then the chandelier, then the opera house;
+  Belle Époque glass. Against it: a phone on mute has nothing to go by, unless the glass shows its trembling well enough to play by eye.
+- **Froebel's Gifts** — a toddler's arm goes through cathedrals of wooden blocks that somebody patiently builds again; pure shapes in primary colours.
+- **Runaway Cheese** — a cheese wheel down the mountain, through hay, laundry and villages; naive alpine painting on wood. It steers like box 2.
+- **Broadside** — ride a cannonball through a ship of the line, deck by deck; Dutch marine painting. Aim and release, then one watches.
 - **Eight Arms** (runner-up for box 9) — an octopus swings out of an aquarium and through the town to the sea: hold to grab, let go to
   fly. Risograph print in two inks. Against it: a launch game waits while it flies, and the camera has to pull back on a phone.
 - **Domino Day** — draw a line of dominoes through a school hall, then a town, and push once; cut-out photographs. The hand places,
@@ -2968,6 +2978,51 @@ seconds, instead of placing and watching; one glossy thing in close-up instead o
 - *Still open, most valuable first*: late shows on a phone are full, and BUT WAIT on the last channel is a crowd whatever is done
   to its colours; the squares of the test card repeat their icons without a level; on a desktop things are small on a wide stage;
   the car's and the fridge's fillings are patterns more than insides. Nobody has played it on a real phone yet.
+
+### Box 10: All Breakages Must Be Paid For (as built, December 2026)
+
+The owner asked for "an incremental that is all about destroying something in a 3D environment with great physics", not themed for
+the season. These pairs were weighed (surprise / depth / 30 to 90 minutes / distance from the ledger):
+
+| pair | scores | why not |
+| --- | --- | --- |
+| bait a bull through china shops with a red cloth · blue-and-white ware | 9/7/9/8 | **chosen** |
+| feel for a tower's own rhythm and shake it down · a white paper architecture model | 8/7/6/8 | forty minutes of rubbing hurts the hand |
+| a toddler's arm through cathedrals of building blocks · Froebel's gifts | 6/6/8/6 | the crash is the only idea in it |
+| a soprano finds each glass's pitch · Belle Époque glass | 9/6/6/8 | nothing left of it on a muted phone |
+| a cheese wheel down the mountain through the villages · naive alpine painting | 7/5/8/5 | steering a mower again (box 2) |
+| steel balls through halls of glass · polished modernism | 4/5/8/6 | Smash Hit did it |
+| set charges, press the plunger · concrete in 1970s photographs | 5/7/7/7 | plan, then watch: what Stand Well Back failed with |
+| a cannonball through a ship of the line · Dutch marine painting | not noted | aim and release, then watch |
+| a tornado across the plains · no look chosen | not noted | the whirl of Unwelcome Guests, only larger |
+
+Why it won: you do not destroy anything yourself. You hold out a cloth, and something that weighs half a ton and cannot brake does
+it, so the hand is always busy and every crash is half intention, half accident. Why after box 9: from one glossy thing cut in
+close-up to momentum in a whole room; it shares none of the seven axes with But Wait, There's More.
+
+The checklist: the first second is a cloth, a bull and a shop full of plates; the limit is his temper, 13 seconds at first; the goal in sight
+is four pillars with cracks that stay; the first run pays for the first shards; what changes the game is hind legs, calves, floor
+wax, the stamp, a cow, the elephant; minute 40 is a herd under a porcelain tower; calves work by themselves, the cloth stays in the hand.
+
+- **The physics.** Furniture and china are boxes in one solver that sleeps what is at rest; a shelf thumped shakes its plates off, a
+  dresser takes the next one with it, thick things survive what thin ones do not. The core knows all of it, so the bots break real
+  dressers. The rules run at 40 steps a second, the view draws between two of them.
+- **¡Olé!** Lifting the cloth when he is about to have it makes him furious: everything pays double, and he gets some temper back. If he
+  gets the cloth, the fury is over and temper is lost. The suite holds a hand that aims at things and lets go in time ahead of one that is stubborn or blind.
+- **Temper falls, whatever you do.** Noise feeds it, the emptier the more, under a ceiling that sinks during the run. Before that the
+  bar stood full for most of a late run, and a timer that never falls is wallpaper.
+- **The look** is one pass over the finished picture: normals, depth and a number for every thing give the outlines, a grain gives the brush.
+  Whoever is hidden by furniture shows through as ink hatching; the cloth is never hidden by anything, and a ring on the floor says where it is.
+- **Scenes.** `?world=china&scene=tea|palace|ship|tower|crowd|fall|jar|late|end|done`; close-ups `util/cmv_props.mjs china` (34 things). `K.debug.hold()`
+  and `tick(seconds, steps)` play it by hand, for films at any interval.
+- **Critics, four rounds** (fresh each time; from the first to the last): first impression 7, 8, 8, 8; clarity 5, 6, 6, 7; art direction 8, 8, 8,
+  8; phone 5, 6, 6, 6; feel -, 7, 6, 6. After the last: the cloth drawn in front of everything, dust in the colour of the house, pieces one knows
+  again (half a plate, half a cup), a bull who turns on the spot, animals that look round when the first wall goes, the sum on a plaque
+  after the last, icons on finished shards, waves round the ship, less wall on a phone. And, since the box has no limit to keep to:
+  walls that break along their cracks when they land, a bull who sinks back before he goes and whose hind end comes up when something
+  stops him, tags at the edge for pillars outside the picture. No critic has seen those.
+- *Still open, most valuable first*: on a phone about half the house is outside the picture; money can still pass over an animal
+  when four things break at once. Nobody has played it on a real phone yet, and nobody but instruments has listened to it.
 
 ### Working on a box that has shipped
 
@@ -4192,3 +4247,34 @@ box or two. Starter, box 1 until then, opens on a still jar and earns "about 0¢
 - **Dense noise with a sudden start is an explosion.** But Wait's applause was five hundred claps a second, and a phone's speaker turned
   that into a blast after every show. Two dozen people who start one after another, each with a beat and a pitch of their own, leave
   gaps between the claps, and the gaps are what makes it applause. Listen on a phone, or at least measure the gaps.
+- **A timer that never falls is wallpaper.** All Breakages' temper was fed by noise, and a good hand kept the bar full for three quarters of a
+  late run. One critic had to guess what the red bar was, the next found it "full or nearly full in almost every frame". Plot how full a limit is at 10, 25, 50 and 75 % of a run; it should fall visibly in every
+  one, however well it goes, and what feeds it should feed it more when it is low.
+- **See-through only for what the player steers, and only behind what is solid.** Hatching a hidden bull through dressers helps; hatching him
+  through his own dust, chips or the floor striped his legs. The thing under the finger is better drawn in front of everything, with a mark on the
+  floor for its depth: shining through the furniture, the cloth was "a ghost" to the last critic, and the worst fault of the box.
+- **Outlines from a pass need a second difference.** The first difference of depth draws dots over every floor seen at a slant; the second is
+  zero on a flat thing and marks only the edge. Give every thing a number of its own as well, or two white cups in a row melt into one.
+- **Grain follows the board.** A pattern that takes its direction from the normal in the world and its place from the thing itself turns into leopard
+  spots as soon as the thing tumbles. Both from the thing itself, and the long side of each board says which way the wood runs.
+- **A flat wall can break without a new mesh.** The cracks were drawn by a pattern of cells in the shader; when the wall lands, the same
+  pattern throws away what lies near a cell's edge, drops one cell in ten and tilts the light of each a little. The outline pass
+  does the rest. Windows, frames and tiles on it break along with it, as the pattern asks only where on the wall a point is.
+- **Look at a surface from the side it is seen from.** The side walls took their pattern from the normal in the world and showed smeared stripes
+  while they stood; everybody, four critics included, took them for panelling. It came out when they fell over and suddenly had windows and tiles.
+- **Walk through the door after every big moment.** The owner found four faults in one evening on a phone that no critic, film or suite had:
+  the sum over a fallen house hung on over the next one, because its clock stood still under the jar and every film ended there; a shard one
+  could pay for could not be tapped, as `isPointInPath` looks at the path through whatever scale the last drawing had left; the picture went soft
+  for good, because the resolution only ever went down; names ran off their shards. Play on past each ending, tap every target at several
+  sizes, and let whatever adapts to a slow moment recover.
+- **Equal boxes stacked exactly wander.** Contact points at the very corners of two equal boxes flicker between in and out. Move them in by a few
+  per cent.
+- **Whoever pushes with his head needs a way out.** The bull stood wedged between a pillar and a table until his temper was gone. Now he
+  notices that he is not getting on, backs away and goes round, the other side each time; the suite plays whole games and wants him stuck for less
+  than two seconds.
+- **Set the stickers by the bots, last.** Every change of balance moves them: five thresholds that looked hard were all earned by the first bot
+  that ran after the tuning.
+- **Film on a held clock.** Headless Chromium draws this box three times a second, so a recording shows a slide show of whatever the wall clock hit. A
+  hook that stops the box and moves it on by an exact step gives strips at 80 ms that tell the truth about a movement.
+- **The pace is what a hand does in a second.** Letting the bull turn half as fast again on the spot took five minutes off the first bot's game, although no price had
+  changed. The pillars were made a sixth stronger to pay for it.
