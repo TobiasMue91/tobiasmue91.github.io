@@ -11,6 +11,7 @@
 //   buttons  - at seven screen sizes every ticket, tool, price-list entry and menu switch is hit at its middle by a real tap,
 //              does its own job and nobody else's, and is large enough for a finger.
 //   price    - an order "reduced to clear" gets cheaper while things fall: a tap on it holds although its price moves under the finger.
+//              And ten taps in a row on the same spot are ten orders, although each new ticket still swings into place.
 //   mouse    - a real mouse and keyboard: the first click takes the mouse, moving it turns, holding swings, Esc gives it back and
 //              opens the menu, "Back to work" takes it again; Ctrl+D is left to the browser.
 //   picture  - a slow device gets a coarser picture, never below 1.35 pixels on a sharp screen, and gets the fine one back.
@@ -50,7 +51,8 @@ const frames = (page, k) => page.evaluate(k => { for (let i = 0; i < k; i++) PEA
 const shot = async (page, name) => { if (!SHOTS) return; await page.evaluate(() => { for (let i = 0; i < 3; i++) PEASVIEW.draw(1 / 30); }); await page.screenshot({path: join(SHOTS, name + '.png')}); };
 
 // what is on top at the middle of a thing, and how large the thing is
-const under = (page, sel) => page.evaluate(sel => { const e = document.querySelector(sel); if (!e || !e.getClientRects().length) return {there: false}; const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, t = document.elementFromPoint(x, y); return {there: true, x, y, w: r.width, h: r.height, free: !!t && (t === e || e.contains(t)), by: t ? t.id || t.className || t.tagName : 'outside the window'}; }, sel);
+const under = (page, sel) => page.evaluate(sel => { const e = document.querySelector(sel); if (!e || !e.getClientRects().length) return {there: false}; const r = e.getBoundingClientRect(), b = e.className === 'tk' || /^tk /.test(e.className) ? e.offsetParent.getBoundingClientRect() : null;   // a ticket is aimed at where it comes to rest
+    const x = b ? b.left + e.offsetLeft + e.offsetWidth / 2 : r.left + r.width / 2, y = b ? b.top + e.offsetTop + e.offsetHeight / 2 : r.top + r.height / 2, t = document.elementFromPoint(x, y); return {there: true, x, y, w: r.width, h: r.height, free: !!t && (t === e || e.contains(t) || t.id === 'rail' && e.className.startsWith('tk')), by: t ? t.id || t.className || t.tagName : 'outside the window'}; }, sel);
 async function hit(page, touch, sel, who) {                               // a real tap at its middle; waits a moment for something that is still moving
     let u; for (let i = 0; i < 12; i++) { u = await under(page, sel); if (u.free) { await page.waitForTimeout(30); const v = await under(page, sel); if (Math.abs(v.x - u.x) + Math.abs(v.y - u.y) < 1) break; } await page.waitForTimeout(80); }
     if (!u.free) { ok(false, `${who}: ${sel} lies free (${u.there ? 'covered by ' + u.by : 'not there'})`); return false; }
@@ -143,6 +145,10 @@ async function buttons() {
     } }));
 }
 async function price() {
+    {   // buying the same order again and again, as fast as a thumb can: a ticket that is still swinging into place takes the tap as well
+        const page = await open('thumb', 390, 844, true); await page.waitForTimeout(1100); await frames(page, 900); await page.evaluate(() => { PEASVIEW.g.S.money = 1e6; if (PEASVIEW.V.memoUp) document.querySelector('#memo').click(); }); await page.waitForTimeout(700); await frames(page, 6); await page.waitForTimeout(700);
+        const u = await under(page, '#rail .tk'), lv = () => page.evaluate(() => Object.values(PEASVIEW.g.S.own).reduce((a, b) => a + b, 0)), a = await lv(); for (let i = 0; i < 10; i++) { await page.touchscreen.tap(u.x, u.y); await frames(page, 4); await page.waitForTimeout(25 * i); } await page.waitForTimeout(200); const b = await lv(); ok(b - a === 10, `thumb: ten quick taps on the first ticket are ten orders (${b - a})`); await page.context().close();
+    }
     const page = await open('price', 390, 844, true), cdp = await page.context().newCDPSession(page); await page.waitForTimeout(1100); await frames(page, 900);
     await page.evaluate(() => { const {g, W} = PEASVIEW; g.S.money = 1e9; let n = W.total * .034; for (let i = 0; i < W.n && n > 0; i++) if (i !== g.headI && W.state[i] === 0) { W.kill(i, 0, 0, 0, 'test'); n--; } PEASVIEW.tick(1 / 30); }); await frames(page, 60); await page.evaluate(() => { if (PEASVIEW.V.memoUp) document.querySelector('#memo').click(); }); await page.waitForTimeout(700); await frames(page, 6);
     const u = await under(page, '#rail .tk[data-id="knife"]'), cost = () => page.evaluate(() => PEASVIEW.g.cost('knife')), a = await cost(); ok(u.free, 'price: the carver is on the rail');

@@ -302,7 +302,7 @@ beat everything before it and the pin to have a minute of 5,000 pieces. Run it a
 
 `test/mushy_peas_browser.mjs` lets the same bot play the page from the Start button to the field after the ending through the page's own
 controls, on an upright phone, a sideways one and a desktop, with real taps for every order, and carries on past the ending (letter,
-walk, menu, reload, start over). `buttons` taps everything there is at seven sizes, `mouse` tries the captured mouse, `picture` the
+walk, menu, reload, start over). `buttons` taps everything there is at seven sizes, `price` buys while prices move and tickets swing, `mouse` tries the captured mouse, `picture` the
 adapting resolution. `SHOTS=dir` leaves a picture at each tool and step of the ending.
 
 ## Bottom of the Sea
