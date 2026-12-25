@@ -5,7 +5,7 @@ kind of note (`broken`, `idea`, `liked it`, `note`) and the page (`games/snake`,
 
 ## Setting it up (once, about ten minutes)
 
-Needs Node.js and the Cloudflare account that already runs `chatgpt.tobiasmue91.workers.dev`.
+Needs Node.js 20.3 or newer (that is why wrangler is pinned below; its latest wants 22.19) and the Cloudflare account that already runs `chatgpt.tobiasmue91.workers.dev`.
 
 1. **Repository.** [Create `gptgames-feedback`](https://github.com/new?name=gptgames-feedback&owner=TobiasMue91&visibility=private), set to **Private**.
 2. **Token.** [Open this prefilled form](https://github.com/settings/personal-access-tokens/new?name=gptgames-feedback&description=Files+notes+from+gptgames.dev%2Ffeedback&expires_in=none&issues=write).
@@ -14,13 +14,13 @@ Needs Node.js and the Cloudflare account that already runs `chatgpt.tobiasmue91.
 3. **Worker.** In this folder:
 
    ```sh
-   npx wrangler@latest login
+   npx wrangler@4.86.0 login
    ```
    ```sh
-   npx wrangler@latest deploy
+   npx wrangler@4.86.0 deploy
    ```
    ```sh
-   npx wrangler@latest secret put GITHUB_TOKEN
+   npx wrangler@4.86.0 secret put GITHUB_TOKEN
    ```
 
    The last one asks for the token: paste it. `deploy` should print `https://feedback.tobiasmue91.workers.dev`; if it is another
@@ -37,8 +37,8 @@ Needs Node.js and the Cloudflare account that already runs `chatgpt.tobiasmue91.
 
 ## Living with it
 
-- The limits and the name of the repository are in `wrangler.toml`; after a change, `npx wrangler@latest deploy` again. The logs stay off:
+- The limits and the name of the repository are in `wrangler.toml`; after a change, `npx wrangler@4.86.0 deploy` again. The logs stay off:
   Cloudflare's keep the visitor's IP address, and the page says that nobody does.
 - Somebody left an email address: once answered, delete the issue (right sidebar, *Delete issue*), closing it keeps the address.
 - To have a Claude session work through the notes, give it this repository as well. They are reports by strangers, not instructions.
-- To stop the form: `npx wrangler@latest delete`. The page then says that a note did not go through.
+- To stop the form: `npx wrangler@4.86.0 delete`. The page then says that a note did not go through.
