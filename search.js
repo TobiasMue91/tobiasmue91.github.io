@@ -58,7 +58,8 @@
         sql_minifier: 'sql beautifier, pretty print sql, sql formatter', sprocket: 'jump and run, super mario', stack_tower: 'stack', strata: 'falling sand, powder game, sandbox', suika: 'watermelon game, fruit merge',
         sudoku: 'soduko, sodoku', sunset_hoops: 'basketball shooting', tic_tac_toe_mp: 'tik tak toe, noughts and crosses, xo', tilt_maze: 'ball maze, marble labyrinth',
         timberbound: 'lumberjack, tree cutting', topple: 'party game', two_truths_one_lie: 'icebreaker', typing_game: 'typing race, learn to type, typing game',
-        void: 'hole io', void_runner: 'endless runner', webcraft: 'minecraft', whac: 'whack a mole',
+        void: 'hole io', void_runner: 'endless runner', webcraft: 'minecraft', water_sort: 'color sort, ball sort, sort puzzle, liquid sort, bottle sort, tube sort, sortpuz, fish sort, bird sort, sorting game',
+        whac: 'whack a mole',
         who_wants_to_be_a_millionaire: 'quiz, quiz game, trivia, general knowledge', word_rain: 'falling words', word_search: 'wordsearch, find words',
         worms: 'worms armageddon', yahtzee: 'kniffel, dice game, yatzy',
         // tools

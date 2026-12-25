@@ -5254,3 +5254,14 @@ node test/the_gap.mjs core   # without a browser, under a second
 hand, that what the verdict says follows from the presses listed, that people who do not change are rarely told they slowed down, and the comparison curve against a numerical
 convolution. `page`: in Chromium, a stand-in person with a fixed delay is measured at that delay, the press counts and not letting go, a held key is one press, nobody there or a hidden tab
 pauses the run, decoys, runs stored by the page of 2026-06, damaged saves, two tabs. How late a real screen or touchscreen is cannot be tested here; the page says so.
+
+## Water sort (Glass Act)
+
+```sh
+npm run test:watersort
+node test/water_sort.mjs rules   # without a browser, about a second
+```
+
+`water_sort.mjs` reads the rules of `games/water_sort.html` out of its `<script id="core">`. `rules`: pours by hand with hidden layers and padlocks, 200 random games that lose no drop,
+all 36 deals can be sorted without the spare bottle and grow harder, every tune has full bars and a chord for each. The deals are pinned, since a saved game is a list of pours. `page`: in Chromium,
+deals of the day, a round kept over a reload, undo, dead end and Rewind, a whole song by taps up to the next one, damaged saves.

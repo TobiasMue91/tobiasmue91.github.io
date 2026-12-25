@@ -34,6 +34,7 @@ mahjong_solitaire solitaire freecell memory_match jigsaw
 2048 suika tower_of_hanoi color_flood blockdrop
 color_flood lights_out nonogram minesweeper sudoku
 mastermind number_guess sudoku nonogram glyphgate five_rungs wordle
+water_sort color_flood tower_of_hanoi emoji_match_three suika
 color_flood color_guessing_game chain_reaction emoji_match_three bubble_shooter
 glyphgate lumenwright selfsame everywhere five_rungs fling rubiks_cube
 wordle hangman word_search dead_letter rack five_rungs
