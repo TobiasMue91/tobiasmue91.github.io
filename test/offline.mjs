@@ -26,7 +26,7 @@ const {chromium} = createRequire(import.meta.url)('playwright');
 const ROOT = fileURLToPath(new URL('..', import.meta.url)), SITE = 'https://www.gptgames.dev/';
 const args = process.argv.slice(2), online = args.includes('--online'), PARTS = ['worker', 'page', 'games'];
 const parts = args.filter(a => PARTS.includes(a)), only = args.filter(a => a[0] !== '-' && !PARTS.includes(a));
-const LATER = ['bottom_of_the_sea', 'fresh_oil', 'lanternwind', 'rack', 'timberbound'];
+const LATER = ['bottom_of_the_sea', 'fresh_oil', 'lanternwind', 'mushy_peas', 'rack', 'timberbound'];
 let failed = 0;
 const ok = (yes, what) => { if (!yes) { failed++; console.log('FAIL ' + what); } };
 const nap = ms => new Promise(go => setTimeout(go, ms));

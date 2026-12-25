@@ -49,7 +49,7 @@
         lights_out: 'lights out', liquid_war: 'army game', living_rps: 'rock paper scissors simulation', lumenwright: 'laser puzzle, mirrors',
         mastermind: 'bulls and cows', memory_match: 'memory, memory game, matching pairs, pairs, concentration', menagerie: 'natural selection, evolution game',
         mind_meter: 'human benchmark, brain training', mini_tower_defense: 'td game', monkeytype: 'wpm typing speed', moorhuhn: 'crazy chicken, moorhuhn',
-        mystery_ai: 'detective game, murder mystery, crime game', nine_holes: 'crazy golf, putt putt', nonogram: 'picross, griddler, hanjie',
+        mushy_peas: 'demolition simulator, destruction game, destroy city, smash game, wrecking game, teardown, rage room, theme park, first person', mystery_ai: 'detective game, murder mystery, crime game', nine_holes: 'crazy golf, putt putt', nonogram: 'picross, griddler, hanjie',
         number_guess: 'guess the number, higher or lower', obstacle_dodge: 'dodge game', one_evening: 'detective game, whodunit', peggle: 'pachinko, peg shooter, peg game',
         pingu_throw: 'yeti sports, penguin game', procession: 'slay the spire', pulseforge: 'guitar hero, music game, rhythm game, osu',
         push_mine: 'pushups, fitness game', qix: 'xonix', rack: 'scrabble', reversi: 'othello', rock_paper_scissors_mp: 'roshambo, stone paper scissors',
