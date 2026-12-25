@@ -127,7 +127,6 @@
     set('hTools', tools.length);
     set('browseTotal', all.length);
     set('ledgerCount', tools.length);
-    set('topRight', `CRT-01 · ONLINE · ${all.length} ENTRIES LOADED`);
     set('year', new Date().getFullYear());
 
     // ── Sidebar / Drawer content ──
@@ -552,10 +551,17 @@
             set('hitsStatus', '');
             return closeHits();
         }
-        const {list, fuzzy} = CatalogueSearch.find(all, q);
-        const count = list.length === 1 ? '1 match' : `${list.length} matches`;
-        set('hitsStatus', !list.length ? 'Nothing found' : fuzzy ? `No exact match, ${list.length} close` : count);
-        hits.innerHTML = list.length ? (fuzzy ? '<p class="close" aria-hidden="true">No exact match. Closest:</p>' : '') + list.slice(0, HITS).map((x, i) => `
+        const place = CatalogueSearch.place(q);
+        let {list, fuzzy} = CatalogueSearch.find(all, q);
+        if (place && fuzzy) list = [], fuzzy = false;   // what is close to "no wifi" is no answer beside the page itself
+        const found = list.length + (place ? 1 : 0), count = found === 1 ? '1 match' : `${found} matches`;
+        set('hitsStatus', !found ? 'Nothing found' : fuzzy ? `No exact match, ${list.length} close` : count);
+        const first = place ? `
+      <a class="hit" role="option" id="hitPlace" tabindex="-1" aria-selected="false" href="${place.url}">
+        <img src="img/android-chrome-192x192.png" alt="" width="44" height="44">
+        <span style="min-width:0"><b>${place.title}</b><small>${place.line}</small></span>
+      </a>` : '';
+        hits.innerHTML = found ? first + (fuzzy ? '<p class="close" aria-hidden="true">No exact match. Closest:</p>' : '') + list.slice(0, HITS).map((x, i) => `
       <a class="hit" role="option" id="hit${i}" tabindex="-1" aria-selected="false" href="${href(x)}" target="_blank" rel="noopener">
         <img src="${img(x)}" alt="" width="44" height="44">
         <span style="min-width:0"><b>${esc(name(x))}</b><small>${esc(hitLine(x))}</small></span>
@@ -564,7 +570,7 @@
             : `<p>Nothing found for “${esc(q)}”. Try another word, or look through <a href="games/">all games</a> or <a href="tools/">all tools</a>.</p>`;
         hits.scrollTop = 0;
         hits.hidden = false;
-        field.setAttribute('aria-expanded', String(list.length > 0));
+        field.setAttribute('aria-expanded', String(found > 0));
         measureRoom();
         moveTo(-1);
     }
@@ -848,10 +854,39 @@
     window.addEventListener('hashchange', openShed);
     document.querySelectorAll('a[href="#toolshed"]').forEach(a => a.addEventListener('click', () => { document.getElementById('fold').open = true; }));
 
+    // ── Without a connection ─────────
+    // Says so, leads to offline/, and lets Random open only what is on this device (sw.js, offline/). `here`: the games there, null while online.
+    let here = null;
+    async function net() {
+        const off = !navigator.onLine, note = document.getElementById('offNote');
+        set('topNet', off ? 'OFFLINE' : 'ONLINE');
+        note.hidden = !off;
+        if (!off) return here = null;
+        here = new Set();
+        try {
+            for (const c of ['kept', 'opened']) for (const q of await (await caches.open(c)).keys()) {
+                const path = new URL(q.url).pathname;
+                if (games.some(g => path === '/games/' + g.id + '.html')) here.add(path);
+            }
+        } catch (e) { /* no storage: nothing is here */ }
+        note.innerHTML = here.size ? `<b>You are offline.</b> ${here.size === 1 ? '1 game opens' : here.size + ' games open'} here all the same: see which` : '<b>You are offline.</b> No game is on this device yet';
+    }
+    net();
+    window.addEventListener('online', net);
+    window.addEventListener('offline', net);
+    // A picture that was not saved: the showcase falls back to the game's small one, any other leaves its place empty.
+    const mend = img => {
+        const own = img.closest('.show a[href]'), g = own && games.find(x => own.getAttribute('href').includes('games/' + x.id + '.html'));
+        if (g && !img.dataset.mended) { img.dataset.mended = 1; img.removeAttribute('srcset'); img.src = g.screenshot; } else img.style.visibility = 'hidden';
+    };
+    document.addEventListener('error', e => { if (e.target.localName === 'img') mend(e.target); }, true);
+    document.querySelectorAll('img').forEach(i => { if (i.complete && i.getAttribute('src') && !i.naturalWidth && !i.dataset.mended) mend(i); });
+
     // ── Random ─────────
     // Always a game: somebody who presses this wants to play, not to land in a unit converter.
     const lucky = () => {
-        const x = games[Math.floor(Math.random() * games.length)];
+        const from = here && here.size ? games.filter(g => here.has('/games/' + g.id + '.html')) : games;
+        const x = from[Math.floor(Math.random() * from.length)];
         remember(x);
         window.open(href(x), '_blank');
     };
