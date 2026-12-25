@@ -20,14 +20,14 @@ fresh find may well be better than anything here.
 * **14 pages stand in `games/` and `tools/` and in no list** (`util/check_site.py` names them). All were opened once on a desktop and a phone, none was used, 2026-12-24. `spotify_music_quiz_cards` and `spotify_test` show nothing but Spotify's login; `spotify_qr_scanner`
   and `spotify_qr` belong to them, the scanner is blank and throws without a camera; `prompt_generator` offers "Jailbreaks" and ChatGPT prompts of 2023; `code_editor`, `label_editor` (9 mm labels), `random_word_generator`, `prompt_token_optimizer` and `twitch_multiwatch` are bare forms of 2023 to 2025; `agario` is a circle
   that eats dots. Finished work in the site's own style: `minecraft_skin_editor`, `punbot` ("The Groan Machine", an AI page) and `idle_factory`. A likely cut: look at those three as new entries, redirect the rest to the nearest page. The fifteenth, `webcam_test`, became the Webcam & Mic Test in #752.
-  New in #749. Passed over: #750, #751, #752, #754, #756, #PR.
+  New in #749. Passed over: #750, #751, #752, #754, #756, #758.
 * **`test/drop.mjs` fails for the CSS Border Radius Generator** (a picture dropped anywhere on the page goes nowhere), three times alone and on a page and `drop.js` that are as on main; again 2026-12-25. The cause, from the code: its only file field stands in
-  the Image panel, which is closed until "Image" is chosen, and `drop.js` leaves out a field in a closed panel on purpose. The cure: move `#imgFile` out of the panel and switch to "Image" when it changes. A few lines. New in #728. Passed over: #748, #750, #752, #754, #756, #PR.
+  the Image panel, which is closed until "Image" is chosen, and `drop.js` leaves out a field in a closed panel on purpose. The cure: move `#imgFile` out of the panel and switch to "Image" when it changes. A few lines. New in #728. Passed over: #748, #750, #752, #754, #756, #758.
 * **Eight pages do not work without a script from another host** (a blocker, a company's firewall, a CDN that is down): Argumentator, Code Minifier, HTML Table Generator, Image Noise Reducer, LaTeX Editor, PDF Editor, PHP Minifier and Timberbound throw while they
   open: `probes/no_cdn.mjs [--tools]`, 2026-12-23. None was used by hand, so which of them still do something is open, and how many visitors block
-  such a host is unknown. The cure is a copy of the library in the repository, hundreds of KB for some. New in #712. Passed over: #716, #721, #727, #754, #756, #PR.
+  such a host is unknown. The cure is a copy of the library in the repository, hundreds of KB for some. New in #712. Passed over: #716, #721, #727, #754, #756, #758.
 * **The homepage finds nothing for "whiteboard", "secret santa" or "darts"**, which the site lacks (40 everyday queries, 2026-12-23; the others led somewhere sensible). Forty more on 2026-12-24: nor for "currency converter", "meme", "screen recorder", "flip a coin", "sticky notes", "teleprompter", "collage" or "calorie calculator" ("webcam test" and "speaker test" have a page since #752). Thirty-five more on the same day: nor for "gamepad tester", "hearing test", "crossword maker", "team generator", "coin flip" or "resume builder"; "bingo card generator" and "word search maker" lead to the games.
-  That people look for them here is a guess. New in #723. Passed over: #726, #749, #PR (whiteboard).
+  That people look for them here is a guess. New in #723. Passed over: #726, #749, #758 (whiteboard).
 
 ## Open
 
@@ -46,7 +46,7 @@ fresh find may well be better than anything here.
 * **The Image Noise Reducer smears, and hides its file button on a phone.** A photo with added noise (22.3 dB to the clean one) comes back from its default, a
   median of 3 px, at 26.4 dB and visibly blurred, from its own bilateral filter at 29.4; nothing measures how noisy the picture is. On a phone the page opens on an empty preview, the
   file field lies at 714 px of 664. "Download" pressed before "Apply" has finished saves the untouched photo as `processed_image`. By script with two
-  pictures, 2026-12-23. A remake with a real denoiser; that people look for it is a guess. New in #720. Passed over: #728, #PR.
+  pictures, 2026-12-23. A remake with a real denoiser; that people look for it is a guess. New in #720. Passed over: #728, #758.
 * **HTML Entity Converter converts only on a button**, "Convert in real-time" is off, and on a phone the result lies at the lower edge of the first screen. Typed by hand, 2026-12-23. Its answers are right (`&notit;`, `&#128;`, `&copy` without a semicolon, emoji), 2026-12-25. New in #720. Passed over: #756.
 * **Files a page asks for by a field it makes on the click** cannot be found by `drop.js`: Timberbound and Bottom of the Sea
   open a saved game (`.txt`) that way, so one dropped on them opens in a new tab. From the code, 2026-12-23. New in #704.
@@ -125,18 +125,18 @@ fresh find may well be better than anything here.
 * **The CSS Flexbox Generator on a phone** shows its preview first; the controls start at about 900 px of 3,886. One screenshot, 2026-12-24. New in #754.
 * **What `sw.js` and `offline/` were not tried on**: a real iPhone or Android phone, Firefox and Safari. A round played to its end offline was not either; no game's source asks for a file late, by a search for such calls, 2026-12-24. Video of the homepage's showcase is not kept,
   so offline it shows stills. New in #754.
-* **"calendar" on the homepage finds the Plant Care Planner first.** Typed once, 2026-12-25. New in #756. "voice to text" finds Text to Speech and the Invoice Generator; the site has no page that writes down speech. Typed, 2026-12-25. New in #PR.
+* **"calendar" on the homepage finds the Plant Care Planner first.** Typed once, 2026-12-25. New in #756. "voice to text" finds Text to Speech and the Invoice Generator; the site has no page that writes down speech. Typed, 2026-12-25. New in #758.
 * **The WCAG Contrast Checker reads what it is given** (`rgba(0,0,0,.5)`, `oklch(60% .15 250)`, `hsl(200deg 50% 50%)`, `2f5bd3`, `#fff8`): nothing to do, listed so that nobody types it again. 2026-12-25. #756.
 * **What Text to Handwriting was not tried on**: a real phone, Firefox and Safari. Its hands come from Google Fonts; its Hebrew and Cyrillic look bolder than the rest of a page, and a paragraph may leave one line alone on the next. 2026-12-25. New in #756.
 * **The Recipe Converter scales only the first of two amounts**: "200ml/7fl oz double cream" doubled reads "400 ml /7fl oz double cream", "250g/9oz plain flour" the same. British recipes often give both. "100 g (3½ oz) butter"
-  comes out right. "Für 4 Personen" is not read as a servings line, though EL and Prise are. Typed twice, 2026-12-25. One parser, with a suite. New in #PR.
+  comes out right. "Für 4 Personen" is not read as a servings line, though EL and Prise are. Typed twice, 2026-12-25. One parser, with a suite. New in #758.
 * **What the Music Player was not tried on**: a real phone, Firefox and Safari. Whether an iPhone plays on when locked (it should: a plain `<audio>` element unless the equalizer is on, and one element for all songs there), whether the next song
   starts then, and how a folder of FLAC files does. It cannot open ALAC in Chrome, WMA or AIFF, and says so for the last two. Lyrics, loudness matching and export of playlists (.m3u) are missing.
-  Three critics missed a way to mark a part to repeat on the waveform itself, with two edges to drag: on a phone it takes the Sound sheet, which covers the waveform. 2026-12-25. New in #PR.
+  Three critics missed a way to mark a part to repeat on the waveform itself, with two edges to drag: on a phone it takes the Sound sheet, which covers the waveform. 2026-12-25. New in #758.
 
 ## For Tobias
 
-* **Two minutes with a real iPhone for the Music Player**: add three songs, lock the phone, wait for the second to begin; then the same with the equalizer on "Bass". #PR.
+* **Two minutes with a real iPhone for the Music Player**: add three songs, lock the phone, wait for the second to begin; then the same with the equalizer on "Bass". #758.
 * **Two minutes with a real phone for `offline/`**: save all games, switch to flight mode, close the browser, open it again, go to gptgames.dev and play one; then the same from the Home Screen icon on an iPhone. #754.
 * **Should tools that only convert keep pasted text?** 20 tools came up as losing it, a few of them wrongly (the probe's
   header says why): `node .claude/skills/free-choice/probes/typed_text.mjs`, 2026-12-23. It would help on a reload and
