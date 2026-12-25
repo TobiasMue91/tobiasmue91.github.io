@@ -32,7 +32,7 @@ const show = process.argv.includes('--show'), names = process.argv.slice(2).filt
 const KEEP = {
     hangman: '#word, #keys', monkeytype: '#words, #missed', typing_game: '#text', word_search: '#letters, #list, #readText', alphabet: '#big, #queue, #rows, #time',
     wordle: '#board, #kbd, #stampBig', word_rain: '#kb', dead_letter: '#msg, #keys', bingo: '#board, .hdr', rack: '#board, #rack', chess: '#squares, #stripMoves, #sheetMoves',
-    url_encoder: '#out, #partsT', regex_tester: '.example-pattern, .cheatsheet-pattern, #result-content, #replace-output, #matches-list', regexpress: '#regexDisplay, #matchDisplay',
+    url_encoder: '#out, #partsT', regex_tester: '#regex, #test-text, #fl, #replace-output, #code, #matches-list, #explanation code, #sheet-in code', regexpress: '#regexDisplay, #matchDisplay',
     hash_generator: '#rows', html_entities_converter: 'td.code', json_formatter: '#rows, #peek', css_gradient_generator: '#hl', seo_meta_tag_generator: '#pvbody',
     javascript_snippet_runner: '#out', css_grid_generator: '#ed .area', css_flexbox_generator: 'label[for=direction], label[for=rowGap]', css_filter_playground: '#code',
     css_cursor_playground: '.kn', css_unit_converter: '#num, #rows, #sout', easing_editor: '#css, #cssFull', code_case_converter: '#list-code, #list-text', online_text_case_converter: '.txt',

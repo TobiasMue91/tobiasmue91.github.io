@@ -129,7 +129,7 @@
         prompt_injection_sanitizer: 'scanner checker jailbreak invisible zero width characters ascii smuggling',
         qr_generator: 'qr code maker, create qr code, qr code, qr, wifi qr code, vcard qr code, contact qr code', radial_spectrum_visualizer: 'audio visualizer, music visualizer',
         random_number_generator: 'lottery numbers, rng', reaction_time_trainer: 'reaction time test, reflex test, human benchmark',
-        reading_time_estimator: 'how long does my speech take, speech length', recipe_converter: 'cooking converter, cups to grams', regex_tester: 'regexp',
+        reading_time_estimator: 'how long does my speech take, speech length', recipe_converter: 'cooking converter, cups to grams', regex_tester: 'regexp, regex explainer, regex checker, python regex, find and replace with regex, match pattern',
         regexpress: 'regex generator, text to regex', running_pace_calculator: 'marathon time',
         sensitive_data_redactor: 'black out text in pdf, censor document, anonymize', seo_meta_tag_generator: 'open graph, serp preview',
         sleep_cycle_calculator: 'bedtime calculator, when should i go to bed', pdf_to_image_converter: 'save pdf pages as pictures', sleeve: 'mp3 tag editor, id3',
