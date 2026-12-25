@@ -22,6 +22,7 @@
 //              a ticket hangs short until it can be paid.
 //   surface  - every surface there is, whole and cracked, is drawn high in the air at four places with the eye moving along: what flies
 //              looks the same all the way (its pattern once hung on the place in the world, and flickered with every hand's breadth).
+//              And the glove bends at the wrist through a blow without a jump.
 //
 //   npm run test:peas-browser             # everything (about two minutes; needs cdn.jsdelivr.net for three.js)
 //   node test/mushy_peas_browser.mjs phone buttons      # named suites only
@@ -222,6 +223,8 @@ async function surface() {
                 out.push([k + (dmg ? ' cracked' : ''), lit, +worst.toFixed(2)]); P.setBody(i, 0); P.setDamage(i, 0); m.visible = false;
             }
             R.setRenderTarget(null); return out; });
+        if (!site) { const w = await page.evaluate(() => { const {V, g, tick} = PEASVIEW, out = []; V.turn = null; g.S.tool = 'hammer'; for (let i = 0; i < 60; i++) tick(1 / 60); for (const side of [1, -1]) { V.side = side; g.swing = g.num('h.T'); const n = Math.ceil(g.swing * 120) + 10; for (let i = 0; i < n; i++) { tick(1 / 120); out.push(V.bend); } } return out; });
+            const step = Math.max(...w.slice(1).map((v, i) => Math.abs(v - w[i]))); ok(Math.max(...w) > .3 && Math.max(...w) < 1.9 && step < .35, `hand: the wrist gives with the blow and never breaks (at most ${Math.max(...w).toFixed(2)}, ${step.toFixed(2)} in a frame)`); if (process.env.V) console.log('wrist', Math.max(...w), step); }
         const bad = r.filter(a => a[2] > 4).sort((a, b) => b[2] - a[2]); ok(r.length > 30 && r.filter(a => a[1] > 60).length > r.length * .95, `surface ${site + 1}: they are drawn (${r.filter(a => a[1] > 60).length} of ${r.length})`); ok(!bad.length, `surface ${site + 1}: what flies keeps its look, ${bad.length} of ${r.length} do not (${bad.slice(0, 6).map(a => a[0] + ': ' + a[2]).join(', ')})`);
         if (process.env.V) console.log(site + 1, r.length, 'worst', r.sort((a, b) => b[2] - a[2]).slice(0, 8).join(' | ')); await page.context().close();
     }
