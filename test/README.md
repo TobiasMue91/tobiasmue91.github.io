@@ -487,6 +487,20 @@ length and its first sample must be those of the selection, which holds only whi
 needs Playwright, no server, and the LAME encoder: from `node_modules` after `npm i --no-save @breezystack/lamejs@1.2.7`, else
 from the CDN; without either the MP3 part is skipped and says so.
 
+## Online Music Player
+
+```sh
+npm run test:musicplayer                     # or: node test/online_music_player.mjs
+node test/online_music_player.mjs tags play  # one or more named suites
+```
+
+The page it replaced shuffled some songs twice and others never, called every FLAC, M4A and OGG file "Unknown artist", decoded the whole library into
+memory and forgot it on a reload; none of that shows in a screenshot. `tags` builds files byte by byte (ID3 2.2 to 2.4 with the mistakes real programs
+make, FLAC, Ogg, Opus, M4A, WAV, AIFF, and 1,200 damaged ones), `names` reads titles out of file names, `order` plays 400 shuffled rounds and wants every
+song once in each, `picture` checks the coloured waveform against known tones. `add`, `play`, `lists` and `old` use the page in Chromium with WAV files
+made on the spot: what is added, moved, renamed or removed is so after a reload and in a second tab, the next song starts within 0.15 s of the end of the
+last, and the playlists of the old page (database `resonate`) move over before that database is deleted. Needs Playwright, no server, about 20 seconds.
+
 ## Audio Normalizer
 
 ```sh

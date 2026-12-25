@@ -110,7 +110,7 @@
         e_number_converter: 'scientific notation converter, scientific notation calculator, standard form, big number converter, exponential notation, engineering notation, number suffixes, what comes after trillion',
         number_to_words_converter: 'numwords, write a cheque in words, check amount', online_business_card_maker: 'visiting card',
         online_color_palette_generator: 'colour scheme, color combinations, matching colors, colour wheel, color pallete', online_dice_roller: 'roll a die, dice, d20, dnd dice',
-        online_kanban_board: 'trello', online_notepad: 'notes, text editor', online_pixel_art_editor: 'piskel, aseprite',
+        online_kanban_board: 'trello', online_music_player: 'mp3 player, play mp3, play flac, music library, local music, audio player, winamp', online_notepad: 'notes, text editor', online_pixel_art_editor: 'piskel, aseprite',
         online_qr_code_reader: 'scan qr code, qr scanner, barcode scanner', online_signature_maker: 'draw signature, handwritten signature',
         online_text_case_converter: 'uppercase, lowercase, capitalize text, all caps, change caps to lowercase, title case, capital letters',
         online_video_editor: 'video maker movie maker merge videos capcut clipchamp imovie, add text to video, add music to video, make a video, edit a video',
