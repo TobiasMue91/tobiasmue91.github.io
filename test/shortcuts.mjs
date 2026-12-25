@@ -52,7 +52,6 @@ const OWN = {
     'tools/photo_filter_editor.html': ['Ctrl+S'],
     'tools/php_code_minifier.html': ['Ctrl+S'],
     'tools/pixel_art_animator.html': ['Alt+Left', 'Alt+Right', 'Ctrl+S', 'Ctrl+C', 'Cmd+C'],   // moves the frame, as its help says
-    'tools/regex_tester.html': ['Ctrl+S'],
     'tools/sleeve.html': ['Ctrl+F', 'Cmd+F', 'Ctrl+S'],
     'tools/sound_effect_generator.html': ['Ctrl+S'],
     'tools/svg_path_editor.html': ['Ctrl+C', 'Cmd+C']

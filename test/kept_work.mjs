@@ -124,11 +124,11 @@ const PAGES = {
     },
     regex_tester: {
         async make(p) {
-            await p.fill('#regex', '(p)lum'); await p.fill('#test-text', 'a Plum, a plum'); await p.fill('#replacement-text', '$1ear');
+            await p.fill('#regex', '(p)lum'); await p.fill('#test-text', 'a Plum, a plum'); await p.click('#t-replace'); await p.fill('#replacement-text', '$1ear');
             await p.click('.flag-button[data-flag="i"]'); await p.waitForTimeout(600);
         },
         see: () => [document.getElementById('regex').value, document.getElementById('test-text').value, document.getElementById('replacement-text').value,
-            [...document.querySelectorAll('.flag-button.active')].map(e => e.dataset.flag), document.getElementById('results-card').offsetParent && document.getElementById('matches-list').textContent.replace(/\s+/g, ' '), !!document.getElementById('results-card').offsetParent],
+            [...document.querySelectorAll('.flag-button.active')].map(e => e.dataset.flag), document.getElementById('matches-list').textContent, document.getElementById('replace-output').textContent],
         has: s => s[3].includes('i') && s[4].includes('Plum'),
         damaged: {fields: {}, flags: 5}
     },
