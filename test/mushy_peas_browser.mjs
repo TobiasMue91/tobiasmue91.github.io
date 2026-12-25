@@ -162,6 +162,7 @@ async function visit() {
         await hit(page, touch, '#menuB', who); await go('#mNext'); ok(await at() === '0,43683,true,Back to the field', `${who}: the menu leads back to the park, which is a field (${await at()})`); ok(await page.isVisible('#tNext'), who + ': and its title offers the offices');
         await go('#tNext'); ok(await at() === '1,35772,false,Carry on' && await page.evaluate(() => PEASVIEW.g.W.gone >= 400 && PEASVIEW.g.S.money >= 777), `${who}: where everything is as it was left (${await at()})`); await page.context().close();
     }));
+    const page = await open('link', 390, 844, true); await page.goto(URL_ + '&at=2'); await page.waitForFunction(() => window.PEASVIEW && PEASVIEW.ready, null, {timeout: 60000}); ok(await page.evaluate(() => PEASVIEW.g.S.site === 1 && !/at=/.test(location.search) && /q=low/.test(location.search)), 'visit: a link with at=2 opens the offices, once'); await page.context().close();
 }
 async function price() {
     {   // buying the same order again and again, as fast as a thumb can: a ticket that is still swinging into place takes the tap as well
