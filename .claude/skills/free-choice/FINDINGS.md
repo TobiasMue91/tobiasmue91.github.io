@@ -17,25 +17,23 @@ fresh find may well be better than anything here.
 
 ## Due
 
-* **14 pages stand in `games/` and `tools/` and in no list** (`util/check_site.py` names them). All were opened once on a desktop and a phone, none was used, 2026-12-24. `spotify_music_quiz_cards` and `spotify_test` show nothing but Spotify's login; `spotify_qr_scanner`
-  and `spotify_qr` belong to them, the scanner is blank and throws without a camera; `prompt_generator` offers "Jailbreaks" and ChatGPT prompts of 2023; `code_editor`, `label_editor` (9 mm labels), `random_word_generator`, `prompt_token_optimizer` and `twitch_multiwatch` are bare forms of 2023 to 2025; `agario` is a circle
-  that eats dots. Finished work in the site's own style: `minecraft_skin_editor`, `punbot` ("The Groan Machine", an AI page) and `idle_factory`. A likely cut: look at those three as new entries, redirect the rest to the nearest page. The fifteenth, `webcam_test`, became the Webcam & Mic Test in #752.
-  New in #749. Passed over: #750, #751, #752, #754.
-* **`test/drop.mjs` fails for the CSS Border Radius Generator** (a picture dropped anywhere on the page goes nowhere), three times alone and on a page and `drop.js` that are as on main. Whether page or test is at fault was
-  not looked at. 2026-12-24. New in #728. Passed over: #748, #750, #752, #754.
-* **18 pages throw while they open when the browser refuses localStorage** (all cookies blocked): Regex Tester, Tip Calculator, Graphing Calculator, Code Case Converter,
-  Icy Tower, Moorhuhn, Living RPS among them: `probes/no_storage.mjs [--tools]`, 2026-12-23. None was used by hand, and few people browse that way. The cure is a `try` around each access. New in #715. Passed over: #718, #719, #727, #745, #754.
-* **Eight pages do not work without a script from another host** (a blocker, a company's firewall, a CDN that is down): Argumentator, Code Minifier, HTML Table Generator, Image Noise Reducer, LaTeX Editor, PDF Editor, PHP Minifier and Timberbound throw while they
-  open: `probes/no_cdn.mjs [--tools]`, 2026-12-23. None was used by hand, so which of them still do something is open, and how many visitors block
-  such a host is unknown. The cure is a copy of the library in the repository, hundreds of KB for some. New in #712. Passed over: #716, #721, #727, #754.
-
-## Open
-
 * **The Online Music Player loses what is given to it, for everybody with more than one song.** Shuffle on six songs played 6, 6, 3, 1, 1, 2, 2 and 4 of them and stopped, because the song that plays lands anywhere in the new order.
   FLAC, M4A, OGG and Opus files are all "Unknown artist", MP3s too once their ID3v2.4 tag holds a field over 127 bytes, a cover for example (sizes there are 7 bits a byte). Adding 14 songs of 4 minutes took 1 GB more memory: all are
   decoded side by side for their wave pictures. The library is gone after a reload unless saved as a playlist, the bin beside "Add tracks" empties it without a question, and on a phone the first screen is a Play that does nothing, with
   "Add tracks" behind the menu. All by script with files from ffmpeg, 2026-12-24; no suite. From the code only: "gapless" in its description is not so, and an iPhone probably falls silent when locked, as all sound runs through Web Audio.
-  A remake, the best candidate of its day beside the one taken. New in #751. Its empty first screen on a phone seen again, 2026-12-24. Passed over: #752, #754.
+  A remake, the best candidate of its day beside the one taken. New in #751. Its empty first screen on a phone seen again, 2026-12-24. Passed over: #752, #754, #NNN.
+* **14 pages stand in `games/` and `tools/` and in no list** (`util/check_site.py` names them). All were opened once on a desktop and a phone, none was used, 2026-12-24. `spotify_music_quiz_cards` and `spotify_test` show nothing but Spotify's login; `spotify_qr_scanner`
+  and `spotify_qr` belong to them, the scanner is blank and throws without a camera; `prompt_generator` offers "Jailbreaks" and ChatGPT prompts of 2023; `code_editor`, `label_editor` (9 mm labels), `random_word_generator`, `prompt_token_optimizer` and `twitch_multiwatch` are bare forms of 2023 to 2025; `agario` is a circle
+  that eats dots. Finished work in the site's own style: `minecraft_skin_editor`, `punbot` ("The Groan Machine", an AI page) and `idle_factory`. A likely cut: look at those three as new entries, redirect the rest to the nearest page. The fifteenth, `webcam_test`, became the Webcam & Mic Test in #752.
+  New in #749. Passed over: #750, #751, #752, #754, #NNN.
+* **`test/drop.mjs` fails for the CSS Border Radius Generator** (a picture dropped anywhere on the page goes nowhere), three times alone and on a page and `drop.js` that are as on main; again 2026-12-25. The cause, from the code: its only file field stands in
+  the Image panel, which is closed until "Image" is chosen, and `drop.js` leaves out a field in a closed panel on purpose. The cure: move `#imgFile` out of the panel and switch to "Image" when it changes. A few lines. New in #728. Passed over: #748, #750, #752, #754, #NNN.
+* **Eight pages do not work without a script from another host** (a blocker, a company's firewall, a CDN that is down): Argumentator, Code Minifier, HTML Table Generator, Image Noise Reducer, LaTeX Editor, PDF Editor, PHP Minifier and Timberbound throw while they
+  open: `probes/no_cdn.mjs [--tools]`, 2026-12-23. None was used by hand, so which of them still do something is open, and how many visitors block
+  such a host is unknown. The cure is a copy of the library in the repository, hundreds of KB for some. New in #712. Passed over: #716, #721, #727, #754, #NNN.
+
+## Open
+
 * **Household Planner asks for a plan name or a "plan ID" before it shows anything**, and explains itself in seven points below. Seen once on a phone and read in the code, 2026-12-24. The plans are other people's, live in Firebase: their
   links have to go on working. New in #751.
 * **Everything Converter on a phone**: the box for a file starts at about 490 px of 664, under six badges, three counters and a search field, and its button is off the first screen. Seen once, 2026-12-24. New in #751.
@@ -52,9 +50,7 @@ fresh find may well be better than anything here.
   median of 3 px, at 26.4 dB and visibly blurred, from its own bilateral filter at 29.4; nothing measures how noisy the picture is. On a phone the page opens on an empty preview, the
   file field lies at 714 px of 664. "Download" pressed before "Apply" has finished saves the untouched photo as `processed_image`. By script with two
   pictures, 2026-12-23. A remake with a real denoiser; that people look for it is a guess. New in #720. Passed over: #728.
-* **Text to Handwriting saves many pages as one PNG after another**, no PDF, and on a phone the written page starts about 1,250 px down. Five pages of
-  text, seen once, 2026-12-23. New in #720.
-* **HTML Entity Converter converts only on a button**, "Convert in real-time" is off, and on a phone the result lies at the lower edge of the first screen. Typed by hand, 2026-12-23. New in #720.
+* **HTML Entity Converter converts only on a button**, "Convert in real-time" is off, and on a phone the result lies at the lower edge of the first screen. Typed by hand, 2026-12-23. Its answers are right (`&notit;`, `&#128;`, `&copy` without a semicolon, emoji), 2026-12-25. New in #720. Passed over: #NNN.
 * **Files a page asks for by a field it makes on the click** cannot be found by `drop.js`: Timberbound and Bottom of the Sea
   open a saved game (`.txt`) that way, so one dropped on them opens in a new tab. From the code, 2026-12-23. New in #704.
 * **`test/epub_reader.mjs` fails now and then**, each time at another place (three runs in three, on plain main as well): it reads the book
@@ -119,7 +115,7 @@ fresh find may well be better than anything here.
 * **Enter and thousands separators in tools: nothing to do**, listed so that nobody measures it again. Enter starts what the button starts on every tool but the Dice Roller's modifier; `1,234` typed or pasted is taken for 1.234 only
   where no such number belongs (blur, angles, BMI, loan rate). By script on the first two or three fields of each tool, 2026-12-24. #748.
 * **Sudoku Solver and Sudoku: "one of the two marked squares. They are all in column 1"** ought to say "both". One tester, 2026-12-24. The sentence is in `locked()` of both pages, which `test/sudoku.mjs` holds to the same words. New in #748.
-* **The homepage search knows no other language**: "pdf komprimieren" finds nothing, though many visitors read the site through a translator. Typed, 2026-12-24; how often it happens is unknown. New in #750.
+* **The homepage search knows no other language**: "pdf komprimieren" finds nothing, though many visitors read the site through a translator. Typed, 2026-12-24; nor does "kreuzworträtsel", 2026-12-25; how often it happens is unknown. New in #750. Passed over: #NNN.
 * **What the PDF Compressor still leaves alone**: fonts that carry letters nobody uses (they are what is left of many small files), black and white scans in the old fax formats, and pictures with one see-through colour. A subset of a font
   would need a font library. Seen with 30 files from PDF.js's own tests, 2026-12-24. New in #750.
 * **The Calculator reads awkward input right** (`200+10%`, `2^3^2`, `-2^2`, `5!/0`, `sin(180)`): nothing to do, listed so that nobody types it again. 2026-12-24. #750.
@@ -129,11 +125,14 @@ fresh find may well be better than anything here.
 * **The Webcam & Mic Test was never tried with a real device**: its limits for "quiet", "noisy" and "light behind you" come from made-up signals and Chromium's pretend devices, and the menu paths it prints from the vendors' help pages (December 2026), which change. New in #752.
 
 * **No countdown to a date.** On 24 December the homepage search finds nothing for "new year countdown" or "christmas"; Online Timer counts minutes, Date Calculator days. A page that counts to New Year, a birthday or a holiday, with a link to share, is missing.
-  Typed, 2026-12-24; demand is a guess, and most of it comes in one week of the year. New in #754.
+  Typed, 2026-12-24; demand is a guess, and most of it comes in one week of the year. New in #754. Passed over: #NNN.
 * **"convert heic to jpg" on the homepage puts JPG to PDF first** and the Everything Converter, which does it, second. Typed once, 2026-12-24. New in #754.
 * **The CSS Flexbox Generator on a phone** shows its preview first; the controls start at about 900 px of 3,886. One screenshot, 2026-12-24. New in #754.
 * **What `sw.js` and `offline/` were not tried on**: a real iPhone or Android phone, Firefox and Safari. A round played to its end offline was not either; no game's source asks for a file late, by a search for such calls, 2026-12-24. Video of the homepage's showcase is not kept,
   so offline it shows stills. New in #754.
+* **"play mp3" on the homepage finds two rhythm toys** and not the Music Player, "calendar" the Plant Care Planner first. Typed once, 2026-12-25. An alias each. New in #NNN.
+* **The WCAG Contrast Checker reads what it is given** (`rgba(0,0,0,.5)`, `oklch(60% .15 250)`, `hsl(200deg 50% 50%)`, `2f5bd3`, `#fff8`): nothing to do, listed so that nobody types it again. 2026-12-25. #NNN.
+* **What Text to Handwriting was not tried on**: a real phone, Firefox and Safari. Its hands come from Google Fonts; its Hebrew and Cyrillic look bolder than the rest of a page, and a paragraph may leave one line alone on the next. 2026-12-25. New in #NNN.
 
 ## For Tobias
 
@@ -156,6 +155,8 @@ fresh find may well be better than anything here.
 
 ## Dropped
 
+* **18 pages throw while they open when the browser refuses localStorage** (all cookies blocked): Regex Tester, Tip Calculator, Graphing Calculator, Code Case Converter, Icy Tower, Moorhuhn and Living RPS among them. Hardly anybody would notice: who blocks all of it
+  finds half the web broken and knows why. The cure, a `try` around each access, belongs into the next work on each page; `probes/no_storage.mjs [--tools]` lists them. #715, #718, #719, #727, #745, #754, dropped in #NNN.
 * **A CV or resume builder**, which the catalogue lacks. A good one is a layout engine with a PDF writer and several designs, against strong free ones, and nothing but a guess says that people look for it here: too much work for what it
   is known to bring. Comes back with search data. #724, #727, #728, #745, #748, dropped in #752.
 * **Emoji Finder finds nothing for "usa", "uae", "holland", "britain", ":joy:" or "1f600"**, nor for "chrismas". Typed again, 2026-12-24: "united states", "america", "england", "netherlands", "joy", "lol" and "tears of joy" all find
