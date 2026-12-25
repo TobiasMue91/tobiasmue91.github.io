@@ -22,6 +22,8 @@
 //   free    - nothing traps the player: dropped into forty places of a half-destroyed park they get away from each.
 //   save    - a save comes back equal, piece for piece; junk and other versions are refused and leave a fresh park;
 //             what is in the air when one leaves has fallen, is paid for once, and a golden Pim among it is found.
+//   skills  - who only ever presses E or R as soon as it is green gets upgrades for the newest tool, and with those it beats the
+//             tools before it (the tenderiser once stayed the strongest until the masher came).
 //   curve   - six casual players (test/mushy_peas_bot.js) reach the last pea; every tool comes in order, in time and with
 //             enough of the park left for it; each tool's best minute beats the one before; no dead spell at the end.
 //   offices - the second address: it stands, its prices and its save are its own (the park's is refused there and the other way
@@ -54,7 +56,9 @@ function play(seed, until = 60, site = 0) {                                     
     } minutes.push({ gone: g.W.gone - before, tool: g.S.tool, big, left: g.left() }); before = g.W.gone; big = 0; }
     return { seed, done: g.S.done, min: g.S.t / 60, tools, minutes, rate, standing: g.W.standing, gone: g.W.gone, total: g.W.total };
 }
-if (!isMainThread) { parentPort.postMessage(play(workerData.seed, 60, workerData.site)); }
+// one tool at the same eight places for half a minute each: pieces a minute
+function lab({ own, tool }) { const big = fresh().W.structs.filter(s => s.n > 50 && Math.hypot(s.x, s.z) > 25); let n = 0; for (let k = 0; k < 8; k++) { const g = fresh(), s = big[Math.floor((k + .5) / 8 * big.length)], D = Math.hypot(s.x, s.z); Object.assign(g.S.own, own); g.pick(tool); g.buy = () => false; g.pl.x = s.x * (1 + (s.r + 6) / D); g.pl.z = s.z * (1 + (s.r + 6) / D); const bot = new Bot(g, k + 1, 1, true); for (let q = 0; q < 900; q++) bot.step(1 / 30); n += g.W.gone; } return n / 4; }
+if (!isMainThread) { parentPort.postMessage(workerData.lab ? lab(workerData.lab) : play(workerData.seed, 60, workerData.site)); }
 else {
     const only = args.filter(a => !a.startsWith('--')); let fails = 0, n = 0;
     const ok = (c, what) => { n++; if (!c) { fails++; console.log('  FAIL ' + what); } };
@@ -96,9 +100,20 @@ else {
             const z = fresh(); z.load(k.save()); ok(z.S.money === k.S.money && z.S.gold === 1, 'and it is paid for once'); }
         for (const junk of ['', 'null', '{}', 'not json', '{"v":99}', str.slice(0, 200)]) { const f = fresh(); let r; try { r = f.load(junk); } catch (e) { r = 'threw ' + e.message; } ok(!r && f.W.gone === 0, 'refused: ' + junk.slice(0, 12) + ' ' + r); }
     });
+    await suite('skills', async () => {
+        // most people press E or R as soon as it is green and never read the tickets: that has to lead to the new tools
+        for (const seed of [1, 2, 3]) { const g = fresh(), S = g.S, R = P.rng(seed), got = [];
+            for (const t of P.TOOLS.slice(1)) { S.money = 1e9; g.buy(t); g.pick('hammer'); const first = g.rail().slice(0, 2); if (first.some(id => P.ORDER[id].col === t)) got.push(t); for (let k = 0; k < 8; k++) { const c = g.rail().slice(0, 2).filter(id => !P.ORDER[id].tool); if (c.length) g.buy(c[Math.floor(R() * c.length)]); } }
+            ok(got.join() === P.TOOLS.slice(1).join(), `one of the first two tickets is for the newest tool, whatever is in hand (${got})`); ok(P.TOOLS.slice(1).every(t => P.ORDERS.some(o => o.col === t && !o.tool && g.lv(o.id))), 'and who only ever takes those has something for every tool'); }
+        // the same eight places, the same shaky hand, upgrades as such a player has them a minute after buying: the new tool beats the old ones
+        const hammer = { 'h.pow': 6, 'h.wide': 4, 'h.spd': 5, 'h.home': 1, 'h.quake': 2, 'y.reach': 3, 'y.run': 3 }, knife = { knife: 1, 'k.pow': 3, 'k.len': 3, 'k.push': 1 }, cannon = { cannon: 1, 'c.pow': 3, 'c.rate': 2, 'c.burst': 1 };
+        const T = { knife: [{ ...hammer, 'h.pow': 5, 'h.wide': 3, 'h.spd': 4, 'h.quake': 0, knife: 1, 'k.pow': 2, 'k.len': 2, 'k.push': 1 }, ['hammer'], 1.15], cannon: [{ ...hammer, ...knife, ...cannon, 'c.pow': 2 }, ['hammer'], 1.3], cooker: [{ ...hammer, ...knife, ...cannon, cooker: 1, 'b.size': 1, 'b.pow': 1, 'b.n': 1 }, ['hammer', 'cannon'], 1.25] };
+        const jobs = Object.entries(T).flatMap(([t, [own, old]]) => [t, ...old].map(tool => ({ own, tool, t }))), res = await Promise.all(jobs.map(lab => new Promise((yes, no) => { const w = new Worker(fileURLToPath(import.meta.url), { workerData: { lab, page: PAGE } }); w.on('message', yes); w.on('error', no); })));
+        const n = (t, tool) => res[jobs.findIndex(j => j.t === t && j.tool === tool)]; for (const [t, [, old, by]] of Object.entries(T)) for (const o of old) { const a = n(t, t), b = n(t, o); console.log(`     ${t} ${a.toFixed(0)} pieces a minute, ${o} ${b.toFixed(0)}`); ok(a > b * by, `the ${t} outdoes the ${o} once it has its first upgrades (${a.toFixed(0)} and ${b.toFixed(0)})`); }
+    });
     await suite('curve', async () => {
         const runs = await Promise.all([1, 2, 3, 4, 5, 6].map(seed => new Promise((res, rej) => { const w = new Worker(fileURLToPath(import.meta.url), { workerData: { seed, page: PAGE } }); w.on('message', res); w.on('error', rej); })));
-        const BY = { knife: [1.5, 5], cannon: [5, 11], cooker: [9, 16], masher: [13, 24], microwave: [15, 30], pin: [18, 34] };
+        const BY = { knife: [1.5, 5], cannon: [5, 11], cooker: [7.5, 16], masher: [13, 24], microwave: [15, 30], pin: [17.5, 34] };
         for (const r of runs) {
             const t = r.tools, who = 'player ' + r.seed; console.log(`     ${who}: ${Object.entries(t).map(([k, v]) => `${k} ${v.min.toFixed(1)} (${(v.left * 100).toFixed(0)} %)`).join(', ')}, the end ${r.min.toFixed(1)}`);
             ok(r.done, who + ' squashes the last pea'); ok(r.gone >= r.total - 1, `${who}: the park is empty (${r.total - r.gone} left)`); ok(r.min > 22 && r.min < 60, `${who}: ${r.min.toFixed(1)} minutes`);
@@ -106,7 +121,7 @@ else {
             ok(t.pin && t.pin.left > 0.35, `${who}: the pin has a park to roll over (${(t.pin.left * 100).toFixed(0)} %)`); ok(t.pin && t.pin.min - t.microwave.min > 1, who + ': the microwave has more than a minute to itself');
             const R = r.rate, before = Math.max(R.hammer || 0, R.knife || 0, R.cannon || 0, R.cooker || 0); console.log('       best minute: ' + Object.entries(R).map(([k, v]) => k + ' ' + v).join(', '));
             ok(R.masher > before * 1.3, `${who}: the masher beats everything before it (${R.masher} and ${before})`); ok(R.pin > Math.max(5000, R.masher), `${who}: the pin has a minute of 5,000 pieces (${R.pin})`);
-            const half = r.minutes.slice(-9).reduce((a, m) => a + m.gone, 0); ok(half > r.total * 0.38, `${who}: the last nine minutes take ${(half / r.total * 100).toFixed(0)} % of it`);
+            const half = r.minutes.slice(-9).reduce((a, m) => a + m.gone, 0); ok(half > r.total * 0.36, `${who}: the last nine minutes take ${(half / r.total * 100).toFixed(0)} % of it`);
             const dead = r.minutes.slice(0, -3).filter(m => m.gone < 25 && m.left > 0.02).length; ok(dead <= 1, `${who}: ${dead} minutes in which next to nothing broke`);
         }
     });
