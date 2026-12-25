@@ -291,6 +291,8 @@ merged afterwards, so before you report that yours is done, and whenever you ret
   that holds the key, so nothing sensitive is in the pages.
 - **Firebase** — 6 pages share one project via `firebase.js` for multiplayer, highscores and saved
   plans. Everything else runs entirely client-side.
+- **Feedback** — `feedback/index.html` (linked by `related.js` beside every "Play next" / "Related tools") sends notes through the Worker in
+  `util/feedback/` to a private GitHub repository; its README says how. No logs and no IP addresses: the site promises no tracking.
 
 `README.md` covers intent and licence; `IDEAS.md` is the backlog — read it before pitching a new entry,
 starting with **Read this first**, which measures how the last year of entries narrowed and names what in
