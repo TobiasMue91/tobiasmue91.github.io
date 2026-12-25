@@ -1698,7 +1698,7 @@ const PIECE_V = `
 in vec3 aPos, aHalf; in vec4 aQuat, aCol, aInfo; in float aBody; uniform sampler2D uBodies; uniform vec3 uCam; uniform vec4 uHeat; uniform float uTime, uFoot; flat out float vHot;
 uniform vec4 uLean; uniform vec3 uLeanD;
 vec3 leant(vec3 w, vec3 c){ if (uLean.w < .0002 || distance(c.xz, uLean.xy) > uLean.z) return w; float y = max(w.y - uLeanD.z, 0.), s = dot(w.xz - uLean.xy, uLeanD.xy); return w + vec3(uLeanD.x * y, uLean.z - s, uLeanD.y * y) * uLean.w; }      // what the fork strains at tips over its near edge, and its far feet leave the ground
-out vec3 vL, vW; flat out vec3 vH, vC; flat out vec4 vQ, vCol, vInfo; out vec3 vNl;
+out vec3 vL, vW; flat out vec3 vH, vC, vO; flat out vec4 vQ, vCol, vInfo; out vec3 vNl;
 ${QROT}
 void main(){
 	if (aBody < -.5) { gl_Position = vec4(2., 2., 2., 1.); return; }
@@ -1707,7 +1707,7 @@ void main(){
 	if (aBody > .5) { int b = int(aBody - .5) * 2; vec4 bq = texelFetch(uBodies, ivec2(b, 0), 0), bt = texelFetch(uBodies, ivec2(b + 1, 0), 0); w = qrot(bq, w) + bt.xyz; c = qrot(bq, c) + bt.xyz; q = qmul(bq, q); }
 	if (aBody > .5) { float d = distance(w, uCam); w = mix(uCam + (w - uCam), c, 1. - smoothstep(.6, 2.2, distance(c, uCam) - length(aHalf))); }                 // nothing hits you in the face
 	w = leant(w, c);
-	vL = l; vH = aHalf; vNl = normal; vW = w; vC = c; vQ = q; vCol = vec4(pow(aCol.rgb, vec3(2.2)), aCol.a * 255.); vInfo = aInfo * 255.;
+	vL = l; vH = aHalf; vNl = normal; vW = w; vC = c; vO = aPos; vQ = q; vCol = vec4(pow(aCol.rgb, vec3(2.2)), aCol.a * 255.); vInfo = aInfo * 255.;
 	vHot = uHeat.w * max(smoothstep(1.45, .75, distance(c.xz, uHeat.xy) / uHeat.z), .85 * smoothstep(1.1, .8, distance(c.xz, uHeat.xy) / uFoot) * smoothstep(8., 4., c.y)) * (.62 + .38 * min(1., aInfo.y * 1.6)); w = mix(c, w, 1. + .16 * vHot * (.6 + .4 * sin(uTime * 23. + c.y * 1.7 + c.x)));      // cooked through, it swells
 	gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.);
 }`;
@@ -1724,7 +1724,7 @@ void main(){
 	gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.);
 }`;
 const PIECE_F = LIGHT + `
-in vec3 vL, vW; flat in vec3 vH, vC; flat in vec4 vQ, vCol, vInfo; in vec3 vNl; flat in float vHot; out vec4 o; uniform sampler2D uAtlas, uNoise; uniform vec4 uAim; uniform float uShape;
+in vec3 vL, vW; flat in vec3 vH, vC, vO; flat in vec4 vQ, vCol, vInfo; in vec3 vNl; flat in float vHot; out vec4 o; uniform sampler2D uAtlas, uNoise; uniform vec4 uAim; uniform float uShape;
 ${QROT}
 float h1(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float line(float x, float w, float aa){ return 1. - smoothstep(w, w + aa, abs(x)); }                 // a line at 0
@@ -1742,13 +1742,13 @@ void main(){
 	} else if (uShape < 1.5) { float r = vH.x; if (abs(n.y) > .7) { uv = vL.xz; hf = vH.xz; side = 2.; groove = smoothstep(r * .9, r, length(vL.xz)); } else { uv = vec2(atan(vL.x, vL.z) * r, vL.y); hf = vec2(3.14159 * r, vH.y); float d = vH.y - abs(vL.y), bw = min(.08, vH.y * .3); groove = smoothstep(bw, 0., d) * clamp(bw / px, 0., 1.); n = normalize(n + vec3(0., sign(vL.y) * groove * .6, 0.)); } }
 	else if (uShape < 2.5) { uv = vL.xy; hf = vH.xy; }
 	else { uv = vec2(atan(vL.x, vL.z) * vH.x, vL.y); hf = vec2(3.14159 * vH.x, vH.y); }
-	vec2 q = uv / hf; vec3 white = vec3(.86, .75, .55); float hs = h1(floor(vC.xz * 3.) + floor(vC.y * 3.));
+	vec2 q = uv / hf; vec3 white = vec3(.86, .75, .55); float hs = h1(floor(vO.xz * 3.) + floor(vO.y * 3.));
 	col *= .93 + .14 * hs;
-	vec4 nz = texture(uNoise, (uv + vC.xz) * .21);
+	vec4 nz = texture(uNoise, (uv + vO.xz) * .21);
 	if (tex == 0) { if (mat == 0) col *= .9 + .2 * texture(uNoise, vec2(uv.x * .09, uv.y * 1.1) + hs).g; else if (mat == 9 || mat == 1) col *= .9 + .2 * nz.r; }
 	else if (tex == 5 || tex == 25) { float s = hf.x > hf.y ? uv.y : uv.x, t = hf.x > hf.y ? uv.x : uv.y; float g = grid(s, .3, .008, px); col *= (1. - .45 * g) * (.86 + .28 * texture(uNoise, vec2(t * .07, s * .9) + hs).g); }
 	else if (tex == 6) { float f = fract(uv.y / .28); col *= .78 + .28 * f; groove = max(groove, grid(uv.y, .28, .01, px)); if (px < .1) n = normalize(n + vec3(0., -.35 * (1. - f), 0.)); }
-	else if (tex == 4) { float r = floor(uv.y / .26); vec2 b = vec2(uv.x + mod(r, 2.) * .3, uv.y); float m = max(grid(b.x, .6, .012, px), grid(uv.y + .13, .26, .012, px)); col *= .82 + .36 * h1(vec2(floor(b.x / .6), r) + floor(vC.xz)); col = mix(col, vec3(.62, .55, .46), m * .8); }
+	else if (tex == 4) { float r = floor(uv.y / .26); vec2 b = vec2(uv.x + mod(r, 2.) * .3, uv.y); float m = max(grid(b.x, .6, .012, px), grid(uv.y + .13, .26, .012, px)); col *= .82 + .36 * h1(vec2(floor(b.x / .6), r) + floor(vO.xz)); col = mix(col, vec3(.62, .55, .46), m * .8); }
 	else if (tex == 7) { float r = floor(uv.y / .42), f = fract(uv.y / .42), x = uv.x + mod(r, 2.) * .25; float u = fract(x / .5) - .5; col *= (.7 + .45 * f) * (.86 + .28 * h1(vec2(floor(x / .5), r))); groove = max(groove, smoothstep(.36, .5, abs(u)) * .5 * clamp(.05 / px, 0., 1.)); }
 	else if (tex == 3 && uShape > .5) { float a = atan(vL.x, vL.z) / 6.28318; col = mix(col, white, smoothstep(.45, .5, abs(fract(a * 8.) - .5) * 2.)); }
 	else if (tex == 3) { float w = hf.x > 2. ? .5 : .3; col = mix(col, white, smoothstep(-.02 - px, .02 + px, sin(uv.x / w * 3.14159) * .3)); }
@@ -1760,13 +1760,13 @@ void main(){
 		float y = q.y, a = atan(vL.x, vL.z); if (abs(y) > .86) { col = vec3(.55, .6, .63); n.y += sin(uv.y * 60. / hf.y) * .25; n = normalize(n); me = .8; } else { me = 0.; gl = .5; if (abs(y) > .7) col = white; else { vec2 f = vec2((fract(a / 3.14159 + .5) - .5) * 3.14159 * hf.x / 3.14159 / hf.y, y) / .5; float r = length(f); if (r < 1.) { col = vec3(.21, .53, .05); vec2 e = vec2(abs(f.x) - .3, f.y - .2); if (length(e * vec2(1.2, 1.)) < .2) col = vec3(.95); if (length(e) < .1) col = vec3(.02); if (abs(length(f - vec2(0., .1)) - .62) < .06 && f.y < -.12) col = vec3(.08, .02, .02); } else if (r < 1.12) col = white; } } }
 	else if (tex == 8) {}
 	else if (tex == 1 || tex == 13) {                       // a window in its wall
-		if (side < 1.5) { vec2 a = abs(q - vec2(0., tex == 13 ? .05 : 0.)), w = tex == 13 ? vec2(.7, .62) : vec2(.52, .66); vec2 m = (w - a) * hf; float in_ = min(m.x, m.y); if (in_ > -.09) { if (in_ < 0.) { col = white; groove = max(groove, smoothstep(-.02, 0., in_) * .8); } else { float mu = max(line(uv.x, .03, px), tex == 13 ? 0. : line(uv.y, .03, px)); col = mix(vec3(.035, .06, .08), white, mu); if (mu < .5) { gl = 1.; n = normalize(n + vec3(h1(vC.xy) - .5, h1(vC.yz) - .5, h1(vC.zx) - .5) * .06); emi = step(.45, h1(vC.xy + vC.z)) ; col *= 1. + .5 * smoothstep(.2, 0., in_); } } if (in_ > -.09 && in_ < .0 && q.y > w.y) groove = .3; } else if (tex == 13) col *= .95 + .1 * nz.r; } }
+		if (side < 1.5) { vec2 a = abs(q - vec2(0., tex == 13 ? .05 : 0.)), w = tex == 13 ? vec2(.7, .62) : vec2(.52, .66); vec2 m = (w - a) * hf; float in_ = min(m.x, m.y); if (in_ > -.09) { if (in_ < 0.) { col = white; groove = max(groove, smoothstep(-.02, 0., in_) * .8); } else { float mu = max(line(uv.x, .03, px), tex == 13 ? 0. : line(uv.y, .03, px)); col = mix(vec3(.035, .06, .08), white, mu); if (mu < .5) { gl = 1.; n = normalize(n + vec3(h1(vO.xy) - .5, h1(vO.yz) - .5, h1(vO.zx) - .5) * .06); emi = step(.45, h1(vO.xy + vO.z)) ; col *= 1. + .5 * smoothstep(.2, 0., in_); } } if (in_ > -.09 && in_ < .0 && q.y > w.y) groove = .3; } else if (tex == 13) col *= .95 + .1 * nz.r; } }
 	else if (tex == 2) { if (side < .5) { vec2 a = abs(q); vec2 m = (vec2(.78, .9) - a) * hf; float in_ = min(m.x, m.y); if (in_ < 0.) col = white; else { groove = max(groove, line(in_ - .12, .012, px)); if (q.y > .1 && in_ > .14) { col = vec3(.035, .06, .08); gl = 1.; emi = .8; } if (length(uv - vec2(hf.x * .55, -.1)) < .06) { col = vec3(.9, .6, .1); me = 1.; } } } }
 	else if (tex == 18) { groove = max(groove, grid(uv.y, .3, .015, px) * .8); col *= .8; }
 	else if (tex == 19) { col = mix(col * .35, vec3(.04, .07, .08), .5); gl = 1.; if (hf.x > .4 && max(abs(q.x), abs(q.y) ) > 1. - .06 / min(hf.x, hf.y)) { col = white; gl = .4; } emi = .5; }
 	else if (tex == 11) {                                   // ice: light goes in and comes back blue
-		float e, id; crackle(uv * .7 + vC.xz, e, id); vec3 V = normalize(uCam - vW); col = mix(col * vec3(.55, .8, .95), vec3(.95, 1., 1.), groove * .8 + .25 * nz.g); col = mix(col, vec3(.9, 1., 1.), (1. - smoothstep(0., .05, e)) * .25); emi = -.35; groove *= .1; }
-	else if (tex == 12) { float r = floor((uv.y + hf.y) / .93 + .001); vec2 b = vec2(uv.x + mod(r, 2.) * .8, uv.y + hf.y); float k = clamp(.05 / px, 0., 1.); float m = max(grid(b.x, 1.6, .02, px), grid(b.y, .93, .02, px)); col *= .88 + .24 * h1(vec2(floor(b.x / 1.6 + .5), r) + floor(vC.xz)) + .16 * (nz.r - .5); groove = max(groove * .6, m * .8 * k); }
+		float e, id; crackle(uv * .7 + vO.xz, e, id); vec3 V = normalize(uCam - vW); col = mix(col * vec3(.55, .8, .95), vec3(.95, 1., 1.), groove * .8 + .25 * nz.g); col = mix(col, vec3(.9, 1., 1.), (1. - smoothstep(0., .05, e)) * .25); emi = -.35; groove *= .1; }
+	else if (tex == 12) { float r = floor((uv.y + hf.y) / .93 + .001); vec2 b = vec2(uv.x + mod(r, 2.) * .8, uv.y + hf.y); float k = clamp(.05 / px, 0., 1.); float m = max(grid(b.x, 1.6, .02, px), grid(b.y, .93, .02, px)); col *= .88 + .24 * h1(vec2(floor(b.x / 1.6 + .5), r) + floor(vO.xz)) + .16 * (nz.r - .5); groove = max(groove * .6, m * .8 * k); }
 	else if (tex == 20) { if (side > 1.5) { vec2 p = uv * .5; float w = texture(uNoise, p * .15 + uTime * .012).r + texture(uNoise, p * .3 - uTime * .017).g; col = mix(vec3(.82, .2, .02), vec3(1., .52, .1), smoothstep(.8, 1.25, w)); gl = .9; emi = -.5; } }
 	else if (tex == 21) { vec2 r = vec2(uv.x + uv.y, uv.x - uv.y) / .34; float g = max(grid(r.x, 1., .06, px * 3.), grid(r.y, 1., .06, px * 3.)); col *= 1. - .35 * g; }
 	else if (tex == 22) { if (side > 1.5 && vNl.y > 0.) col = mix(col, white, grid(uv.x, 3., .05, px) * step(abs(q.y), .8)); }
@@ -1784,9 +1784,9 @@ void main(){
 		if (tex == 23) emi = -1.6; }
 	else if (tex >= 128) { if (side < .5) { float c = float(tex - 128); vec2 t = q * .5 + .5; t = vec2((mod(c, 16.) + t.x) / 16., (1. + floor(c / 16.) + (1. - t.y)) / 17.); float a = texture(uAtlas, vec2(t.x, 1. - (15. + (floor(c / 16.)) + (1. - (q.y * .5 + .5))) / 17.)).r; col = mix(vCol.rgb * .34, vCol.rgb, 1. - a); if (a > .5) col = vec3(.5, .03, .02); } }
 	else if (tex >= 32) { if (side < .5) { float c = float(tex - 32); vec2 t = q * .5 + .5; vec2 u = vec2((mod(c, 4.) + t.x) / 4., 1. - (floor(c / 4.) + 1. - t.y) / 17.); vec3 s = texture(uAtlas, u).rgb; float ph = mod(c, 5.); vec3 bg = ph < 1. ? vec3(.74, .06, .035) : ph < 2. ? vec3(.12, .34, .04) : ph < 3. ? vec3(.03, .22, .5) : ph < 4. ? vec3(.8, .22, .02) : vec3(.12, .03, .1); vec3 fg = ph == 1. || ph == 4. ? vec3(1., .6, .06) : vec3(1., .88, .66); vec2 b = (1. - abs(q)) * hf; float m = min(b.x, b.y); col = mix(bg, fg, s.r); col = mix(col, fg, s.g); if (m < .09) col = fg; if (m < .045) col = bg; emi = s.r * .7; } else col = vec3(.3, .2, .12); }
-	if (mat == 14) { float w = texture(uNoise, vL.xy * .9 + vC.xz).g + texture(uNoise, vL.zy * .9).r; col *= .45 + .6 * w; n = normalize(n + (w - 1.) * .8); }
+	if (mat == 14) { float w = texture(uNoise, vL.xy * .9 + vO.xz).g + texture(uNoise, vL.zy * .9).r; col *= .45 + .6 * w; n = normalize(n + (w - 1.) * .8); }
 	float nd = smoothstep(9., 3., dist); if (nd > 0. && gl < .99 && tex != 10 && tex < 20) {      // at arm's length a wall is made of something: trowel marks and pits, grain, scuffs in the paint
-		vec2 p = uv * .5 + vC.xz * .37 + vC.y * .21; vec4 a = texture(uNoise, p), b = texture(uNoise, p * 3.7 + .3);
+		vec2 p = uv * .5 + vO.xz * .37 + vO.y * .21; vec4 a = texture(uNoise, p), b = texture(uNoise, p * 3.7 + .3);
 		if (mat == 1 || mat == 4 || mat == 9 || mat == 10) { vec4 r = texture(uNoise, p + vec2(.012, 0.)), u = texture(uNoise, p + vec2(0., .012)), r2 = texture(uNoise, p * 3.7 + vec2(.314, .3)), u2 = texture(uNoise, p * 3.7 + vec2(.3, .314)); vec2 g = vec2(a.g - r.g, a.g - u.g) * 1.6 + vec2(b.g - r2.g, b.g - u2.g) * .9; vec3 t = side < .5 ? vec3(g, 0.) : side < 1.5 ? vec3(0., g.y, g.x) : vec3(g.x, 0., g.y); n = normalize(n + t * nd * .75);
 			float pit = smoothstep(.66, .72, b.g) * step(.44, a.r); col *= mix(1., (.92 + .16 * a.r) * (.92 + .16 * b.r) * (1. - .15 * pit), nd); }
 		else if (mat == 0 || mat == 13) { vec2 w = hf.x > hf.y ? uv.yx : uv; float gr = texture(uNoise, vec2(w.x * 2.6, w.y * .13) + hs).g; col *= mix(1., .82 + .36 * gr, nd); }
@@ -1796,19 +1796,19 @@ void main(){
 		float k = vInfo.y / 255.; vec2 g = hf.x > hf.y ? uv.yx : uv; float w = texture(uNoise, vec2(g.x * .5, g.y * .09) + hs).r, s = g.x * 5.5 + (w - .5) * .9, ln = floor(s), y = g.y * 1.1 + h1(vec2(ln, hs * 9.)) * 7., on = smoothstep(1.04 - k * .62, 1.1 - k * .62, h1(vec2(ln, floor(y))) + .1); float f = abs(fract(s) - .5), t = 1. - abs(fract(y) - .5) * 2., wd = (.04 + .1 * k) * smoothstep(0., .5, t);
 		col = mix(col, vec3(.62, .38, .17), on * (1. - smoothstep(wd, wd + .07 + px * 7., f)) * .75); col *= 1. - .85 * on * (1. - smoothstep(wd * .4, wd * .4 + .05 + px * 7., f));
 	} else if (vInfo.y > 3. && (mat == 5 || mat == 6)) {        // glass and ice: straight white cracks out of one point, and rings
-		float k = vInfo.y / 255.; vec2 c = uv - (vec2(h1(vC.xz), h1(vC.zy)) - .5) * hf; float a = atan(c.y, c.x) * 1.9, r = length(c), id = floor(a), f = abs(fract(a + sin(r * 5. + id) * .06) - .5) * r / 1.9, ri = abs(fract(r * 1.7 + h1(vec2(id, 3.)) * .5) - .5) / 1.7; float R = k * 3.2 * (.5 + .6 * h1(vec2(id, 1.)));
+		float k = vInfo.y / 255.; vec2 c = uv - (vec2(h1(vO.xz), h1(vO.zy)) - .5) * hf; float a = atan(c.y, c.x) * 1.9, r = length(c), id = floor(a), f = abs(fract(a + sin(r * 5. + id) * .06) - .5) * r / 1.9, ri = abs(fract(r * 1.7 + h1(vec2(id, 3.)) * .5) - .5) / 1.7; float R = k * 3.2 * (.5 + .6 * h1(vec2(id, 1.)));
 		float l = (1. - smoothstep(.006, .016 + px, f)) * step(r, R) + (1. - smoothstep(.006, .016 + px, ri)) * step(r, R * .7) * step(.45, h1(vec2(id, floor(r * 1.7)))); col = mix(col, vec3(.9, .97, 1.), clamp(l, 0., 1.) * .85); col = mix(col, vec3(.7, .86, .92), k * .3 * step(r, R));
 	} else if (vInfo.y > 3. && mat == 4) {                       // brick: whole bricks fall out of the wall
-		float k = vInfo.y / 255.; float r = floor(uv.y / .26), x = uv.x + mod(r, 2.) * .3; vec2 id = vec2(floor(x / .6), r); float h = h1(id + floor(vC.xz * 2.)); float hole = step(h, k * .62); vec2 f = vec2(fract(x / .6) * .6, fract(uv.y / .26) * .26); col = mix(col, vec3(.05, .025, .018) + .10 * step(.2, f.y), hole); col *= 1. - .6 * k * max(grid(x, .6, .03, px), grid(uv.y + .13, .26, .03, px));
+		float k = vInfo.y / 255.; float r = floor(uv.y / .26), x = uv.x + mod(r, 2.) * .3; vec2 id = vec2(floor(x / .6), r); float h = h1(id + floor(vO.xz * 2.)); float hole = step(h, k * .62); vec2 f = vec2(fract(x / .6) * .6, fract(uv.y / .26) * .26); col = mix(col, vec3(.05, .025, .018) + .10 * step(.2, f.y), hole); col *= 1. - .6 * k * max(grid(x, .6, .03, px), grid(uv.y + .13, .26, .03, px));
 	} else if (vInfo.y > 3. && (mat == 7 || mat == 8 || mat == 12 || mat == 15 || mat == 11)) {   // sheet metal takes dents, and loses its paint
 		float k = vInfo.y / 255.; vec4 a = texture(uNoise, uv * .16 + hs), b = texture(uNoise, uv * .16 + hs + vec2(.02, 0.)), c = texture(uNoise, uv * .16 + hs + vec2(0., .02)); n = normalize(n + (vec3(a.r - b.r, a.r - c.r, a.g - b.g) * 1.5) * k); float s = smoothstep(.72 - k * .14, .74 - k * .14, texture(uNoise, uv * .45 + hs).g); col = mix(col, col * .55 + vec3(.05), s * .7 * k); me = mix(me, .7, s * k); col *= 1. - .22 * k * smoothstep(.55, .3, a.r);
 	} else if (vInfo.y > 3. && (mat == 2 || mat == 14 || mat == 3)) { // shell: torn, pale along the edges
-		float e, id; crackle((uv + vC.xy) * (hf.x > 1.4 ? .7 : 1.7), e, id); float k = vInfo.y / 255., c = 1. - smoothstep(0., .02 + k * .1 + px, e), on = smoothstep(.95 - k * .75, 1.1 - k * .75, id * .8 + .1); col = mix(col, vec3(.72, .68, .52), on * (1. - smoothstep(.02 + k * .1, .09 + k * .16 + px, e)) * .85); col *= 1. - .9 * c * on; col *= 1. - .3 * k * step(id, .4);
+		float e, id; crackle((uv + vO.xy) * (hf.x > 1.4 ? .7 : 1.7), e, id); float k = vInfo.y / 255., c = 1. - smoothstep(0., .02 + k * .1 + px, e), on = smoothstep(.95 - k * .75, 1.1 - k * .75, id * .8 + .1); col = mix(col, vec3(.72, .68, .52), on * (1. - smoothstep(.02 + k * .1, .09 + k * .16 + px, e)) * .85); col *= 1. - .9 * c * on; col *= 1. - .3 * k * step(id, .4);
 	} else if (vInfo.y > 3. && (mat == 1 || mat == 9)) {         // plaster comes off in patches, and under concrete is the iron
-		float k = vInfo.y / 255., S = hf.x > 1.4 ? .20 : .42; vec2 p = uv + vC.xy * 1.7 + vC.z; vec4 a = texture(uNoise, p * S), b = texture(uNoise, p * S * 3.1), l = texture(uNoise, (p + vec2(.05, .06)) * S); float h = a.g * .72 + b.g * .28, h2 = l.g * .72 + b.g * .28, t = .76 - .27 * k, aa = .012 + px * .4, off = smoothstep(t, t + aa, h), edge = smoothstep(t - .035, t, h) * (1. - off);
+		float k = vInfo.y / 255., S = hf.x > 1.4 ? .20 : .42; vec2 p = uv + vO.xy * 1.7 + vO.z; vec4 a = texture(uNoise, p * S), b = texture(uNoise, p * S * 3.1), l = texture(uNoise, (p + vec2(.05, .06)) * S); float h = a.g * .72 + b.g * .28, h2 = l.g * .72 + b.g * .28, t = .76 - .27 * k, aa = .012 + px * .4, off = smoothstep(t, t + aa, h), edge = smoothstep(t - .035, t, h) * (1. - off);
 		vec3 core = (mat == 9 ? vec3(.40, .37, .33) : vec3(.36, .27, .19)) * (.7 + .55 * b.r); if (mat == 9) { float bar = max(grid(uv.x, .5, .018, px), grid(uv.y, .5, .018, px)); core = mix(core, vec3(.20, .075, .03), bar * .9); } else core *= 1. - .4 * grid(uv.y, .16, .012, px);
 		col = mix(col, vec3(.74, .70, .62), edge * .7); col = mix(col, core, off); col *= 1. - .55 * off * smoothstep(t + .07, t, h2); float cr = 1. - smoothstep(.002, .006 + px * .12, abs(a.r - .5) * .35); col *= 1. - .55 * cr * smoothstep(.2, .6, k) * step(.42, b.b) * (1. - off); gl *= 1. - off; }
-	else if (vInfo.y > 3.) { float e, id; crackle((uv + vC.xy) * (hf.x > 1.4 ? .9 : 2.2), e, id); float k = vInfo.y / 255.; float c = 1. - smoothstep(0., .015 + k * .06 + px, e); col *= 1. - .8 * c * smoothstep(0., .25, k + id * .2); col *= 1. - .22 * k * id; }
+	else if (vInfo.y > 3.) { float e, id; crackle((uv + vO.xy) * (hf.x > 1.4 ? .9 : 2.2), e, id); float k = vInfo.y / 255.; float c = 1. - smoothstep(0., .015 + k * .06 + px, e); col *= 1. - .8 * c * smoothstep(0., .25, k + id * .2); col *= 1. - .22 * k * id; }
 	col *= 1. - .5 * groove;
 	float ao = mix(.55, 1., smoothstep(0., 1.6, vW.y + max(n.y, 0.) * 2.)); vec3 N = normalize(qrot(vQ, n)); if (!gl_FrontFacing) N = -N;
 	float sh = dot(N, uSun) > -.05 ? shadowAt(vW, N) : 0.; vec3 c = lit(col, N, vW, gl, me, ao, sh); if (mat == 6) c += col * uSunC * (.1 + .14 * (1. - abs(dot(N, uSun)))) + col * uSkyH * .2;      // ice lets the day through
