@@ -18,18 +18,18 @@ fresh find may well be better than anything here.
 ## Due
 
 * **`test/drop.mjs` fails for the CSS Border Radius Generator** (a picture dropped anywhere on the page goes nowhere), three times alone and on a page and `drop.js` that are as on main; again 2026-12-25. The cause, from the code: its only file field stands in
-  the Image panel, which is closed until "Image" is chosen, and `drop.js` leaves out a field in a closed panel on purpose. The cure: move `#imgFile` out of the panel and switch to "Image" when it changes. A few lines. New in #728. Passed over: #748, #750, #752, #754, #756, #758, #760, #PR.
+  the Image panel, which is closed until "Image" is chosen, and `drop.js` leaves out a field in a closed panel on purpose. The cure: move `#imgFile` out of the panel and switch to "Image" when it changes. A few lines. New in #728. Passed over: #748, #750, #752, #754, #756, #758, #760, #762.
 * **The homepage finds nothing for "whiteboard", "secret santa" or "darts"**, which the site lacks (40 everyday queries, 2026-12-23; the others led somewhere sensible). Forty more on 2026-12-24: nor for "currency converter", "meme", "screen recorder", "flip a coin", "sticky notes", "teleprompter", "collage" or "calorie calculator" ("webcam test" and "speaker test" have a page since #752). Thirty-five more on the same day: nor for "gamepad tester", "hearing test", "crossword maker", "team generator", "coin flip" or "resume builder"; "bingo card generator" and "word search maker" lead to the games.
   That people look for them here is a guess. Thirty-four more on 2026-12-25: nor for "remove duplicates", "alphabetical order", "sort lines", "compare lists", "average calculator", "grade calculator" or "gpa calculator". Again on 2026-12-25: nor for "multiplication table", "christmas", "blank page", "battleship", "roulette", "gin rummy" or
-  "screen ruler"; "random team picker" finds the Decision Wheel, "mp3 to text" the Webcam & Mic Test. New in #723. Passed over: #726, #749, #758 (whiteboard), #760, #PR.
+  "screen ruler"; "random team picker" finds the Decision Wheel, "mp3 to text" the Webcam & Mic Test. New in #723. Passed over: #726, #749, #758 (whiteboard), #760, #762.
 
 ## Open
 
 * **No tool for lists**: sort lines, take out duplicates, shuffle, number, compare two lists, change the separator. The homepage finds nothing for "remove duplicates" or "alphabetical order", and the Font Inspector for "sort lines";
-  the Text Case Converter cleans spaces and line breaks only. The best of the missing tools seen so far: small, everyday, no library. Demand is a guess. Typed, 2026-12-25, and again that day: nothing for "alphabetize list", "remove duplicate lines" or "shuffle names" either. New in #760. Passed over: #PR.
+  the Text Case Converter cleans spaces and line breaks only. The best of the missing tools seen so far: small, everyday, no library. Demand is a guess. Typed, 2026-12-25, and again that day: nothing for "alphabetize list", "remove duplicate lines" or "shuffle names" either. New in #760. Passed over: #762.
 * **Photo Editor on a phone: the text tool leads nowhere.** Tap T, tap the picture: "Type some text in the panel first", but the panel is closed and nothing says that the sliders button at the top opens it. Cropping there needs the same button for "Apply crop".
-  By script and screenshot, once, 2026-12-25. New in #760. Passed over: #PR.
-* **Search words for what the site can do**: "add text to photo" finds Sign PDF, though the Photo Editor does it; "rotate video" finds the PDF Page Rotator, "invert colors" nothing (whether a page does these two was not looked at). `ALIASES` in `search.js`. Typed, 2026-12-25. New in #760. Passed over: #PR.
+  By script and screenshot, once, 2026-12-25. New in #760. Passed over: #762.
+* **Search words for what the site can do**: "add text to photo" finds Sign PDF, though the Photo Editor does it; "rotate video" finds the PDF Page Rotator, "invert colors" nothing (whether a page does these two was not looked at). `ALIASES` in `search.js`. Typed, 2026-12-25. New in #760. Passed over: #762.
 * **Fractal Viewer on a phone**: the live Julia window and the read-out cover about two thirds of a picture 240 px high. Two screenshots, 2026-12-25. New in #760.
 * **What the Regex Tester was not tried on**: a real phone, Firefox and Safari. Its marks lie behind the text field and have to break lines where the field does; an iPhone's text area has 3 px more of its own, allowed for from other pages' experience.
   The code it writes was run by Python 3.13, PHP 8.3, Java 21 and Go 1.27; C# and Ruby are missing, C# because no .NET was there to test it. The code finds whole matches only, not their groups. The answer to a tap on a line stands below the text, where a real phone's keyboard may cover it. 2026-12-25. New in #760.
@@ -123,7 +123,7 @@ fresh find may well be better than anything here.
 * **The Webcam & Mic Test was never tried with a real device**: its limits for "quiet", "noisy" and "light behind you" come from made-up signals and Chromium's pretend devices, and the menu paths it prints from the vendors' help pages (December 2026), which change. New in #752.
 
 * **No countdown to a date.** On 24 December the homepage search finds nothing for "new year countdown" or "christmas"; Online Timer counts minutes, Date Calculator days. A page that counts to New Year, a birthday or a holiday, with a link to share, is missing.
-  Typed, 2026-12-24; demand is a guess, and most of it comes in one week of the year. New in #754. Passed over: #756, #PR.
+  Typed, 2026-12-24; demand is a guess, and most of it comes in one week of the year. New in #754. Passed over: #756, #762.
 * **"convert heic to jpg" on the homepage puts JPG to PDF first** and the Everything Converter, which does it, second. Typed once, 2026-12-24. New in #754.
 * **The CSS Flexbox Generator on a phone** shows its preview first; the controls start at about 900 px of 3,886. One screenshot, 2026-12-24. New in #754.
 * **What `sw.js` and `offline/` were not tried on**: a real iPhone or Android phone, Firefox and Safari. A round played to its end offline was not either; no game's source asks for a file late, by a search for such calls, 2026-12-24. Video of the homepage's showcase is not kept,
@@ -132,23 +132,23 @@ fresh find may well be better than anything here.
 * **The WCAG Contrast Checker reads what it is given** (`rgba(0,0,0,.5)`, `oklch(60% .15 250)`, `hsl(200deg 50% 50%)`, `2f5bd3`, `#fff8`): nothing to do, listed so that nobody types it again. 2026-12-25. #756.
 * **What Text to Handwriting was not tried on**: a real phone, Firefox and Safari. Its hands come from Google Fonts; its Hebrew and Cyrillic look bolder than the rest of a page, and a paragraph may leave one line alone on the next. 2026-12-25. New in #756.
 * **The Recipe Converter scales only the first of two amounts**: "200ml/7fl oz double cream" doubled reads "400 ml /7fl oz double cream", "250g/9oz plain flour" the same. British recipes often give both. "100 g (3½ oz) butter"
-  comes out right. "Für 4 Personen" is not read as a servings line, though EL and Prise are. Typed twice, 2026-12-25. One parser, with a suite. New in #758. Passed over: #PR.
+  comes out right. "Für 4 Personen" is not read as a servings line, though EL and Prise are. Typed twice, 2026-12-25. One parser, with a suite. New in #758. Passed over: #762.
 * **What the Music Player was not tried on**: a real phone, Firefox and Safari. Whether an iPhone plays on when locked (it should: a plain `<audio>` element unless the equalizer is on, and one element for all songs there), whether the next song
   starts then, and how a folder of FLAC files does. It cannot open ALAC in Chrome, WMA or AIFF, and says so for the last two. Lyrics, loudness matching and export of playlists (.m3u) are missing.
   Three critics missed a way to mark a part to repeat on the waveform itself, with two edges to drag: on a phone it takes the Sound sheet, which covers the waveform. 2026-12-25. New in #758.
 * **What `awake.js` was not tried on**: a real phone. The lock is a stand-in in `npm run test:awake`; Safari's rule (one touch first, then remembered) was read in WebKit's own source, not seen. Where the
   screen may still go dark: games played with a gamepad or a real keyboard on a tablet (Blind Crest, Asteroids), a MIDI piano after ten minutes without a touch, and the Clock's alarms, which ask for "your device awake" and do not see to
-  it (a lit screen for a whole night did not seem right). In Sudoku, Chess and the like it goes dark while somebody thinks; nothing is lost there. From the code, 2026-12-25. New in #PR.
-* **Microphones that stay open**: Pocket keeps its microphone after a take, Hummingbird on its pause and end cards, and the "mic live" of the Webcam Filters until the page is left. The phone's orange dot stays on. From the code, 2026-12-25. New in #PR.
+  it (a lit screen for a whole night did not seem right). In Sudoku, Chess and the like it goes dark while somebody thinks; nothing is lost there. From the code, 2026-12-25. New in #762.
+* **Microphones that stay open**: Pocket keeps its microphone after a take, Hummingbird on its pause and end cards, and the "mic live" of the Webcam Filters until the page is left. The phone's orange dot stays on. From the code, 2026-12-25. New in #762.
 * **How long the work takes**: the Video Compressor needs about two and a half minutes for one minute of 720p on a server with 4 cores, one core in use; a phone is slower. WebCodecs, as the Video Cutter and Editor use them, would be many times
-  faster. By script, 2026-12-25. New in #PR.
+  faster. By script, 2026-12-25. New in #762.
 * **Letter keys that listen for one letter only**: Duck Hunt, Curling, Snake, Suika, Bubble Shooter and about 20 more games compare `e.key` with a Latin letter, some in one case only, so Caps Lock or a Russian keyboard makes them deaf to it. By grep,
-  none tried; most have the arrows or a button beside it. 2026-12-25. New in #PR.
+  none tried; most have the arrows or a button beside it. 2026-12-25. New in #762.
 
 ## For Tobias
 
 * **Two minutes with a real phone for the screen that stays on**: set the phone to lock after 30 seconds, compress a video of a minute with the Video Compressor and put the phone down; then open Overtone, start the microphone and wait
-  a minute. The screen should stay on both times, and go dark by itself once the work is done or the microphone off. #PR.
+  a minute. The screen should stay on both times, and go dark by itself once the work is done or the microphone off. #762.
 
 * **Two minutes with a real iPhone for the Music Player**: add three songs, lock the phone, wait for the second to begin; then the same with the equalizer on "Bass". #758.
 * **Two minutes with a real phone for `offline/`**: save all games, switch to flight mode, close the browser, open it again, go to gptgames.dev and play one; then the same from the Home Screen icon on an iPhone. #754.
@@ -174,7 +174,7 @@ fresh find may well be better than anything here.
   and `spotify_qr` belong to them, the scanner is blank and throws without a camera; `prompt_generator` offers "Jailbreaks" and ChatGPT prompts of 2023; `code_editor`, `label_editor` (9 mm labels), `random_word_generator`, `prompt_token_optimizer` and `twitch_multiwatch` are bare forms of 2023 to 2025; `agario` is a circle
   that eats dots. Finished work in the site's own style: `minecraft_skin_editor`, `punbot` ("The Groan Machine", an AI page) and `idle_factory`. A likely cut: look at those three as new entries, redirect the rest to the nearest page. The fifteenth, `webcam_test`, became the Webcam & Mic Test in #752.
   Nobody meets them: no list, no sitemap and no page leads there, their old addresses work, and they are 14 decisions of their own, too much work for what that brings. The three finished ones come back as an entry each when
-  somebody wants them in the catalogue. #749 to #760, dropped in #PR.
+  somebody wants them in the catalogue. #749 to #760, dropped in #762.
 
 * **Eight pages do not work without a script from another host**: Argumentator, Code Minifier, HTML Table Generator, Image Noise Reducer, LaTeX Editor, PDF Editor, PHP Minifier and Timberbound (`probes/no_cdn.mjs [--tools]`). Since #754 `sw.js` keeps such a script
   after the first visit, so a host that is down for a day no longer matters to somebody who comes back; what is left is a firewall that blocks it always, and nobody knows of one. A copy of each library in the repository, hundreds of KB for some, is too much
