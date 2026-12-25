@@ -10,6 +10,9 @@
 //              the last pea: the letter, "Look round", a walk over the field, the menu, a reload, and "start over".
 //   buttons  - at seven screen sizes every ticket, tool, price-list entry and menu switch is hit at its middle by a real tap,
 //              does its own job and nobody else's, and is large enough for a finger.
+//   offices, offices_desk, offices_buttons - the same sitting and the same taps at the second address.
+//   visit    - at four sizes: nothing speaks of the offices before the park is finished; then the last letter, the menu and the title
+//              lead there and back, and each place comes back as it was left.
 //   price    - an order "reduced to clear" gets cheaper while things fall: a tap on it holds although its price moves under the finger.
 //              And ten taps in a row on the same spot are ten orders, although each new ticket still swings into place.
 //   mouse    - a real mouse and keyboard: the first click takes the mouse, moving it turns, holding swings, Esc gives it back and
@@ -40,8 +43,8 @@ await new Promise(r => server.listen(0, '127.0.0.1', r));
 const URL_ = `http://127.0.0.1:${server.address().port}/games/mushy_peas.html?q=low`;
 const browser = await chromium.launch({args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
 
-async function open(name, w, h, touch, dpr = 1) {
-    const ctx = await browser.newContext({viewport: {width: w, height: h}, hasTouch: touch, isMobile: touch, deviceScaleFactor: dpr}), page = await ctx.newPage();
+async function open(name, w, h, touch, dpr = 1, site = 0) {
+    const ctx = await browser.newContext({viewport: {width: w, height: h}, hasTouch: touch, isMobile: touch, deviceScaleFactor: dpr}), page = await ctx.newPage(); if (site) await page.addInitScript(() => { if (!localStorage.getItem('mushy_peas.at')) localStorage.setItem('mushy_peas.at', '2'); });
     page.on('pageerror', e => ok(false, `${name}: no error (${e.message})`)); page.on('console', m => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) ok(false, `${name}: no console error (${m.text().slice(0, 160)})`); });
     page.on('dialog', d => d.accept()); await page.goto(URL_); await ready(page, touch, name === 'mouse'); return page;
 }
@@ -89,8 +92,8 @@ const HANDS = `window.sit = (seed, touch) => {
         if (H.todo) H.let(); return {todo: H.todo, bad: H.bad, i, t: real.S.t / 60, left: real.left(), done: real.S.done, tool: real.S.tool, shell: real.S.shell}; };
     window.H = H; };`;
 
-async function sitting(name, w, h, touch, seed) {
-    const page = await open(name, w, h, touch), bot = readFileSync(join(HERE, 'mushy_peas_bot.js'), 'utf8'); let r, taps = 0, last = '', reloaded = false, wall = Date.now();
+async function sitting(name, w, h, touch, seed, site = 0) {
+    const page = await open(name, w, h, touch, 1, site), bot = readFileSync(join(HERE, 'mushy_peas_bot.js'), 'utf8'); let r, taps = 0, last = '', reloaded = false, wall = Date.now();
     const sit = async s => { await page.addScriptTag({content: bot}); await page.addScriptTag({content: HANDS}); await page.evaluate(([s, t]) => sit(s, t), [s, touch]); };
     await sit(seed); await shot(page, name + '_0start'); const seen = new Set(), lost = {};
     for (let k = 0; k < 4000; k++) {
@@ -108,17 +111,17 @@ async function sitting(name, w, h, touch, seed) {
                 taps++; const b = JSON.parse(await own()), diff = Object.keys(b).filter(k => b[k] !== a[k]); ok(diff.join() === id && b[id] === (a[id] || 0) + 1, `${name}: a tap on ${id} buys it and nothing else (${diff.join() || 'nothing'} at ${r.t.toFixed(1)}${diff.length ? '' : ', it landed on ' + await page.evaluate(id => window.landed + ', ' + PEASVIEW.g.S.money + ' for ' + PEASVIEW.g.cost(id), id)})`); await frames(page, 6);
             }
         }
-        if (!reloaded && r.tool === 'masher' && r.left < .68) {
+        if (!reloaded && (site ? r.tool === 'cooker' && r.left < .7 : r.tool === 'masher' && r.left < .68)) {
             reloaded = true; await frames(page, 120); const a = await page.evaluate(() => { H.let(); dispatchEvent(new Event('pagehide')); const {S, W} = PEASVIEW.g; return [W.gone, S.money, Object.keys(S.own).length]; }); await page.reload(); await page.waitForFunction(() => window.PEASVIEW && PEASVIEW.ready, null, {timeout: 60000});
             ok(await page.textContent('#play') === 'Carry on', name + ': after a reload the button says "Carry on"'); await ready(page, touch); const b = await page.evaluate(() => { const {S, W} = PEASVIEW.g; return [W.gone, S.money, Object.keys(S.own).length]; });
-            ok(b[0] >= a[0] && b[0] - a[0] < 200 && Math.abs(a[1] - b[1]) < a[1] * .02 + 500 && a[2] === b[2], `${name}: it carries on where it was (${a} and ${b})`); await sit(seed + 50);
+            ok(b[0] >= a[0] && b[0] - a[0] < (site ? 1500 : 200) && Math.abs(a[1] - b[1]) < a[1] * .02 + 500 && a[2] === b[2], `${name}: it carries on where it was (${a} and ${b})`); await sit(seed + 50);
         }
     }
     for (const [k, v] of Object.entries(r.bad)) ok(false, `${name}: ${k} (${v})`);
-    ok(r.done, `${name}: the last pea is squashed (${(r.left * 100).toFixed(2)} % left after ${r.t.toFixed(1)} min${r.done ? '' : ', ' + await page.evaluate(() => { const {g, V, W} = PEASVIEW, l = []; for (let i = 0; i < W.n && l.length < 5; i++) if (W.state[i] !== 2) l.push(`${W.structs[W.st[i]].name} ${i} state ${W.state[i]} at ${W.x[i].toFixed(1)},${W.y[i].toFixed(1)},${W.z[i].toFixed(1)}`); return JSON.stringify({shell: g.S.shell, tool: g.S.tool, me: [g.pl.x | 0, g.pl.y | 0, g.pl.z | 0], pin: g.pin.on, use: V.use, head: g.head, eye: g.eye, standing: W.standing, l}); })})`); ok(seen.size === 7, `${name}: seven tools in hand on the way (${[...seen]})`); ok(taps > 25, `${name}: ${taps} orders tapped`); if (!r.done) return page.context().close();
+    ok(r.done, `${name}: the last pea is squashed (${(r.left * 100).toFixed(2)} % left after ${r.t.toFixed(1)} min${r.done ? '' : ', ' + await page.evaluate(() => { const {g, V, W} = PEASVIEW, l = []; for (let i = 0; i < W.n && l.length < 5; i++) if (W.state[i] !== 2) l.push(`${W.structs[W.st[i]].name} ${i} state ${W.state[i]} at ${W.x[i].toFixed(1)},${W.y[i].toFixed(1)},${W.z[i].toFixed(1)}`); return JSON.stringify({shell: g.S.shell, tool: g.S.tool, me: [g.pl.x | 0, g.pl.y | 0, g.pl.z | 0], pin: g.pin.on, use: V.use, head: g.head, eye: g.eye, standing: W.standing, l}); })})`); ok(seen.size >= (site ? 5 : 7), `${name}: every new tool in hand on the way (${[...seen]})`); ok(taps > 25, `${name}: ${taps} orders tapped`); if (!r.done) return page.context().close();
     // and on past the last big moment
     await page.evaluate(() => H.let()); for (let i = 1; i <= 5; i++) { await frames(page, 105); await page.waitForTimeout(120); await shot(page, `${name}_8end${i}`); } ok(await page.isVisible('#end'), name + ': the last letter comes'); await page.waitForTimeout(500);
-    ok(/43,683/.test(await page.textContent('#end')) && await page.textContent('#left b') === 'Nothing', name + ': everything counted, "Nothing" left standing'); await page.waitForFunction(() => document.querySelector('#end').getAnimations().every(a => a.playState === 'finished')); await hit(page, touch, '#eLook', name); await page.waitForTimeout(150); ok(!await page.isVisible('#end'), name + ': "Look round" puts the letter away');
+    ok((site ? /35,772/ : /43,683/).test(await page.textContent('#end')) && await page.isVisible('#eNext') === !site && await page.textContent('#left b') === 'Nothing', name + ': everything counted, "Nothing" left standing'); await page.waitForFunction(() => document.querySelector('#end').getAnimations().every(a => a.playState === 'finished')); await hit(page, touch, '#eLook', name); await page.waitForTimeout(150); ok(!await page.isVisible('#end'), name + ': "Look round" puts the letter away');
     const walked = await page.evaluate(() => { const {g} = PEASVIEW, x = g.pl.x, z = g.pl.z; let far = 0; if (!document.body.classList.contains('touch')) document.body.dispatchEvent(new KeyboardEvent('keydown', {code: 'KeyW', bubbles: true})); else PEASVIEW.V.stick.y = -1; for (let i = 0; i < 900; i++) { PEASVIEW.tick(1 / 30); far = Math.max(far, Math.hypot(g.pl.x - x, g.pl.z - z)); } dispatchEvent(new Event('blur')); PEASVIEW.V.stick.y = 0; return far; });
     ok(walked > 60, `${name}: the field can be walked (${walked.toFixed(0)} m)`); await shot(page, name + '_9field'); ok(!await page.isVisible('#end') && !await page.isVisible('#memo.on'), name + ': and no letter comes back');
     await hit(page, touch, '#menuB', name); ok(await page.isVisible('#menu'), name + ': the menu opens on the field'); await hit(page, touch, '#resume', name); await page.evaluate(() => dispatchEvent(new Event('pagehide'))); await page.reload(); await page.waitForFunction(() => window.PEASVIEW && PEASVIEW.ready, null, {timeout: 60000});
@@ -128,9 +131,9 @@ async function sitting(name, w, h, touch, seed) {
 }
 
 const SIZES = [[320, 568], [360, 740], [390, 844], [430, 932], [568, 320], [740, 360], [932, 430]];
-async function buttons() {
-    await Promise.all([0, 1, 2].map(async lane => { for (const [w, h] of SIZES.filter((_, i) => i % 3 === lane)) {
-        const who = `${w}x${h}`, page = await open(who, w, h, true), big = async (sel, min) => { const u = await under(page, sel); ok(u.w >= min && u.h >= min, `${who}: ${sel} is large enough for a finger (${u.w | 0}x${u.h | 0})`); };
+async function buttons(site = 0) {
+    await Promise.all([0, 1, 2].map(async lane => { for (const [w, h] of (site ? [[320, 568], [390, 844], [740, 360]] : SIZES).filter((_, i) => i % 3 === lane)) {
+        const who = `${w}x${h}`, page = await open(who, w, h, true, 1, site), big = async (sel, min) => { const u = await under(page, sel); ok(u.w >= min && u.h >= min, `${who}: ${sel} is large enough for a finger (${u.w | 0}x${u.h | 0})`); };
         await page.waitForTimeout(1100); await frames(page, 900);                                         // the first letter comes and goes
         for (const s of ['#use', '#jump', '#menuB', '#all']) { const u = await under(page, s); ok(u.free, `${who}: ${s} lies free (${u.by})`); await big(s, s === '#all' ? 28 : 38); }
         await page.evaluate(() => { PEASVIEW.g.S.money = 1e12; }); let guard = 0;                        // every ticket the rail ever shows
@@ -145,6 +148,20 @@ async function buttons() {
         for (const s of ['#letters summary', '#again', '#resume']) { await page.evaluate(s => document.querySelector(s).scrollIntoView({block: 'center'}), s); const u = await under(page, s); ok(u.free, `${who}: ${s} can be reached (${u.by})`); }
         await hit(page, true, '#resume', who); ok(!await page.isVisible('#menu') && !await page.evaluate(() => PEASVIEW.V.paused), who + ': back to work'); await page.context().close();
     } }));
+}
+// the park is finished: the offices are one tap away in three places, the park another tap back, and neither forgets the other
+async function visit() {
+    await Promise.all([[320, 568], [390, 844], [740, 360], [1280, 720]].map(async ([w, h]) => {
+        const who = `visit ${w}x${h}`, touch = w < 1000, page = await open(who, w, h, touch), at = () => page.evaluate(() => [PEASVIEW.g.S.site | 0, PEASVIEW.g.W.total, PEASVIEW.g.S.done, document.querySelector('#play').textContent].join()), wait = async () => { await page.waitForFunction(() => window.PEASVIEW && PEASVIEW.ready, null, {timeout: 60000}); await page.evaluate(() => { PEASVIEW.V.manual = PEASVIEW.V.noLock = true; }); await page.waitForTimeout(200); };
+        const go = async sel => { await page.evaluate(s => document.querySelector(s).scrollIntoView({block: 'center'}), sel); await Promise.all([page.waitForNavigation({timeout: 60000}), hit(page, touch, sel, who)]); await wait(); };
+        ok(await page.evaluate(() => ['#eNext', '#mNext', '#tNext'].every(s => document.querySelector(s).hidden)), who + ': before the end nothing speaks of a second address');
+        await page.evaluate(() => { const {g, W} = PEASVIEW; for (let i = 0; i < W.n; i++) if (i !== g.headI && W.state[i] !== 2) W.kill(i, 0, 0, 0, 'test'); for (let i = 0; i < 60; i++) PEASVIEW.tick(1 / 30); g.S.shell = 7; g.S.done = true; g.S.tool = ''; g.on('squash', g.head ? g.head.x : 0, 0, g.head ? g.head.z : 0); for (let i = 0; i < 700; i++) PEASVIEW.tick(1 / 30); });
+        await page.waitForTimeout(600); ok(await page.isVisible('#end'), who + ': the letter is there'); await page.waitForFunction(() => document.querySelector('#end').getAnimations().every(a => a.playState === 'finished'));
+        const box = await page.evaluate(() => { const l = document.querySelector('.letter').getBoundingClientRect(), b = [...document.querySelectorAll('.letter .row button')].filter(e => !e.hidden).map(e => [e.id, e.getBoundingClientRect(), e.scrollWidth <= e.clientWidth + 1]); return b.filter(([, r, f]) => r.left < l.left || r.right > l.right || !f).map(b => b[0]).join() + (b.length === 3 ? '' : b.length); }); ok(box === '', `${who}: its three buttons lie on it, words and all (${box})`);
+        await go('#eNext'); ok(await at() === '1,35772,false,Start', `${who}: "Visit them" goes there (${await at()})`); await hit(page, touch, '#play', who); await page.evaluate(() => { const {W} = PEASVIEW; for (let i = 0; i < 400; i++) W.kill(i, 0, 0, 0, 'test'); PEASVIEW.g.S.money = 777; for (let i = 0; i < 600; i++) PEASVIEW.tick(1 / 30); });
+        await hit(page, touch, '#menuB', who); await go('#mNext'); ok(await at() === '0,43683,true,Back to the field', `${who}: the menu leads back to the park, which is a field (${await at()})`); ok(await page.isVisible('#tNext'), who + ': and its title offers the offices');
+        await go('#tNext'); ok(await at() === '1,35772,false,Carry on' && await page.evaluate(() => PEASVIEW.g.W.gone >= 400 && PEASVIEW.g.S.money >= 777), `${who}: where everything is as it was left (${await at()})`); await page.context().close();
+    }));
 }
 async function price() {
     {   // buying the same order again and again, as fast as a thumb can: a ticket that is still swinging into place takes the tap as well
@@ -186,7 +203,7 @@ async function picture() {
     ok(r[0] >= 1.35, 'picture: it opens sharp enough ' + r[0]); ok(r[1] === r[5] && r[1] >= 1.7, `picture: a quick phone gets the fine one (${r[1]})`); ok(r[2] >= 1.35 && r[2] < r[1], `picture: a slow one a coarser one, never blurry (${r[2]})`); ok(r[3] === r[5], `picture: and it comes back (${r[3]})`); ok(r[4] === r[3], 'picture: one long stop changes nothing'); await page.context().close();
 }
 
-const ALL = {phone: () => sitting('phone', 390, 844, true, 3), sideways: () => sitting('sideways', 844, 390, true, 6), desktop: () => sitting('desktop', 1280, 720, false, 4), buttons, price, mouse, picture};
+const ALL = {phone: () => sitting('phone', 390, 844, true, 3), sideways: () => sitting('sideways', 844, 390, true, 6), desktop: () => sitting('desktop', 1280, 720, false, 4), offices: () => sitting('offices', 390, 844, true, 5, 1), offices_desk: () => sitting('offices_desk', 1280, 720, false, 2, 1), offices_buttons: () => buttons(1), visit, buttons: () => buttons(), price, mouse, picture};
 const jobs = Object.keys(ALL).filter(k => !want.length || want.includes(k)); const one = async k => { const t = Date.now(); try { await ALL[k](); } catch (e) { ok(false, `${k}: ${e.message.split('\n')[0]}`); } console.log(`done ${k} (${((Date.now() - t) / 1000).toFixed(0)} s)`); };
-await Promise.all(jobs.filter(k => ['phone', 'sideways', 'desktop'].includes(k)).map(one)); for (const k of jobs) if (['buttons', 'price', 'mouse', 'picture'].includes(k)) await one(k);
+await Promise.all(jobs.filter(k => ['phone', 'sideways', 'desktop'].includes(k)).map(one)); await Promise.all(jobs.filter(k => ['offices', 'offices_desk', 'visit'].includes(k)).map(one)); for (const k of jobs) if (['offices_buttons', 'buttons', 'price', 'mouse', 'picture'].includes(k)) await one(k);
 await browser.close(); server.close(); console.log(fails ? `${fails} of ${n} checks failed` : `all ${n} checks passed`); process.exit(fails ? 1 : 0);

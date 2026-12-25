@@ -299,11 +299,14 @@ down whole and leaves nothing in the air. `shop`: needs, prices and levels. `fre
 half-destroyed park. `save`: a round trip piece for piece, junk refused. `curve`: six casual players (`test/mushy_peas_bot.js`) reach
 the last pea; it prints when each had every tool and the best minute with each, and wants the tools in their windows, the masher to
 beat everything before it and the pin to have a minute of 5,000 pieces. Run it after touching any price or strength.
+`offices`: the second address, open once the park is finished: it stands, its save and prices are its own, the fork pulls an office
+tower over, the drain never opens under one's feet, four casual players see it through.
 
 `test/mushy_peas_browser.mjs` lets the same bot play the page from the Start button to the field after the ending through the page's own
 controls, on an upright phone, a sideways one and a desktop, with real taps for every order, and carries on past the ending (letter,
 walk, menu, reload, start over). `buttons` taps everything there is at seven sizes, `price` buys while prices move and tickets swing, `mouse` tries the captured mouse, `picture` the
-adapting resolution. `SHOTS=dir` leaves a picture at each tool and step of the ending.
+adapting resolution. `offices`, `offices_desk` and `offices_buttons` do the same at the second address, `visit` goes there and back from
+the letter, the menu and the title. `SHOTS=dir` leaves a picture at each tool and step of the ending.
 
 ## Bottom of the Sea
 

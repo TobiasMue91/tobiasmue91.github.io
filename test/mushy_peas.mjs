@@ -5,6 +5,8 @@
 // that block alone in Node. One wrong number in there and a hotel falls over by itself, a tool arrives before the last
 // one was any fun, or a splinter nobody can find stands between the player and the ending.
 //
+// There are two places: the park, and (once that is finished, for whoever wants it) the offices that sent the player there.
+//
 // The game in one line: 43,683 pieces stand on each other; what is broken stays broken, what loses its support falls,
 // money buys the next tool, and at the end there is one pea.
 //
@@ -21,6 +23,9 @@
 //   save    - a save comes back equal, piece for piece; junk and other versions are refused and leave a fresh park.
 //   curve   - six casual players (test/mushy_peas_bot.js) reach the last pea; every tool comes in order, in time and with
 //             enough of the park left for it; each tool's best minute beats the one before; no dead spell at the end.
+//   offices - the second address: it stands, its prices and its save are its own (the park's is refused there and the other way
+//             round), the fork pulls an office tower over from where one stands, the drain never opens under one's feet, and
+//             four casual players reach the last stamp in 10 to 24 minutes with a new tool well before the old one is tired.
 
 import { readFileSync } from 'fs';
 import { createRequire } from 'module';
@@ -35,11 +40,11 @@ const html = readFileSync(PAGE, 'utf8'), at = html.indexOf('<script id="core">')
 if (at < 0) throw new Error('no <script id="core"> in ' + PAGE);
 runInThisContext(html.slice(at + 18, html.indexOf('</script>', at)));
 const P = globalThis.PEAS, Bot = createRequire(import.meta.url)('./mushy_peas_bot.js');
-const fresh = () => { const g = new P.Game(); for (const _ of g.boot()); return g; };
+const fresh = site => { const g = new P.Game(site ? { site } : undefined); for (const _ of g.boot()); return g; };
 const still = { mx: 0, mz: 0, yaw: 0, pitch: 0, use: false };
 
-function play(seed, until = 60) {                                        // one casual player; what they had when, and each minute's haul
-    const g = fresh(), tools = {}, minutes = [], bot = new Bot(g, seed, 1, true), rate = {}; let before = 0, big = 0, held = '', log = [];
+function play(seed, until = 60, site = 0) {                                        // one casual player; what they had when, and each minute's haul
+    const g = fresh(site), tools = {}, minutes = [], bot = new Bot(g, seed, 1, true), rate = {}; let before = 0, big = 0, held = '', log = [];
     g.on = (t, a) => { if (t === 'bought' && P.ORDER[a].tool) tools[a] = { min: g.S.t / 60, left: g.left() }; if (t === 'tip') big = Math.max(big, a); };
     for (let m = 0; m < until && !g.S.done; m++) { for (let k = 0; k < 1800 && !g.S.done; k++) {
         bot.step(1 / 30); if (g.S.tool !== held) { held = g.S.tool; log = []; } if (k % 30) continue;
@@ -47,7 +52,7 @@ function play(seed, until = 60) {                                        // one 
     } minutes.push({ gone: g.W.gone - before, tool: g.S.tool, big, left: g.left() }); before = g.W.gone; big = 0; }
     return { seed, done: g.S.done, min: g.S.t / 60, tools, minutes, rate, standing: g.W.standing, gone: g.W.gone, total: g.W.total };
 }
-if (!isMainThread) { parentPort.postMessage(play(workerData.seed)); }
+if (!isMainThread) { parentPort.postMessage(play(workerData.seed, 60, workerData.site)); }
 else {
     const only = args.filter(a => !a.startsWith('--')); let fails = 0, n = 0;
     const ok = (c, what) => { n++; if (!c) { fails++; console.log('  FAIL ' + what); } };
@@ -98,6 +103,21 @@ else {
             const half = r.minutes.slice(-9).reduce((a, m) => a + m.gone, 0); ok(half > r.total * 0.38, `${who}: the last nine minutes take ${(half / r.total * 100).toFixed(0)} % of it`);
             const dead = r.minutes.slice(0, -3).filter(m => m.gone < 25 && m.left > 0.02).length; ok(dead <= 1, `${who}: ${dead} minutes in which next to nothing broke`);
         }
+    });
+    await suite('offices', async () => {
+        const runs = [1, 2, 3, 4].map(seed => new Promise((res, rej) => { const w = new Worker(fileURLToPath(import.meta.url), { workerData: { seed, page: PAGE, site: 1 } }); w.on('message', res); w.on('error', rej); }));
+        const park = fresh().save(), g = fresh(1), W = g.W, two = g.save(); for (const s of W.structs) W.touch(s); for (let k = 0; k < 240; k++) g.step(1 / 60, still); ok(W.total > 30000 && W.gone === 0, `offices: ${W.total} pieces, and nothing falls by itself (${W.gone})`);
+        ok(!fresh(1).load(park), 'offices: the save of the park is refused here'); ok(!fresh().load(two), 'offices: and theirs in the park'); ok(fresh(1).load(two), 'offices: their own loads');
+        {   const f = fresh(1), S = f.S; S.money = 1e12; for (const o of P.ORDERS) if (o.tool && !f.lv(o.id)) { ok(f.open(o.id), 'offices: ' + o.id + ' is on offer in its turn'); f.buy(o.id); ok(S.tool === o.id, 'offices: ' + o.id + ' is in hand once bought'); }
+            for (const o of P.ORDERS) { let k = 0; while (f.open(o.id) && k++ < 20) { const c = f.cost(o.id); f.buy(o.id); ok(f.cost(o.id) > c, `offices: ${o.id} gets dearer`); } ok(f.lv(o.id) === o.max, `offices: ${o.id} ends at ${o.max}`); ok(o.short && o.short.length < 19, `offices: ${o.id} says in a few words what it does`); } }
+        {   // hooked at the foot from twenty metres and pulled: down it comes, and not on its own spot
+            const f = fresh(1), s = f.W.structs.find(s => s.name === 'Clause'), p = f.pl; f.S.own.fork = 1; f.pick('fork'); const D = Math.hypot(s.x, s.z) || 1, ux = -s.x / D, uz = -s.z / D; p.x = s.x + ux * (s.r + 14); p.z = s.z + uz * (s.r + 14); p.y = 0; let t = 0, most = 0; for (; t < 60 * 14 && s.alive > s.n * .3; t++) { const x = s.x - p.x, z = s.z - p.z; f.step(1 / 60, { mx: 0, mz: 0, yaw: Math.atan2(-x, -z), pitch: 0, use: !(f.line && f.line.loose) }); most = Math.max(most, s.alive); }
+            ok(s.alive < s.n * .3, `offices: the fork has an office tower over within a quarter of a minute (${s.alive} of ${s.n} left after ${(t / 60).toFixed(1)} s)`); }
+        {   const f = fresh(1); f.S.own.plug = 1; f.pick('plug'); let near = 1e9; for (let k = 0; k < 420; k++) { f.step(1 / 60, { mx: 0, mz: k > 200 ? 1 : 0, yaw: 0, pitch: -1.3, use: true }); if (f.drain.on > .1) near = Math.min(near, Math.hypot(f.drain.x - f.pl.x, f.drain.z - f.pl.z) - f.drain.mouth * 1.2); } ok(near > 0, `offices: the drain never opens under one's own feet (${near.toFixed(1)} m)`); }
+        const BY = { fork: [1.2, 5], cooker: [2.8, 8], whisk: [5, 12], plug: [7, 16] };
+        for (const r of await Promise.all(runs)) { const t = r.tools, who = 'offices, player ' + r.seed; console.log(`     ${who}: ${Object.entries(t).map(([k, v]) => `${k} ${v.min.toFixed(1)} (${(v.left * 100).toFixed(0)} %)`).join(', ')}, the end ${r.min.toFixed(1)}`); console.log('       best minute: ' + Object.entries(r.rate).map(([k, v]) => k + ' ' + v).join(', '));
+            ok(r.done && r.gone >= r.total - 1, `${who}: all of it is gone`); ok(r.min > 10 && r.min < 24, `${who}: ${r.min.toFixed(1)} minutes`); for (const [k, [a, b]] of Object.entries(BY)) ok(t[k] && t[k].min >= a && t[k].min <= b, `${who}: ${k} at ${t[k] && t[k].min.toFixed(1)}, wanted ${a} to ${b}`);
+            ok(t.plug && t.plug.left > .25, `${who}: the plug has a town to drain (${t.plug && (t.plug.left * 100).toFixed(0)} %)`); ok(r.rate.plug > Math.max(r.rate.hammer || 0, r.rate.fork || 0, r.rate.cooker || 0, r.rate.whisk || 0), `${who}: the plug has the best minute`); }
     });
     console.log(fails ? `${fails} of ${n} checks failed` : `all ${n} checks passed`); process.exit(fails ? 1 : 0);
 }
