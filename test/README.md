@@ -298,7 +298,7 @@ node test/mushy_peas_browser.mjs phone buttons
 `test/mushy_peas.mjs` runs the DOM-free `<script id="core">` block of `games/mushy_peas.html` (the park, its physics, tools, prices
 and the ending). `stand`: 43,683 pieces, woken and left alone, lose nothing. `fall`: a water tower or a hotel without its foot comes
 down whole and leaves nothing in the air. `shop`: needs, prices and levels. `free`: the player walks away from forty places in a
-half-destroyed park. `save`: a round trip piece for piece, junk refused. `curve`: six casual players (`test/mushy_peas_bot.js`) reach
+half-destroyed park. `save`: a round trip piece for piece, junk refused; what is in the air when one leaves is paid for once, a golden Pim among it found. `curve`: six casual players (`test/mushy_peas_bot.js`) reach
 the last pea; it prints when each had every tool and the best minute with each, and wants the tools in their windows, the masher to
 beat everything before it and the pin to have a minute of 5,000 pieces. Run it after touching any price or strength.
 `offices`: the second address, open once the park is finished: it stands, its save and prices are its own, the fork pulls an office

@@ -112,9 +112,9 @@ async function sitting(name, w, h, touch, seed, site = 0) {
             }
         }
         if (!reloaded && (site ? r.tool === 'cooker' && r.left < .7 : r.tool === 'masher' && r.left < .68)) {
-            reloaded = true; await frames(page, 120); const a = await page.evaluate(() => { H.let(); dispatchEvent(new Event('pagehide')); const {S, W} = PEASVIEW.g; return [W.gone, S.money, Object.keys(S.own).length]; }); await page.reload(); await page.waitForFunction(() => window.PEASVIEW && PEASVIEW.ready, null, {timeout: 60000});
+            reloaded = true; await frames(page, 120); const a = await page.evaluate(() => { H.let(); dispatchEvent(new Event('pagehide')); const {S, W} = PEASVIEW.g; let air = 0; for (let i = 0; i < W.n; i++) if (W.state[i] === 1 && i !== W.headI) air++; return [W.gone + air, JSON.parse(PEASVIEW.g.save()).money, Object.keys(S.own).length]; }); await page.reload(); await page.waitForFunction(() => window.PEASVIEW && PEASVIEW.ready, null, {timeout: 60000});
             ok(await page.textContent('#play') === 'Carry on', name + ': after a reload the button says "Carry on"'); await ready(page, touch); const b = await page.evaluate(() => { const {S, W} = PEASVIEW.g; return [W.gone, S.money, Object.keys(S.own).length]; });
-            ok(b[0] >= a[0] && b[0] - a[0] < (site ? 1500 : 200) && Math.abs(a[1] - b[1]) < a[1] * .02 + 500 && a[2] === b[2], `${name}: it carries on where it was (${a} and ${b})`); await sit(seed + 50);
+            ok(b[0] >= a[0] && b[0] - a[0] < 200 && b[1] >= a[1] && b[1] - a[1] < a[1] * .02 + 500 && a[2] === b[2], `${name}: it carries on where it was (${a} and ${b})`); await sit(seed + 50);
         }
     }
     for (const [k, v] of Object.entries(r.bad)) ok(false, `${name}: ${k} (${v})`);
