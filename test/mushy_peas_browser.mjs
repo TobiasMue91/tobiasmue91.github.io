@@ -20,6 +20,9 @@
 //   picture  - a slow device gets a coarser picture, never below 1.35 pixels on a sharp screen, and gets the fine one back.
 //              It also keeps the time: slow frames are not slow motion. A golden Pim near by glints and counts only when found, not rolled flat;
 //              a ticket hangs short until it can be paid.
+//   surface  - every surface there is, whole and cracked, is drawn high in the air at four places with the eye moving along: what flies
+//              looks the same all the way (its pattern once hung on the place in the world, and flickered with every hand's breadth).
+//              And the glove bends at the wrist through a blow without a jump.
 //
 //   npm run test:peas-browser             # everything (about two minutes; needs cdn.jsdelivr.net for three.js)
 //   node test/mushy_peas_browser.mjs phone buttons      # named suites only
@@ -204,7 +207,30 @@ async function picture() {
     ok(r[0] >= 1.35, 'picture: it opens sharp enough ' + r[0]); ok(r[1] === r[5] && r[1] >= 1.7, `picture: a quick phone gets the fine one (${r[1]})`); ok(r[2] >= 1.35 && r[2] < r[1], `picture: a slow one a coarser one, never blurry (${r[2]})`); ok(r[3] === r[5], `picture: and it comes back (${r[3]})`); ok(r[4] === r[3], 'picture: one long stop changes nothing'); await page.context().close();
 }
 
-const ALL = {phone: () => sitting('phone', 390, 844, true, 3), sideways: () => sitting('sideways', 844, 390, true, 6), desktop: () => sitting('desktop', 1280, 720, false, 4), offices: () => sitting('offices', 390, 844, true, 5, 1), offices_desk: () => sitting('offices_desk', 1280, 720, false, 2, 1), offices_buttons: () => buttons(1), visit, buttons: () => buttons(), price, mouse, picture};
+async function surface() {
+    for (const site of [0, 1]) {
+        const page = await open('surface', 320, 320, false, 1, site), r = await page.evaluate(() => {
+            const {W, pieces: P, cam, renderer: R, pic} = PEASVIEW, scene = P.group.parent, N = 96, rt = new pic.rt.constructor(N, N), buf = new Uint8Array(N * N * 4), d = P.texd, seen = new Map(), out = [], c2 = cam.clone(); c2.fov = 40; c2.aspect = 1; c2.updateProjectionMatrix();
+            for (let i = 0; i < W.n; i++) { const k = W.tex[i] + '/' + W.mat[i] + '/' + W.shape[i]; if (P.slot[i] >= 0 && !seen.has(k)) seen.set(k, i); }
+            for (const o of scene.children) o.visible = o === P.group; for (const m of P.meshes) m.visible = false; scene.background = null; const eye = P.uni.uCam.value;
+            for (const [k, i] of seen) for (const dmg of [0, 150]) {
+                const m = P.meshes[P.meshOf[i]], r = W.rad[i] * 3.4, pics = []; m.visible = true; m.frustumCulled = false; P.setBody(i, 511); P.setDamage(i, dmg);
+                for (const [x, y, z] of [[0, 400, 0], [.21, 400.1, .13], [.9, 400.7, -.6], [-3.3, 402, 5.1]]) {
+                    const b = 510 * 8; d.set([0, 0, 0, 1, x, y, z, 0], b); P.btex.needsUpdate = true; c2.position.set(W.x[i] + x + r * .6, W.y[i] + y + r * .45, W.z[i] + z + r * .66); c2.lookAt(W.x[i] + x, W.y[i] + y, W.z[i] + z); c2.updateMatrixWorld(); eye.copy(c2.position);
+                    R.setRenderTarget(rt); R.setClearColor(0, 0); R.clear(); R.render(scene, c2); R.readRenderTargetPixels(rt, 0, 0, N, N, buf); pics.push(buf.slice());
+                }
+                let lit = 0, worst = 0; for (let p = 0; p < buf.length; p += 4) if (pics[0][p + 3]) lit++; for (const q of pics.slice(1)) { let s = 0; for (let p = 0; p < buf.length; p++) if (p % 4 < 3) s += Math.abs(q[p] - pics[0][p]); worst = Math.max(worst, s / 3 / Math.max(1, lit)); }
+                out.push([k + (dmg ? ' cracked' : ''), lit, +worst.toFixed(2)]); P.setBody(i, 0); P.setDamage(i, 0); m.visible = false;
+            }
+            R.setRenderTarget(null); return out; });
+        if (!site) { const w = await page.evaluate(() => { const {V, g, tick} = PEASVIEW, out = []; V.turn = null; g.S.tool = 'hammer'; for (let i = 0; i < 60; i++) tick(1 / 60); for (const side of [1, -1]) { V.side = side; g.swing = g.num('h.T'); const n = Math.ceil(g.swing * 120) + 10; for (let i = 0; i < n; i++) { tick(1 / 120); out.push(V.bend); } } return out; });
+            const step = Math.max(...w.slice(1).map((v, i) => Math.abs(v - w[i]))); ok(Math.max(...w) > .3 && Math.max(...w) < 1.9 && step < .35, `hand: the wrist gives with the blow and never breaks (at most ${Math.max(...w).toFixed(2)}, ${step.toFixed(2)} in a frame)`); if (process.env.V) console.log('wrist', Math.max(...w), step); }
+        const bad = r.filter(a => a[2] > 4).sort((a, b) => b[2] - a[2]); ok(r.length > 30 && r.filter(a => a[1] > 60).length > r.length * .95, `surface ${site + 1}: they are drawn (${r.filter(a => a[1] > 60).length} of ${r.length})`); ok(!bad.length, `surface ${site + 1}: what flies keeps its look, ${bad.length} of ${r.length} do not (${bad.slice(0, 6).map(a => a[0] + ': ' + a[2]).join(', ')})`);
+        if (process.env.V) console.log(site + 1, r.length, 'worst', r.sort((a, b) => b[2] - a[2]).slice(0, 8).join(' | ')); await page.context().close();
+    }
+}
+
+const ALL = {phone: () => sitting('phone', 390, 844, true, 3), sideways: () => sitting('sideways', 844, 390, true, 6), desktop: () => sitting('desktop', 1280, 720, false, 4), offices: () => sitting('offices', 390, 844, true, 5, 1), offices_desk: () => sitting('offices_desk', 1280, 720, false, 2, 1), offices_buttons: () => buttons(1), visit, buttons: () => buttons(), price, mouse, picture, surface};
 const jobs = Object.keys(ALL).filter(k => !want.length || want.includes(k)); const one = async k => { const t = Date.now(); try { await ALL[k](); } catch (e) { ok(false, `${k}: ${e.message.split('\n')[0]}`); } console.log(`done ${k} (${((Date.now() - t) / 1000).toFixed(0)} s)`); };
-await Promise.all(jobs.filter(k => ['phone', 'sideways', 'desktop'].includes(k)).map(one)); await Promise.all(jobs.filter(k => ['offices', 'offices_desk', 'visit'].includes(k)).map(one)); for (const k of jobs) if (['offices_buttons', 'buttons', 'price', 'mouse', 'picture'].includes(k)) await one(k);
+await Promise.all(jobs.filter(k => ['phone', 'sideways', 'desktop'].includes(k)).map(one)); await Promise.all(jobs.filter(k => ['offices', 'offices_desk', 'visit'].includes(k)).map(one)); for (const k of jobs) if (['offices_buttons', 'buttons', 'price', 'mouse', 'picture', 'surface'].includes(k)) await one(k);
 await browser.close(); server.close(); console.log(fails ? `${fails} of ${n} checks failed` : `all ${n} checks passed`); process.exit(fails ? 1 : 0);
