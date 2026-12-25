@@ -1867,6 +1867,7 @@ npm run test:pdf_page_rotator # Rotate PDF Pages suite (plain Node; write suites
 npm run test:pdfsign        # Sign PDF suite (core in Node; geometry/write need pdf-lib, pdfjs-dist and poppler; browser needs Chromium)
 npm run test:pdfeditor      # PDF Editor suite (needs Chromium, pdfjs-dist, fabric, pdf-lib and qpdf-wasm, poppler and pypdf)
 npm run test:cropper        # Image Cropper suite (plain Node, no server or browser)
+npm run test:passport       # Passport Photo Maker suite (core in Node; its page suite needs Playwright's Chromium and brings its own server)
 npm run test:wordexplainer  # Word Explainer suite (plain Node, no server or browser)
 npm run test:names          # Baby Name Generator suite (plain Node, no server or browser)
 npm run test:cmv            # Contents May Vary suite (plain Node; its browser suite needs Playwright's Chromium)
@@ -2732,6 +2733,14 @@ plain way on numbered pixel grids, thousands of drags, moves, ratio changes and 
 corners), keep a locked ratio and keep the opposite corner still, the largest frame for a ratio against a 0.1 % larger one,
 whole-number ratios giving files of exactly that ratio, brightness and contrast by the Filter Effects formulas, the numbers
 people type (1 080 px, 12,5, 1,080, 16:9, 4x5), file names and saved settings that trust nothing. Run it after touching the core.
+
+`test/passport_photo.mjs` (`npm run test:passport`) runs the DOM-free `<script id="core">` block of `tools/passport_photo.html` (Passport Photo Maker), whose
+promise is a photo an office takes: the numbers of every rule and whether the hair counts, typed a second time from the offices' pages, 6 000 random photos and faces whose cut is held against the
+rule and the photo's corners by sums of its own, refusals only where no allowed cut exists, density in the JPEG, print sheets without overlaps, the PDF's cross
+references, sizes as people type them, the wall behind the head. Its `page` suite opens photos in Chromium: a face is found (Dürer, 1500), a photo lying on its side is
+turned, the lines count as a guess until one is moved; without a face or without `data/facefinder` nothing is saved before both lines are set; the saved file has the
+pixels, weight and density of its rule and the head where the lines were. A rule that changed at its office changes in `SPECS` and in `RULE` of the suite.
+`data/facefinder` is the face table of github.com/nenadmarkus/pico (MIT licence, beside it), unchanged.
 
 `test/image_splitter.mjs` (`npm run test:splitter`) runs the DOM-free `<script id="core">` block of `tools/image_splitter.html`
 (Image Splitter), whose promise is that the tiles hold exactly the picture, cut on whole pixels: cut boundaries against a plain

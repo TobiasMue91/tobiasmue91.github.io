@@ -18,18 +18,22 @@ fresh find may well be better than anything here.
 ## Due
 
 * **`test/drop.mjs` fails for the CSS Border Radius Generator** (a picture dropped anywhere on the page goes nowhere), three times alone and on a page and `drop.js` that are as on main; again 2026-12-25. The cause, from the code: its only file field stands in
-  the Image panel, which is closed until "Image" is chosen, and `drop.js` leaves out a field in a closed panel on purpose. The cure: move `#imgFile` out of the panel and switch to "Image" when it changes. A few lines. New in #728. Passed over: #748, #750, #752, #754, #756, #758, #760, #762.
-* **The homepage finds nothing for "whiteboard", "secret santa" or "darts"**, which the site lacks (40 everyday queries, 2026-12-23; the others led somewhere sensible). Forty more on 2026-12-24: nor for "currency converter", "meme", "screen recorder", "flip a coin", "sticky notes", "teleprompter", "collage" or "calorie calculator" ("webcam test" and "speaker test" have a page since #752). Thirty-five more on the same day: nor for "gamepad tester", "hearing test", "crossword maker", "team generator", "coin flip" or "resume builder"; "bingo card generator" and "word search maker" lead to the games.
-  That people look for them here is a guess. Thirty-four more on 2026-12-25: nor for "remove duplicates", "alphabetical order", "sort lines", "compare lists", "average calculator", "grade calculator" or "gpa calculator". Again on 2026-12-25: nor for "multiplication table", "christmas", "blank page", "battleship", "roulette", "gin rummy" or
-  "screen ruler"; "random team picker" finds the Decision Wheel, "mp3 to text" the Webcam & Mic Test. New in #723. Passed over: #726, #749, #758 (whiteboard), #760, #762.
+  the Image panel, which is closed until "Image" is chosen, and `drop.js` leaves out a field in a closed panel on purpose. The cure: move `#imgFile` out of the panel and switch to "Image" when it changes. A few lines. New in #728. Passed over: #748, #750, #752, #754, #756, #758, #760, #762, #766.
 
 ## Open
 
+* **The homepage search puts the wrong page first for some plain words**: "typing test" gives the Regex Tester, "solitaire" Mahjong and Spider before Solitaire, "pdf to jpg" and "combine pdf" JPG to PDF. The right page stands second or third, so it is found, but
+  not by whoever taps the first. `probes/search_miss.mjs` lists all of them (9 of the 562 queries of the suite). Typed and by script, 2026-12-25. New in #766.
+* **Pictures and videos saved on an iPhone land in the Files app, not in Photos**, when a page only has a download link; about 45 to 52 pages with a picture or a video to save have no share button, 24 have one. By grep and from WebKit's bug reports, 2026-12-25; it cannot be seen here, and a newer iOS
+  may offer Photos by itself: needs a look at a real iPhone first. New in #766.
+* **What the Passport Photo Maker was not tried on**: a real phone, Firefox and Safari, a real printer, and no photo of it was handed in at an office. The face finder (`data/facefinder`) found the face in seven of eight portraits, all at the right way up; its lines were off by about a tenth of the head at worst, which is why the page calls them a guess. Three-quarter views and hats are the visitor's to place.
+  Whether the head is measured with the hair (US, Indian visa and OCI, New Zealand) or to the skull (Schengen, Canada, Australia, Singapore) decides the cut; the pages of China, Japan and Passport Seva do not say, and the skull is taken there.
+  The rules of the US, Australia, New Zealand (passport), Canada (visa), Ireland, Germany and Japan were read in excerpts a search engine shows of the official pages, because those sites refused this container; the others on the pages themselves. All 2026-12-25; they change, a look once a year is due. New in #766.
 * **No tool for lists**: sort lines, take out duplicates, shuffle, number, compare two lists, change the separator. The homepage finds nothing for "remove duplicates" or "alphabetical order", and the Font Inspector for "sort lines";
-  the Text Case Converter cleans spaces and line breaks only. The best of the missing tools seen so far: small, everyday, no library. Demand is a guess. Typed, 2026-12-25, and again that day: nothing for "alphabetize list", "remove duplicate lines" or "shuffle names" either. New in #760. Passed over: #762.
+  the Text Case Converter cleans spaces and line breaks only. The best of the missing tools seen so far: small, everyday, no library. Demand is a guess. Typed, 2026-12-25, and again that day: nothing for "alphabetize list", "remove duplicate lines" or "shuffle names" either. New in #760. Passed over: #762, #766.
 * **Photo Editor on a phone: the text tool leads nowhere.** Tap T, tap the picture: "Type some text in the panel first", but the panel is closed and nothing says that the sliders button at the top opens it. Cropping there needs the same button for "Apply crop".
   By script and screenshot, once, 2026-12-25. New in #760. Passed over: #762.
-* **Search words for what the site can do**: "add text to photo" finds Sign PDF, though the Photo Editor does it; "rotate video" finds the PDF Page Rotator, "invert colors" nothing (whether a page does these two was not looked at). `ALIASES` in `search.js`. Typed, 2026-12-25. New in #760. Passed over: #762.
+* **Search words for what the site can do**: "add text to photo" finds Sign PDF, though the Photo Editor does it; "rotate video" finds the PDF Page Rotator, "invert colors" nothing (whether a page does these two was not looked at). `ALIASES` in `search.js`. Typed, 2026-12-25, with "mute video" added: it finds nothing, nor does "slow motion". New in #760. Passed over: #762, #766.
 * **Fractal Viewer on a phone**: the live Julia window and the read-out cover about two thirds of a picture 240 px high. Two screenshots, 2026-12-25. New in #760.
 * **What the Regex Tester was not tried on**: a real phone, Firefox and Safari. Its marks lie behind the text field and have to break lines where the field does; an iPhone's text area has 3 px more of its own, allowed for from other pages' experience.
   The code it writes was run by Python 3.13, PHP 8.3, Java 21 and Go 1.27; C# and Ruby are missing, C# because no .NET was there to test it. The code finds whole matches only, not their groups. The answer to a tap on a line stands below the text, where a real phone's keyboard may cover it. 2026-12-25. New in #760.
@@ -57,7 +61,7 @@ fresh find may well be better than anything here.
   before the chapter's text is there. In a container with 4 cores, 2026-12-23. New in #708.
 * **E-Number Converter answers `1,5e3` with dashes** and does not say why. Typed by hand, 2026-12-23. Passed over: #708.
 * **Connect Four looks like a form** beside the other board games; it plays to the end without a fault. One round on a phone,
-  2026-12-23, seen again beside eleven others 2026-12-24. Passed over: #708, #751.
+  2026-12-23, seen again beside eleven others 2026-12-24. On a desktop (1280 x 800) a third of the board's panel is empty, on a phone the choice of opponent lies below the board, and the medium computer beat careless play in six moves, 2026-12-25. Passed over: #708, #751, #766.
 * **"Copied" although nothing was copied, on about 20 tools.** With the clipboard refused (stubbed, `execCommand` too) 23 of 106 tools
   that reacted still say so, Hash Generator, Tip Calculator and Date Calculator among them. A browser rarely refuses after a click, so few people meet it.
   By script, 2026-12-23. Passed over: #709.
@@ -147,6 +151,7 @@ fresh find may well be better than anything here.
 
 ## For Tobias
 
+* **Two minutes with a real phone for the Passport Photo Maker**: open a portrait from the camera, see whether the two lines land on skull and chin, save it, and find it again (on an iPhone "Share or save to Photos" should put it into Photos). If you have a printer: the 4×6 sheet at 100%, and a ruler on its 50 mm line. #766.
 * **Two minutes with a real phone for the screen that stays on**: set the phone to lock after 30 seconds, compress a video of a minute with the Video Compressor and put the phone down; then open Overtone, start the microphone and wait
   a minute. The screen should stay on both times, and go dark by itself once the work is done or the microphone off. #762.
 
@@ -169,6 +174,12 @@ fresh find may well be better than anything here.
 * **Two minutes with a real phone for the Webcam & Mic Test**: is "Hear yourself" loud enough on an iPhone while its microphone is open (iOS may turn sound down then), and does "Try again" work after a refusal without a reload in Safari? #752.
 
 ## Dropped
+
+* **The homepage finds nothing for "whiteboard", "secret santa" or "darts"**, which the site lacks (40 everyday queries, 2026-12-23; the others led somewhere sensible). Forty more on 2026-12-24: nor for "currency converter", "meme", "screen recorder", "flip a coin", "sticky notes", "teleprompter", "collage" or "calorie calculator" ("webcam test" and "speaker test" have a page since #752). Thirty-five more on the same day: nor for "gamepad tester", "hearing test", "crossword maker", "team generator", "coin flip" or "resume builder"; "bingo card generator" and "word search maker" lead to the games.
+  That people look for them here is a guess. Thirty-four more on 2026-12-25: nor for "remove duplicates", "alphabetical order", "sort lines", "compare lists", "average calculator", "grade calculator" or "gpa calculator". Again on 2026-12-25: nor for "multiplication table", "christmas", "blank page", "battleship", "roulette", "gin rummy" or
+  "screen ruler"; "random team picker" finds the Decision Wheel, "mp3 to text" the Webcam & Mic Test. And on that day again: nor for "photo collage", "meme generator" or "slow motion".
+  Nothing here is broken: it is a list of pages the site does not have, each one a tool or game of its own, and none is asked for more than another, so as one finding it can never be done. The words stay here to pick from: the Passport Photo Maker (#766) came from typing such words.
+  Whoever proposes one of them puts it on the shortlist as a new page. Comes back with search data. #723, #726, #749, #758 (whiteboard), #760, #762, dropped in #766.
 
 * **14 pages stand in `games/` and `tools/` and in no list** (`util/check_site.py` names them). All were opened once on a desktop and a phone, none was used, 2026-12-24. `spotify_music_quiz_cards` and `spotify_test` show nothing but Spotify's login; `spotify_qr_scanner`
   and `spotify_qr` belong to them, the scanner is blank and throws without a camera; `prompt_generator` offers "Jailbreaks" and ChatGPT prompts of 2023; `code_editor`, `label_editor` (9 mm labels), `random_word_generator`, `prompt_token_optimizer` and `twitch_multiwatch` are bare forms of 2023 to 2025; `agario` is a circle
