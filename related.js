@@ -12,7 +12,8 @@
    sets --related-radius, --related-line, --related-fill or, on an end screen, --related-gap (the room above it). With the attribute `daily` (a finished daily round) its
    side link leads back to /daily/. No network, no entry in the catalogue: it takes no space at all.
    Above it all homescreen.js offers who comes back to a page a place for it on the home screen.
-   Beside the heading stands a link to feedback/, which then knows the page; a phone on its side has no room for it.
+   Under a tool's list, and on an end screen beside the heading, stands a link to feedback/, which then knows the page; a phone on its side
+   has no room for it.
    Test: npm run test:related */
 // An iPhone zooms the whole page in when a text field or list under 16px is tapped, and leaves it there. WebKit does
 // not go beyond the page's own maximum-scale for that, while Safari and Chrome let fingers pinch past it. Android
@@ -57,6 +58,8 @@ nav.on{opacity:1}nav.ready{pointer-events:inherit}
 .head b{font-weight:700;margin-right:auto}
 a{color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .head a{padding:6px 0;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px;white-space:nowrap}
+.tell{display:block;margin:10px 0 0;padding:10px 0;font-size:14px;text-align:center}
+.tell b{text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
 ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 li a{display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:center;height:100%;padding:8px;border:1px solid var(--line);
   border-radius:var(--related-radius,12px);background:var(--fill)}
@@ -81,7 +84,7 @@ small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overf
 @media (max-height:430px){:host([compact]){margin-top:min(6px,var(--related-gap,6px))!important}:host([compact]) nav{min-height:32px;display:flex;align-items:center;gap:8px}
   :host([compact]) .head{display:none}:host([compact]) nav.daily .head{display:block;margin:0}:host([compact]) nav.daily .head :is(b,.say){display:none}
   :host([compact]) ul{flex:1}:host([compact]) li a{min-height:32px;padding:3px 4px;font-size:12px}}
-@media (hover:hover){li a:hover{border-color:currentColor}.head a:hover{text-decoration-color:currentColor}}
+@media (hover:hover){li a:hover{border-color:currentColor}.head a:hover,.tell:hover b{text-decoration-color:currentColor}}
 a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 @media print{:host{display:none!important}}
 @media (prefers-reduced-motion:reduce){nav{transition:none}}`;
@@ -132,14 +135,15 @@ a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
             if (!next.length || !this.isConnected) { this.hidden = !next.length; return; }
             const kind = next.every(k => k.startsWith('games/')) ? 'games' : next.every(k => k.startsWith('tools/')) ? 'tools' : '';
             const label = kind === 'games' ? 'Play next' : kind === 'tools' ? 'Related tools' : 'More like this';
-            const head = node('div'), all2 = node('a'), say = node('a', 'Feedback'), list = node('ul'), daily = this.hasAttribute('daily');
+            const head = node('div'), all2 = node('a'), small = this.hasAttribute('compact'), say = node('a', small ? 'Feedback' : 'Something broken or missing? '), list = node('ul'), daily = this.hasAttribute('daily');
             head.className = 'head';
             all2.textContent = daily ? 'Today’s other dailies →' : HERE.startsWith('tools/') ? 'All tools →' : 'All games →';
             all2.href = new URL(daily ? 'daily/' : HERE.startsWith('tools/') ? 'tools/' : 'games/', ROOT);
             // in a tab of its own: what somebody has made or half played here stays as it is
             say.href = new URL('feedback/?p=' + (this.getAttribute('for') || HERE), ROOT);
-            say.target = '_blank'; say.rel = 'noopener nofollow'; say.className = 'say';
-            head.append(node('b', label), say, all2);
+            say.target = '_blank'; say.rel = 'noopener nofollow'; say.className = small ? 'say' : 'say tell';
+            if (!small) say.append(node('b', 'Tell me'));
+            head.append(node('b', label), ...(small ? [say] : []), all2);
             list.style.setProperty('--n', next.length);
             for (const k of next) {
                 const [name, blurb, shot] = all[k], li = node('li'), a = node('a'), img = node('img'), text = node('span');
@@ -153,10 +157,10 @@ a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
             this.nav.setAttribute('aria-label', label);
             this.nav.classList.toggle('daily', daily);
             const home = node('home-screen');
-            home.toggleAttribute('compact', this.hasAttribute('compact'));
+            home.toggleAttribute('compact', small);
             // it came up late and has moved the links: they sleep again for a moment
             home.addEventListener('home-screen', () => { clearTimeout(this.wait); this.nav.classList.remove('ready'); if (this.seen && this.filled) this.wake(700); });
-            this.nav.replaceChildren(home, head, list);
+            this.nav.replaceChildren(home, head, list, ...(small ? [] : [say]));
             requestAnimationFrame(() => this.nav.classList.add('on'));
 this.filled = true;
             if (this.seen) this.wake();
