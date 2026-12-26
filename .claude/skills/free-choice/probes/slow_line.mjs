@@ -3,7 +3,7 @@
 //   node .claude/skills/free-choice/probes/slow_line.mjs --rtt=300 snake               another one
 // A proxy of its own holds everything back: two round trips for a new connection, half of one for each packet either way; the real hosts answer behind it (needs the
 // container's HTTPS_PROXY). Bandwidth is not limited. Pages are looked at one after the other, for the times mean something only on an idle machine. Of 362 pages 150
-// waited for Google's stylesheet when this was first run (#NNN; `npm run test:firstpaint` holds that now); the kilobytes led to the Grammar Checker, which loaded its checker twice.
+// waited for Google's stylesheet when this was first run (#769; `npm run test:firstpaint` holds that now); the kilobytes led to the Grammar Checker, which loaded its checker twice.
 // The kilobytes count what comes out of the browser's cache as well: a file asked for twice looks twice as heavy.
 import {pages} from './site.mjs';
 import {createServer} from 'node:http';
