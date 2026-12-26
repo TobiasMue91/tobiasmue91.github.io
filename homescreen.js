@@ -1,0 +1,161 @@
+/* A page on the home screen: every game and tool can be put there as an app of its own, and who comes back is offered it.
+
+   related.js loads this file and shows the offer above "Play next" and "Related tools". A page without related.js has
+     <script src="../homescreen.js" defer></script>
+     <home-screen></home-screen>          where the page has room for it: under the tool, in its menu, on its start screen
+     <home-screen compact></home-screen>  one low line
+   `name="..."` spares a page whose policy allows no requests the look into its manifest.
+   Until there is something to offer the element takes no space. It takes its font and colour from around it, and
+   --related-radius, --related-line, --related-fill as in related.js.
+
+   Every page gets its name and icon from apps/ (made by util/app_icons/build.mjs), so that the browser's own menu has them, too.
+   The offer comes only
+     - from the second day on which somebody opens this same page: homescreen.v1 in localStorage holds the first day of each, 0 = never again,
+     - where a tap can do it (Chrome, Edge, Samsung on `beforeinstallprompt`) or on an iPhone or iPad, where it opens the three steps:
+       Safari lets no page do it. Firefox and Safari on a Mac get nothing.
+   It stays away for good after the cross, after "Got it" and once installed, and it is never there inside an installed app.
+   Chrome's own bar at the bottom of the window is held back: it would come up in the middle of a game.
+   Who has installed the whole site gets no offer for a single page; Chrome counts those as part of it.
+   Test: npm run test:homescreen */
+(() => {
+    const PAGE = (decodeURIComponent(location.pathname).match(/((?:games|tools)\/.+?)(?:\.html)?$/) || [])[1];
+    if (!PAGE || !/^http/.test(location.protocol) || !window.customElements || customElements.get('home-screen')) return;
+    const ROOT = new URL('.', document.currentScript.src), KEY = 'homescreen.v1', file = end => new URL('apps/' + PAGE + end, ROOT).href;
+    let framed = true;
+    try { framed = top !== window; } catch (e) { /* another site's frame */ }
+    if (framed) return;
+
+    // ---------- what the browser needs to know ----------
+    const link = (rel, href) => { if (!document.querySelector(`link[rel="${rel}"]`)) document.head.append(Object.assign(document.createElement('link'), {rel, href})); };
+    let asking = null;
+    const offers = new Set(), tell = () => offers.forEach(o => o.look());
+    addEventListener('beforeinstallprompt', e => { e.preventDefault(); asking = e; tell(); });
+    addEventListener('appinstalled', () => { asking = null; never(); });
+    link('manifest', file('.webmanifest'));
+    link('apple-touch-icon', file('.png'));
+
+    // ---------- who is offered it ----------
+    const iPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+    // the browsers inside other apps have no way to the home screen; they leave out "Safari", Google's app names itself
+    const steps = iPhone && /Safari\//.test(navigator.userAgent) && !/GSA\//.test(navigator.userAgent);
+    const inApp = navigator.standalone === true || ['standalone', 'minimal-ui'].some(m => matchMedia(`(display-mode:${m})`).matches);
+    const now = new Date(), today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+    const read = () => { try { const d = JSON.parse(localStorage.getItem(KEY)); return d && typeof d === 'object' ? d : {}; } catch (e) { return {}; } };
+    const write = v => { try { localStorage.setItem(KEY, JSON.stringify({...read(), [PAGE]: v})); } catch (e) { /* no storage: nobody comes back as far as we know */ } };
+    const first = read()[PAGE];
+    if (first === undefined && !inApp) write(today);
+    let wanted = !inApp && !!first && first !== today;
+    const never = () => { wanted = false; write(0); tell(); };
+
+    // ---------- the offer ----------
+    const touch = matchMedia('(pointer:coarse)').matches, game = PAGE.startsWith('games/');
+    const CSS = `
+:host{display:block;box-sizing:border-box;width:100%;margin:0 0 14px;text-align:left;text-transform:none;letter-spacing:normal;text-shadow:none;font-style:normal;font-size:15px;line-height:1.3;
+  --hs-line:var(--related-line,color-mix(in srgb,currentColor 24%,transparent));--hs-fill:var(--related-fill,color-mix(in srgb,currentColor 7%,transparent));--hs-r:var(--related-radius,12px)}
+:host([compact]){margin:0 0 10px;font-size:13.5px}
+:host([hidden]){display:none!important}
+*{box-sizing:border-box}
+.row{display:flex;align-items:stretch;border:1px solid var(--hs-line);border-radius:var(--hs-r);background:var(--hs-fill)}
+button{font:inherit;color:inherit;background:none;border:0;margin:0;cursor:pointer;border-radius:var(--hs-r);-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.add{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:8px 4px 8px 8px;text-align:left}
+.add img{width:44px;height:44px;border-radius:22%;flex:none;display:block}
+strong{display:block;font-weight:700;overflow-wrap:break-word}
+small{display:block;font-size:13px;opacity:.82;margin-top:1px}
+.no{flex:none;width:44px;display:grid;place-items:center;opacity:.75}
+.no svg{width:14px;height:14px}
+:host([compact]) .add{gap:10px;padding:5px 2px 5px 6px}
+:host([compact]) .add img{width:32px;height:32px}
+:host([compact]) .add small{display:none}
+@media (hover:hover){.row:hover{border-color:currentColor}.no:hover{opacity:1}}
+button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media (max-height:760px){:host([compact]){margin-bottom:6px;font-size:12.5px}:host([compact]) .add{padding-top:3px;padding-bottom:3px}:host([compact]) .add img{width:28px;height:28px}}
+/* a phone on its side: the end screen has no room for it */
+@media (max-height:430px){:host([compact]){display:none}}
+@media print{:host{display:none!important}}
+dialog{color-scheme:light dark;border:0;padding:22px;width:min(380px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;border-radius:20px;background:#fff;color:#17181c;pointer-events:auto;
+  font:400 16px/1.45 system-ui,-apple-system,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+.top{display:flex;align-items:center;gap:14px;margin:0 0 16px}
+.top img{width:60px;height:60px;border-radius:22%;flex:none}
+h2{font-size:20px;line-height:1.2;margin:0;font-weight:700;overflow-wrap:anywhere}
+ol{margin:0;padding:0;list-style:none;display:grid;gap:12px;counter-reset:s}
+li{counter-increment:s;display:grid;grid-template-columns:28px 1fr;gap:12px}
+li::before{content:counter(s);width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;background:#e6eefc;color:#1c4fb8}
+li svg{width:1.25em;height:1.25em;vertical-align:-.25em;margin:0 2px}
+li small{font-size:14px}
+.note{margin:16px 0 0;font-size:14px;opacity:.8}
+.ok{display:block;width:100%;min-height:48px;margin-top:18px;border-radius:14px;background:#1f5fd6;color:#fff;font-weight:700}
+@media (prefers-color-scheme:dark){dialog{background:#212329;color:#f0f1f4}li::before{background:#2f3e5e;color:#b9d0ff}}`;
+    const svg = path => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+    const SHARE = svg('<path d="M12 15V3M8 6.5 12 3l4 3.5M7 10H5v11h14V10h-2"/>'), PLUS = svg('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/>');
+    const node = (tag, name, html) => { const e = document.createElement(tag); if (name) e.className = name; if (html) e.innerHTML = html; return e; };
+    let app = null;
+    const known = () => app = app || fetch(file('.webmanifest')).then(r => r.ok ? r.json() : Promise.reject());
+
+    class HomeScreen extends HTMLElement {
+        connectedCallback() {
+            offers.add(this);
+            this.hidden = true;
+            this.look();
+        }
+
+        disconnectedCallback() { offers.delete(this); }
+
+        async look() {
+            const can = () => wanted && (asking || steps) && this.isConnected;
+            if (!can()) { this.hidden = true; return; }
+            let name;
+            try { name = this.getAttribute('name') || (await known()).short_name; } catch (e) { app = null; return; }
+            if (!can() || !this.hidden) return;
+            if (!this.shadowRoot) this.build(name);
+            this.hidden = false;
+            this.dispatchEvent(new CustomEvent('home-screen', {bubbles: true, composed: true}));   // related.js: the links below have moved
+        }
+
+        build(name) {
+            const root = this.attachShadow({mode: 'open'}), row = node('div', 'row'), add = node('button', 'add'), no = node('button', 'no', svg('<path d="M5 5l14 14M19 5 5 19"/>')), text = node('span');
+            const icon = Object.assign(node('img'), {src: file('.png'), alt: '', width: 44, height: 44, draggable: false});
+            add.type = no.type = 'button';
+            text.append(node('strong'), node('small'));
+            text.firstChild.textContent = touch ? `Add ${name} to your home screen` : `Install ${name} as an app`;
+            text.lastChild.textContent = touch ? 'Opens with one tap, like an app' : 'Opens from your desktop, in a window of its own';
+            no.setAttribute('aria-label', 'Do not offer this again');
+            no.title = 'Do not offer this again';
+            add.append(icon, text);
+            row.append(add, no);
+            root.append(node('style', '', CSS), row);
+            no.onclick = never;
+            add.onclick = async () => {
+                if (!asking) return this.explain(name, root);
+                const e = asking;
+                asking = null;   // a browser lets one event ask once
+                try { await e.prompt(); if ((await e.userChoice).outcome === 'accepted') never(); } catch (x) { /* it does not want to */ }
+                tell();
+            };
+            // the game behind must not take a tap or a key here as a move
+            for (const t of ['pointerdown', 'mousedown', 'touchstart', 'pointerup', 'mouseup', 'touchend', 'click']) root.addEventListener(t, e => e.stopPropagation(), {passive: true});
+            row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); });
+        }
+
+        explain(name, root) {
+            const box = node('dialog'), title = node('h2'), top = node('div', 'top'), ok = node('button', 'ok', 'Got it');
+            title.textContent = `${name} on your home screen`;
+            title.id = 'title';
+            box.setAttribute('aria-labelledby', 'title');
+            top.append(Object.assign(node('img'), {src: file('.png'), alt: ''}), title);
+            box.append(top, node('ol', '', `<li><span>Tap ${SHARE} <b>Share</b> in the browser’s bar. <small>If it is not there, look behind the ••• button.</small></span></li>
+<li><span>Scroll down to ${PLUS} <b>Add to Home Screen</b>.</span></li><li><span>Tap <b>Add</b>.</span></li>`));
+            const note = node('p', 'note');
+            note.textContent = game ? 'It starts afresh there: scores and saves from this browser do not come along.' : 'It may start afresh there: what you have saved in this browser does not always come along.';
+            box.append(note, ok);
+            ok.type = 'button';
+            ok.onclick = () => { box.close(); never(); };
+            box.onclick = e => { if (e.target === box) box.close(); };
+            box.onclose = () => box.remove();
+            box.addEventListener('keydown', e => e.stopPropagation());
+            root.append(box);
+            box.showModal ? box.showModal() : box.setAttribute('open', '');
+        }
+    }
+    customElements.define('home-screen', HomeScreen);
+})();

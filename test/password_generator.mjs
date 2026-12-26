@@ -167,7 +167,7 @@ await suite('page', async () => {
         await p.click('#bulk summary'); await p.fill('#count', '500'); eq((await p.inputValue('#list')).split('\n').length, 500, 'a list of 500');
         await p.reload(); check(await p.isChecked('[name=mode][value=words]') && /^\u2022+$/.test(await text()), 'settings survive a reload');
         const kept = await p.evaluate(() => JSON.stringify(localStorage)); check(!kept.includes(w) && !kept.includes(first), 'no password is ever stored');
-        check(asked.every(u => /password_generator\.html$/.test(u)), 'nothing but the page is requested', asked.join(' '));
+        check(asked.every(u => /\/(password_generator\.html|homescreen\.js)$/.test(u)), 'nothing but the page and homescreen.js is requested', asked.join(' '));
         eq(await p.evaluate(() => fetch('/x').then(() => 'sent', () => 'blocked')), 'blocked', 'the page cannot connect anywhere');
         eq(errors.filter(e => !/connect-src|Fetch API|Refused to connect|violates/.test(e)), [], 'no console errors');
         check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll at 360 px');

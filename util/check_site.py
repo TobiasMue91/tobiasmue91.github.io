@@ -154,6 +154,11 @@ def check(entries):
         if local and not (ROOT / local[1]).exists():
             errors.append(f'{where}: og:image {local[1]} does not exist')
 
+    for e in entries:
+        lacking = [f'apps/{e["url"][:-5]}{end}' for end in ('.png', '.webmanifest') if not (ROOT / f'apps/{e["url"][:-5]}{end}').exists()]
+        if lacking:
+            errors.append(f'{e["id"]}: no {", ".join(lacking)} for the home screen (a line in util/app_icons/icons.txt, then node util/app_icons/build.mjs)')
+
     categories = json.loads(read('data/categories.json'))
     for e in entries:
         if e.get('category') not in {c['id'] for c in categories[e['url'].split('/')[0]]}:

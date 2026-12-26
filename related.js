@@ -11,6 +11,7 @@
    pointer-events:none even while it is open gives the element pointer-events:auto. It takes its font and colour from around it; a page that wants more
    sets --related-radius, --related-line, --related-fill or, on an end screen, --related-gap (the room above it). With the attribute `daily` (a finished daily round) its
    side link leads back to /daily/. No network, no entry in the catalogue: it takes no space at all.
+   Above it all homescreen.js offers who comes back to a page a place for it on the home screen.
    Beside the heading stands a link to feedback/, which then knows the page; a phone on its side has no room for it.
    Test: npm run test:related */
 // An iPhone zooms the whole page in when a text field or list under 16px is tapped, and leaves it there. WebKit does
@@ -27,6 +28,13 @@ if (location.protocol === 'https:' && navigator.serviceWorker && !navigator.serv
     const s = document.createElement('script');
     s.src = new URL('offline.js', document.currentScript.src);
     document.head.append(s);
+}
+
+// The page's own icon and name for a home screen, and the offer to put it there. After the page itself, which it can do without.
+if (/^http/.test(location.protocol)) {
+    const s = document.createElement('script'), go = () => document.head.append(s);
+    s.src = new URL('homescreen.js', document.currentScript.src);
+    if (document.readyState === 'complete') go(); else addEventListener('load', go);
 }
 
 (() => {
@@ -115,7 +123,7 @@ a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
         }
 
         // An end screen often comes up under a finger that is still playing: links wake a moment later.
-        wake() { this.wait = setTimeout(() => this.nav.classList.add('ready'), this.hasAttribute('compact') ? 700 : 0); }
+        wake(ms = this.hasAttribute('compact') ? 700 : 0) { this.wait = setTimeout(() => this.nav.classList.add('ready'), ms); }
 
         async show() {
             let all;
@@ -144,7 +152,11 @@ a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
             }
             this.nav.setAttribute('aria-label', label);
             this.nav.classList.toggle('daily', daily);
-            this.nav.replaceChildren(head, list);
+            const home = node('home-screen');
+            home.toggleAttribute('compact', this.hasAttribute('compact'));
+            // it came up late and has moved the links: they sleep again for a moment
+            home.addEventListener('home-screen', () => { clearTimeout(this.wait); this.nav.classList.remove('ready'); if (this.seen && this.filled) this.wake(700); });
+            this.nav.replaceChildren(home, head, list);
             requestAnimationFrame(() => this.nav.classList.add('on'));
 this.filled = true;
             if (this.seen) this.wake();

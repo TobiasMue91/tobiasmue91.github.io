@@ -191,7 +191,7 @@ async function pageSuite(chromium) {
     await p.fill('#place', 'sydney'); await p.waitForFunction(() => /Sydney/.test(document.getElementById('sug').textContent)); await p.tap('#sug [role=option]'); check(/Sydney/.test(await T(p, '#when')), 'a tapped town is used', await T(p, '#when')); eq(await y(), y0, 'and nothing moves');
     await p.tap('#dirs button:nth-child(1)'); const n = await T(p, '#sum'); await p.reload(); await p.waitForFunction(() => document.getElementById('big').textContent); eq([await p.inputValue('#place'), await T(p, '#sum')], ['Sydney', n], 'the window is still here after a reload');
     await p.fill('#deg', '999'); check(/0 to 360/.test(await T(p, '#degMsg')), 'a direction that is none is refused by its field'); await p.fill('#deg', 'ssw'); eq(await T(p, '.dirs [aria-pressed=true]').catch(() => ''), '', 'ssw is between the buttons');
-    p.on('dialog', d => d.accept()); await p.tap('#forget'); await p.waitForFunction(() => document.getElementById('place').value === 'Berlin'); eq(await p.evaluate(() => localStorage.length), 0, 'Forget it forgets it');
+    p.on('dialog', d => d.accept()); await p.tap('#forget'); await p.waitForFunction(() => document.getElementById('place').value === 'Berlin'); eq(await p.evaluate(() => Object.keys(localStorage).filter(k => k !== 'homescreen.v1').length), 0, 'Forget it forgets it');
   };
   const link = async () => {
     const p = await open({}, H); const s0 = await T(p, '#big'); check(/^\d\d:\d\d – \d\d:\d\d$/.test(s0), 'a link opens its window', s0);

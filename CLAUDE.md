@@ -77,6 +77,10 @@ shows a copy only when there is no answer; its header says what is kept and how 
 It reads in a page's source what it needs, so a file a game loads has its whole path or address written out there, not put together from parts, and a library from a new host goes
 into `LIBS` in both files. `npm run test:offline` opens every game with the server gone (`--online`: with the real fonts and libraries; run it for a game that loads some).
 
+Every page can go on the home screen as an app of its own: `homescreen.js` gives it a name and an icon from `apps/` and offers it above "Play next" / "Related tools" to who opens
+the same page on a second day, never on a first visit and never over the page. `related.js` loads it; a page without `related.js` loads `<script src="../homescreen.js" defer></script>`
+after its viewport tag and has a `<home-screen></home-screen>` where there is room (its header says how). `npm run test:homescreen` checks it; `node test/related.mjs --returning <id>` looks at an end screen with the offer on it.
+
 `index.html` + `arcade.js` are the catalogue front end. They fetch `data/games.json` and
 `data/tools.json` at runtime and render the cards, filters, search and daily pick — so a new page
 appears on the site only once it is in that JSON. The ranking lives in `search.js`, shared with `404.html`
@@ -214,7 +218,7 @@ uses the same exports to put pages that are seen most first in the rework queue.
 ## Adding a game or tool
 
 `util/new_entry.py` does this interactively (Selenium screenshot, LLM classification, JSON and sidebar
-edits). By hand it means seven edits:
+edits). By hand it means eight edits:
 
 1. `games/<id>.html` or `tools/<id>.html` — the `<title>` and `<meta name="description">` are what the
    catalogue and its search read.
@@ -245,6 +249,8 @@ edits). By hand it means seven edits:
    In the page: `<script src="../related.js" defer></script>` and `<related-pages></related-pages>` under the tool, or
    `<related-pages compact>` inside the card a game shows when a round is over, never where it can be seen in play. Every game has one:
    a game without an end has it in its pause or settings menu, and a line in `GAMES` or `ENDS` of `test/related.mjs` that opens it.
+8. `util/app_icons/icons.txt` — one line for the icon on a home screen: a drawing or letters, and a colour that sets it apart from its neighbours of the same subject; then
+   `node util/app_icons/build.mjs` (its header says what to install once) writes `apps/<games|tools>/<id>.png` and `.webmanifest`. Look at the icon. Run it after a renamed page, too, after step 7.
 
 ## Changing an existing game or tool
 
