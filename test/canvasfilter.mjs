@@ -130,41 +130,50 @@ const spots = async (p, d) => maker.evaluate(async b64 => {
 const slide = (p, sel, v) => p.locator(sel).first().evaluate((s, v) => { s.value = v; s.dispatchEvent(new Event('input', {bubbles: true})); s.dispatchEvent(new Event('change', {bubbles: true})); }, v);
 const middle = (p, sel) => p.evaluate(sel => { const c = document.querySelector(sel); return [...c.getContext('2d').getImageData(c.width * .5 | 0, c.height * .5 | 0, 1, 1).data]; }, sel);
 const saved = async (p, press) => { const d = p.waitForEvent('download'); d.catch(() => {}); await press(); return spots(p, await d); };
+// Does `act` change what `read` gives? Waits for it (5 s, then it did not) and until it stands still again: with fixed pauses a busy machine pressed Download before the photo was in.
+async function changes(p, read, act) {
+    const was = String(await read()); let now = was;
+    await act();
+    for (const end = Date.now() + 5000; now === was && Date.now() < end;) { await p.waitForTimeout(40); now = String(await read()); }
+    await still(p, read);
+    return now !== was;
+}
+async function still(p, read) { for (let last, now = String(await read()); last !== now;) { last = now; await p.waitForTimeout(200); now = String(await read()); } }
 const PAGES = {
     image_editor: async p => {
         const seen = {};
-        await p.locator('input[type=file]').first().setInputFiles([photo]); await p.waitForTimeout(700);
         const shown = () => p.evaluate(() => { const c = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0], d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i += 97) h = (h * 31 + d[i]) | 0; return h; });
-        const at = await shown(), sliders = p.locator('input[type=range]:visible');
+        ok(await changes(p, shown, () => p.locator('input[type=file]').first().setInputFiles([photo])), 'image_editor: the photo opens');
+        const sliders = p.locator('input[type=range]:visible');
         for (const name of ['Exposure', 'Brightness', 'Contrast', 'Saturation', 'Hue shift', 'Blur']) {
             const s = p.locator(`xpath=//*[normalize-space(text())="${name}"]/following::input[@type="range"][1]`);
             const set = v => s.evaluate((s, v) => { s.value = v; s.dispatchEvent(new Event('input', {bubbles: true})); s.dispatchEvent(new Event('change', {bubbles: true})); }, v);
-            await set(50); await p.waitForTimeout(120); seen[name] = await shown() !== at; await set(0); await p.waitForTimeout(120);
+            seen[name] = await changes(p, shown, () => set(50)); if (seen[name]) await changes(p, shown, () => set(0));
         }
-        for (const [n, v] of [[0, 40], [2, 30]]) await sliders.nth(n).evaluate((s, v) => { s.value = v; s.dispatchEvent(new Event('input', {bubbles: true})); s.dispatchEvent(new Event('change', {bubbles: true})); }, v);
-        await p.waitForTimeout(200); await p.click('#btnExport');
+        for (const [n, v] of [[0, 40], [2, 30]]) await changes(p, shown, () => sliders.nth(n).evaluate((s, v) => { s.value = v; s.dispatchEvent(new Event('input', {bubbles: true})); s.dispatchEvent(new Event('change', {bubbles: true})); }, v));
+        await p.click('#btnExport');
         const file = await saved(p, () => p.click('#expGo'));
         for (const n in seen) ok(seen[n], `image_editor: "${n}" changes the picture`);
         return file;
     },
     css_filter_playground: async p => {
-        await p.locator('input[type=file]').first().setInputFiles([photo]); await p.waitForTimeout(500);
+        await p.locator('input[type=file]').first().setInputFiles([photo]);
+        await p.waitForFunction(() => { const i = document.querySelector('#orig'); return document.querySelector('#stage').dataset.label === 'photo.png' && i.complete && i.naturalWidth === 600; });
         return saved(p, () => p.click('#dl'));
     },
     image_cropper: async p => {
-        await p.locator('input[type=file]').first().setInputFiles([photo]); await p.waitForTimeout(700);
-        await slide(p, '#bri', 60); await p.waitForTimeout(200);
-        return p.evaluate(() => { const c = document.querySelector('canvas'), x = [...document.querySelectorAll('canvas')].find(k => k.width > 300) || c; return [...x.getContext('2d').getImageData(x.width * .5 | 0, x.height * .5 | 0, 1, 1).data]; });
+        const pic = () => p.evaluate(() => { const c = document.querySelector('canvas'), x = [...document.querySelectorAll('canvas')].find(k => k.width > 300) || c; return [...x.getContext('2d').getImageData(x.width * .5 | 0, x.height * .5 | 0, 1, 1).data]; });
+        await p.locator('input[type=file]').first().setInputFiles([photo]);
+        await p.waitForFunction(() => /600\D+400/.test(document.querySelector('#dims').textContent)); await still(p, pic);
+        ok(await changes(p, pic, () => slide(p, '#bri', 60)), 'image_cropper: brightness changes the preview');
+        return pic();
     },
     image_comparison_slider: async p => {
-        await p.waitForTimeout(700);
         const pic = () => p.evaluate(() => { const c = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0], x = c.getContext('2d'); return [.2, .8].flatMap(u => [...x.getImageData(c.width * u | 0, c.height * .4 | 0, 1, 1).data]); });
-        const at = await pic();
-        await p.locator('input[type=range]').evaluateAll(l => { for (const s of l) if (/bright/i.test(s.id + s.name + s.ariaLabel + s.dataset.k + (s.closest('label')?.textContent || ''))) { s.value = 60; s.dispatchEvent(new Event('input', {bubbles: true})); s.dispatchEvent(new Event('change', {bubbles: true})); } });
-        await p.waitForTimeout(300);
-        const now = await pic();
-        ok(String(now) !== String(at), 'image_comparison_slider: brightness changes the picture');
-        return now;
+        await p.waitForFunction(() => { const c = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0]; return c.getContext('2d').getImageData(c.width * .2 | 0, c.height * .4 | 0, 1, 1).data[3]; });
+        await still(p, pic);
+        ok(await changes(p, pic, () => p.locator('input[type=range]').evaluateAll(l => { for (const s of l) if (/bright/i.test(s.id + s.name + s.ariaLabel + s.dataset.k + (s.closest('label')?.textContent || ''))) { s.value = 60; s.dispatchEvent(new Event('input', {bubbles: true})); s.dispatchEvent(new Event('change', {bubbles: true})); } })), 'image_comparison_slider: brightness changes the picture');
+        return pic();
     },
 };
 const close = (a, b, by = 6) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= by);
@@ -183,24 +192,30 @@ const OTHER = {todo_list: 'state', archive_tool: 'a search field', zip_extractor
 const with_ = [];
 for (const kind of ['games', 'tools']) for (const f of readdirSync(join(ROOT, kind))) {
     if (!f.endsWith('.html')) continue;
-    const id = f.slice(0, -5), src = readFileSync(join(ROOT, kind, f), 'utf8'), sets = (src.match(SETS) || []).length > 0 && !OTHER[id], loads = LOADS.test(src);
-    if (loads) with_.push(`${kind}/${f}`);
-    ok(!sets || loads, `${id} sets ctx.filter, which Safari does not know: load canvasfilter.js, or name the reason in OTHER`);
-    ok(sets || !loads, `${id} loads canvasfilter.js but sets no canvas filter`);
+    const id = f.slice(0, -5), src = readFileSync(join(ROOT, kind, f), 'utf8');
+    // a box of Contents May Vary is a document of its own, in a frame with a canvas of its own: what the page around it loads does not reach it
+    for (const [i, part] of src.split(/(?=<template data-world=")/).entries()) {
+        const box = i && /data-world="(\w+)"/.exec(part)[1], name = box ? `${id}, box ${box},` : id, sets = (part.match(SETS) || []).length > 0 && !OTHER[id], loads = LOADS.test(part);
+        if (loads) with_.push(`${kind}/${f}` + (box ? `?world=${box}` : ''));
+        ok(!sets || loads, `${name} sets ctx.filter, which Safari does not know: load canvasfilter.js there, or name the reason in OTHER`);
+        ok(sets || !loads, `${name} loads canvasfilter.js but sets no canvas filter`);
+    }
 }
 
 const wanted = id => !only.length || only.includes(id);
 const jobs = [];
 if (existsSync(join(ROOT, 'canvasfilter.js'))) jobs.push(itself); else ok(false, 'there is no canvasfilter.js');
 for (const id of Object.keys(PAGES).filter(wanted)) jobs.push(() => driven(id));
-for (const path of with_.filter(p => wanted(p.split('/')[1].slice(0, -5)))) jobs.push(async () => {
+for (const path of with_.filter(p => wanted(p.split(/[/.]/)[1]))) jobs.push(async () => {
     const p = await open(path, true);
     await p.waitForTimeout(500);
+    const doc = path.includes('?world=') ? await (await p.waitForSelector('#stage iframe', {state: 'attached', timeout: 60000})).contentFrame() : p;       // a lake in software 3D takes its time
+    if (doc !== p) await doc.waitForFunction(() => self.K && document.querySelector('canvas'), null, {timeout: 60000});
     const errors = p.errors.filter(e => !/is not defined|dynamically imported module|module specifier/.test(e));      // libraries from hosts that are blocked here
-    ok(!errors.length && await p.evaluate(() => 'filter' in CanvasRenderingContext2D.prototype), `${path} opens in Safari: ${errors}`);
+    ok(!errors.length && await doc.evaluate(() => 'filter' in CanvasRenderingContext2D.prototype), `${path} opens in Safari: ${errors}`);
     await p.done();
 });
-await Promise.all(Array.from({length: 3}, async () => { for (let job; job = jobs.shift();) await job().catch(e => ok(false, e.message.split('\n')[0])); }));
+await Promise.all(Array.from({length: 3}, async () => { for (let job; job = jobs.shift();) await job().catch(e => ok(false, e.message.split('\n')[0] + ' ' + (e.stack.match(/canvasfilter\.mjs:\d+/) || ''))); }));
 await maker.done(); await browser.close(); server.close();
 console.log(failed ? `${failed} failed` : `canvasfilter: all good (${with_.length} pages load it)`);
 process.exit(failed ? 1 : 0);

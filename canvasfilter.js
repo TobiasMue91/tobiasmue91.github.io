@@ -13,6 +13,7 @@
    gone through pixel by pixel, some 30 to 80 ms for 4 megapixels and up to 400 for a narrow blur, so do not draw a large one filtered in every
    frame of a game.
    A picture from another site that may not be read is drawn without the filter.
+   A frame has a canvas of its own: a page that draws in an iframe (srcdoc) needs the line in the frame's document, not around it, as Contents May Vary has it.
    Test: npm run test:canvasfilter */
 (() => {
     const BOTH = [self.CanvasRenderingContext2D, self.OffscreenCanvasRenderingContext2D].filter(Boolean);
