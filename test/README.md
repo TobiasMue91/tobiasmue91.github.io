@@ -245,9 +245,15 @@ node test/connect_four.mjs --page=old.html
 The computer opponent is a search — negamax with alpha-beta, a transposition table, history
 ordering and a narrowed window at the root — and every one of those is a way to skip a move
 that should have been looked at. A pruning bug does not crash; it plays a slightly worse move,
-which nobody can see from the page. The suite takes the AI block (`const AI_LEVELS` through
-`function getAIMove()`, which touches no DOM) out of the page, splices a plain minimax beside
-it that shares the board and evaluation, and runs both in Node. It takes about 40 seconds.
+which nobody can see from the page. The suite takes the page's DOM-free `<script id="core">`, splices a
+plain minimax beside it that shares the board and evaluation, and runs both in Node. `decider` checks what the
+page says after a game, which move decided it and what would have been better, against a solver that shares no
+code with it, on 60 played-out games, and earlier positions against the opponent's search. The judge names a
+disc only when it has searched to the last one. Without the time for that it names the last disc if that left a four open,
+and otherwise what made the trap: two fours at once, a hole above the block, or no harmless column left.
+Easy overlooks a threat now and then on purpose (`slip`), the other two never do.
+Rounds that survive a reload, the keyboard and the sideways phone are in `test/half_played.mjs`,
+`test/keys_only.mjs` and `test/sideways.mjs`.
 
 | suite | what it checks |
 | --- | --- |
@@ -1908,8 +1914,9 @@ skills whose reach must stay in its band and agree between a phone and a desktop
 and checks that the no-guess solver is sound and that every board it passes really can be
 cleared without a guess — the one promise on that page nobody can see from the page.
 `test/connect_four.mjs` runs the computer opponent of `games/connect_four.html` in Node and
-checks that its pruned search returns what plain minimax does, and that no difficulty ever
-misses a win, a block, or hands over a win it could avoid. Run it after touching the AI.
+checks that its pruned search returns what plain minimax does, that no difficulty ever
+misses a win, that only Easy misses a block or hands over a win it could avoid, and that the move it calls decisive after a game
+is the one an independent solver finds. Run it after touching the core.
 `test/downhill_dreamer.mjs` runs the DOM-free `<script id="core">` block of
 `games/downhill_dreamer.html` (terrain, flight, rules): bots of four skill levels play whole
 days and must get what each deserves, and the landing guide must show where the bird really

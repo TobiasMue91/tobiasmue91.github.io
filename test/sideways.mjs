@@ -25,6 +25,7 @@ const GAMES = {
     'word_search': {board: ['#board', 250], need: ['#back']},
     'hangman': {board: ['#plate', 170], need: ['#keys button']},
     'checkers': {taps: ['#play'], board: ['#board', 270], need: ['#undo', '#new']},
+    'connect_four': {board: ['#cols', 270], need: ['#lv button', '#undo', '#new', '#snd']},
     'water_sort': {board: ['#c', 300], need: ['#undo', '#top', '#list', '#sound']},
     'nonogram': {board: ['#board', 250], need: ['#tLay', '#tMark', '#undo', '#hintb']},
     'color_flood': {board: ['#board', 270], need: ['#sw button', '#hint', '#lv']},

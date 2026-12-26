@@ -178,7 +178,7 @@ const ENDS = {
     catchcircle: ['show', 'start()', "game.lives = 0; game.over = true; onEvents([{type: 'over'}])"],
     checkers: ['finish', '#play', "finish({winner: C.RED, why: 'moves'})"],
     color_guessing_game: ['showSheet', '', "(function go() { if (document.querySelector('.sheet')) return; document.getElementById('stub').click(); setTimeout(go, 250); })()"],
-    connect_four: ['showWinModal', '', "game.winner = 'red'; showWinModal()"],
+    connect_four: ['finish', "level('human')", '[0, 1, 0, 1, 0, 1, 0].forEach(c => drop(c))'],
     emoji_horde_survival: ['finish', '#play', 'finish()'],
     emoji_puzzle_mania: ['end', '#modeBtn', 'end(performance.now())'],
     escapement: ['gameOver', '#go', 'gameOver({score: 10, parts: 1})'],
