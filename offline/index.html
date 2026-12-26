@@ -334,7 +334,9 @@ addEventListener('error', e => { if (e.target.localName === 'img') e.target.styl
 
     function needs(html, url) {
         const found = new Map(), add = (u, kind) => { u.hash = ''; if (!found.has(u.href)) found.set(u.href, kind); };
-        const text = html.replaceAll('&amp;', '&');
+        // Fonts whose rules stand in the page (util/fonts.py) come in parts, and only some of them are needed: see fonts().
+        const RULES = /@font-face\s*{[^}]*fonts\.gstatic\.com[^}]*}/g, parts = fonts((html.match(RULES) || []).join(''), url);
+        const text = html.replace(RULES, '').replaceAll('&amp;', '&');
         for (const [, s] of text.matchAll(NAMED)) {
             let u; try { u = new URL(s, url); } catch (e) { continue; }
             if (/^https:/.test(s) ? LIBS.test(u.hostname) && !u.pathname.endsWith('/') : u.origin === HERE) add(u, 'file');
@@ -346,7 +348,7 @@ addEventListener('error', e => { if (e.target.localName === 'img') e.target.styl
         }
         const map = importMap(text);
         if (map || /type=["']?module/.test(text)) for (const u of imports(text, url, map)) add(u, 'module');
-        return {found, map};
+        return {found, map, parts};
     }
     function importMap(text) {
         const m = text.match(/<script[^>]*importmap[^>]*>([\s\S]*?)<\/script>/);
@@ -395,8 +397,9 @@ addEventListener('error', e => { if (e.target.localName === 'img') e.target.styl
     async function savePage(url, bare) {
         const r = await get(url, true);
         if (r.status !== 200) throw new Error('status ' + r.status);
-        const html = await r.clone().text(), {found, map} = needs(html, url), seen = new Set(), chars = characters(html);
+        const html = await r.clone().text(), {found, map, parts} = needs(html, url), seen = new Set(), chars = characters(html);
         const list = [...found].map(([u, kind]) => [new URL(u), kind]).filter(([u]) => !bare || !/\.webp$/.test(u.pathname));
+        list.push(...parts.map(f => [f.url, 'file', f.ranges]));
         // a list that grows, not a call within a call: modules may import each other in a ring
         for (const [u, kind, ranges] of list) {
             if (seen.has(u.href) || ranges && !ranges.some(([a, z]) => chars.some(c => c >= a && c <= z))) continue;
