@@ -32,6 +32,7 @@ const section = name => console.log(`\n=== ${name} ===`);
 const html = readFileSync(PAGE, 'utf8');
 const src = html.match(/<script id="core">([\s\S]*?)<\/script>/)[1];
 const module_ = {exports: {}};
+globalThis.PdfPages = createRequire(import.meta.url)('../pdfpages.js');   // the page loads it beside its core
 new Function('module', src)(module_);
 const C = module_.exports;
 

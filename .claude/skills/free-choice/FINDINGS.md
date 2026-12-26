@@ -18,23 +18,29 @@ fresh find may well be better than anything here.
 
 ## Due
 
-(nothing at the moment)
+* **Connect Four looks like a form** beside the other board games; it plays to the end without a fault. One round on a phone,
+  2026-12-23, seen again beside eleven others 2026-12-24. On a desktop (1280 x 800) a third of the board's panel is empty, on a phone the choice of opponent lies below the board, and the medium computer beat careless play in six moves, 2026-12-25. Passed over: #708, #751, #766, #772, #776.
 
 ## Open
 
+* **What `pdfpages.js` was not tried on**: Adobe Acrobat and Apple's Preview, and a form with sums that a visitor fills in after merging. Results were read by MuPDF, PDFium, Poppler, qpdf and Chrome's own viewer; 345 real PDFs look the same before and after. Not carried over, as before: tags for
+  screen readers, page labels, attached files (the XML of an e-invoice, too), scripts of the whole document. Two limits by design, neither said on the pages: a second form with the same field names keeps its sums as numbers but no longer adds up, and a page whose drawing commands are damaged keeps the whole
+  list of pictures it shares with others. 2026-12-26. New in #776.
+* **A file that opens without a password but forbids copying**, as many banks send them, is refused by the PDF Merger as "Locked with a password", with the advice to print it as a new PDF; the Splitter names the reason and links to the PDF Password Unlocker. The PDF Editor opens such files by itself with qpdf. Tried with a file made here, 2026-12-26. New in #776.
+* **The homepage finds no PDF Merger for "join two pdfs"** (JPG to PDF is the only hit) and nothing for "put pdfs together"; "merge pdfs" and "combine pdfs" have it second. The other 18 of 22 everyday queries led somewhere sensible. `ALIASES` in `search.js`. Typed by script, 2026-12-26. New in #776.
+* **Beware of PDFium without a form**: `pypdfium2` leaves form fields blank where Chrome shows them, so a merged form looked empty that was not. Chrome's own viewer can be photographed here: headed Chromium under `Xvfb`, then ImageMagick's `import -window root`. 2026-12-26. New in #776.
 * **What the Video Compressor was not tried on**: a real phone or a computer with a video chip, where its encoder is another one; here it was Chromium's OpenH264 in software, and Firefox's. How near a phone's encoder keeps to a rate decides how often a second try is needed. WebKitGTK writes no H.264, so Safari's MP4 was not
   seen at all; HDR from an iPhone (HEVC) was only imitated with VP9. One film at a time: a queue for several is missing. The AAC encoder it brings for Firefox is about 5 dB behind FFmpeg's on a test tone with hiss. 2026-12-26. New in #772.
 * **Twelve video and audio tools do their work in Safari's engine and in Firefox**: a small MP4 or MP3 opened, and cut, turned into a GIF or a still where that takes one press; exports that need a library from another host could not be tried. Nothing to do. 2026-12-26. New in #772.
 * **About ten tools that open pictures take no Ctrl+V**: EXIF Viewer, Noise Reducer, Passport Photo Maker, the logo of the QR Code Generator, Sensitive Data Redactor, Border Radius Generator, File Type Identifier. About forty others do, so a screenshot from the clipboard is expected to work. By grep, none tried, 2026-12-26. `drop.js` shows how one file
-  could give it to all of them. New in #772.
-* **Border Radius Generator: a picture dropped on the page goes nowhere**, and `npm run test:drop` is red for it. Its file field stands in a row that is hidden until "Image" is chosen as the fill, so `drop.js` finds no field; a drop should choose "Image" by itself. Run alone three times, 2026-12-26. New in #772.
+  could give it to all of them. New in #772. Passed over: #776.
 * **`npm run test:related` stood still both times it was run whole**: once beside other suites (17 minutes without a line or any work), once almost alone (nothing after ten). With `rules` or named pages it runs through in seconds; which page holds it was not looked into. 2026-12-26. New in #772.
 * **Four pages still wait for another host before they show anything**: Argumentator (Vue writes the page), HTML Table Generator and PHP Minifier (Tailwind from a CDN), Image Noise Reducer (Bootstrap). Their whole look hangs on the library, so shown earlier they would be
   bare text; the cure is their next remake. `LATER` in `test/first_paint.mjs` names them, the other pages no longer wait. 2026-12-26. New in #769.
 * **The Grammar Checker loads 7.2 MB as soon as it is opened**, 15 s at 9 Mbit/s until the first mark (it was twice that until #769). It cannot be less with this checker; whether it should wait for the first tap is open, because the example's marks show what the page does. `sw.js` keeps nothing above 6 MB, so
   the page probably checks nothing offline (from the code). Measured, 2026-12-26. New in #769.
 * **13 pages are wider than a phone of 360 px**, most by 5 to 27 px: Pixel Art Editor 387, Physics Simulator 385, Sensitive Data Redactor 382, Redshift 379, Font Pixel Preview and Online Video Editor 377, Yahtzee 376, UUID Generator 372, Planet Size Comparison, Time Travel Agency 367, Family Tree Builder 366
-  (Escapement's 608 and the HTML Table Generator's 1151, there without its library, were not looked into). By script right after opening, 2026-12-26; none was looked at by eye, and where the page hides the overflow something may be cut off. New in #769. Passed over: #772.
+  (Escapement's 608 and the HTML Table Generator's 1151, there without its library, were not looked into). By script right after opening, 2026-12-26; none was looked at by eye, and where the page hides the overflow something may be cut off. New in #769. Passed over: #772, #776.
 * **What `util/fonts.py` was not tried on**: a real phone. All its pages open in WebKit and Firefox without a new error and both read the rules (`probes/engines.mjs`), but no font could be fetched there; the first picture was measured in Chromium over a slowed line (`probes/slow_line.mjs`). That Google keeps the addresses of its font files is what eight outdated addresses showed (Roboto v15 and Open Sans v13 of about 2015 among them), all still there on 2026-12-26; Google promises it nowhere. Should they go,
   the pages fall back to a system font and `python util/fonts.py --renew` mends all of them. New in #769.
 * **All 362 pages open in Safari's engine (WebKitGTK 2.52) and in Firefox 162 without an error of their own**: nothing to do, listed so that nobody sweeps again soon. `probes/engines.mjs`, 2026-12-26. What failed asked for a library from another host, which is
@@ -50,10 +56,9 @@ fresh find may well be better than anything here.
   from arXiv were only read for false alarms, not compared line by line. Known gaps stand in `LOOSE` in `test/latex_editor.mjs`. Three critics who use Overleaf missed most: real pages in the preview (footnotes at the foot, page numbers in the contents), simple TikZ pictures (a box now), Beamer themes, find and replace,
   an outline. 2026-12-26. New in #767.
 * **`npm run test:offline` is red on some days**, by the calendar: it wants a picture in all six places of the homepage's showcase once every game is saved, but Mystery AI, which stands there on 2026-12-26, needs a server and is not among the games to save. Seen twice, once on an untouched main.
-  That the other days pass is inferred, not run. What a visitor without a connection sees in that place was not looked at. Red again on the same day, only for this. New in #767. Passed over: #768.
+  That the other days pass is inferred, not run. What a visitor without a connection sees in that place was not looked at. Red again on the same day, only for this. New in #767. Passed over: #768, #776.
 * **Two pages for one job**: RegExpress (`regexpress`) and Regex Tester, HTML Minifier (`minify`) and Code Minifier. Whether the weaker ones should lead to the better was not decided: each was opened once, none compared, and an address that ranks would be given up. 2026-12-25. New in #767.
 * **`npm run test:related` runs longer than two minutes here** and is cut off by the usual limit of a foreground command, which looks like a failure. Run it in the background. 2026-12-25. New in #767.
-* **`npm run test:translated` is red on Bingo**: the letter on a called ball (`span.l`) has no `translate="no"`, so in German the ball I 17 may read "Ich 17". One attribute in `games/bingo.html`. Two runs, 2026-12-26. New in #767. Passed over: #768.
 * **Pictures and videos saved on an iPhone land in the Files app, not in Photos**, when a page only has a download link; about 45 to 52 pages with a picture or a video to save have no share button, 24 have one. By grep and from WebKit's bug reports, 2026-12-25; it cannot be seen here, and a newer iOS
   may offer Photos by itself: needs a look at a real iPhone first. New in #766.
 * **What the Passport Photo Maker was not tried on**: a real phone, Firefox and Safari, a real printer, and no photo of it was handed in at an office. The face finder (`data/facefinder`) found the face in seven of eight portraits, all at the right way up; its lines were off by about a tenth of the head at worst, which is why the page calls them a guess. Three-quarter views and hats are the visitor's to place.
@@ -88,8 +93,6 @@ fresh find may well be better than anything here.
 * **`test/epub_reader.mjs` fails now and then**, each time at another place (three runs in three, on plain main as well): it reads the book
   before the chapter's text is there. In a container with 4 cores, 2026-12-23. New in #708.
 * **E-Number Converter answers `1,5e3` with dashes** and does not say why. Typed by hand, 2026-12-23. Passed over: #708.
-* **Connect Four looks like a form** beside the other board games; it plays to the end without a fault. One round on a phone,
-  2026-12-23, seen again beside eleven others 2026-12-24. On a desktop (1280 x 800) a third of the board's panel is empty, on a phone the choice of opponent lies below the board, and the medium computer beat careless play in six moves, 2026-12-25. Passed over: #708, #751, #766, #772.
 * **"Copied" although nothing was copied, on about 20 tools.** With the clipboard refused (stubbed, `execCommand` too) 23 of 106 tools
   that reacted still say so, Hash Generator, Tip Calculator and Date Calculator among them. A browser rarely refuses after a click, so few people meet it.
   By script, 2026-12-23. Passed over: #709.
@@ -209,10 +212,6 @@ fresh find may well be better than anything here.
 * **No tool for lists** (sort lines, take out duplicates, shuffle, number, compare two lists, change the separator). The homepage finds nothing for "alphabetize list", "remove duplicate lines" or "shuffle names", and the Font Inspector for "sort lines"; no
   page does it (searched in all of `tools/`, 2026-12-26; the Decision Wheel shuffles and sorts its own entries). Too much work for what it is known to bring: it is a page the site does not have and not a fault of one it has, a good one is six tools in one,
   and that anybody looks for it here is a guess, as with the other missing pages below. It is still the first of them to pick for whoever wants to make a new tool. New in #760. #762, #766, #767, dropped in #768.
-* **`test/drop.mjs` fails for the CSS Border Radius Generator**: a picture dropped on the page as it opens goes nowhere, because its file field stands in the Image panel, which is closed. Hardly anybody would notice: that the page takes a picture at all is said
-  only under "Image", and once that is chosen a picture dropped anywhere is taken ("image applied", seen by script and screenshot, 2026-12-26). The suite stays red for this page until somebody works on it: move `#imgFile` out of the panel and switch to "Image" when it changes, a few lines.
-  New in #728. #748, #750, #752, #754, #756, #758, #760, #762, #766, dropped in #767.
-
 * **The homepage finds nothing for "whiteboard", "secret santa" or "darts"**, which the site lacks (40 everyday queries, 2026-12-23; the others led somewhere sensible). Forty more on 2026-12-24: nor for "currency converter", "meme", "screen recorder", "flip a coin", "sticky notes", "teleprompter", "collage" or "calorie calculator" ("webcam test" and "speaker test" have a page since #752). Thirty-five more on the same day: nor for "gamepad tester", "hearing test", "crossword maker", "team generator", "coin flip" or "resume builder"; "bingo card generator" and "word search maker" lead to the games.
   That people look for them here is a guess. Thirty-four more on 2026-12-25: nor for "remove duplicates", "alphabetical order", "sort lines", "compare lists", "average calculator", "grade calculator" or "gpa calculator". Again on 2026-12-25: nor for "multiplication table", "christmas", "blank page", "battleship", "roulette", "gin rummy" or
   "screen ruler"; "random team picker" finds the Decision Wheel, "mp3 to text" the Webcam & Mic Test. And on that day again: nor for "photo collage", "meme generator" or "slow motion".
