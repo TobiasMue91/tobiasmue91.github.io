@@ -158,7 +158,7 @@ dialog form button{background:none;border:1px solid var(--line);border-radius:6p
     </div>
     <div id="status" role="status" aria-live="polite"></div>
     <ol id="pages" aria-label="Pages of the merged PDF, in order"></ol>
-    <p class="trust">Tap a page to see it large. Pages are copied as they are, text and images untouched. Bookmarks and fillable form fields are not carried over.</p>
+    <p class="trust">Tap a page to see it large. Pages are copied as they are, with their links, bookmarks and form fields. Nothing of a page you leave out stays in the file.</p>
   </section>
   <section id="sources" aria-labelledby="sh">
     <h2 id="sh">Files <span id="fcount"></span><button id="clear" type="button">Clear all</button></h2>
@@ -170,7 +170,7 @@ dialog form button{background:none;border:1px solid var(--line);border-radius:6p
   </section>
   <related-pages style="grid-column:1/-1;margin-top:32px"></related-pages>
 </main>
-<footer><span class="cav">Tap a page to see it large. Pages are copied as they are; bookmarks and fillable form fields are not carried over.</span><a href="https://www.gptgames.dev/">gptgames.dev</a> · free tools that run in your browser</footer>
+<footer><span class="cav">Tap a page to see it large. Pages are copied as they are, with links, bookmarks and form fields; nothing of a page you leave out stays in the file.</span><a href="https://www.gptgames.dev/">gptgames.dev</a> · free tools that run in your browser</footer>
 <dialog id="view" aria-label="Page preview"><form method="dialog"><button aria-label="Close preview">Close</button></form><img id="big" alt=""><p id="bigcap"></p></dialog>
 <div id="toast" role="status" aria-live="polite"><span></span><button type="button">Undo</button></div>
 
@@ -256,7 +256,7 @@ dialog form button{background:none;border:1px solid var(--line);border-radius:6p
       const doc = await PDFLib.PDFDocument.load(bytes, {updateMetadata: false});
       const n = doc.getPageCount();
       if (!n) return {ok: false, why: 'empty'};
-      return {ok: true, pages: n};
+      return Object.assign({ok: true, pages: n}, root.PdfPages.signed(PDFLib, doc) ? {signed: true} : {});
     } catch (e) {
       if (e && /encrypt/i.test(e.name + ' ' + e.message)) return {ok: false, why: 'locked'};
       return {ok: false, why: 'corrupt'};
@@ -266,27 +266,13 @@ dialog form button{background:none;border:1px solid var(--line);border-radius:6p
   // The merge. sources: {id: Uint8Array}; steps from plan(). onProgress(done, total).
   async function merge(PDFLib, sourceBytes, steps, opts) {
     opts = opts || {};
-    const out = await PDFLib.PDFDocument.create();
     const docs = {};
-    let done = 0;
-    // Copy runs of pages from the same file in one call (keeps shared resources shared).
-    for (let i = 0; i < steps.length;) {
-      let j = i; while (j < steps.length && steps[j].id === steps[i].id) j++;
-      const id = steps[i].id;
-      if (!docs[id]) docs[id] = await PDFLib.PDFDocument.load(sourceBytes[id], {updateMetadata: false});
-      const run = steps.slice(i, j);
-      const copied = await out.copyPages(docs[id], run.map(s => s.page));
-      copied.forEach((pg, k) => {
-        if (run[k].rotate) pg.setRotation(PDFLib.degrees((pg.getRotation().angle + run[k].rotate) % 360));
-        out.addPage(pg);
-        done++;
-        if (opts.onProgress) opts.onProgress(done, steps.length);
-      });
-      i = j;
-    }
+    for (const s of steps) if (!docs[s.id]) docs[s.id] = await PDFLib.PDFDocument.load(sourceBytes[s.id], {updateMetadata: false});
+    const out = root.PdfPages.assemble(PDFLib, docs, steps, opts.onProgress);
+    const now = new Date(); out.setCreationDate(now); out.setModificationDate(now);
     if (opts.title) out.setTitle(opts.title);
     out.setProducer('gptgames.dev PDF Merger (pdf-lib)');
-    return out.save();
+    return out.save({updateFieldAppearances: false});
   }
 
   const api = {PALETTE, isPdf, parseRange, plan, fileName, bytesLabel, inspect, merge};
@@ -295,6 +281,7 @@ dialog form button{background:none;border:1px solid var(--line);border-radius:6p
 </script>
 
 <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="../pdfpages.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
 (() => {
@@ -325,7 +312,7 @@ function undo() { if (!history.length) return; files = history.pop(); render(); 
 
 // ---- worker: inspection and merge off the main thread ----
 const coreSrc = document.getElementById('core').textContent;
-const workerSrc = `importScripts('https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js');
+const workerSrc = `importScripts('https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js', '${new URL('../pdfpages.js', location.href)}');
 var module={exports:{}};${coreSrc};var C=module.exports;
 onmessage=async e=>{const m=e.data;try{
  if(m.type==='inspect'){postMessage({id:m.id,res:await C.inspect(PDFLib,new Uint8Array(m.bytes))});}
@@ -427,7 +414,7 @@ async function addFiles(list) {
     try { f.bytes = new Uint8Array(await file.arrayBuffer()); } catch (e) { f.broken = true; f.why = 'unread'; }
     if (f.bytes) {
       const r = await inspect(f.bytes);
-      if (r.ok) f.pages = r.pages; else { f.broken = true; f.why = r.why; }
+      if (r.ok) { f.pages = r.pages; f.signed = r.signed; } else { f.broken = true; f.why = r.why; }
     }
     f.loading = false;
     render(f.id); $('#pages').scrollLeft = 0;
@@ -556,7 +543,7 @@ function updateRow(li, f, i) {
   li.classList.toggle('broken', f.broken);
   li.querySelector('.nm').textContent = f.name;
   li.querySelector('.nm').title = f.name;
-  const meta = f.loading ? 'Reading…' : f.broken ? C.bytesLabel(f.size) : `${f.pages} page${f.pages === 1 ? '' : 's'} · ${C.bytesLabel(f.size)}${f.rotate ? ` · turned ${f.rotate}°` : ''}`;
+  const meta = f.loading ? 'Reading…' : f.broken ? C.bytesLabel(f.size) : `${f.pages} page${f.pages === 1 ? '' : 's'} · ${C.bytesLabel(f.size)}${f.rotate ? ` · turned ${f.rotate}°` : ''}${f.signed ? ' · digitally signed: merging keeps the picture of the signature, not its validity' : ''}`;
   li.querySelector('.meta').textContent = meta;
   const inp = li.querySelector('input'), err = li.querySelector('.err'), lab = li.querySelector('label.rg');
   lab.hidden = f.broken || f.loading;

@@ -9847,13 +9847,15 @@ async function mergeBlobs(nodes) {
         if (!window.PDFLib) {
             await loadLibrary('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js', 'PDF Merge');
         }
-        const merged = await PDFLib.PDFDocument.create();
-        for (const b of blobs) {
-            const src = await PDFLib.PDFDocument.load(await b.arrayBuffer());
-            const pages = await merged.copyPages(src, src.getPageIndices());
-            pages.forEach(p => merged.addPage(p));
+        if (!window.PdfPages) await loadLibrary('../pdfpages.js', 'PDF Merge');
+        const docs = {}, steps = [];
+        for (const [i, b] of blobs.entries()) {
+            docs[i] = await PDFLib.PDFDocument.load(await b.arrayBuffer(), {updateMetadata: false});
+            docs[i].getPageIndices().forEach(page => steps.push({id: i, page}));
         }
-        const bytes = await merged.save();
+        const merged = PdfPages.assemble(PDFLib, docs, steps);
+        merged.setCreationDate(new Date());
+        const bytes = await merged.save({updateFieldAppearances: false});
         return new Blob([bytes], {type: 'application/pdf'});
     }
     if (mime === 'application/json') {

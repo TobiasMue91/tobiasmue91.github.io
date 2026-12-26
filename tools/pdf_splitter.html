@@ -207,7 +207,7 @@ footer a{color:var(--muted)}
   </div>
   <ul id="files" aria-label="Files you will get"></ul>
   <button id="more" type="button" hidden></button>
-  <p class="trust"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 7v5M8 4.2v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Pages are copied as they are: text stays selectable and nothing is re-compressed. <b>Bookmarks and fillable form fields aren’t carried over.</b></span></p>
+  <p class="trust"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 7v5M8 4.2v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Pages are copied as they are, with their links, bookmarks and form fields. <b>Nothing of the other pages stays in a file.</b></span></p>
   <div id="pagesHead"><b id="ph1">Pages</b><span id="ph2"></span></div>
   <ul id="pages" aria-label="Pages"></ul>
 </section>
@@ -470,7 +470,7 @@ footer a{color:var(--muted)}
       const doc = await PDFLib.PDFDocument.load(bytes, {updateMetadata: false});
       const n = doc.getPageCount();
       if (!n) return {ok: false, why: 'empty'};
-      return {ok: true, pages: n};
+      return Object.assign({ok: true, pages: n}, root.PdfPages.signed(PDFLib, doc) ? {signed: true} : {});
     } catch (e) {
       if (e && /encrypt/i.test(e.name + ' ' + e.message)) return {ok: false, why: 'locked'};
       return {ok: false, why: 'corrupt'};
@@ -478,7 +478,7 @@ footer a{color:var(--muted)}
   }
 
   // The split. parts: arrays of 0-based pages. Each output keeps the pages exactly (content streams,
-  // fonts, rotation, annotations are copied, nothing is re-rendered). onProgress(done, total) per page;
+  // fonts, rotation, annotations are copied, nothing is re-rendered) and holds nothing of the others (pdfpages.js). onProgress(done, total) per page;
   // shouldStop() is polled between files.
   async function split(PDFLib, bytes, parts, opts) {
     opts = opts || {};
@@ -488,13 +488,11 @@ footer a{color:var(--muted)}
     const out = []; let done = 0;
     for (const pages of parts) {
       if (opts.shouldStop && opts.shouldStop()) return null;
-      const doc = await PDFLib.PDFDocument.create({updateMetadata: false});
-      const copied = await doc.copyPages(src, pages);
-      for (const pg of copied) doc.addPage(pg);
+      const doc = root.PdfPages.assemble(PDFLib, {src}, pages.map(page => ({id: 'src', page})));
       if (title) doc.setTitle(title);
       if (author) doc.setAuthor(author);
       doc.setProducer('gptgames.dev PDF Splitter (pdf-lib)');
-      out.push(await doc.save());
+      out.push(await doc.save({updateFieldAppearances: false}));
       done += pages.length;
       if (opts.onProgress) opts.onProgress(done, total);
     }
@@ -543,7 +541,7 @@ let building = false;
 
 // ---------- worker: pdf-lib and JSZip off the main thread ----------
 const coreSrc = document.getElementById('core').textContent;
-const workerSrc = `importScripts(${LIBS.map(u => JSON.stringify(u)).join(',')});
+const workerSrc = `importScripts(${[...LIBS, new URL('../pdfpages.js', location.href).href].map(u => JSON.stringify(u)).join(',')});
 ${coreSrc}
 const C = self.SplitCore;
 async function example() {
@@ -638,7 +636,7 @@ async function openFile(file, note) {
     else srcError(`“${esc(file.name)}” couldn’t be read. It may be damaged or only partly downloaded.${keep}`);
     return;
   }
-  setDoc({name: file.name, size: bytes.length, bytes, pages: r.pages, example: false, key: file.name + '|' + bytes.length});
+  setDoc({name: file.name, size: bytes.length, bytes, pages: r.pages, signed: r.signed, example: false, key: file.name + '|' + bytes.length});
   if (note) srcError(note);
 }
 
@@ -655,7 +653,7 @@ function setDoc(d) {
   $('#exPill').hidden = !d.example;
   $('#nm').textContent = d.name;
   $('#nm').title = d.name;
-  $('#meta').textContent = `${d.pages} page${d.pages === 1 ? '' : 's'} · ${C.bytesLabel(d.size)}`;
+  $('#meta').textContent = `${d.pages} page${d.pages === 1 ? '' : 's'} · ${C.bytesLabel(d.size)}${d.signed ? ' · digitally signed: splitting keeps the picture of the signature, not its validity' : ''}`;
   $('#pick').classList.toggle('quiet', !d.example);
   $('#pick span').textContent = d.example ? 'Choose your PDF' : 'Choose another PDF';
   $('#done').textContent = '';
