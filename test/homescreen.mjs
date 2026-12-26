@@ -9,7 +9,7 @@
 //
 // Promises: every entry has an icon and a manifest, up to date, and its page loads the script; Chromium reads the manifest without complaint.
 // Nothing is offered on the first day, nor to a browser that cannot do it, nor inside the installed app; from the second day on it is, the
-// browser's own dialog opens once per event, the cross and an installation end it for good, an iPhone gets the steps. On the full-screen tools the
+// browser's own dialog opens once per event, the cross and an installation end it for good, an iPhone and Firefox on Android get the steps. On the full-screen tools the
 // offer is inside the window and under nothing. Whether the end screens of the games have room for it is asked by `node test/related.mjs --returning`.
 // Not checked: the installation itself, and Safari.
 import {readFileSync, existsSync, statSync, mkdirSync} from 'fs';
@@ -161,6 +161,10 @@ if (part('offer') || part('places')) {
             await low(q.p);
             ok(await away(q.p), 'nor does the browser inside another app on an iPhone');
             await q.end();
+            const f = await visit(TOOL, {viewport: {width: 1280, height: 800}, userAgent: 'Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0'});
+            await low(f.p);
+            ok(await away(f.p), 'nor does Firefox on a computer');
+            await f.end();
         },
         async 'installed'() {
             const ctx = await browser.newContext(PHONE), p = await ctx.newPage();
@@ -184,6 +188,19 @@ if (part('offer') || part('places')) {
             await p.locator('home-screen .add').click();
             await box.locator('.ok').click();
             ok(!await row(p).isVisible() && (await kept(p))[TOOL] === 0, 'after "Got it" it is gone');
+            ok(!errors.length, 'no script errors', errors.join(' | '));
+            await end();
+        },
+        async 'Firefox on Android'() {
+            const {p, errors, end} = await visit(TOOL, {...PHONE, userAgent: 'Mozilla/5.0 (Android 16; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0'});
+            await low(p);
+            ok(await there(p), 'Firefox on Android is offered it, too');
+            await p.locator('home-screen .add').click();
+            const box = p.locator('home-screen dialog');
+            ok(await box.isVisible() && /Add app to Home screen/.test(await box.locator('ol').textContent()) && !/Share/.test(await box.textContent()), 'and gets the steps of its own menu');
+            if (shots) await p.screenshot({path: join(shots, 'firefox_steps.png')});
+            await box.locator('.ok').click();
+            ok(!await row(p).isVisible() && (await kept(p))[TOOL] === 0, 'after "Got it" it is gone there as well');
             ok(!errors.length, 'no script errors', errors.join(' | '));
             await end();
         }

@@ -12,8 +12,8 @@
    The offer comes only
      - from the second day on which somebody opens this same page: homescreen.v1 in localStorage holds the first day of each, 0 = never again,
      - and only to who has not put it away on three pages: `crosses` there counts them, and from the third on no page asks,
-     - where a tap can do it (Chrome, Edge, Samsung on `beforeinstallprompt`) or on an iPhone or iPad, where it opens the three steps:
-       Safari lets no page do it. Firefox and Safari on a Mac get nothing.
+     - where a tap can do it (Chrome, Edge, Samsung on `beforeinstallprompt`), or where it opens the steps to do it by hand, as the browser
+       lets no page do it: on an iPhone or iPad, and in Firefox on Android. Firefox and Safari on a computer get nothing.
    It stays away for good after the cross, after "Got it" and once installed, and it is never there inside an installed app.
    Chrome's own bar at the bottom of the window is held back: it would come up in the middle of a game.
    Who has installed the whole site gets no offer for a single page; Chrome counts those as part of it.
@@ -38,7 +38,8 @@
     // ---------- who is offered it ----------
     const iPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
     // the browsers inside other apps have no way to the home screen; they leave out "Safari", Google's app names itself
-    const steps = iPhone && /Safari\//.test(navigator.userAgent) && !/GSA\//.test(navigator.userAgent);
+    const fox = /Android.*Firefox\//.test(navigator.userAgent);
+    const steps = fox || iPhone && /Safari\//.test(navigator.userAgent) && !/GSA\//.test(navigator.userAgent);
     const inApp = navigator.standalone === true || ['standalone', 'minimal-ui'].some(m => matchMedia(`(display-mode:${m})`).matches);
     const now = new Date(), today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-');
     const read = () => { try { const d = JSON.parse(localStorage.getItem(KEY)); return d && typeof d === 'object' ? d : {}; } catch (e) { return {}; } };
@@ -88,7 +89,13 @@ li small{font-size:14px}
 .ok{display:block;width:100%;min-height:48px;margin-top:18px;border-radius:14px;background:#1f5fd6;color:#fff;font-weight:700}
 @media (prefers-color-scheme:dark){dialog{background:#212329;color:#f0f1f4}li::before{background:#2f3e5e;color:#b9d0ff}}`;
     const svg = path => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
-    const SHARE = svg('<path d="M12 15V3M8 6.5 12 3l4 3.5M7 10H5v11h14V10h-2"/>'), PLUS = svg('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/>');
+    const SHARE = svg('<path d="M12 15V3M8 6.5 12 3l4 3.5M7 10H5v11h14V10h-2"/>'), PLUS = svg('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/>'),
+        DOTS = svg('<path d="M12 5v.01M12 12v.01M12 19v.01" stroke-width="3.5"/>');
+    // word for word what the browser's own menu says
+    const HOW = fox ? `<li><span>Open Firefox’s menu ${DOTS}</span></li>
+<li><span>Tap <b>Add app to Home screen</b>. <small>If it is not there, look behind <b>More</b>.</small></span></li><li><span>Confirm that you want to add it.</span></li>`
+        : `<li><span>Tap ${SHARE} <b>Share</b> in the browser’s bar. <small>If it is not there, look behind the ••• button.</small></span></li>
+<li><span>Scroll down to ${PLUS} <b>Add to Home Screen</b>.</span></li><li><span>Tap <b>Add</b>.</span></li>`;
     const node = (tag, name, html) => { const e = document.createElement(tag); if (name) e.className = name; if (html) e.innerHTML = html; return e; };
     let app = null;
     const known = () => app = app || fetch(file('.webmanifest')).then(r => r.ok ? r.json() : Promise.reject());
@@ -144,11 +151,10 @@ li small{font-size:14px}
             title.id = 'title';
             box.setAttribute('aria-labelledby', 'title');
             top.append(Object.assign(node('img'), {src: file('.png'), alt: ''}), title);
-            box.append(top, node('ol', '', `<li><span>Tap ${SHARE} <b>Share</b> in the browser’s bar. <small>If it is not there, look behind the ••• button.</small></span></li>
-<li><span>Scroll down to ${PLUS} <b>Add to Home Screen</b>.</span></li><li><span>Tap <b>Add</b>.</span></li>`));
+            box.append(top, node('ol', '', HOW));
             const note = node('p', 'note');
             note.textContent = game ? 'It starts afresh there: scores and saves from this browser do not come along.' : 'It may start afresh there: what you have saved in this browser does not always come along.';
-            box.append(note, ok);
+            box.append(...(fox ? [] : [note]), ok);   // Firefox opens it with the storage it has
             ok.type = 'button';
             ok.onclick = () => { box.close(); never(); };
             box.onclick = e => { if (e.target === box) box.close(); };
