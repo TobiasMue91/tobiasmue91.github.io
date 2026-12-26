@@ -3,11 +3,13 @@
 //   node test/water_sort.mjs rules    # without a browser, about a second
 //   node test/water_sort.mjs page     # Playwright's Chromium, own server
 // rules reads <script id="core"> out of the page: pours by hand (hidden layers, padlocks, who goes on stage when), that random play never
-// loses or invents a drop, that all 36 songs can be sorted without the spare bottle and get harder, and that every tune has as many
+// loses or invents a drop, that tumblers (two layers) and tinted bottles (one colour) keep their
+// rules, that all 80 songs can be sorted without the spare bottle, get harder, and that their par can be reached, and that every tune has as many
 // chords as bars and full bars. A saved game is a list of pours, so the deals may not change: PINNED holds their checksum. When it does
 // change, either keep the deals or give the save a new key.
 // page: deals of the day can be solved, a round survives a reload and can be given up, a dead end offers the way back and takes it, undo
-// brings a player down from the stage, a whole song by taps ends in the finale with the par and opens the next one, a damaged save.
+// brings a player down from the stage, a whole song by taps ends in the finale with the par and opens the next one, a hint shows a pour
+// that leads on and costs the star, an old song played again does not set the tour back, saves of the first tour (36 songs) and damaged ones.
 import {readFileSync, existsSync, statSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {createRequire} from 'node:module';
@@ -20,7 +22,7 @@ const only = process.argv[2];
 let passed = 0, failed = 0;
 const ok = (c, what) => { if (c) passed++; else { failed++; console.error('FAIL ' + what); } };
 const eq = (a, b, what) => ok(JSON.stringify(a) === JSON.stringify(b), `${what}: got ${JSON.stringify(a)}, wanted ${JSON.stringify(b)}`);
-const PINNED = '8osxfu';
+const PINNED = ['8osxfu', '18v2ilh']; // songs 1 to 36, songs 37 to 80
 
 if (only !== 'page') {
     // ---- pours
@@ -35,34 +37,45 @@ if (only !== 'page') {
     s = state(['0001', '222', '02', '1'], [0, 0, 0, 0], [-1, -1, -1, 2]); ok(!Core.pour(s, 0, 3), 'nothing goes into a locked bottle'); r = Core.pour(s, 2, 1); eq([r.joined, r.opened, s.lock[3]], [2, [3], -1], 'the player on its padlock opens it'); ok(Core.pour(s, 0, 3), 'and then it does');
     s = state(['0022', '2200', '']); eq(Core.solve(s).length, 3, 'the shortest of all puzzles'); ok(Core.solve(state(['0101', '1010'])) === null, 'no way is no way');
 
+    // ---- tumblers and tinted bottles
+    const glass = (b, cap, own) => ({...state(b), cap, own});
+    s = glass(['1000', '', '2'], [4, 2, 4], [-1, -1, -1]); eq([Core.pour(s, 0, 1).n, s.b[0].length, Core.pourable(s, 0, 1)], [2, 2, 0], 'a tumbler takes two and no more');
+    s = glass(['00', '00', ''], [4, 2, 2], [-1, -1, -1]); eq([Core.pour(s, 1, 0).joined, s.band], [0, [0]], 'poured back into a bottle they are four');
+    s = glass(['01', '10', ''], [4, 4, 4], [-1, -1, 0]); ok(!Core.pour(s, 0, 2), 'a tinted bottle refuses other colours'); eq([Core.pour(s, 1, 2).c, Core.topOf(s, 2)], [0, 0], 'and takes its own'); ok(Core.pourable(s, 2, 0) === 0 && Core.copy(s).own[2] === 0, 'and is still tinted in a copy');
+
     // ---- nothing is lost
     for (let k = 0; k < 200; k++) {
-        const rnd = Core.rng('play' + k), d = Core.deal('drops' + k, {n: 3 + k % 7, murky: k % 5, locks: k % 3}), n = Math.max(...d.b.flat()) + 1;
+        const rnd = Core.rng('play' + k), d = Core.deal('drops' + k, {n: 3 + k % 7, murky: k % 5, locks: k % 3, ...(k % 4 === 3 ? {empty: 1, small: 1 + k % 2, own: k % 3} : {})}), n = Math.max(...d.b.flat()) + 1;
         for (let i = 0; i < 80; i++) { const m = []; d.b.forEach((_, a) => d.b.forEach((_, z) => Core.pourable(d, a, z) && m.push([a, z]))); if (!m.length) break; Core.pour(d, ...m[rnd() * m.length | 0]); }
         const count = Array(n).fill(0); d.b.flat().forEach(c => count[c]++);
-        ok(count.every(c => !c || c === 4) && d.b.every(b => b.length <= 4) && d.b.every((b, i) => d.hid[i] < Math.max(1, b.length)), `game ${k}: four of every colour, no bottle over its brim, no top hidden`);
+        ok(count.every(c => !c || c === 4) && d.b.every((b, i) => b.length <= Core.cap(d, i) && (Core.own(d, i) < 0 || b.every(c => c === Core.own(d, i)))) && d.b.every((b, i) => d.hid[i] < Math.max(1, b.length)), `game ${k}: four of every colour, no bottle over its brim, no top hidden`);
         ok(d.band.every((c, i) => d.band.indexOf(c) === i && !d.lock.includes(c)), `game ${k}: who plays is there once, and his padlock is open`);
     }
 
-    // ---- the 36 songs
-    eq([SONGS.length, TRACKS.length], [36, 36], 'songs and deals');
-    let sum = 0; const hard = [];
+    // ---- the 80 songs
+    eq([SONGS.length, TRACKS.length], [80, 80], 'songs and deals');
+    // the shortest way a narrow search finds: colour changes, hidden layers, locks and empty bottles say how far along a picture is
+    const runs = s => s.b.reduce((n, b, i) => n + (s.out[i] ? 0 : b.filter((c, j) => !j || b[j - 1] !== c).length), 0) + s.hid.reduce((x, y) => x + y, 0) * .4 + s.lock.filter(l => l >= 0).length * 1.2 - s.b.filter((b, i) => !b.length && Core.free(s, i)).length * .6;
+    const best = (st, width) => { let row = [{s: st}]; const seen = new Set(); for (let d = 1; d < 60 && row.length; d++) { const nx = []; for (const {s} of row) for (const m of Core.useful(s)) { const c = Core.copy(s); Core.pour(c, ...m); if (Core.solved(c)) return d; const k = Core.key(c); if (seen.has(k)) continue; seen.add(k); nx.push({s: c, h: runs(c)}); } row = nx.sort((a, b) => a.h - b.h).slice(0, width); } return 99; };
+    const sums = [0, 0]; const hard = [];
     TRACKS.forEach((t, i) => {
-        const d = Core.deal(`t${i + 1}:${t.k}`, t), way = Core.solve(d), at = `song ${i + 1}`; for (const c of JSON.stringify(d)) sum = Math.imul(sum ^ c.charCodeAt(0), 16777619) >>> 0;
+        const d = Core.deal(`t${i + 1}:${t.k}`, t), way = Core.solve(d), at = `song ${i + 1}`; const half = i < 36 ? 0 : 1; for (const c of JSON.stringify(d)) sums[half] = Math.imul(sums[half] ^ c.charCodeAt(0), 16777619) >>> 0;
         ok(Core.fine(d), `${at}: no bottle is finished before the start`); ok(way, `${at} can be sorted`); if (!way) return;
         const c = Core.copy(d); ok(way.every(m => Core.pour(c, ...m)) && Core.solved(c), `${at}: the way leads to the end`);
         ok(new Set(c.band).size === t.n, `${at}: the whole band plays`); hard.push(Core.ease(d, Core.rng('hard' + i), 60));
+        if (half) { const n = Math.min(way.length, best(d, 60)); ok(t.p >= n && t.p <= n * 1.35, `${at}: its par of ${t.p} can be reached and is worth something (${n})`); }
     });
-    eq(sum.toString(36), PINNED, 'the deals are the ones saved games were played on');
+    eq(sums.map(x => x.toString(36)), PINNED, 'the deals are the ones saved games were played on');
     const part = (a, b) => hard.slice(a, b).reduce((x, y) => x + y, 0) / (b - a), six = [0, 6, 12, 18, 24, 30].map(i => part(i, i + 6));
     ok(six.every((x, i) => !i || x < six[i - 1] + .02) && six[0] > .7 && six[5] < .15, `who never thinks ahead gets through less and less often: ${six.map(x => x.toFixed(2))}`);
+    ok(hard[40] > .25 && hard[56] > .25 && part(36, 80) < .2 && part(76, 80) < .06, `each new kind of glass comes with an easy song, and the end is the hardest: ${[hard[40], hard[56], part(36, 80), part(76, 80)].map(x => x.toFixed(2))}`);
 
     // ---- the tunes
     for (const song of SONGS) {
         const a = Tune.arrange(song); eq(a.chords, a.bars, `${song.t}: a chord for every bar`);
         ok(a.sums.every(x => Math.abs(x - song.m) < 1e-6), `${song.t}: every bar is full`); ok(a.parts.length === 9 && a.parts.every(p => p.length), `${song.t}: a part for each of the nine`);
     }
-    ok(new Set(SONGS.map(x => x.t)).size === 36, 'no song twice');
+    ok(new Set(SONGS.map(x => x.t)).size === 80, 'no song twice');
 }
 
 if (only !== 'rules') {
@@ -79,8 +92,8 @@ if (only !== 'rules') {
     const go = async q => { await p.goto(base + q); await p.waitForFunction('window.innerWidth && !!G && !!L'); await skip(2.5); };
 
     await go('?daily');
-    const days = await p.evaluate(() => { const bad = [], songs = new Set(); for (let i = 0; i < 36; i++) { const d = new Date((579 * 36 + i) * 864e5).toISOString().slice(0, 10), g = program('d' + d); songs.add(g.song.t); if (!Core.solve(g.start)) bad.push(d); } return [bad, songs.size]; });
-    eq(days[0], [], 'every deal of the day can be sorted'); eq(days[1], 36, 'and no song comes twice until all were played');
+    const days = await p.evaluate(() => { const bad = [], songs = new Set(); for (let i = 0; i < 80; i++) { const d = new Date((261 * 80 + i) * 864e5).toISOString().slice(0, 10), g = program('d' + d); songs.add(g.song.t); if (!Core.solve(g.start)) bad.push(d); } return [bad, songs.size]; }); // from 3 March 2027, with the newer glass
+    eq(days[0], [], 'every deal of the day can be sorted'); eq(days[1], 80, 'and no song comes twice until all were played');
     eq(await p.evaluate(() => G.id), await p.evaluate(() => { const d = new Date(); return 'd' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }), '?daily opens the day by the visitor’s calendar');
 
     await go('?song=7'); const way = await p.evaluate(() => Core.solve(G.s));
@@ -103,11 +116,37 @@ if (only !== 'rules') {
     await p.click('#undo'); await skip(12); eq(await p.evaluate(() => [!!G.stuck, !!Core.solve(G.s), G.pours > 0]), [false, true, true], 'Rewind goes back to where there is a way, not to the start');
 
     // a whole song by taps, with the finale and the next one
-    await go('?song=2'); const par = await p.evaluate(() => Core.solve(G.s));
+    await p.evaluate(() => localStorage.clear()); await go('?song=2'); const par = await p.evaluate(() => Core.solve(G.s));
     for (const [a, z] of par) { await tap(a); await tap(z); await skip(1.8); } await skip(6);
-    eq(await p.evaluate(() => [over, document.getElementById('card').inert, document.getElementById('cp').textContent]), [true, false, `★ ${par.length} pours, par is ${par.length}`], 'the finale shows pours and par');
+    eq(await p.evaluate(() => [over, document.getElementById('card').inert, document.getElementById('cp').textContent, document.querySelector('#st.on') !== null]), [true, false, `${par.length} pours`, true], 'the finale shows the pours, and the star for so few');
     ok(await p.evaluate(() => [...document.querySelectorAll('#sign [data-k]')].every(x => x.classList.contains('on'))), 'and the whole title');
     await p.click('#next'); await skip(4); eq(await p.evaluate(() => [G.id, over, JSON.parse(localStorage['glassact.v1']).done[2].p]), ['t3', false, par.length], 'Next opens the third song');
+
+    // a hint: the glove shows a pour that leads on, and the star is gone until the song starts afresh
+    await p.click('#tip'); await skip(1); const m = await p.evaluate(() => glove0.way[0]); ok(await p.evaluate(m => glove > 0 && Core.pourable(G.s, ...m) > 0, m), 'the hint is a pour that can be made');
+    await tap(m[0]); await tap(m[1]); await skip(2); eq(await p.evaluate(() => [G.pours, !!Core.solve(G.s), G.helped, glove]), [1, true, true, null], 'it leads on, and the glove goes');
+    await go('?song=3'); eq(await p.evaluate(() => [G.pours, G.helped]), [1, true], 'a reload does not forget the hint');
+    for (let k = 0; k < 60 && !(await p.evaluate(() => over)); k++) await p.evaluate(() => { tip(); play(...glove0.way[0]); flush(); }); await skip(6);
+    eq(await p.evaluate(() => [over, save.done[3].s, save.at]), [true, 0, 4], 'hints lead all the way to the end, without a star');
+    // an old song again: the tour stays where it is
+    await p.evaluate(() => next('t2')); await skip(4); eq(await p.evaluate(() => [G.id, save.at, nextId()]), ['t2', 4, 't4'], 'an old song does not set the tour back');
+    await p.click('#list'); eq(await p.evaluate(() => [document.querySelectorAll('.house').length, document.querySelectorAll('.row').length, document.querySelectorAll('.row:not(:disabled)').length]), [10, 8, 4], 'the setlist shows ten houses and opens the one the tour has reached');
+
+    // a resize (a turned phone, a browser bar that slides away) while the last bottle is on its way to the stage once left the song without an end
+    for (const at of [.1, .6, 1.2]) { await p.evaluate(at => { wait = []; open('t2', true); for (const m of Core.solve(G.s)) { play(...m); if (!over) for (let i = 0; i < 40; i++) tick(.1); } for (let i = 0; i < at * 50; i++) tick(.02); dispatchEvent(new Event('resize')); }, at); await skip(14); ok(await p.evaluate(() => over && finTo === 1 && document.getElementById('card').classList.contains('on')), `the finale comes after a resize ${at} s into the last pour`); }
+
+    // every house and every kind of glass is drawn without an error, on the way and in the finale
+    for (let h = 0; h < 10; h++) await p.evaluate(h => { const id = 't' + (h * 8 + 5); wait = []; save.games[id] = Core.solve(program(id).start, 60000).slice(0, -1); open(id, true); for (let i = 0; i < 70; i++) tick(1 / 30); play(...Core.solve(G.s)[0]); for (let i = 0; i < 20; i++) tick(.1); }, h);
+
+    // the setlist's painted headers are low and wide on a desktop, where round things once got a radius below nothing
+    for (const [width, height] of [[1280, 800], [1920, 1080], [320, 568], [844, 340]]) { await p.setViewportSize({width, height}); eq(await p.evaluate(() => { const keep = save.at; save.at = 79; book(true); const n = document.querySelectorAll('.house canvas').length, wide = document.documentElement.scrollWidth <= innerWidth; book(false); save.at = keep; for (let i = 0; i < 10; i++) for (const [w, h] of [[880, 84], [1900, 60], [200, 900]]) alive(document.createElement('canvas').getContext('2d'), w, h, i, 7); return [n, wide]; }), [10, true], `all ten houses are painted in the setlist at ${width} x ${height}`); }
+    await p.setViewportSize({width: 390, height: 844});
+
+    // the first tour had 36 songs and counted its encores on from there
+    const v1 = {v: 1, at: 41, done: {...Object.fromEntries(Array.from({length: 36}, (_, i) => [i + 1, {p: 20, s: 1}])), 37: {p: 30, s: 1}, 40: {p: 31, s: 0}}, days: {'2026-12-25': {p: 33}}, games: {e41: [[0, 1]]}, quiet: true, last: 'e41'};
+    await p.evaluate(v => { localStorage['glassact.v1'] = JSON.stringify(v); }, v1); await go('');
+    eq(await p.evaluate(() => [G.id, G.pours, Object.keys(save.done).length, save.days, save.quiet, save.v]), ['t37', 0, 36, v1.days, true, 2], 'a save of the first tour goes on with song 37');
+    await p.evaluate(v => { localStorage['glassact.v1'] = JSON.stringify({...v, at: 6, done: {1: {p: 5}, 9: {p: 9}}}); }, v1); await go(''); eq(await p.evaluate(() => G.id), 't10', 'and one set back by an old song is where it was');
 
     for (const bad of ['{', '[]', '{"v":1,"at":"x","done":5,"games":{"t1":[[9,9],"s",null]}}', 'null']) { await p.evaluate(b => { store = () => {}; localStorage['glassact.v1'] = b; }, bad).catch(() => p.evaluate(b => localStorage.setItem('glassact.v1', b), bad)); await go(''); eq(await p.evaluate(() => G.id), 't1', `a damaged save starts afresh: ${bad.slice(0, 20)}`); }
     eq(errors, [], 'no errors'); await browser.close(); server.close();
