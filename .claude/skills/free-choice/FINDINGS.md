@@ -14,24 +14,33 @@ fresh find may well be better than anything here.
   before there is an answer; the answer is then written here or into CLAUDE.md.
 * A script that measured something across the site goes into `probes/`, on top of `probes/site.mjs`, so that the next
   session runs it instead of writing it. A check that must stay green belongs into `test/` instead.
+* "Not tried on Firefox and Safari" below is from before `probes/engines.mjs`, which starts both engines here (a real phone it is not).
 
 ## Due
 
-* **No tool for lists**: sort lines, take out duplicates, shuffle, number, compare two lists, change the separator. The homepage finds nothing for "remove duplicates" or "alphabetical order", and the Font Inspector for "sort lines";
-  the Text Case Converter cleans spaces and line breaks only. The best of the missing tools seen so far: small, everyday, no library. Demand is a guess. Typed, 2026-12-25, and again that day: nothing for "alphabetize list", "remove duplicate lines" or "shuffle names" either. New in #760. Passed over: #762, #766, #767.
+Nothing at the moment.
 
 ## Open
 
+* **All 362 pages open in Safari's engine (WebKitGTK 2.52) and in Firefox 162 without an error of their own**: nothing to do, listed so that nobody sweeps again soon. `probes/engines.mjs`, 2026-12-26. What failed asked for a library from another host, which is
+  blocked there, or was too much for a container without a graphics card (Escape the Maze runs once it draws 64 x 48 px). **Not looked at: what happens after the first screen.** The only fault found, six dead sliders in the Photo Editor, came from
+  reading for a feature Safari lacks and then trying it. Where to go on: the tools listed here as "not tried on Firefox and Safari" (LaTeX Editor, Regex Tester, Text to Handwriting, Music Player, Passport Photo Maker), recording and video. New in #768.
+* **What `canvasfilter.js` was not tried on**: a real iPhone or Mac. In WebKitGTK its pictures match Chromium's own filter; Apple's Safari draws a canvas shadow, which stands in for the blur of a single colour, with a library of its own, so a soft shadow may be a little softer or
+  harder there. A 12-megapixel photo was exported from the Photo Editor in 1.2 s, a slider took a quarter of a second. Older iPhones with little memory were not tried. 2026-12-26. New in #768.
+* **Audio Normalizer: one file at a time, WAV only.** A quiet MP3 of 2.9 MB comes back as a WAV of 15.9 MB, five files take five rounds, and the page opens on "Peak", which changes the loudness of most music hardly at all; loudness (LUFS) is one tap away.
+  Its numbers are right (it has a suite). By script and from its code, 2026-12-26. The MP3 encoder of the Audio Cutter could serve it. A remake; how many want it is a guess. New in #768.
+* **LegalFinder on a phone**: the field to describe the problem starts at 979 px of 664, under a headline, a paragraph and a list of three. Measured, 2026-12-26. New in #768.
+* **DOS Player on a desktop**: below the dark page the window is white, because only `body` has the colour. One line of CSS. Screenshot, 2026-12-26. New in #768.
 * **What the LaTeX Editor was not tried on**: a real phone (its keyboard covers half the screen, the page is told so by `visualViewport`), Firefox and Safari, and Safari's way to a PDF. Its judge is pdfLaTeX, but 1,535 `.tex` files from TeX Live's documentation and eight papers
   from arXiv were only read for false alarms, not compared line by line. Known gaps stand in `LOOSE` in `test/latex_editor.mjs`. Three critics who use Overleaf missed most: real pages in the preview (footnotes at the foot, page numbers in the contents), simple TikZ pictures (a box now), Beamer themes, find and replace,
   an outline. 2026-12-26. New in #767.
 * **`npm run test:offline` is red on some days**, by the calendar: it wants a picture in all six places of the homepage's showcase once every game is saved, but Mystery AI, which stands there on 2026-12-26, needs a server and is not among the games to save. Seen twice, once on an untouched main.
-  That the other days pass is inferred, not run. What a visitor without a connection sees in that place was not looked at. New in #767.
+  That the other days pass is inferred, not run. What a visitor without a connection sees in that place was not looked at. Red again on the same day, only for this. New in #767. Passed over: #768.
 * **Two pages for one job**: RegExpress (`regexpress`) and Regex Tester, HTML Minifier (`minify`) and Code Minifier. Whether the weaker ones should lead to the better was not decided: each was opened once, none compared, and an address that ranks would be given up. 2026-12-25. New in #767.
 * **`npm run test:related` runs longer than two minutes here** and is cut off by the usual limit of a foreground command, which looks like a failure. Run it in the background. 2026-12-25. New in #767.
-* **`npm run test:translated` is red on Bingo**: the letter on a called ball (`span.l`) has no `translate="no"`, so in German the ball I 17 may read "Ich 17". One attribute in `games/bingo.html`. Two runs, 2026-12-26. New in #767.
+* **`npm run test:translated` is red on Bingo**: the letter on a called ball (`span.l`) has no `translate="no"`, so in German the ball I 17 may read "Ich 17". One attribute in `games/bingo.html`. Two runs, 2026-12-26. New in #767. Passed over: #768.
 * **The homepage search puts the wrong page first for some plain words**: "typing test" gives the Regex Tester, "solitaire" Mahjong and Spider before Solitaire, "pdf to jpg" and "combine pdf" JPG to PDF. The right page stands second or third, so it is found, but
-  not by whoever taps the first. `probes/search_miss.mjs` lists all of them (9 of the 562 queries of the suite). Typed and by script, 2026-12-25. New in #766. Passed over: #767.
+  not by whoever taps the first. `probes/search_miss.mjs` lists all of them (9 of the 562 queries of the suite). Typed and by script, 2026-12-25. New in #766. Passed over: #767, #768.
 * **Pictures and videos saved on an iPhone land in the Files app, not in Photos**, when a page only has a download link; about 45 to 52 pages with a picture or a video to save have no share button, 24 have one. By grep and from WebKit's bug reports, 2026-12-25; it cannot be seen here, and a newer iOS
   may offer Photos by itself: needs a look at a real iPhone first. New in #766.
 * **What the Passport Photo Maker was not tried on**: a real phone, Firefox and Safari, a real printer, and no photo of it was handed in at an office. The face finder (`data/facefinder`) found the face in seven of eight portraits, all at the right way up; its lines were off by about a tenth of the head at worst, which is why the page calls them a guess. Three-quarter views and hats are the visitor's to place.
@@ -155,6 +164,7 @@ fresh find may well be better than anything here.
 
 ## For Tobias
 
+* **One minute with a real iPhone for the Photo Editor**: open a photo, tap the sliders at the top, move Exposure and Blur. The picture should follow, and the exported one look the same. Before #768 nothing moved. #768.
 * **Two minutes with a real phone for the Passport Photo Maker**: open a portrait from the camera, see whether the two lines land on skull and chin, save it, and find it again (on an iPhone "Share or save to Photos" should put it into Photos). If you have a printer: the 4×6 sheet at 100%, and a ruler on its 50 mm line. #766.
 * **Two minutes with a real phone for the screen that stays on**: set the phone to lock after 30 seconds, compress a video of a minute with the Video Compressor and put the phone down; then open Overtone, start the microphone and wait
   a minute. The screen should stay on both times, and go dark by itself once the work is done or the microphone off. #762.
@@ -179,6 +189,9 @@ fresh find may well be better than anything here.
 
 ## Dropped
 
+* **No tool for lists** (sort lines, take out duplicates, shuffle, number, compare two lists, change the separator). The homepage finds nothing for "alphabetize list", "remove duplicate lines" or "shuffle names", and the Font Inspector for "sort lines"; no
+  page does it (searched in all of `tools/`, 2026-12-26; the Decision Wheel shuffles and sorts its own entries). Too much work for what it is known to bring: it is a page the site does not have and not a fault of one it has, a good one is six tools in one,
+  and that anybody looks for it here is a guess, as with the other missing pages below. It is still the first of them to pick for whoever wants to make a new tool. New in #760. #762, #766, #767, dropped in #768.
 * **`test/drop.mjs` fails for the CSS Border Radius Generator**: a picture dropped on the page as it opens goes nowhere, because its file field stands in the Image panel, which is closed. Hardly anybody would notice: that the page takes a picture at all is said
   only under "Image", and once that is chosen a picture dropped anywhere is taken ("image applied", seen by script and screenshot, 2026-12-26). The suite stays red for this page until somebody works on it: move `#imgFile` out of the panel and switch to "Image" when it changes, a few lines.
   New in #728. #748, #750, #752, #754, #756, #758, #760, #762, #766, dropped in #767.

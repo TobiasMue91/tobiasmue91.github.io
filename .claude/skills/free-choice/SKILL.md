@@ -40,6 +40,8 @@ The list is there to widen your view, not to choose from. Something that is not 
    and see where it leads. Note every moment you hesitate, wait, or would leave. First screens
    here mostly look good, so a round of screenshots finds little: play a round to its end, bring
    your own awkward input, come back a second time.
+   Half the visitors are not in Chromium: `probes/engines.mjs` opens pages in Safari's engine and in
+   Firefox and presses buttons there. A feature Safari lacks is mostly missing without an error.
    Then the state of things: `python util/check_site.py`, `python util/hub_pages.py --check`, a few
    test suites, the last deploys (`gh api 'repos/TobiasMue91/tobiasmue91.github.io/actions/runs?per_page=5'`),
    `python util/seo_report.py exports/` if exports are at hand, and IDEAS.md from **Read this first**
