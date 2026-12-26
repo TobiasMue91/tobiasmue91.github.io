@@ -18,17 +18,23 @@ fresh find may well be better than anything here.
 
 ## Due
 
-* **The homepage search puts the wrong page first for some plain words**: "typing test" gives the Regex Tester, "solitaire" Mahjong and Spider before Solitaire, "pdf to jpg" and "combine pdf" JPG to PDF. The right page stands second or third, so it is found, but
-  not by whoever taps the first. `probes/search_miss.mjs` lists all of them (9 of the 562 queries of the suite). Typed and by script, 2026-12-25. New in #766. Passed over: #767, #768, #769.
+(nothing at the moment)
 
 ## Open
 
+* **What the Video Compressor was not tried on**: a real phone or a computer with a video chip, where its encoder is another one; here it was Chromium's OpenH264 in software, and Firefox's. How near a phone's encoder keeps to a rate decides how often a second try is needed. WebKitGTK writes no H.264, so Safari's MP4 was not
+  seen at all; HDR from an iPhone (HEVC) was only imitated with VP9. One film at a time: a queue for several is missing. The AAC encoder it brings for Firefox is about 5 dB behind FFmpeg's on a test tone with hiss. 2026-12-26. New in #772.
+* **Twelve video and audio tools do their work in Safari's engine and in Firefox**: a small MP4 or MP3 opened, and cut, turned into a GIF or a still where that takes one press; exports that need a library from another host could not be tried. Nothing to do. 2026-12-26. New in #772.
+* **About ten tools that open pictures take no Ctrl+V**: EXIF Viewer, Noise Reducer, Passport Photo Maker, the logo of the QR Code Generator, Sensitive Data Redactor, Border Radius Generator, File Type Identifier. About forty others do, so a screenshot from the clipboard is expected to work. By grep, none tried, 2026-12-26. `drop.js` shows how one file
+  could give it to all of them. New in #772.
+* **Border Radius Generator: a picture dropped on the page goes nowhere**, and `npm run test:drop` is red for it. Its file field stands in a row that is hidden until "Image" is chosen as the fill, so `drop.js` finds no field; a drop should choose "Image" by itself. Run alone three times, 2026-12-26. New in #772.
+* **`npm run test:related` stood still both times it was run whole**: once beside other suites (17 minutes without a line or any work), once almost alone (nothing after ten). With `rules` or named pages it runs through in seconds; which page holds it was not looked into. 2026-12-26. New in #772.
 * **Four pages still wait for another host before they show anything**: Argumentator (Vue writes the page), HTML Table Generator and PHP Minifier (Tailwind from a CDN), Image Noise Reducer (Bootstrap). Their whole look hangs on the library, so shown earlier they would be
   bare text; the cure is their next remake. `LATER` in `test/first_paint.mjs` names them, the other pages no longer wait. 2026-12-26. New in #769.
 * **The Grammar Checker loads 7.2 MB as soon as it is opened**, 15 s at 9 Mbit/s until the first mark (it was twice that until #769). It cannot be less with this checker; whether it should wait for the first tap is open, because the example's marks show what the page does. `sw.js` keeps nothing above 6 MB, so
   the page probably checks nothing offline (from the code). Measured, 2026-12-26. New in #769.
 * **13 pages are wider than a phone of 360 px**, most by 5 to 27 px: Pixel Art Editor 387, Physics Simulator 385, Sensitive Data Redactor 382, Redshift 379, Font Pixel Preview and Online Video Editor 377, Yahtzee 376, UUID Generator 372, Planet Size Comparison, Time Travel Agency 367, Family Tree Builder 366
-  (Escapement's 608 and the HTML Table Generator's 1151, there without its library, were not looked into). By script right after opening, 2026-12-26; none was looked at by eye, and where the page hides the overflow something may be cut off. New in #769.
+  (Escapement's 608 and the HTML Table Generator's 1151, there without its library, were not looked into). By script right after opening, 2026-12-26; none was looked at by eye, and where the page hides the overflow something may be cut off. New in #769. Passed over: #772.
 * **What `util/fonts.py` was not tried on**: a real phone. All its pages open in WebKit and Firefox without a new error and both read the rules (`probes/engines.mjs`), but no font could be fetched there; the first picture was measured in Chromium over a slowed line (`probes/slow_line.mjs`). That Google keeps the addresses of its font files is what eight outdated addresses showed (Roboto v15 and Open Sans v13 of about 2015 among them), all still there on 2026-12-26; Google promises it nowhere. Should they go,
   the pages fall back to a system font and `python util/fonts.py --renew` mends all of them. New in #769.
 * **All 362 pages open in Safari's engine (WebKitGTK 2.52) and in Firefox 162 without an error of their own**: nothing to do, listed so that nobody sweeps again soon. `probes/engines.mjs`, 2026-12-26. What failed asked for a library from another host, which is
@@ -37,9 +43,9 @@ fresh find may well be better than anything here.
 * **What `canvasfilter.js` was not tried on**: a real iPhone or Mac. In WebKitGTK its pictures match Chromium's own filter; Apple's Safari draws a canvas shadow, which stands in for the blur of a single colour, with a library of its own, so a soft shadow may be a little softer or
   harder there. A 12-megapixel photo was exported from the Photo Editor in 1.2 s, a slider took a quarter of a second. Older iPhones with little memory were not tried. 2026-12-26. New in #768.
 * **Audio Normalizer: one file at a time, WAV only.** A quiet MP3 of 2.9 MB comes back as a WAV of 15.9 MB, five files take five rounds, and the page opens on "Peak", which changes the loudness of most music hardly at all; loudness (LUFS) is one tap away.
-  Its numbers are right (it has a suite). By script and from its code, 2026-12-26. The MP3 encoder of the Audio Cutter could serve it. A remake; how many want it is a guess. New in #768.
-* **LegalFinder on a phone**: the field to describe the problem starts at 979 px of 664, under a headline, a paragraph and a list of three. Measured, 2026-12-26. New in #768.
-* **DOS Player on a desktop**: below the dark page the window is white, because only `body` has the colour. One line of CSS. Screenshot, 2026-12-26. New in #768.
+  Its numbers are right (it has a suite). By script and from its code, 2026-12-26. The MP3 encoder of the Audio Cutter could serve it. A remake; how many want it is a guess. New in #768. Passed over: #772.
+* **LegalFinder on a phone**: the field to describe the problem starts at 979 px of 664, under a headline, a paragraph and a list of three. Measured, 2026-12-26. New in #768. Passed over: #772.
+* **DOS Player on a desktop**: below the dark page the window is white, because only `body` has the colour. One line of CSS. Screenshot, 2026-12-26. New in #768. Passed over: #772.
 * **What the LaTeX Editor was not tried on**: a real phone (its keyboard covers half the screen, the page is told so by `visualViewport`), Firefox and Safari, and Safari's way to a PDF. Its judge is pdfLaTeX, but 1,535 `.tex` files from TeX Live's documentation and eight papers
   from arXiv were only read for false alarms, not compared line by line. Known gaps stand in `LOOSE` in `test/latex_editor.mjs`. Three critics who use Overleaf missed most: real pages in the preview (footnotes at the foot, page numbers in the contents), simple TikZ pictures (a box now), Beamer themes, find and replace,
   an outline. 2026-12-26. New in #767.
@@ -61,7 +67,7 @@ fresh find may well be better than anything here.
   The code it writes was run by Python 3.13, PHP 8.3, Java 21 and Go 1.27; C# and Ruby are missing, C# because no .NET was there to test it. The code finds whole matches only, not their groups. The answer to a tap on a line stands below the text, where a real phone's keyboard may cover it. 2026-12-25. New in #760.
 
 * **Household Planner asks for a plan name or a "plan ID" before it shows anything**, and explains itself in seven points below. Seen once on a phone and read in the code, 2026-12-24. The plans are other people's, live in Firebase: their
-  links have to go on working. New in #751.
+  links have to go on working. New in #751. Passed over: #772.
 * **Everything Converter on a phone**: the box for a file starts at about 490 px of 664, under six badges, three counters and a search field, and its button is off the first screen. Seen once, 2026-12-24. New in #751.
 * **Emoji Search knows English only**: "lachen" and "corazon" find nothing. Typed, 2026-12-23; the page promises no other language, and the names would be a large file. New in #724.
 * **Number to Words refuses "$5", "1/2" and Arabic digits** with "Please enter a valid number". Typed, 2026-12-23. New in #724.
@@ -83,7 +89,7 @@ fresh find may well be better than anything here.
   before the chapter's text is there. In a container with 4 cores, 2026-12-23. New in #708.
 * **E-Number Converter answers `1,5e3` with dashes** and does not say why. Typed by hand, 2026-12-23. Passed over: #708.
 * **Connect Four looks like a form** beside the other board games; it plays to the end without a fault. One round on a phone,
-  2026-12-23, seen again beside eleven others 2026-12-24. On a desktop (1280 x 800) a third of the board's panel is empty, on a phone the choice of opponent lies below the board, and the medium computer beat careless play in six moves, 2026-12-25. Passed over: #708, #751, #766.
+  2026-12-23, seen again beside eleven others 2026-12-24. On a desktop (1280 x 800) a third of the board's panel is empty, on a phone the choice of opponent lies below the board, and the medium computer beat careless play in six moves, 2026-12-25. Passed over: #708, #751, #766, #772.
 * **"Copied" although nothing was copied, on about 20 tools.** With the clipboard refused (stubbed, `execCommand` too) 23 of 106 tools
   that reacted still say so, Hash Generator, Tip Calculator and Date Calculator among them. A browser rarely refuses after a click, so few people meet it.
   By script, 2026-12-23. Passed over: #709.
@@ -164,13 +170,12 @@ fresh find may well be better than anything here.
   screen may still go dark: games played with a gamepad or a real keyboard on a tablet (Blind Crest, Asteroids), a MIDI piano after ten minutes without a touch, and the Clock's alarms, which ask for "your device awake" and do not see to
   it (a lit screen for a whole night did not seem right). In Sudoku, Chess and the like it goes dark while somebody thinks; nothing is lost there. From the code, 2026-12-25. New in #762.
 * **Microphones that stay open**: Pocket keeps its microphone after a take, Hummingbird on its pause and end cards, and the "mic live" of the Webcam Filters until the page is left. The phone's orange dot stays on. From the code, 2026-12-25. New in #762.
-* **How long the work takes**: the Video Compressor needs about two and a half minutes for one minute of 720p on a server with 4 cores, one core in use; a phone is slower. WebCodecs, as the Video Cutter and Editor use them, would be many times
-  faster. By script, 2026-12-25. New in #762.
 * **Letter keys that listen for one letter only**: Duck Hunt, Curling, Snake, Suika, Bubble Shooter and about 20 more games compare `e.key` with a Latin letter, some in one case only, so Caps Lock or a Russian keyboard makes them deaf to it. By grep,
   none tried; most have the arrows or a button beside it. 2026-12-25. New in #762.
 
 ## For Tobias
 
+* **Two minutes with a real phone for the Video Compressor**: film a minute, choose "Under 18 MB", see how long it takes, whether it needs a second try ("Once more at 720p"), and whether "Share or save to Photos" puts it there. #772.
 * **Should the site serve its fonts itself?** The README says that nothing tracks a visitor, but about 150 pages still fetch their font files from Google, which sees the visitor's IP address (a German court found that unlawful without consent in 2022, LG München I, 3 O 17493/20). `util/fonts.py` could store the files as well:
   about 11 MB for Latin letters, 209 + 187 files measured on 2026-12-26, more for other alphabets, all under free licences. It would also save the wait for a second host. What stands against it is the size of the repository. #769.
 * **One minute with a real iPhone for the Photo Editor**: open a photo, tap the sliders at the top, move Exposure and Blur. The picture should follow, and the exported one look the same. Before #768 nothing moved. #768.
@@ -198,6 +203,9 @@ fresh find may well be better than anything here.
 
 ## Dropped
 
+* **The homepage search puts the wrong page first for some plain words**: "typing test" gives the Regex Tester, "solitaire" Mahjong and Spider before Solitaire, "pdf to jpg" and "combine pdf" JPG to PDF. Hardly anybody would notice: the list under the field holds two to five
+  pages with picture and name, the right one stands second or third in it without scrolling (seen on a phone, 2026-12-26), and only two of the suite's 568 queries do not have it among the first three. `probes/search_miss.mjs` lists them. The cheap way for whoever works on `search.js` next: a title that is
+  the query to the letter comes first. New in #766. #767, #768, #769, dropped in #772.
 * **No tool for lists** (sort lines, take out duplicates, shuffle, number, compare two lists, change the separator). The homepage finds nothing for "alphabetize list", "remove duplicate lines" or "shuffle names", and the Font Inspector for "sort lines"; no
   page does it (searched in all of `tools/`, 2026-12-26; the Decision Wheel shuffles and sorts its own entries). Too much work for what it is known to bring: it is a page the site does not have and not a fault of one it has, a good one is six tools in one,
   and that anybody looks for it here is a guess, as with the other missing pages below. It is still the first of them to pick for whoever wants to make a new tool. New in #760. #762, #766, #767, dropped in #768.
