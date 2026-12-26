@@ -1,270 +1,160 @@
 #!/usr/bin/env node
-// Test suite for games/moorhuhn.html.
+// Test suite for games/moorhuhn.html (Moor Chicken).
 //
-// The page is a lot of painting - the moor, the chickens, the gun, particles, sound, the
-// cards - around a small fixed-step hunt: a seeded schedule of birds, ten shells, a reload
-// that costs time, and a score table. The promise is that the painting never touches the
-// hunt. So this runs the page's own script in Node against a stub DOM, lets a deterministic
-// bot play whole ninety-second hunts on fixed seeds - aiming at birds, the set pieces and the
-// signpost, missing on purpose, panning, reloading - and compares the trace of the hunt
-// against a table recorded before the polish. No browser and no server needed.
+// The page draws a moor in WebGL; what happens on it - which birds rise when, what a shell hits, what it pays, how
+// long a load takes, the eight secrets - is the DOM-free <script id="core"> block, in metres and seconds. This runs
+// that block in Node, no browser and no server needed. What it promises: the same moor for the same seed, a shell
+// takes the bird that is drawn where it lands, help for fingertips never makes a double, every secret can be found
+// from where the hunter stands, and the balance: aiming beats spraying, choosing birds beats staying with one
+// distance, and a phone's narrow view costs nothing worth mentioning.
 //
-//   node test/moorhuhn.mjs                     # everything
-//   node test/moorhuhn.mjs hunt                # named suites only
-//   node test/moorhuhn.mjs --record            # print a fresh table instead of checking
+//   node test/moorhuhn.mjs                     # everything, under half a minute
+//   node test/moorhuhn.mjs shot secrets        # named suites only
 //   node test/moorhuhn.mjs --page=path.html    # run against another copy of the page
+//   VERBOSE=1 node test/moorhuhn.mjs balance   # also print what every bot scores
 //
-// Suites: hunt, cards, aim.
+// Suites: moor, shot, gun, score, secrets, balance.
 
 import {readFileSync} from 'fs';
 import {fileURLToPath} from 'url';
 import {dirname, join} from 'path';
 import vm from 'vm';
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-const args = process.argv.slice(2);
-const pageArg = args.find(a => a.startsWith('--page='));
-const PAGE = pageArg ? pageArg.slice(7) : join(HERE, '..', 'games', 'moorhuhn.html');
-const RECORD = args.includes('--record');
-const ALL = ['hunt', 'cards', 'aim'];
-const picked = args.filter(a => !a.startsWith('--'));
+const args = process.argv.slice(2), pageArg = args.find(a => a.startsWith('--page='));
+const PAGE = pageArg ? pageArg.slice(7) : join(dirname(fileURLToPath(import.meta.url)), '..', 'games', 'moorhuhn.html');
+const ALL = ['moor', 'shot', 'gun', 'score', 'secrets', 'balance'], picked = args.filter(a => !a.startsWith('--'));
 const suites = picked.length ? picked : ALL;
+for (const s of suites) if (!ALL.includes(s)) { console.error(`no suite called ${s}; there are ${ALL.join(', ')}`); process.exit(2); }
 
 let failures = 0, passes = 0;
-const fail = (what, detail) => {
-    failures++;
-    console.log(`  FAIL  ${what}${detail ? '\n          ' + detail : ''}`);
+const check = (ok, what, detail = '') => {
+    if (ok) { passes++; if (process.env.VERBOSE) console.log(`  ok    ${what}`); }
+    else { failures++; console.log(`  FAIL  ${what}${detail === '' ? '' : '\n          ' + detail}`); }
 };
-const pass = what => {
-    passes++;
-    if (process.env.VERBOSE) console.log(`  ok    ${what}`);
-};
-const check = (ok, what, detail) => ok ? pass(what) : fail(what, detail);
-const section = name => console.log(`\n=== ${name} ===`);
+const source = readFileSync(PAGE, 'utf8').match(/<script id="core">([\s\S]*?)<\/script>/);
+if (!source) { console.error('no <script id="core"> in ' + PAGE); process.exit(1); }
+const box = {module: {}};
+vm.runInNewContext(source[1], box);
+const C = box.module.exports, DT = 1 / 60;
 
-const HTML = readFileSync(PAGE, 'utf8');
-const SCRIPT = [...HTML.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).join('\n');
+// the direction from the eye to a point
+const to = (x, y, z) => { const d = [x, y - C.EYE, z], l = Math.hypot(...d); return d.map(v => v / l); };
+const at = b => to(...C.heart(b).slice(0, 3));
+const beside = (d, a) => { const c = Math.cos(a), s = Math.sin(a); return [d[0] * c - d[2] * s, d[1], d[0] * s + d[2] * c]; };
+const run = (h, sec) => { for (let i = 0, n = Math.round(sec / DT); i < n && !h.over; i++) C.step(h, DT); };
+const open = (seed = 'a') => { const h = C.create(seed); run(h, C.LEAD + .05); h.ev.length = 0; return h; };
+// a moor with nothing on it but what the test puts there
+const bare = () => { const h = open(); h.plan = []; h.next = 0; h.birds = []; return h; };
+const bird = (h, o) => { const b = {id: h.id++, kind: 'sit', mode: 'sit', band: 1, az: 0, r: 14, y: 3, dir: 1, turn: 1, w: 0, stay: 99, ph: 0, nerve: 0, tint: .3, size: 1, age: 0, vis: 1, up: true, dead: false, gone: false, vy: 0, flap: 1, ...o};
+    b.x = b.r * Math.sin(b.az); b.z = -b.r * Math.cos(b.az); h.birds.push(b); return b; };
+const shoot = (h, d, tol) => { if (!h.ammo) h.ammo = C.MAG; h.load = -1; h.cool = 0; return C.fire(h, d, tol); };
 
-// A window with just enough DOM for the page: elements by id, a canvas context whose every
-// call is a no-op, localStorage, and a requestAnimationFrame the test calls by hand.
-function load() {
-    const noop = () => { };
-    const store = {};
-    const ctx2d = {};
-    for (const m of ['save', 'restore', 'translate', 'scale', 'rotate', 'setTransform', 'beginPath', 'closePath',
-        'moveTo', 'lineTo', 'quadraticCurveTo', 'bezierCurveTo', 'arc', 'arcTo', 'ellipse', 'rect', 'fill', 'stroke',
-        'clip', 'fillRect', 'strokeRect', 'clearRect', 'fillText', 'strokeText', 'drawImage', 'setLineDash',
-        'roundRect', 'resetTransform']) ctx2d[m] = noop;
-    const grad = {addColorStop: noop};
-    ctx2d.createLinearGradient = ctx2d.createRadialGradient = () => grad;
-    ctx2d.createPattern = () => ({});
-    ctx2d.measureText = () => ({width: 10});
-    ctx2d.getImageData = (x, y, w, h) => ({data: new Uint8ClampedArray(Math.max(1, w * h * 4)), width: w, height: h});
-    ctx2d.putImageData = noop;
-    const classList = () => {
-        const s = new Set();
-        return {add: (...c) => c.forEach(x => s.add(x)), remove: (...c) => c.forEach(x => s.delete(x)),
-            toggle: (c, on) => { (on === undefined ? !s.has(c) : on) ? s.add(c) : s.delete(c); }, contains: c => s.has(c)};
-    };
-    const els = {};
-    let canvasEl = null;
-    const mkEl = id => {
-        const listeners = {};
-        const e = {
-            id, textContent: '', innerHTML: '', value: '', className: '', style: {}, offsetWidth: 1, hidden: false,
-            classList: classList(), listeners, dataset: {}, tagName: 'DIV',
-            addEventListener: (t, fn) => { (listeners[t] = listeners[t] || []).push(fn); },
-            removeEventListener: noop, setAttribute: noop, getAttribute: () => null, removeAttribute: noop,
-            appendChild: noop, removeChild: noop, blur: noop, focus: noop, select: noop,
-            querySelector: () => null, querySelectorAll: () => [],
-            getContext: () => ctx2d, width: 0, height: 0,
-            getBoundingClientRect: () => ({left: 0, top: 0, width: win.VW_CSS(), height: 400, right: 0, bottom: 0})
-        };
-        return e;
-    };
-    const el = id => els[id] || (els[id] = mkEl(id));
-    for (const m of HTML.matchAll(/class="overlay hidden" id="(\w+)"/g)) el(m[1]).classList.add('hidden');
-    for (const m of HTML.matchAll(/id="(\w+)"[^>]*class="[^"]*\bhidden\b/g)) el(m[1]).classList.add('hidden');
-    const docListeners = {}, winListeners = {};
-    let raf = null, now = 0;
-    const body = mkEl('body');
-    const win = {
-        innerWidth: 1280, innerHeight: 800, devicePixelRatio: 1, isSecureContext: false,
-        addEventListener: (t, fn) => { (winListeners[t] = winListeners[t] || []).push(fn); },
-        removeEventListener: noop,
-        matchMedia: q => ({matches: false, media: q, addEventListener: noop, addListener: noop}),
-        requestAnimationFrame: cb => { raf = cb; return 1; },
-        cancelAnimationFrame: noop,
-        localStorage: {getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); },
-            removeItem: k => { delete store[k]; }},
-        location: {search: '', origin: 'https://www.gptgames.dev', pathname: '/games/moorhuhn.html', href: ''},
-        history: {replaceState: noop},
-        navigator: {}, screen: {}, performance: {now: () => now},
-        setTimeout: () => 0, clearTimeout: noop, setInterval: () => 0, clearInterval: noop,
-        URLSearchParams, Math, JSON, Number, String, Object, Array, Set, Map, Promise, Date, Uint8ClampedArray,
-        Float32Array, parseFloat, parseInt, isFinite, isNaN, console, Symbol, Error,
-        document: {
-            getElementById: el, body, documentElement: mkEl('html'), hidden: false, activeElement: body,
-            fullscreenElement: null, addEventListener: (t, fn) => { (docListeners[t] = docListeners[t] || []).push(fn); },
-            createElement: t => { const e = mkEl('new-' + t); e.tagName = t.toUpperCase(); return e; },
-            querySelector: () => null, querySelectorAll: () => [], execCommand: () => false,
-            fonts: {ready: Promise.resolve(), load: () => Promise.resolve()}
-        },
-        VW_CSS: () => vm.runInContext('VW', ctxv)
-    };
-    win.window = win;
-    win.self = win;
-    const ctxv = vm.createContext(win);
-    vm.runInContext(SCRIPT, ctxv);
-    canvasEl = els.cv;
-    const fire = (target, type, ev) => (target.listeners[type] || []).forEach(fn => fn(ev));
-    const evBase = {preventDefault: noop, stopPropagation: noop, target: canvasEl};
-    return {
-        store, el,
-        get: expr => vm.runInContext(expr, ctxv),
-        frame() { now += 1000 / 60; const cb = raf; raf = null; if (cb) cb(now); },
-        click(id) { fire(el(id), 'click', Object.assign({}, evBase, {target: el(id)})); },
-        move(x, y) { fire(canvasEl, 'mousemove', Object.assign({}, evBase, {clientX: x, clientY: y})); },
-        down(button) { fire(canvasEl, 'mousedown', Object.assign({}, evBase, {button: button || 0})); },
-        key(code) { (winListeners.keydown || []).forEach(fn => fn(Object.assign({}, evBase, {code, key: code, target: body}))); }
-    };
-}
-
-// A deterministic hunter. It reads the moor the way a player sees it - which birds are in
-// view and where their hit boxes sit - and takes decisions only from that and the frame count,
-// so any change in what the hunt does shows up as a different trace.
-function hunt(seed) {
-    const page = load();
-    page.el('seedInput').value = seed;
-    page.click('startBtn');
-    const VW = page.get('VW');
-    const trace = [];
-    let f = 0, shotNo = 0, aim = [VW / 2, 200];
-    const aimAt = (x, y) => { aim = [x, y]; page.move(x, y); };
-    while (page.get('state') === 'play' && f < 60 * 100) {
-        f++;
-        const phase = Math.floor(f / 420) % 5;
-        if (page.get('ammo') === 0 && page.get('reloadT') === 0 && f % 3 === 0) page.down(2);
-        if (phase === 3) aimAt(3, 200);                       // ride the left edge
-        else if (phase === 4 && f % 420 < 140) aimAt(VW - 3, 200);  // and the right
-        else if (f % 11 === 0) {
-            shotNo++;
-            const panX = page.get('panX');
-            let pick = null;
-            if (shotNo % 7 === 0) pick = [VW * 0.5, 60];      // a shell into the sky
-            else if (shotNo % 13 === 0) {                     // the set pieces, and the signpost
-                const target = page.get(`(() => {
-                    const k = ${shotNo} % 3;
-                    for (const p of props) {
-                        if (k === 0 && p.kind === 'windmill') {
-                            for (let i = 0; i < 4; i++) if (p.blades[i]) {
-                                const a = p.ang + i * Math.PI / 2;
-                                return [p.x + Math.cos(a) * 44, p.y + Math.sin(a) * 44];
-                            }
-                        }
-                        if (k === 1 && p.kind === 'scarecrow' && p.hat) return [p.x, p.y - 40];
-                        if (k === 2 && p.kind === 'sign' && !p.hit) return [p.x, p.y - 20];
-                    }
-                    return null;
-                })()`);
-                if (target && target[0] - panX > 0 && target[0] - panX < VW) pick = [target[0] - panX, target[1]];
+const SUITE = {
+    moor() {
+        const trace = seed => { const h = C.create(seed); let s = ''; for (let i = 0; !h.over; i++) { C.step(h, DT); if (i % 30 === 0) s += h.birds.map(b => b.id + ':' + b.x.toFixed(3) + ',' + b.y.toFixed(3)).join(' ') + '|'; } return s; };
+        check(trace('one') === trace('one'), 'the same seed gives the same moor');
+        check(trace('one') !== trace('two'), 'another seed gives another');
+        let least = 99, most = 0, giants = [], early = true, wide = 0;
+        for (let i = 0; i < 24; i++) {
+            const h = C.create('m' + i); let g = 0;
+            while (!h.over) {
+                h.half = .34; C.step(h, DT);
+                if (h.t > 3 && h.t < 88) { const n = h.birds.filter(b => b.up).length; least = Math.min(least, n); most = Math.max(most, n); }
+                for (const b of h.birds) if (b.kind === 'giant' && b.age < DT * 1.5) { g++; wide = Math.max(wide, Math.abs(b.az - h.view)); }
+                if (Math.abs(h.t - .3) < DT / 2) early &&= h.birds.some(b => b.up && Math.abs(b.az) < .4);
             }
-            if (!pick) {
-                // the live bird in view that this shot's rule prefers: far, near or first
-                const rule = shotNo % 3;
-                const b = page.get(`(() => {
-                    let best = null;
-                    for (const b of birds) {
-                        if (b.dead) continue;
-                        const x = b.x - panX;
-                        if (x < 8 || x > VW - 8 || b.y < 44) continue;
-                        const s = ${rule} === 0 ? b.band : ${rule} === 1 ? -b.band : -Math.abs(x - VW / 2);
-                        const box = birdBox(b);
-                        if (!best || s < best.s) best = {s, x: box.x + box.w / 2 - panX, y: box.y + box.h / 2};
-                    }
-                    return best && [best.x, best.y];
-                })()`);
-                if (b) pick = b;
-            }
-            if (pick) { aimAt(pick[0], pick[1]); page.down(0); }
+            giants.push(g);
         }
-        page.frame();
-        if (f % 60 === 0) trace.push([page.get('score'), page.get('hits'), page.get('shots'), page.get('reloads'),
-            page.get('birds.filter(b => !b.dead).length'), Math.round(page.get('panX'))]);
-    }
-    for (let i = 0; i < 90 && page.get('state') === 'play'; i++) page.frame();
-    return {page, trace, f};
-}
-
-const fnv = s => { let h = 2166136261 >>> 0; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); };
-
-// Recorded from the version of 2026-09-15 (d08033e): for each seed, the score, hits, shells
-// and reloads at the whistle, and a hash of the second-by-second trace of the whole hunt.
-const GOLDEN = {
-    moor: {end: [2040, 160, 208, 20], trace: '8543ea38', secs: 90},
-    12345: {end: [1915, 163, 210, 21], trace: 'a9b7bc53', secs: 90},
-    heather: {end: [1840, 142, 190, 19], trace: 'aab71e42', secs: 90},
-    windmill: {end: [1915, 147, 200, 20], trace: '64f101e7', secs: 90}
-};
-
-if (suites.includes('hunt')) {
-    section('hunt');
-    const out = {};
-    for (const seed of ['moor', '12345', 'heather', 'windmill']) {
-        const {page, trace} = hunt(seed);
-        const last = trace[trace.length - 1] || [];
-        const got = {end: [page.get('score'), page.get('hits'), page.get('shots'), page.get('reloads')], trace: fnv(JSON.stringify(trace)), secs: trace.length};
-        out[seed] = got;
-        if (RECORD) continue;
-        const want = GOLDEN[seed];
-        check(page.get('state') === 'over', `seed ${seed}: the hunt ends on the whistle`);
-        check(want && JSON.stringify(want.end) === JSON.stringify(got.end), `seed ${seed}: score, hits, shells, reloads ${want && want.end}`, `got ${got.end} (last trace row ${last})`);
-        check(want && want.trace === got.trace && want.secs === got.secs, `seed ${seed}: the whole hunt, second by second`, `trace ${got.trace} over ${got.secs}s`);
-    }
-    if (RECORD) console.log(JSON.stringify(out, null, 4));
-}
-
-if (suites.includes('cards') && !RECORD) {
-    section('cards');
-    const {page} = hunt('moor');
-    const best = page.store.moorhuhn_best;
-    check(best && +best === page.get('score'), 'the first hunt is stored as the best', `stored ${best}, scored ${page.get('score')}`);
-    check(page.el('ovScore').textContent.replace(/,/g, '') === String(page.get('score')), 'the card shows the score', page.el('ovScore').textContent);
-    check(page.el('ovSeed').textContent === 'moor', 'the card names the seed', page.el('ovSeed').textContent);
-    check(!page.el('overScreen').classList.contains('hidden'), 'the card is up');
-}
-
-if (suites.includes('aim') && !RECORD) {
-    // what you see is what you hit: a far bird bobbing off its flight line is hit where it
-    // is drawn, not where its line runs
-    section('aim');
-    const page = load();
-    page.el('seedInput').value = 'moor';
-    page.click('startBtn');
-    let tried = 0, hit = 0;
-    for (let f = 0; f < 60 * 30 && tried < 8; f++) {
-        page.frame();
-        if (page.get('cooldown') > 0 || page.get('reloadT') > 0) continue;
-        if (page.get('ammo') === 0) { page.down(2); continue; }
-        const t = page.get(`(() => {
-            for (const b of birds) {
-                if (b.dead || b.perched || b.band !== 0) continue;
-                // aim at the part of the drawn bird furthest from its line: its back when it has
-                // bobbed up, its belly when it has bobbed down
-                const off = Math.sin(b.bob) * b.bobAmp, x = b.x - panX, half = 15 * b.scale;
-                if (Math.abs(off) > 3 && x > VW * 0.2 && x < VW * 0.8) return [birds.indexOf(b), x, b.y + off + Math.sign(off) * half * 0.75];
+        check(early, 'whoever looks straight ahead has a bird to shoot at when the clock starts');
+        check(least >= 1, 'the moor is never empty', least); check(most <= 60, 'nor more than a phone can draw, even when nobody shoots', most);
+        check(giants.every(g => g === 2), 'two giants in every hunt', giants.join());
+        check(wide <= .11, 'the giant comes up in the middle of a phone held upright', wide);
+        const h = open(); run(h, 200); check(h.over && h.t === C.HUNT, 'ninety seconds and no more');
+        check(C.fire(h, [0, 0, -1]) === 'over', 'no shot counts after the end');
+        const e = C.create('x'); C.step(e, DT); check(C.fire(e, [0, 0, -1]) === 'early' && e.ammo === C.MAG, 'nor one before the start');
+    },
+    shot() {
+        let hit = 0, all = 0; const missed = {};
+        for (let s = 0; s < 6; s++) { const h = C.create('s' + s); while (!h.over) { C.step(h, DT); if (Math.round(h.t / DT) % 40 === 0) for (const b of h.birds) if (b.up) { all++; if (C.birdsAt(h, at(b), 0).includes(b)) hit++; else missed[b.mode] = (missed[b.mode] || 0) + 1; } } }
+        check(all > 3000 && hit === all, 'a shell on the middle of a bird takes it, whatever it is doing', `${hit} of ${all} ${JSON.stringify(missed)}`);
+        let off = 0; const h = bare(), b = bird(h, {}), d = at(b), half = .58 / b.r;
+        for (const a of [-1, 1]) { if (!C.birdsAt(h, beside(d, a * half * .9), 0).length) off++; if (C.birdsAt(h, beside(d, a * (half * 1.1 + C.SPREAD)), 0).length) off++; }
+        check(!off, 'the edge of the bird is the edge of the target');
+        check(C.birdsAt(h, beside(d, half + .03), .035).length === 1, 'a fingertip just beside it still takes it');
+        // two birds with a gap between them: the pattern alone cannot take both, and help must not
+        const g = bare(), l = bird(g, {az: -.055}), r = bird(g, {az: .055}); let doubles = 0, wrong = 0;
+        for (let a = -.12; a <= .12; a += .004) { const got = C.birdsAt(g, beside(at(bird(bare(), {})), a), .06); if (got.length > 1) doubles++; if (got.length === 1 && got[0] !== (a < 0 ? l : r) && Math.abs(a) > .005) wrong++; }
+        check(!doubles, 'help for fingertips never makes a double', doubles); check(!wrong, 'and gives the bird that is nearer', wrong);
+        const t = bare(); bird(t, {az: -.02}); bird(t, {az: .02}); check(shoot(t, [0, at(t.birds[0])[1], -1].map((v, i, a) => v / Math.hypot(...a))) === 'hit' && t.hits === 1 && t.kills[1] === 2 && t.score === 40, 'one shell through two birds pays each of them twice', t.score);
+    },
+    gun() {
+        const up = to(0, 90, -30), h = bare(); let fired = 0;
+        for (let i = 0; i < C.MAG; i++) { if (C.fire(h, up) === 'miss') fired++; run(h, C.COOL + DT * 2); }
+        check(fired === C.MAG && h.ammo === 0, 'ten shells to a load', fired);
+        h.ev.length = 0; check(C.fire(h, up) === 'dry' && h.ev.some(e => e.type === 'dry') && h.load >= 0, 'an eleventh pull is dry and begins to load');
+        run(h, C.OPEN + C.SHELL * C.MAG + .1); check(h.ammo === C.MAG && h.load < 0, 'a full load takes under a second and a half', h.ammo);
+        check(!C.reload(h), 'a full gun is not opened');
+        h.ammo = 3; C.reload(h); run(h, C.OPEN + C.SHELL * 2.5); const got = h.ammo; check(got > 3 && got < C.MAG && C.fire(h, up) === 'miss' && h.ammo === got - 1 && h.load < 0, 'a shot in the middle of loading goes off and ends it', got);
+        const q = bare(); C.fire(q, up); check(C.fire(q, up) === 'held', 'a click too early is kept'); run(q, C.COOL + DT * 2); check(q.shells === 2, 'and goes off as soon as it can', q.shells);
+    },
+    score() {
+        for (const [band, pay] of [[0, 20], [1, 10], [2, 5]]) { const h = bare(), b = bird(h, {band}); shoot(h, at(b)); check(h.score === pay && h.kills[band] === 1, `band ${band} pays ${pay}`, h.score); }
+        { const h = bare(), b = bird(h, {band: 3, kind: 'giant', r: 5}); shoot(h, at(b)); check(h.score === C.GIANT, 'the giant pays its own price', h.score); }
+        const h = bare(), up = to(0, 90, -30); const won = [];
+        for (let i = 0; i < 25; i++) { const b = bird(h, {}); shoot(h, at(b)); if (h.run % 5 === 0) won.push(h.ev.filter(e => e.type === 'straight').at(-1).pts); }
+        check(won.join() === '25,50,75,100,100', 'every fifth hit in a row pays more, up to 100', won.join());
+        check(h.score === 250 + h.bonus && h.bonus === 350, 'and the score is the sum of it', h.score);
+        shoot(h, up); check(h.run === 0 && h.best === 25, 'a miss ends the row, the best row is kept');
+        check(C.stars(0) === 0 && C.STARS.every((s, i) => C.stars(s) === i + 1 && C.stars(s - 1) === i), 'the feathers come at their marks');
+    },
+    secrets() {
+        const aim = (h, p, tol = 0) => shoot(h, to(...p), tol), wait = (h, f) => { for (let i = 0; i < 90 * 60 && !f() && !h.over; i++) C.step(h, DT); return f(); };
+        const S = C.SIGN, HOW = {
+            mill: h => { for (let i = 0; i < 4; i++) { const p = C.sailPos(h, i); aim(h, [p.x, p.y, p.z]); C.step(h, DT); } },
+            hat: h => aim(h, [C.CROW.x, C.CROW.y + 2.42, C.CROW.z]),
+            sign: h => { for (let i = 0; i < 3; i++) { aim(h, [S.x, S.y + 1.85, S.z]); run(h, .3); } },
+            cock: h => aim(h, [C.COCK.x, C.COCK.y, C.COCK.z]),
+            stones: h => C.STONES.forEach(s => aim(h, [s.x, s.y + s.h * .52, s.z])),
+            lake: h => { for (let i = 0; i < 3; i++) if (wait(h, () => h.bub > .5)) { aim(h, [C.LAKE.x, C.LAKE.y + .1, C.LAKE.z]); run(h, .3); } },
+            balloon: h => { wait(h, () => C.balloonUp(h) && h.t > h.balloon.t + 6); const p = C.balloonPos(h); aim(h, [p.x, p.y, p.z]); },
+            moon: h => { const m = C.MOON; shoot(h, [Math.sin(m.az) * Math.cos(m.el), Math.sin(m.el), -Math.cos(m.az) * Math.cos(m.el)]); }
+        };
+        check(C.SECRETS.length === 8 && C.SECRETS.every(k => HOW[k]), 'eight secrets, all known here', C.SECRETS.join());
+        for (const k of C.SECRETS) for (const seed of ['p', 'q']) { const h = bare(); h.balloon = C.create(seed).balloon; const s = h.score; HOW[k](h); check(h.found[k] && h.ev.some(e => e.type === 'secret' && e.id === k) && h.score > s, `${k} can be found from the stand and pays`, `${h.score - s}`); }
+        const h = bare(); aim(h, [S.x, S.y + 1.85, S.z]); check(h.score === -25 && h.run === 0, 'shooting the sign costs 25', h.score);
+        const w = bare(); for (const i of [0, 2, 1]) { const s = C.STONES[i]; aim(w, [s.x, s.y + s.h * .52, s.z]); } check(w.stones < 2 && !w.found.stones, 'the stones want their order');
+        const c = bare(); const b = bird(c, {band: 2, az: C.CROW.az, r: C.CROW.r - 3, y: C.CROW.y + 1.6}); shoot(c, at(b)); check(b.dead && c.hat, 'a bird before a thing takes the shell');
+    },
+    balance() {
+        // a hunter with a reaction time and an accuracy per distance; `value` picks the best expected price
+        function play(seed, o) {
+            const h = C.create(seed), R = C.rng('bot' + seed + o.name); h.half = o.fov / 2; let view = 0, think = 0;
+            while (!h.over) {
+                C.step(h, DT); h.ev.length = 0; h.view = view; if (h.t < 0) continue; think -= DT;
+                if (h.ammo === 0) { C.reload(h); continue; }
+                if (h.load >= 0 && h.ammo < C.MAG || think > 0) continue;
+                const mine = h.birds.filter(b => b.up && (!o.only || o.only.includes(b.band))), seen = mine.filter(b => Math.abs(b.az - view) < o.fov * .475);
+                if (!seen.length) { if (mine.length) { const b = mine.sort((a, b) => Math.abs(a.az - view) - Math.abs(b.az - view))[0]; view = C.clamp(view + Math.sign(b.az - view) * 1.6 / 60, -1, 1); } continue; }
+                const worth = b => (b.band === 3 ? C.GIANT : C.PAY[b.band]) * o.acc[b.band], b = o.value ? seen.sort((x, y) => worth(y) - worth(x))[0] : seen[R() * seen.length | 0];
+                const hit = R() < o.acc[b.band], c = C.heart(b), az = Math.atan2(c[0], -c[2]) + (hit ? 0 : .13 * (R() < .5 ? -1 : 1)), el = Math.atan2(c[1] - C.EYE, Math.hypot(c[0], c[2])) + (hit ? 0 : .09);
+                C.fire(h, [Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)], o.tol || 0); think = o.think * (.7 + .6 * R());
             }
-            return null;
-        })()`);
-        if (!t) continue;
-        tried++;
-        page.move(t[1], t[2]);
-        page.down(0);
-        if (page.get(`birds[${t[0]}].dead`)) hit++;
+            return h.score;
+        }
+        const DESK = 1.27, PHONE = .68, GOOD = [.7, .8, .92, 1], SOSO = [.5, .68, .85, 1], N = 12, S = {};
+        for (const [name, o] of Object.entries({
+            first: {fov: DESK, think: 1.2, acc: [.32, .5, .72, .95]}, casual: {fov: DESK, think: .9, acc: SOSO}, 'casual, phone': {fov: PHONE, think: .9, acc: SOSO, tol: .02},
+            good: {fov: DESK, think: .68, acc: GOOD, value: 1}, 'good, phone': {fov: PHONE, think: .68, acc: GOOD, value: 1, tol: .02},
+            'near only': {fov: DESK, think: .68, acc: GOOD, only: [2, 3]}, 'middle only': {fov: DESK, think: .68, acc: GOOD, only: [1, 3]}, 'far only': {fov: DESK, think: .68, acc: GOOD, only: [0, 3]},
+            sprayer: {fov: DESK, think: .3, acc: [.18, .3, .5, .9]}, expert: {fov: DESK, think: .5, acc: [.85, .92, .97, 1], value: 1}
+        })) { let sum = 0; for (let i = 0; i < N; i++) sum += play('s' + i, {name, ...o}); S[name] = Math.round(sum / N); if (process.env.VERBOSE) console.log('        ' + name.padEnd(14) + S[name]); }
+        const band = (k, a, b) => check(S[k] >= a && S[k] <= b, `${k} scores between ${a} and ${b}`, S[k]);
+        band('first', 400, 800); band('casual', 850, 1350); band('good', 1500, 2300); band('expert', 2600, 4000);
+        check(S.good > S.sprayer * 1.35, 'aiming beats spraying', `${S.good} : ${S.sprayer}`);
+        check(S.good > 1.05 * Math.max(S['near only'], S['middle only'], S['far only']), 'choosing beats staying with one distance', `${S.good} : ${S['near only']}, ${S['middle only']}, ${S['far only']}`);
+        for (const k of ['casual', 'good']) check(Math.abs(S[k + ', phone'] / S[k] - 1) < .2, `${k}: a phone is as good as a desktop`, `${S[k + ', phone']} : ${S[k]}`);
     }
-    check(tried >= 5, 'enough far birds bobbed off their line to try', `${tried}`);
-    check(hit === tried, 'every shot at a far bird where it is drawn hits it', `${hit} of ${tried}`);
-}
-
+};
+for (const s of suites) { console.log(`\n=== ${s} ===`); SUITE[s](); }
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

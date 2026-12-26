@@ -196,7 +196,7 @@ const ENDS = {
     mini_tower_defense: ['gameOver', '#introGo', 'g.over = true; gameOver()'],
     missile_command: ['gameOver', '', 'gameOver()'],
     monkeytype: ['showResult', '', 'test.start = performance.now() - 40000'],
-    moorhuhn: ['endHunt', '#startBtn', 'endHunt()'],
+    moorhuhn: ['', '#startBtn', 'endHunt()'],
     // the other holes are still being dealt by a worker; one that is there stands in for them
     nine_holes: ['endRound', '#bPlay', "(function go() { const h = course.holes.find(Boolean); if (!h) return setTimeout(go, 100); course.holes = course.holes.map(x => x || h); G.scores = [2, 3, 2, 1, 4, 3, 2, 2, 3]; endRound(); })()"],
     obstacle_dodge: ['die', 'start()', 'die({})'],
@@ -303,7 +303,7 @@ const OPEN = {fractal_viewer_3d: async p => {
 
 const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png'};
 // 3D worlds that draw one or two frames a second without a graphics card: one at a time and with patience
-const HEAVY = ['mushy_peas', 'timberbound', 'lanternwind', 'webcraft', 'bottom_of_the_sea'];
+const HEAVY = ['mushy_peas', 'moorhuhn', 'timberbound', 'lanternwind', 'webcraft', 'bottom_of_the_sea'];
 const SIDEWAYS = ['timberbound']; // asks for the phone to be turned
 const VIEWS = {phone: {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true}, small: {viewport: {width: 360, height: 640}, isMobile: true, hasTouch: true}, desktop: {viewport: {width: 1280, height: 800}}};
 
