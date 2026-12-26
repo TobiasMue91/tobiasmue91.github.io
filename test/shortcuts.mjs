@@ -44,6 +44,7 @@ const OWN = {
     'tools/image_editor.html': ['Ctrl+S'],
     'tools/invoice_generator.html': ['Ctrl+S'],
     'tools/number_to_words_converter.html': ['Ctrl+C', 'Cmd+C'],
+    'tools/latex_editor.html': ['Ctrl+S'],
     'tools/online_notepad.html': ['Ctrl+F', 'Cmd+F', 'Ctrl+S'],
     'tools/online_pixel_art_editor.html': ['Ctrl+C', 'Cmd+C', 'Ctrl+S'],
     'tools/online_video_editor.html': ['Ctrl+D', 'Cmd+D'],

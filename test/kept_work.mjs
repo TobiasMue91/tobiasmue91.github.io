@@ -9,8 +9,8 @@
 // without keep.js the page still works; nothing is thrown. Extra: the LaTeX editor and the HTML table generator take
 // over what their older versions stored, a shared link of the template generator wins over kept work without losing it,
 // and a child's drawing survives being turned, reloaded and turned back without shrinking, or asks before it is lost.
-// A page that loads keep.js and is missing here fails. Needs Playwright's Chromium, no server and no network: marked and
-// CodeMirror are stood in for by a few lines, so look at the real LaTeX editor once after changing it.
+// A page that loads keep.js and is missing here fails. Needs Playwright's Chromium, no server and no network: marked is
+// stood in for by a line. Pictures and several files in the LaTeX editor: npm run test:latex.
 import {createServer} from 'node:http';
 import {readFileSync, existsSync, statSync, readdirSync} from 'node:fs';
 import {join, extname, resolve} from 'node:path';
@@ -40,9 +40,7 @@ const short = v => String(JSON.stringify(v)).slice(0, 160);
 
 const STAND_INS = [
     [/tailwindcss/, 'window.tailwind = {}'],
-    [/\/marked/, 'window.marked = {parse: s => s.replace(/</g, "&lt;")}'],
-    [/\/codemirror\.min\.js/, `window.CodeMirror = {fromTextArea(t) { t.id = 'typed'; return {getValue: () => t.value, setValue(v) { t.value = v; this.f && this.f(); },
-        on(e, f) { if (e === 'change') { this.f = f; t.addEventListener('input', f); } }, focus() {}, getOption: () => 2, replaceSelection() {}}; }}`]
+    [/\/marked/, 'window.marked = {parse: s => s.replace(/</g, "&lt;")}']
 ];
 
 // make: work done as a visitor does it. see: what the visitor then sees, output included.
