@@ -65,6 +65,7 @@ const SAMPLE = {
     bubble_shooter: [{['plink:day' + num]: 6420}, '6,420 points'],
     flappy_bird: [{'fugue.v1': {v: 1, best: 0, runs: 1, daily: {key: U, best: 19, played: true}, sound: true, mode: 'daily'}}, '19 points'],
     duck_hunt: [{'flyway.v1': {best: 0, bestStop: 0, daily: {date: T, best: 7350}, mute: false, seasons: 1}}, '7,350 points'],
+    moorhuhn: [{'moorhuhn.v2': {best: 1450, hunts: 1, found: {}, day: {d: T, best: 1450}, sound: true, looked: 1}}, '1,450 points'],
     emoji_puzzle_mania: [{peelAndSeek: {best: 0, daily: {[T]: 2310}, muted: false, runs: 1}}, '2,310 points'],
     peggle: [{'pegfever.v2': {power: 'guide', prog: {}, game: null, cur: 'sun', days: {[T]: {s: 287400, w: 1}}, run: null, sound: true, seen: {aim: 1, goal: 1}}}, '287,400 points'],
     blind_crest: [{'blind_crest.v3': {v: 3, days: {[T]: {t: 34207, m: 2, on: 1}}, r: {['d' + Date.parse(T) / 864e5]: {t: 34207, s: [34207], n: 1}}, seen: {gas: 1}}}, '0:34.207'],
@@ -105,6 +106,7 @@ const SEES = {
     flappy_bird: [[], '19'],
     emoji_puzzle_mania: [[], '2 310'],
     duck_hunt: [[], '7,350'],
+    moorhuhn: [[], 'Daily hunt: 1,450'],
     tilt_maze: [[], 'Done in 1:24.3'],
     void_runner: [[], 'best 9,120'],
     peggle: [['#panels'], 'Today: 287,400'],
@@ -149,6 +151,7 @@ const STARTS = {
     flappy_bird: "__fugue.mode === 'daily'",
     blind_crest: "__bc.mode === 'menu' && document.querySelector('#roads [aria-selected=true]').dataset.road === 'd' + Date.parse('" + T + "') / 864e5",
     peggle: "PegFever.G.mode === 'daily' && PegFever.G.id === " + num,
+    moorhuhn: "/today/.test(document.getElementById('startBtn').textContent)",
     duck_hunt: "!!__flyway.game && __flyway.game.daily === true",
     tilt_maze: "G.seed === '" + T + "' && /today/i.test(document.getElementById('go').textContent)",
     simon_says: "document.querySelector('[data-m=daily]').getAttribute('aria-pressed') === 'true'"

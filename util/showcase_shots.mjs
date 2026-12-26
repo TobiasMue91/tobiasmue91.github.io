@@ -67,7 +67,9 @@ export default {
     // the run test/sprocket.mjs has recorded for the first room
     sprocket: {warm: 270, len: 7, crop: [200, 150, 960], dpr: 1.2, init: `fetch('/test/sprocket.runs.json').then(r=>r.json()).then(r=>window.__run=r[0].flatMap(([c,k])=>Array(k).fill(c)))`, start: async p => { await p.waitForTimeout(500); await p.evaluate(() => __sprocket.play(0, __run)); }},
     missile_command: {warm: 420, len: 7, start: async p => { await p.mouse.click(640, 300); await p.waitForTimeout(300); }, act: async (n, p) => { if (n % 28 === 0) await p.mouse.click(200 + (n + 500) * 7 % 880, 200 + (n + 500) * 3 % 160); }},
-    moorhuhn: {warm: 80, len: 6, start: click(/^start/i), act: async (n, p) => { const x = 640 + 380 * Math.sin(n / 40), y = 330 + 110 * Math.cos(n / 31); await p.mouse.move(x, y); if (n % 45 === 8) await p.mouse.click(x, y); }},
+    // a fair hunter, up to the moment the giant comes up, 27 seconds into moor 4
+    moorhuhn: {begin: 1.9, warm: 1660, len: 7, start: async p => { await p.waitForFunction(() => UI.mode === 'title', null, {timeout: 90000}); await p.evaluate(() => { UI.start('4'); }); },
+        bot: () => "if(UI.mode==='hunt'){const h=UI.h,m=UI.mouse,o=window.__o||={x:640,y:300,n:0};if(!h.ammo)Core.reload(h);let b=h.birds.find(b=>b.id===o.id&&b.up&&!b.dead);const see=b=>{const q=Gfx.project(...Core.heart(b).slice(0,3));return q&&q[0]>120&&q[0]<1160&&q[1]>90&&q[1]<600?q:null},g=h.birds.find(b=>b.kind==='giant'&&b.up&&b.age>.9);if(g)b=g;if(!b||!see(b)){const l=h.birds.filter(b=>b.up&&b.kind!=='giant'&&see(b)).sort((a,b)=>{const d=b=>{const q=see(b);return Math.hypot(q[0]-o.x,q[1]-o.y)+b.band*60};return d(a)-d(b)});b=l[0]}if(b){o.id=b.id;const q=see(b);if(q){o.x+=(q[0]-o.x)*.13;o.y+=(q[1]-o.y)*.13;if(++o.n>34&&h.ammo&&Math.hypot(q[0]-o.x,q[1]-o.y)<9){UI.shoot(o.x,o.y,false);o.n=0}}}m.on=false;m.x=o.x;m.y=o.y}"},
 
     // ---- puzzles ----
     mystery_ai: {settle: 2000, size: [768, 432], dpr: 5 / 3, warm: 60, len: 8, start: async p => { await p.click('#go'); await p.waitForTimeout(1500); await p.click('#bskip'); },

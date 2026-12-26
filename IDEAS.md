@@ -1776,7 +1776,7 @@ give no hint in their filenames.
 - Solitaire *(built: `games/solitaire.html` for Klondike, `games/freecell.html` for FreeCell)*
 - Pinball *(built: `games/escapement.html`)*
 - Roulette
-- Shooting Gallery *(built: `games/moorhuhn.html` — a panorama you pan under a clock;
+- Shooting Gallery *(built: `games/moorhuhn.html` — a 3D panorama you pan under a clock;
   `games/duck_hunt.html` covers the fixed-screen NES shape)*
 - Scrabble *(built: `games/rack.html`)*
 - Checkers *(built: `games/checkers.html`)*

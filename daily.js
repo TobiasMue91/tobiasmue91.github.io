@@ -190,6 +190,10 @@
             const d = s.json('flyway.v1').daily;
             return d && d.date === day ? done(s1(d.best, 'point')) : null;
         }},
+        {id: 'moorhuhn', name: 'Moor Chicken', group: 'arcade', link: () => '?daily', read(s, day) {
+            const d = s.json('moorhuhn.v2').day;
+            return d && d.d === day ? done(s1(d.best, 'point')) : null;
+        }},
         {id: 'emoji_puzzle_mania', name: 'Peel & Seek', group: 'arcade', link: () => '?daily', read: (s, day) => points((s.json('peelAndSeek').daily || {})[day])},
         {id: 'peggle', name: 'Peg Fever', group: 'arcade', link: () => '?daily', read(s, day) {
             const o = s.json('pegfever.v2'), d = (o.days || {})[day], g = o.game;
@@ -238,7 +242,7 @@
         logic: ['mastermind', 'color_flood', 'number_guess', 'lumenwright', 'glyphgate', 'nonogram', 'escape_the_maze', 'sudoku', 'water_sort'],
         wits: ['color_guessing_game', 'who_wants_to_be_a_millionaire', 'two_truths_one_lie', 'family_feud', 'brain_training'],
         table: ['nine_holes', 'yahtzee', 'freecell', 'bingo', 'sunset_hoops', 'curling', 'mahjong_solitaire', 'darts'],
-        arcade: ['2048', 'bubble_shooter', 'flappy_bird', 'emoji_puzzle_mania', 'blockdrop', 'duck_hunt', 'redshift', 'simon_says', 'peggle']
+        arcade: ['2048', 'bubble_shooter', 'flappy_bird', 'emoji_puzzle_mania', 'blockdrop', 'duck_hunt', 'redshift', 'simon_says', 'peggle', 'moorhuhn']
     };
     const number = day => between(FIRST, day) + 1;
     const five = day => Object.values(ROTA).map(ids => byId[ids[(((number(day) - 1) % ids.length) + ids.length) % ids.length]]);

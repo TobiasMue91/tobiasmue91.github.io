@@ -166,26 +166,24 @@ purpose — that is the point of it.
 ## Moor Chicken
 
 ```sh
-npm run test:moorhuhn                    # or: node test/moorhuhn.mjs
-node test/moorhuhn.mjs --record          # print a fresh table instead of checking
+npm run test:moorhuhn                    # or: node test/moorhuhn.mjs, under half a minute
+node test/moorhuhn.mjs shot secrets      # named suites only
 node test/moorhuhn.mjs --page=old.html   # run against another copy of the page
+VERBOSE=1 node test/moorhuhn.mjs balance # also print what every bot scores
 ```
 
-Built like the Pingu Throw suite: the page's inline script runs in Node's `vm` against a stub
-DOM, and `requestAnimationFrame` is called by hand. A deterministic bot then plays whole
-ninety-second hunts on four seeds. It reads the moor the way a player would (which birds are
-in view and where their hit boxes sit), aims at far, near and central birds by turns, knocks
-off the scarecrow's hat, shoots windmill blades and the signpost, fires into the sky on
-purpose, rides both edges to pan and reloads when dry.
+Runs the DOM-free `<script id="core">` block of `games/moorhuhn.html` in Node's `vm`: no DOM, no browser, no
+server. The core is the whole hunt in metres and seconds, the page draws it in WebGL and turns clicks into
+directions from the eye.
 
 | suite | what it checks |
 | --- | --- |
-| `hunt` | score, hits, shells and reloads at the whistle, and a hash of the second-by-second trace (score, hits, shells, reloads, birds in the air, pan), against the table |
-| `cards` | the results card shows the score and the seed, and the first hunt is stored as the best |
-| `aim` | a shot at the back or belly of a far bird that has bobbed off its flight line hits it: the hit box rides the bob the bird is drawn with |
-
-Everything cosmetic on the page (feathers, dust, shells, shake) draws on `Math.random`, never on
-the seeded stream, which is what lets a repaint leave the trace alone.
+| `moor` | the same seed gives the same birds, there is one to shoot at when the clock starts and the moor is never empty, two giants a hunt and both whole on a phone held upright |
+| `shot` | a shell on the middle of a bird takes it, whatever it is doing; the edge of the bird is the edge of the target; help for fingertips takes the nearest bird and never makes a double; two through one shell pay double |
+| `gun` | ten shells, a dry pull that loads, a shot that ends the loading, a click too early that is kept |
+| `score` | what each distance pays, the rows of five, the feathers on the result card |
+| `secrets` | all eight can be found from the hunter's stand, the sign costs 25, the stones want their order |
+| `balance` | bots from a first-timer to an expert stay in their bands, aiming beats spraying, choosing birds beats staying with one distance, a phone is as good as a desktop |
 
 ## Flyway (Duck Hunt)
 
@@ -1905,8 +1903,8 @@ install line.
 `test/pingu_throw.mjs` runs the DOM-free `<script id="core">` block of `games/pingu_throw.html`
 and checks every distance against a table recorded before the page was remade, so presentation
 work there cannot quietly change the throw. Run it after any change to that page.
-`test/moorhuhn.mjs` does the same for `games/moorhuhn.html`: a deterministic bot plays whole
-seeded hunts and the second-by-second trace must match its table.
+`test/moorhuhn.mjs` runs the DOM-free `<script id="core">` block of `games/moorhuhn.html`: what a shell hits and
+pays, the loading, the eight secrets, and bots whose scores must stay in their bands. Run it after any change to that page.
 `test/duck_hunt.mjs` runs the DOM-free `<script id="core">` block of `games/duck_hunt.html` (Flyway):
 the shot, the stop plan, the goose and the perks, bounds on every bird's flight, and bots of three
 skills whose reach must stay in its band and agree between a phone and a desktop plate.
