@@ -299,9 +299,9 @@ if (suites.includes('store')) {
 if (suites.includes('harper')) {
     section('harper');
     let H = null, B = null;
-    try { H = await import('harper.js'); B = await import('harper.js/binary'); } catch (e) { console.log('  (skipped: harper.js is not installed; npm i --no-save harper.js@2.10.0)'); }
+    try { H = await import('harper.js'); B = await import('harper.js/slimBinary'); } catch (e) { console.log('  (skipped: harper.js is not installed; npm i --no-save harper.js@2.10.0)'); }
     if (H) {
-        const l = new H.LocalLinter({binary: B.binary, dialect: H.Dialect.American});
+        const l = new H.LocalLinter({binary: B.slimBinary, dialect: H.Dialect.American});
         await l.setup();
         const run = async text => G.fromLints(text, (await l.lint(text)).map(x => ({start: x.span().start, end: x.span().end, kind: x.lint_kind(), message: x.message(),
             fixes: x.suggestions().map(s => ({kind: s.kind(), text: s.get_replacement_text()}))})), []);

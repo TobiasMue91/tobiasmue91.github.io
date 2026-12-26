@@ -18,10 +18,19 @@ fresh find may well be better than anything here.
 
 ## Due
 
-Nothing at the moment.
+* **The homepage search puts the wrong page first for some plain words**: "typing test" gives the Regex Tester, "solitaire" Mahjong and Spider before Solitaire, "pdf to jpg" and "combine pdf" JPG to PDF. The right page stands second or third, so it is found, but
+  not by whoever taps the first. `probes/search_miss.mjs` lists all of them (9 of the 562 queries of the suite). Typed and by script, 2026-12-25. New in #766. Passed over: #767, #768, #769.
 
 ## Open
 
+* **Four pages still wait for another host before they show anything**: Argumentator (Vue writes the page), HTML Table Generator and PHP Minifier (Tailwind from a CDN), Image Noise Reducer (Bootstrap). Their whole look hangs on the library, so shown earlier they would be
+  bare text; the cure is their next remake. `LATER` in `test/first_paint.mjs` names them, the other pages no longer wait. 2026-12-26. New in #769.
+* **The Grammar Checker loads 7.2 MB as soon as it is opened**, 15 s at 9 Mbit/s until the first mark (it was twice that until #769). It cannot be less with this checker; whether it should wait for the first tap is open, because the example's marks show what the page does. `sw.js` keeps nothing above 6 MB, so
+  the page probably checks nothing offline (from the code). Measured, 2026-12-26. New in #769.
+* **13 pages are wider than a phone of 360 px**, most by 5 to 27 px: Pixel Art Editor 387, Physics Simulator 385, Sensitive Data Redactor 382, Redshift 379, Font Pixel Preview and Online Video Editor 377, Yahtzee 376, UUID Generator 372, Planet Size Comparison, Time Travel Agency 367, Family Tree Builder 366
+  (Escapement's 608 and the HTML Table Generator's 1151, there without its library, were not looked into). By script right after opening, 2026-12-26; none was looked at by eye, and where the page hides the overflow something may be cut off. New in #769.
+* **What `util/fonts.py` was not tried on**: a real phone. All its pages open in WebKit and Firefox without a new error and both read the rules (`probes/engines.mjs`), but no font could be fetched there; the first picture was measured in Chromium over a slowed line (`probes/slow_line.mjs`). That Google keeps the addresses of its font files is what eight outdated addresses showed (Roboto v15 and Open Sans v13 of about 2015 among them), all still there on 2026-12-26; Google promises it nowhere. Should they go,
+  the pages fall back to a system font and `python util/fonts.py --renew` mends all of them. New in #769.
 * **All 362 pages open in Safari's engine (WebKitGTK 2.52) and in Firefox 162 without an error of their own**: nothing to do, listed so that nobody sweeps again soon. `probes/engines.mjs`, 2026-12-26. What failed asked for a library from another host, which is
   blocked there, or was too much for a container without a graphics card (Escape the Maze runs once it draws 64 x 48 px). **Not looked at: what happens after the first screen.** The only fault found, six dead sliders in the Photo Editor, came from
   reading for a feature Safari lacks and then trying it. Where to go on: the tools listed here as "not tried on Firefox and Safari" (LaTeX Editor, Regex Tester, Text to Handwriting, Music Player, Passport Photo Maker), recording and video. New in #768.
@@ -39,8 +48,6 @@ Nothing at the moment.
 * **Two pages for one job**: RegExpress (`regexpress`) and Regex Tester, HTML Minifier (`minify`) and Code Minifier. Whether the weaker ones should lead to the better was not decided: each was opened once, none compared, and an address that ranks would be given up. 2026-12-25. New in #767.
 * **`npm run test:related` runs longer than two minutes here** and is cut off by the usual limit of a foreground command, which looks like a failure. Run it in the background. 2026-12-25. New in #767.
 * **`npm run test:translated` is red on Bingo**: the letter on a called ball (`span.l`) has no `translate="no"`, so in German the ball I 17 may read "Ich 17". One attribute in `games/bingo.html`. Two runs, 2026-12-26. New in #767. Passed over: #768.
-* **The homepage search puts the wrong page first for some plain words**: "typing test" gives the Regex Tester, "solitaire" Mahjong and Spider before Solitaire, "pdf to jpg" and "combine pdf" JPG to PDF. The right page stands second or third, so it is found, but
-  not by whoever taps the first. `probes/search_miss.mjs` lists all of them (9 of the 562 queries of the suite). Typed and by script, 2026-12-25. New in #766. Passed over: #767, #768.
 * **Pictures and videos saved on an iPhone land in the Files app, not in Photos**, when a page only has a download link; about 45 to 52 pages with a picture or a video to save have no share button, 24 have one. By grep and from WebKit's bug reports, 2026-12-25; it cannot be seen here, and a newer iOS
   may offer Photos by itself: needs a look at a real iPhone first. New in #766.
 * **What the Passport Photo Maker was not tried on**: a real phone, Firefox and Safari, a real printer, and no photo of it was handed in at an office. The face finder (`data/facefinder`) found the face in seven of eight portraits, all at the right way up; its lines were off by about a tenth of the head at worst, which is why the page calls them a guess. Three-quarter views and hats are the visitor's to place.
@@ -105,7 +112,7 @@ Nothing at the moment.
   word), 2026-12-23. `Intl.Segmenter` with `granularity: 'word'` would count them; it changes what the suite promises, and a word limit then means something else. New in #723.
 * **Age Calculator: born on 29 February**, the next birthday is given as 28 February without a word on why; many keep 1 March. One tester, 2026-12-23. New in #723.
 * **Paste (Files) to Text takes no paste.** Ctrl+V on the page does nothing although it is named after it; adding a file throws away what was edited in the result; a second file of the same name from another
-  folder is left out with "Files already added"; the order can only be changed by a mouse drag. Tried by script, 2026-12-23. A remake; how many look for it is a guess. New in #726. Passed over: #749.
+  folder is left out with "Files already added"; the order can only be changed by a mouse drag. Tried by script, 2026-12-23. A remake; how many look for it is a guess. New in #726. Passed over: #749, #769.
 * **Text files `anytext.js` still reads wrong**: DOS files other than Russian (browsers have no such code page), a lone word in Chinese or on an old Mac, and a few Polish, Hungarian or Russian DOS lines in an English browser
   (39 of 40 unseen samples right there, 40 of 40 in the file's own language, 2026-12-23). A choice of alphabet on the page, as the Subtitle Timing Shifter has it, would settle those. New in #726.
 * **A decimal comma is read by every calculator** that was typed into (about 50 fields on 45 tools, `2.5` against `2,5`, German browser, 2026-12-23): nothing to do, listed so that nobody measures it again. #726.
@@ -164,6 +171,8 @@ Nothing at the moment.
 
 ## For Tobias
 
+* **Should the site serve its fonts itself?** The README says that nothing tracks a visitor, but about 150 pages still fetch their font files from Google, which sees the visitor's IP address (a German court found that unlawful without consent in 2022, LG München I, 3 O 17493/20). `util/fonts.py` could store the files as well:
+  about 11 MB for Latin letters, 209 + 187 files measured on 2026-12-26, more for other alphabets, all under free licences. It would also save the wait for a second host. What stands against it is the size of the repository. #769.
 * **One minute with a real iPhone for the Photo Editor**: open a photo, tap the sliders at the top, move Exposure and Blur. The picture should follow, and the exported one look the same. Before #768 nothing moved. #768.
 * **Two minutes with a real phone for the Passport Photo Maker**: open a portrait from the camera, see whether the two lines land on skull and chin, save it, and find it again (on an iPhone "Share or save to Photos" should put it into Photos). If you have a printer: the 4×6 sheet at 100%, and a ruler on its 50 mm line. #766.
 * **Two minutes with a real phone for the screen that stays on**: set the phone to lock after 30 seconds, compress a video of a minute with the Video Compressor and put the phone down; then open Overtone, start the microphone and wait
