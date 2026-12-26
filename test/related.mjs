@@ -5,6 +5,8 @@
 //   node test/related.mjs rules           # the data only, no browser
 //   node test/related.mjs wordle 2048     # named pages only (HEAVY ones, 3D worlds, take a minute or two each)
 //   node test/related.mjs --shots=out/    # also save a picture of every end state, phone and desktop
+//   node test/related.mjs --returning     # the same as a visitor who comes back, with the offer of homescreen.js above the links
+//   node test/related.mjs --part=1/4      # every fourth page, to run it in pieces
 //
 // Promises: data/related.json is what util/related.mjs makes of today's catalogue; every entry is suggested
 // somewhere and suggests two or three others. On a page: nothing of it is seen and nothing is fetched while a
@@ -21,6 +23,7 @@ import {dirname, join, extname} from 'path';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2), only = args.filter(a => !a.startsWith('--'));
 const shots = (args.find(a => a.startsWith('--shots=')) || '').slice(8);
+const returning = args.includes('--returning'), piece = ((args.find(a => a.startsWith('--part=')) || '').slice(7) || '1/1').split('/').map(Number);
 let passed = 0, failed = 0;
 const ok = (cond, what, detail = '') => { if (cond) passed++; else { failed++; console.log('  FAIL  ' + what + (detail ? '\n          ' + detail : '')); } };
 
@@ -316,10 +319,11 @@ async function pages() {
     const base = `http://localhost:${server.address().port}/`;
     const browser = await chromium.launch();
     for (const e of entries) if (e.url.startsWith('games/') && readFileSync(join(ROOT, e.url), 'utf8').includes('<related-pages')) ok(!!GAMES[e.url.slice(6, -5)], e.url + ': has a way to its end screen in GAMES or ENDS');
-    const jobs = [...Object.keys(GAMES).map(id => ['games', id]), ...TOOLS.map(id => ['tools', id])]
+    const ids = new Set(), jobs = [...Object.keys(GAMES).map(id => ['games', id]), ...TOOLS.map(id => ['tools', id])]
         .filter(([, id]) => !only.length || only.includes(id)).flatMap(j => Object.keys(VIEWS).map(v => [...j, v]))
         .filter(([dir, id, v]) => dir === 'games' || FULL.includes(id) || only.length || v !== 'small')
-        .filter(([, id, v]) => !['asteroids_3d', 'death_by_ai'].includes(id) || v !== 'small'); // no room for it there, the page leaves it out
+        .filter(([, id, v]) => !['asteroids_3d', 'death_by_ai'].includes(id) || v !== 'small') // no room for it there, the page leaves it out
+        .filter(([, id]) => { ids.add(id); return ([...ids].indexOf(id) + 1) % piece[1] === piece[0] % piece[1]; });
     const worker = async jobs => {
         for (let job = jobs.shift(); job; job = jobs.shift()) {
             const [dir, id, view] = job, what = `${id} (${view})`;
@@ -332,6 +336,11 @@ async function pages() {
                 if (at < 0) throw new Error(`${id} has no function ${ENDS[id][0]}`);
                 r.fulfill({contentType: 'text/html; charset=utf-8', body: at ? page.slice(0, at) + ';window.__in = s => eval(s);' + page.slice(at) : page});
             });
+            if (returning) await p.addInitScript(k => {
+                if (top !== window) return;
+                localStorage['homescreen.v1'] = JSON.stringify({[k]: '2026-01-02'});
+                customElements.whenDefined('home-screen').then(() => dispatchEvent(new Event('beforeinstallprompt', {cancelable: true})));
+            }, `${dir}/${id}`);
             let fetched = 0;
             p.on('pageerror', e => errors.push(e.message));
             p.on('request', r => { if (r.url().endsWith('related.json')) fetched++; });
@@ -369,6 +378,16 @@ async function pages() {
                 if (dir === 'games') await el.evaluate(async e => { for (let i = 0; i < 100 && !e.shadowRoot.querySelector('nav.ready'); i++) await new Promise(q => setTimeout(q, 100)); });
                 const last = el.locator('li a').last();
                 // Playwright's own scroll and click wait for frames in which nothing moves, and a heavy page has hardly any
+                if (returning && !turned) {
+                    const offer = el.locator('home-screen'), there = await offer.waitFor({timeout: slow || 5000}).then(() => true, () => false);
+                    ok(there, what + ': the offer for the home screen is there');
+                    const wrong = there && await offer.evaluate(h => [...h.shadowRoot.querySelectorAll('button')].flatMap(b => {
+                        b.scrollIntoView({block: 'center', behavior: 'instant'});
+                        const r = b.getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+                        return [r.left < 0 || r.right > document.documentElement.clientWidth + 1 ? 'outside the window' : '', hit !== h.getRootNode().host ? 'covered by ' + (hit && hit.outerHTML.slice(0, 80)) : ''].filter(Boolean);
+                    }));
+                    ok(there && !wrong.length, what + ': the offer is in the window and on top', (wrong || []).join(' | '));
+                }
                 const show = () => slow ? last.evaluate(a => a.scrollIntoView({block: 'center', behavior: 'instant'})) : last.scrollIntoViewIfNeeded();
                 await show();
                 const r = await el.evaluate(e => {

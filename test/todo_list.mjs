@@ -313,7 +313,7 @@ suites.files = async () => {
 
 suites.safe = async () => {
     const c = await visit(), p = await c.tab();
-    eq(await p.evaluate(() => localStorage.length), 0, 'a first visit stores nothing');
+    eq(await p.evaluate(() => Object.keys(localStorage).filter(k => k !== 'homescreen.v1').length), 0, 'a first visit stores nothing');
     await p.evaluate(() => { localStorage.todo_v2_tasks = '[{"title":"half'; });
     await p.reload();
     await add(p, 'fresh');
