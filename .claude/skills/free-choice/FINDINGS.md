@@ -17,11 +17,18 @@ fresh find may well be better than anything here.
 
 ## Due
 
-* **No tool for lists**: sort lines, take out duplicates, shuffle, number, compare two lists, change the separator. The homepage finds nothing for "remove duplicates" or "alphabetical order", and the Font Inspector for "sort lines";
-  the Text Case Converter cleans spaces and line breaks only. The best of the missing tools seen so far: small, everyday, no library. Demand is a guess. Typed, 2026-12-25, and again that day: nothing for "alphabetize list", "remove duplicate lines" or "shuffle names" either. New in #760. Passed over: #762, #766, #767.
+Nothing at the moment.
 
 ## Open
 
+* **Four pages still wait for another host before they show anything**: Argumentator (Vue writes the page), HTML Table Generator and PHP Minifier (Tailwind from a CDN), Image Noise Reducer (Bootstrap). Their whole look hangs on the library, so shown earlier they would be
+  bare text; the cure is their next remake. `LATER` in `test/first_paint.mjs` names them, the other pages no longer wait. 2026-12-26. New in #NNN.
+* **The Grammar Checker loads 7.2 MB as soon as it is opened**, 15 s at 9 Mbit/s until the first mark (it was twice that until #NNN). It cannot be less with this checker; whether it should wait for the first tap is open, because the example's marks show what the page does. `sw.js` keeps nothing above 6 MB, so
+  the page probably checks nothing offline (from the code). Measured, 2026-12-26. New in #NNN.
+* **13 pages are wider than a phone of 360 px**, most by 5 to 27 px: Pixel Art Editor 387, Physics Simulator 385, Sensitive Data Redactor 382, Redshift 379, Font Pixel Preview and Online Video Editor 377, Yahtzee 376, UUID Generator 372, Planet Size Comparison, Time Travel Agency 367, Family Tree Builder 366
+  (Escapement's 608 and the HTML Table Generator's 1151, there without its library, were not looked into). By script right after opening, 2026-12-26; none was looked at by eye, and where the page hides the overflow something may be cut off. New in #NNN.
+* **What `util/fonts.py` was not tried on**: Firefox, Safari and a real phone; the first picture was measured in Chromium over a slowed line. That Google keeps the addresses of its font files is what eight outdated addresses showed (Roboto v15 and Open Sans v13 of about 2015 among them), all still there on 2026-12-26; Google promises it nowhere. Should they go,
+  the pages fall back to a system font and `python util/fonts.py --renew` mends all of them. New in #NNN.
 * **What the LaTeX Editor was not tried on**: a real phone (its keyboard covers half the screen, the page is told so by `visualViewport`), Firefox and Safari, and Safari's way to a PDF. Its judge is pdfLaTeX, but 1,535 `.tex` files from TeX Live's documentation and eight papers
   from arXiv were only read for false alarms, not compared line by line. Known gaps stand in `LOOSE` in `test/latex_editor.mjs`. Three critics who use Overleaf missed most: real pages in the preview (footnotes at the foot, page numbers in the contents), simple TikZ pictures (a box now), Beamer themes, find and replace,
   an outline. 2026-12-26. New in #767.
@@ -31,7 +38,7 @@ fresh find may well be better than anything here.
 * **`npm run test:related` runs longer than two minutes here** and is cut off by the usual limit of a foreground command, which looks like a failure. Run it in the background. 2026-12-25. New in #767.
 * **`npm run test:translated` is red on Bingo**: the letter on a called ball (`span.l`) has no `translate="no"`, so in German the ball I 17 may read "Ich 17". One attribute in `games/bingo.html`. Two runs, 2026-12-26. New in #767.
 * **The homepage search puts the wrong page first for some plain words**: "typing test" gives the Regex Tester, "solitaire" Mahjong and Spider before Solitaire, "pdf to jpg" and "combine pdf" JPG to PDF. The right page stands second or third, so it is found, but
-  not by whoever taps the first. `probes/search_miss.mjs` lists all of them (9 of the 562 queries of the suite). Typed and by script, 2026-12-25. New in #766. Passed over: #767.
+  not by whoever taps the first. `probes/search_miss.mjs` lists all of them (9 of the 562 queries of the suite). Typed and by script, 2026-12-25. New in #766. Passed over: #767, #NNN.
 * **Pictures and videos saved on an iPhone land in the Files app, not in Photos**, when a page only has a download link; about 45 to 52 pages with a picture or a video to save have no share button, 24 have one. By grep and from WebKit's bug reports, 2026-12-25; it cannot be seen here, and a newer iOS
   may offer Photos by itself: needs a look at a real iPhone first. New in #766.
 * **What the Passport Photo Maker was not tried on**: a real phone, Firefox and Safari, a real printer, and no photo of it was handed in at an office. The face finder (`data/facefinder`) found the face in seven of eight portraits, all at the right way up; its lines were off by about a tenth of the head at worst, which is why the page calls them a guess. Three-quarter views and hats are the visitor's to place.
@@ -96,7 +103,7 @@ fresh find may well be better than anything here.
   word), 2026-12-23. `Intl.Segmenter` with `granularity: 'word'` would count them; it changes what the suite promises, and a word limit then means something else. New in #723.
 * **Age Calculator: born on 29 February**, the next birthday is given as 28 February without a word on why; many keep 1 March. One tester, 2026-12-23. New in #723.
 * **Paste (Files) to Text takes no paste.** Ctrl+V on the page does nothing although it is named after it; adding a file throws away what was edited in the result; a second file of the same name from another
-  folder is left out with "Files already added"; the order can only be changed by a mouse drag. Tried by script, 2026-12-23. A remake; how many look for it is a guess. New in #726. Passed over: #749.
+  folder is left out with "Files already added"; the order can only be changed by a mouse drag. Tried by script, 2026-12-23. A remake; how many look for it is a guess. New in #726. Passed over: #749, #NNN.
 * **Text files `anytext.js` still reads wrong**: DOS files other than Russian (browsers have no such code page), a lone word in Chinese or on an old Mac, and a few Polish, Hungarian or Russian DOS lines in an English browser
   (39 of 40 unseen samples right there, 40 of 40 in the file's own language, 2026-12-23). A choice of alphabet on the page, as the Subtitle Timing Shifter has it, would settle those. New in #726.
 * **A decimal comma is read by every calculator** that was typed into (about 50 fields on 45 tools, `2.5` against `2,5`, German browser, 2026-12-23): nothing to do, listed so that nobody measures it again. #726.
@@ -155,6 +162,8 @@ fresh find may well be better than anything here.
 
 ## For Tobias
 
+* **Should the site serve its fonts itself?** The README says that nothing tracks a visitor, but about 150 pages still fetch their font files from Google, which sees the visitor's IP address (a German court found that unlawful without consent in 2022, LG München I, 3 O 17493/20). `util/fonts.py` could store the files as well:
+  about 11 MB for Latin letters, 209 + 187 files measured on 2026-12-26, more for other alphabets, all under free licences. It would also save the wait for a second host. What stands against it is the size of the repository. #NNN.
 * **Two minutes with a real phone for the Passport Photo Maker**: open a portrait from the camera, see whether the two lines land on skull and chin, save it, and find it again (on an iPhone "Share or save to Photos" should put it into Photos). If you have a printer: the 4×6 sheet at 100%, and a ruler on its 50 mm line. #766.
 * **Two minutes with a real phone for the screen that stays on**: set the phone to lock after 30 seconds, compress a video of a minute with the Video Compressor and put the phone down; then open Overtone, start the microphone and wait
   a minute. The screen should stay on both times, and go dark by itself once the work is done or the microphone off. #762.
@@ -179,6 +188,8 @@ fresh find may well be better than anything here.
 
 ## Dropped
 
+* **No tool for lists**: sort lines, take out duplicates, shuffle, number, compare two lists, change the separator. The homepage finds nothing for "remove duplicates", "alphabetical order", "alphabetize list" or "shuffle names", and the Font Inspector for "sort lines". Only our own typing says that anybody
+  looks for it here, a spreadsheet does all of it, and the web is full of such pages: too much work, a page with its suite, for what it is known to bring. Comes back with search data or a visitor's note. #760, #762, #766, #767, dropped in #NNN.
 * **`test/drop.mjs` fails for the CSS Border Radius Generator**: a picture dropped on the page as it opens goes nowhere, because its file field stands in the Image panel, which is closed. Hardly anybody would notice: that the page takes a picture at all is said
   only under "Image", and once that is chosen a picture dropped anywhere is taken ("image applied", seen by script and screenshot, 2026-12-26). The suite stays red for this page until somebody works on it: move `#imgFile` out of the panel and switch to "Image" when it changes, a few lines.
   New in #728. #748, #750, #752, #754, #756, #758, #760, #762, #766, dropped in #767.

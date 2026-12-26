@@ -40,6 +40,8 @@ browser, and settings, scores and saved games stay there. The exceptions:
   its plans. Family Feud only reads boards that were shared by link from its older version.
 - **AI pages:** about two dozen games and tools send what you type to a language model, through a Cloudflare
   Worker proxy, so no API key ever sits in a page.
+- **Fonts and libraries:** many pages fetch their fonts from Google and some a library from a public CDN (jsDelivr, cdnjs, unpkg).
+  Those hosts see the request, as any web server does, but not what you do on the page.
 - **Feedback:** a note sent from `feedback/` goes through a Cloudflare Worker (`util/feedback/`) into a private
   GitHub repository. Nothing is sent before Send is pressed, and the Worker keeps no log and no IP address.
 

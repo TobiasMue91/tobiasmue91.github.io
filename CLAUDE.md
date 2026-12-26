@@ -58,6 +58,10 @@ An iPhone's number pad (`inputmode="numeric"` or `"decimal"`) has no minus, no c
 5 ft 1. A field that takes more than a plain number names what is missing, `data-keys="-"`, `":"`, and its page loads `<script src="../keys.js" defer></script>` (its header says how) after the viewport tag;
 a field for words gets no `inputmode`. `npm run test:keys` checks every page.
 
+A stylesheet or script of another host in the head keeps the page blank until that host has answered: 1.2 s instead of 0.5 s on a phone, for ever where it never does. Write a Google Fonts link as Google gives it and run
+`python util/fonts.py <page>`: it writes the `@font-face` rules into the page (`<style data-fonts="...">`, one long line to skip when reading; to change the fonts, change that address and run it with `--renew`). A library goes to the end of the body, before
+the script that uses it, or gets `defer`; a stylesheet the first screen can do without gets `media="print" onload="this.media='all'"`. `npm run test:firstpaint` opens every page while no other host answers.
+
 Many visitors read a page through Chrome's translator, which takes every text for prose: the I key became "Ich", JSON keys and CSS German words, `$1,580.17` on its own
 `1.580,17 €`. Put `translate="no"` (in a script `el.translate = false`) on what must stay as it is: words to type, letters and cards, code, the visitor's own text, output to copy,
 an amount that stands alone. Not on labels, and not on a word or amount inside a sentence, which it tears apart. `npm run test:translated` checks every page.
@@ -259,6 +263,7 @@ node util/reddit/render.mjs  # the 32-second trailer for a feed, cut to a beat -
 python util/claim.py        # claim a game (--tools: a tool) before reworking it, so two sessions never take the same one; --seo exports/ ranks by search impressions; --topic <name> claims work that is not one existing page
 python util/seo_report.py exports/  # Search Console / Bing CSV exports -> title rewrites, near-page-one pages, unanswered queries (exports/ is gitignored: search data never goes in the repo)
 python util/check_site.py   # do catalogue, sitemap, sidebar, canonicals, og images and lists agree? --fix adds missing og: tags and sets the sitemap dates from `updated`
+python util/fonts.py        # writes the rules of every Google Fonts link into its page, so that no page waits for them (--renew: ask Google again, --check: exit 1 if a page waits)
 python util/touch.py snake  # these pages change now: `updated` and the sitemap's <lastmod>; without ids it gives day-only entries their time from git
 node util/showcase.mjs      # film the games of the homepage's showcase (data/home.json) that have no clip yet; --check <id> shows a clip as one sheet, --days what stands there when
 python util/hub_pages.py    # rewrite games/, tools/ and ai-games/ index.html, the static lists of every entry, the list in offline/index.html, and the counts in index.html (--check: exit 1 if stale)
