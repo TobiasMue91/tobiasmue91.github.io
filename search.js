@@ -145,7 +145,7 @@
         todo_list: 'task list, checklist, to do list, to do, todo',
         unit_converter: 'cm to inches, inches to cm, kg to lbs, lbs to kg, miles to km, km to miles, feet to meters, metric imperial, ounces grams, kg to pounds, pounds to kg, measurement converter, length weight, liters gallons',
         unix_converter: 'epoch time, epoch converter', url_encoder: 'percent encoding, urldecode', verbose_o_matic: 'make sentence longer, fancy words',
-        video_compressor: 'make video smaller, reduce video size', video_cutter: 'trim shorten',
+        video_compressor: 'make video smaller, reduce video size, video to 10mb, 8mb video, video under 25mb, video size limit, video too big, shrink video for email, compress video for discord, compress video for whatsapp, avi to mp4, mov to mp4, wmv to mp4, video to mp4', video_cutter: 'trim shorten',
         video_frame_extractor: 'screenshot from video, still from video, video to jpg, video to images', video_to_gif_converter: 'gif maker, make a gif',
         webcam_test: 'camera test, mic test, microphone test, speaker test, headphone test, sound test, test my camera, test my webcam, check microphone, mic check, is my mic working, camera not working, left right audio test, video call test, zoom test, teams test',
         whats_my_screen: 'screen size, screen resolution, my resolution, monitor resolution, display size, screen size in inches, ppi calculator, dpi, viewport size, hz test, refresh rate test', word_counter: 'how many words, character limit, essay length',

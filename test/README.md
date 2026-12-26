@@ -4616,10 +4616,16 @@ seeded bots playing whole games. `node test/escapement.mjs rules` runs one suite
 
 ## Video Compressor
 
-Run `npm run test:video_compressor` with Node alone. Checks file boundaries, time input,
-trim ranges, size comparisons, output names and FFmpeg options. For browser coverage, use
-a six-second clip with audio. Export both formats, cancel and retry, then trim 1,5 to 4
-with sound removed. Check for one video stream and about 2.5 seconds with ffprobe.
+```sh
+npm run test:video_compressor              # or: node test/video_compressor.mjs
+node test/video_compressor.mjs pure aac    # named suites only; they may run side by side
+```
+
+`video_compressor.mjs` runs the `<script id="core">` block of `tools/video_compressor.html`. `pure` needs only Node, `aac` needs ffmpeg, `files` and `page`
+need Chromium and a server on :8099 too, `ffmpeg` also FFmpeg's WebAssembly core: from the CDN, or `FFMPEG_CORE=<dist/umd of @ffmpeg/core@0.12.10>`.
+The promise it guards is the size limit: for every plan in Node (no plan above its limit, none larger than the original), and for real files read back by ffmpeg.
+One of them is so grainy that the encoder ignores the rate it is given, which only a smaller picture cures. Beeps in every clip tell whether the sound moved.
+`tools/mediabunny.js` is shared with the Video Cutter: run both suites after building it anew.
 
 ## Nine Holes (mini golf)
 
