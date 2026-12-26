@@ -140,6 +140,16 @@ if (part('offer') || part('places')) {
             ok(!await row(p).isVisible() && await p.evaluate(() => window.__asked) === 0, 'the cross takes it away and opens nothing');
             await p.reload({waitUntil: 'load'}); await low(p);
             ok(await away(p) && (await kept(p))[TOOL] === 0, 'and it does not come back');
+            const next = async (page, crosses) => {
+                await p.evaluate(([k, n]) => localStorage['homescreen.v1'] = JSON.stringify({...JSON.parse(localStorage['homescreen.v1']), [k]: '2026-01-02', crosses: n}), [page, crosses]);
+                await p.goto(base + page + '.html', {waitUntil: 'load'}); await p.waitForFunction(() => window.customElements.get('home-screen')); await low(p);
+            };
+            ok((await kept(p)).crosses === 1, 'the cross is counted');
+            await next('tools/loan_calculator', 2);
+            ok(await there(p), 'after two crosses another page still offers it');
+            await p.locator('home-screen .no').click();
+            await next('tools/percentage_calculator', (await kept(p)).crosses);
+            ok(await away(p) && (await kept(p)).crosses === 3, 'after the third no page does');
             await end();
         },
         async 'no way to install'() {

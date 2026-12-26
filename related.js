@@ -162,7 +162,7 @@ a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
             home.addEventListener('home-screen', () => { clearTimeout(this.wait); this.nav.classList.remove('ready'); if (this.seen && this.filled) this.wake(700); });
             this.nav.replaceChildren(home, head, list, ...(small ? [] : [say]));
             requestAnimationFrame(() => this.nav.classList.add('on'));
-this.filled = true;
+            this.filled = true;
             if (this.seen) this.wake();
         }
     }

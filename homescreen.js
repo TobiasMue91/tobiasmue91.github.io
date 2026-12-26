@@ -11,6 +11,7 @@
    Every page gets its name and icon from apps/ (made by util/app_icons/build.mjs), so that the browser's own menu has them, too.
    The offer comes only
      - from the second day on which somebody opens this same page: homescreen.v1 in localStorage holds the first day of each, 0 = never again,
+     - and only to who has not put it away on three pages: `crosses` there counts them, and from the third on no page asks,
      - where a tap can do it (Chrome, Edge, Samsung on `beforeinstallprompt`) or on an iPhone or iPad, where it opens the three steps:
        Safari lets no page do it. Firefox and Safari on a Mac get nothing.
    It stays away for good after the cross, after "Got it" and once installed, and it is never there inside an installed app.
@@ -41,10 +42,10 @@
     const inApp = navigator.standalone === true || ['standalone', 'minimal-ui'].some(m => matchMedia(`(display-mode:${m})`).matches);
     const now = new Date(), today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-');
     const read = () => { try { const d = JSON.parse(localStorage.getItem(KEY)); return d && typeof d === 'object' ? d : {}; } catch (e) { return {}; } };
-    const write = v => { try { localStorage.setItem(KEY, JSON.stringify({...read(), [PAGE]: v})); } catch (e) { /* no storage: nobody comes back as far as we know */ } };
+    const write = (v, key = PAGE) => { try { localStorage.setItem(KEY, JSON.stringify({...read(), [key]: v})); } catch (e) { /* no storage: nobody comes back as far as we know */ } };
     const first = read()[PAGE];
     if (first === undefined && !inApp) write(today);
-    let wanted = !inApp && !!first && first !== today;
+    let wanted = !inApp && !!first && first !== today && !(read().crosses >= 3);
     const never = () => { wanted = false; write(0); tell(); };
 
     // ---------- the offer ----------
@@ -124,7 +125,7 @@ li small{font-size:14px}
             add.append(icon, text);
             row.append(add, no);
             root.append(node('style', '', CSS), row);
-            no.onclick = never;
+            no.onclick = () => { write((read().crosses || 0) + 1, 'crosses'); never(); };
             add.onclick = async () => {
                 if (!asking) return this.explain(name, root);
                 const e = asking;
