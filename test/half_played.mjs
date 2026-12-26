@@ -116,32 +116,39 @@ const GAMES = {
     },
 
     async connect_four(p, {check, open, reload, damaged}) {
-        const look = () => p.evaluate(() => ({cells: [...document.querySelectorAll('.cell')].map(c => c.classList.contains('red') ? 'r' : c.classList.contains('yellow') ? 'y' : '.').join(''), turn: document.getElementById('game-status').textContent, score: [...document.querySelectorAll('.player-score')].map(e => e.textContent), opp: document.getElementById('opponent').value, diff: document.getElementById('difficulty').value}));
-        const drop = c => p.locator('.column').nth(c).click();
-        const human = await (await open(), p.evaluate(() => [...document.getElementById('opponent').options].map(o => o.value).find(v => v !== 'ai')));
-        await p.selectOption('#opponent', human);
+        const look = () => p.evaluate(() => ({board: boardOf().flat().map(v => v ? v[0] : '.').join(''), first: G.first, turn: document.querySelector('.side.on b').textContent, tally: [...document.querySelectorAll('.side s')].map(e => e.textContent), level: document.querySelector('#lv [aria-checked=true]').dataset.v}));
+        const discs = async () => (await look()).board.replace(/\./g, '').length;
+        const drop = c => p.locator('#cols button').nth(c).click();
+        const level = v => p.click(`#lv [data-v=${v}]`);
+        await open(); await level('human');
         for (const c of [0, 1, 0, 1, 0, 1, 0]) await drop(c);          // red wins
-        await p.click('#new-game');
+        await p.waitForSelector('#end.on'); await p.click('#again');
         for (const c of [3, 3, 4]) await drop(c);
         const was = await look();
-        check(same(was.score, ['1', '0']), 'one game won before', JSON.stringify(was));
+        check(same(was.tally, ['1', '0']) && was.first === 2, 'one game won before, and yellow began this one', JSON.stringify(was));
         await reload();
-        check(same(await look(), was), 'the board, the turn and the score come back', JSON.stringify(await look()));
+        check(same(await look(), was), 'the board, the turn, who began and the score come back', JSON.stringify(await look()));
         await p.click('#undo');
-        check((await look()).cells.replace(/\./g, '').length === 2, 'the last move can still be taken back');
-        await p.selectOption('#opponent', 'ai'); await p.selectOption('#difficulty', 'hard');
+        check(await discs() === 2, 'the last move can still be taken back');
+        await p.click('#new'); await level('hard'); if (await p.evaluate(() => G.first === 2)) await p.click('#undo');
         await drop(3);
         await reload();                                                 // while the computer is thinking
-        check((await look()).cells.includes('r') && (await look()).diff === 'hard', 'the move just made is there');
-        await p.waitForFunction(() => document.querySelectorAll('.cell.yellow').length === 1, null, {timeout: 5000}).catch(() => {});
-        check((await look()).cells.replace(/\./g, '').length === 2, 'the computer answers after the reload, once');
-        await p.click('#reset'); await reload();
-        check(!/[ry]/.test((await look()).cells), 'a game given up does not come back');
-        await p.selectOption('#opponent', human);
+        check((await look()).board.includes('r') && (await look()).level === 'hard', 'the move just made is there');
+        await p.waitForFunction(() => G.moves.length === 2, null, {timeout: 8000}).catch(() => {});
+        await p.waitForTimeout(1500);
+        check(await discs() === 2, 'the computer answers after the reload, once');
+        await p.click('#new'); await reload();
+        check(!await discs(), 'a game given up does not come back');
+        await level('human');
         for (const c of [0, 1, 0, 1, 0, 1, 0]) await drop(c);
         await reload();
-        check(!/[ry]/.test((await look()).cells), 'nor does a finished one');
-        await damaged('connectFour.game', ['{"moves":[9],"opponent":"ai","difficulty":"easy"}', `{"moves":[0,1,0,1,0,1,0],"opponent":"${human}","difficulty":"easy"}`, '{"moves":[1],"opponent":"x"}', '5'], async () => !/[ry]/.test((await look()).cells));
+        check(!await discs(), 'nor does a finished one');
+        check(same((await look()).tally, ['1', '1']), 'which counted all the same, for yellow, who began', JSON.stringify(await look()));
+        // a game the page before the remake had kept: no word on who began, the score in the same place
+        const old = async s => { await p.goto(base + 'none'); await p.evaluate(s => { localStorage.clear(); localStorage.setItem('connectFour.game', s); }, s); await open(); return look(); };
+        const from = await old('{"moves":[3,3,4,2],"scores":{"red":2,"yellow":5},"opponent":"ai","difficulty":"easy"}');
+        check(from.board.replace(/\./g, '').length === 4 && same(from.tally, ['2', '5']) && from.level === 'easy' && from.turn === 'You', 'a game kept by the old page goes on, with its score', JSON.stringify(from));
+        await damaged('connectFour.game', ['{"moves":[9],"opponent":"ai","difficulty":"easy"}', '{"moves":[0,1,0,1,0,1,0],"opponent":"human","difficulty":"easy"}', '{"moves":[1],"opponent":"x"}', '{"moves":[1,1,1,1,1,1,1],"opponent":"human"}', '5'], async () => !await discs());
     },
 
     async color_flood(p, {check, open, reload, damaged}) {
@@ -249,8 +256,8 @@ await Promise.all(Object.keys(GAMES).filter(g => !names.length || names.includes
         const q = await start();
         await q.addInitScript(() => Object.defineProperty(window, 'localStorage', {get() { throw new DOMException('denied', 'SecurityError'); }}));
         await q.goto(url, {waitUntil: 'load'});
-        await q.evaluate(g => ({minesweeper: () => primary(3), mastermind: () => { [0, 1, 2, 3].forEach(pick); check(); }, connect_four: () => makeMove(3), color_flood: () => 0, peggle: () => 0, shopfloor: () => { shop.Core.put(shop.g, 'belt', 1, 1, 0); dispatchEvent(new Event('pagehide')); }})[g](), game);
-        check(await q.evaluate(g => ({minesweeper: () => game.opened > 0, mastermind: () => G.rows.length === 1, connect_four: () => game.moveHistory.length === 1, color_flood: () => !!__colorFlood.game(), peggle: () => PegFever.G.s.balls === 10, shopfloor: () => shop.Core.pieces(shop.g).length === 1})[g](), game), 'plays without storage');
+        await q.evaluate(g => ({minesweeper: () => primary(3), mastermind: () => { [0, 1, 2, 3].forEach(pick); check(); }, connect_four: () => drop(3), color_flood: () => 0, peggle: () => 0, shopfloor: () => { shop.Core.put(shop.g, 'belt', 1, 1, 0); dispatchEvent(new Event('pagehide')); }})[g](), game);
+        check(await q.evaluate(g => ({minesweeper: () => game.opened > 0, mastermind: () => G.rows.length === 1, connect_four: () => G.moves.length >= 1, color_flood: () => !!__colorFlood.game(), peggle: () => PegFever.G.s.balls === 10, shopfloor: () => shop.Core.pieces(shop.g).length === 1})[g](), game), 'plays without storage');
     } catch (e) { check(false, 'ran to the end', e.message.split('\n')[0]); }
 }));
 await browser.close(); server.close();

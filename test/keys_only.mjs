@@ -3,7 +3,7 @@
 //   node test/keys_only.mjs solitaire checkers   # named games only
 //
 // Promises: a whole deal of Solitaire and of FreeCell is won, and a game of Checkers played against a friend and against
-// the computer, with nothing but key presses; every step is spoken in the page's live region; the ring that shows where
+// the computer, and two games of Connect Four, with nothing but key presses; every step is spoken in the page's live region; the ring that shows where
 // the keys are is there with the keyboard and never with the mouse; a button that has the focus keeps its own Enter and
 // Space; an open sheet holds the focus, and closing it gives the focus back. Face-down cards are not named to anybody.
 // The way to win comes from each page's own solver, so a rule that changes there needs nothing here. The same keys in
@@ -103,6 +103,30 @@ const GAMES = {
         await press(p, 'Tab', 'Tab', 'Tab', 'Tab'); check(await p.evaluate(() => !document.activeElement.closest('#app')), 'Tab does not get behind the sheet');
         await p.focus('#sheet [data-a=next]'); await press(p, 'Enter'); check(await focus(p) === 'stage' && (await st()).n === 0, 'Enter deals again and the table has the keys', await focus(p));
         await p.focus('#bMenu'); await press(p, 'Enter'); await p.waitForFunction(() => document.activeElement.closest('#sheet')); await press(p, 'Escape'); check(await focus(p) === 'bMenu', 'the menu gives the focus back', await focus(p));
+    },
+
+    async connect_four(p, check) {
+        const n = () => p.evaluate(() => G.moves.length), on = () => p.evaluate(() => [...document.querySelectorAll('#cols button')].indexOf(document.activeElement));
+        const at = async c => { for (let k = 0; k < 8 && await on() !== c; k++) await press(p, await on() < c ? 'ArrowRight' : 'ArrowLeft'); return await on() === c; };
+        await p.goto(base + 'connect_four.html');
+        await press(p, 'ArrowRight'); check(await on() === 4, 'an arrow key takes the hand to the next column');
+        for (let k = 0; k < 12 && await p.evaluate(() => document.activeElement.dataset.v !== 'medium'); k++) await press(p, 'Tab');
+        await press(p, 'ArrowRight', 'ArrowRight'); check(await p.evaluate(() => my.level) === 'human' && await n() === 0, 'the arrows choose the opponent there and drop nothing');
+        await press(p, 'Space'); check(await n() === 0, 'and Space on it drops nothing');
+        await p.focus('#cols [tabindex="0"]');
+        for (const c of [0, 1, 0, 1, 0, 1]) { check(await at(c), `column ${c + 1} is reached`); await press(p, 'Enter'); check(await heard(p, new RegExp(`(Red|Yellow): column ${c + 1}\\.`)) === true, 'the disc is spoken', await p.textContent('#live')); }
+        check(await p.evaluate(() => /Column 2, 3 discs, yellow on top/.test(document.querySelectorAll('#cols button')[1].getAttribute('aria-label'))), 'a column says what lies in it');
+        await press(p, '1'); check(await heard(p, /^Red wins!/) === true, 'the end is spoken', await p.textContent('#live'));
+        await p.waitForSelector('#end.on'); for (let k = 0; k < 14 && await focus(p) !== 'again'; k++) await press(p, 'Tab');
+        await press(p, 'Enter'); check(await n() === 0 && await p.evaluate(() => !G.over), 'a new game by keyboard');
+        // against the computer: every one of its moves is spoken
+        await p.evaluate(() => { level('easy'); newGame(1); });
+        for (let k = 0; k < 21 && !await p.evaluate(() => G.over); k++) {
+            const c = await p.evaluate(() => [3, 2, 4, 1, 5, 0, 6].find(c => heightOf(c) < 6)); await press(p, String(c + 1));
+            await p.waitForFunction(() => G.over || turn() === 1, null, {timeout: 8000}).catch(() => {});
+            if (!await p.evaluate(() => G.over)) check(await heard(p, /^Computer: column \d\. Your turn/) === true, 'its move is spoken', await p.textContent('#live'));
+        }
+        check(await p.evaluate(() => G.over), 'the game comes to its end');
     },
 
     async checkers(p, check) {
