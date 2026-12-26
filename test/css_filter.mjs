@@ -15,7 +15,7 @@
 // Suites: print, read, errors, box, presets, random, storage, hash, huge, browser.
 
 import {readFileSync} from 'fs';
-import {fileURLToPath} from 'url';
+import {fileURLToPath, pathToFileURL} from 'url';
 import {dirname, join} from 'path';
 import {createRequire} from 'module';
 import {execSync} from 'child_process';
@@ -220,6 +220,13 @@ if (suites.includes('browser')) {
       }, [s, FX.value(FX.read(s).state)]);
       check(same, `“${s}” and the printed “${FX.value(FX.read(s).state)}” render the same`);
     }
+    // The example is painted while the page opens. On a slow phone it is ready after the visitor's photo, and must not take its place.
+    const late = await b.newPage();
+    await late.addInitScript(() => { const now = HTMLCanvasElement.prototype.toBlob; HTMLCanvasElement.prototype.toBlob = function (f, ...a) { now.call(this, x => setTimeout(() => { f(x); self.exampleCame = true; }, 1000), ...a); }; });
+    await late.goto(pathToFileURL(PAGE).href);
+    await late.setInputFiles('#file', {name: 'mine.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="60" height="40"><rect width="60" height="40" fill="red"/></svg>')});
+    await late.waitForFunction(() => self.exampleCame); await late.waitForTimeout(300);
+    eq(await late.evaluate(() => [document.querySelector('#stage').dataset.label, document.querySelector('#orig').naturalWidth]), ['mine.svg', 60], 'an example that is ready late leaves the visitor’s photo alone');
     await b.close();
   }
 }
