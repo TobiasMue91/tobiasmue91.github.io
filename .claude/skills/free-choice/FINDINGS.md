@@ -17,22 +17,28 @@ fresh find may well be better than anything here.
 
 ## Due
 
-* **`test/drop.mjs` fails for the CSS Border Radius Generator** (a picture dropped anywhere on the page goes nowhere), three times alone and on a page and `drop.js` that are as on main; again 2026-12-25. The cause, from the code: its only file field stands in
-  the Image panel, which is closed until "Image" is chosen, and `drop.js` leaves out a field in a closed panel on purpose. The cure: move `#imgFile` out of the panel and switch to "Image" when it changes. A few lines. New in #728. Passed over: #748, #750, #752, #754, #756, #758, #760, #762, #766.
+* **No tool for lists**: sort lines, take out duplicates, shuffle, number, compare two lists, change the separator. The homepage finds nothing for "remove duplicates" or "alphabetical order", and the Font Inspector for "sort lines";
+  the Text Case Converter cleans spaces and line breaks only. The best of the missing tools seen so far: small, everyday, no library. Demand is a guess. Typed, 2026-12-25, and again that day: nothing for "alphabetize list", "remove duplicate lines" or "shuffle names" either. New in #760. Passed over: #762, #766, #767.
 
 ## Open
 
+* **What the LaTeX Editor was not tried on**: a real phone (its keyboard covers half the screen, the page is told so by `visualViewport`), Firefox and Safari, and Safari's way to a PDF. Its judge is pdfLaTeX, but 1,535 `.tex` files from TeX Live's documentation and eight papers
+  from arXiv were only read for false alarms, not compared line by line. Known gaps stand in `LOOSE` in `test/latex_editor.mjs`. Three critics who use Overleaf missed most: real pages in the preview (footnotes at the foot, page numbers in the contents), simple TikZ pictures (a box now), Beamer themes, find and replace,
+  an outline. 2026-12-26. New in #767.
+* **`npm run test:offline` is red on some days**, by the calendar: it wants a picture in all six places of the homepage's showcase once every game is saved, but Mystery AI, which stands there on 2026-12-26, needs a server and is not among the games to save. Seen twice, once on an untouched main.
+  That the other days pass is inferred, not run. What a visitor without a connection sees in that place was not looked at. New in #767.
+* **Two pages for one job**: RegExpress (`regexpress`) and Regex Tester, HTML Minifier (`minify`) and Code Minifier. Whether the weaker ones should lead to the better was not decided: each was opened once, none compared, and an address that ranks would be given up. 2026-12-25. New in #767.
+* **`npm run test:related` runs longer than two minutes here** and is cut off by the usual limit of a foreground command, which looks like a failure. Run it in the background. 2026-12-25. New in #767.
+* **`npm run test:translated` is red on Bingo**: the letter on a called ball (`span.l`) has no `translate="no"`, so in German the ball I 17 may read "Ich 17". One attribute in `games/bingo.html`. Two runs, 2026-12-26. New in #767.
 * **The homepage search puts the wrong page first for some plain words**: "typing test" gives the Regex Tester, "solitaire" Mahjong and Spider before Solitaire, "pdf to jpg" and "combine pdf" JPG to PDF. The right page stands second or third, so it is found, but
-  not by whoever taps the first. `probes/search_miss.mjs` lists all of them (9 of the 562 queries of the suite). Typed and by script, 2026-12-25. New in #766.
+  not by whoever taps the first. `probes/search_miss.mjs` lists all of them (9 of the 562 queries of the suite). Typed and by script, 2026-12-25. New in #766. Passed over: #767.
 * **Pictures and videos saved on an iPhone land in the Files app, not in Photos**, when a page only has a download link; about 45 to 52 pages with a picture or a video to save have no share button, 24 have one. By grep and from WebKit's bug reports, 2026-12-25; it cannot be seen here, and a newer iOS
   may offer Photos by itself: needs a look at a real iPhone first. New in #766.
 * **What the Passport Photo Maker was not tried on**: a real phone, Firefox and Safari, a real printer, and no photo of it was handed in at an office. The face finder (`data/facefinder`) found the face in seven of eight portraits, all at the right way up; its lines were off by about a tenth of the head at worst, which is why the page calls them a guess. Three-quarter views and hats are the visitor's to place.
   Whether the head is measured with the hair (US, Indian visa and OCI, New Zealand) or to the skull (Schengen, Canada, Australia, Singapore) decides the cut; the pages of China, Japan and Passport Seva do not say, and the skull is taken there.
   The rules of the US, Australia, New Zealand (passport), Canada (visa), Ireland, Germany and Japan were read in excerpts a search engine shows of the official pages, because those sites refused this container; the others on the pages themselves. All 2026-12-25; they change, a look once a year is due. New in #766.
-* **No tool for lists**: sort lines, take out duplicates, shuffle, number, compare two lists, change the separator. The homepage finds nothing for "remove duplicates" or "alphabetical order", and the Font Inspector for "sort lines";
-  the Text Case Converter cleans spaces and line breaks only. The best of the missing tools seen so far: small, everyday, no library. Demand is a guess. Typed, 2026-12-25, and again that day: nothing for "alphabetize list", "remove duplicate lines" or "shuffle names" either. New in #760. Passed over: #762, #766.
 * **Photo Editor on a phone: the text tool leads nowhere.** Tap T, tap the picture: "Type some text in the panel first", but the panel is closed and nothing says that the sliders button at the top opens it. Cropping there needs the same button for "Apply crop".
-  By script and screenshot, once, 2026-12-25. New in #760. Passed over: #762.
+  By script and screenshot, once, 2026-12-25. New in #760. Passed over: #762, #767.
 * **Search words for what the site can do**: "add text to photo" finds Sign PDF, though the Photo Editor does it; "rotate video" finds the PDF Page Rotator, "invert colors" nothing (whether a page does these two was not looked at). `ALIASES` in `search.js`. Typed, 2026-12-25, with "mute video" added: it finds nothing, nor does "slow motion". New in #760. Passed over: #762, #766.
 * **Fractal Viewer on a phone**: the live Julia window and the read-out cover about two thirds of a picture 240 px high. Two screenshots, 2026-12-25. New in #760.
 * **What the Regex Tester was not tried on**: a real phone, Firefox and Safari. Its marks lie behind the text field and have to break lines where the field does; an iPhone's text area has 3 px more of its own, allowed for from other pages' experience.
@@ -67,12 +73,10 @@ fresh find may well be better than anything here.
   By script, 2026-12-23. Passed over: #709.
 * **What's My Screen on a phone** opens with the viewport in CSS pixels; the resolution people search for is a screen further down.
   Seen twice at 390 x 664, 2026-12-23. Passed over: #709, #718.
-* **LaTeX Editor on a phone shows two lines of source** between six rows of buttons and the preview; a badge "Press F1 for keyboard
-  shortcuts" covers one of them. Two screenshots at 390 x 664, 2026-12-23. New in #710.
 * **Paste Table splits a Markdown cell at an escaped pipe**: `1\|2` becomes two cells. Pasted by script, 2026-12-24. New in #745.
 * **What answers a mouse but not a finger: nothing left on any first screen.** `probes/dead_tap.mjs [--tools]` tapped up to seven controls on each of 358 pages; the Reaction Time Trainer was the only one dead (mended in #745),
   Solitaire's "Hint" is a false alarm (switched off while the deal runs). Not looked at: what comes after the first screen, and canvases that take the tap but draw nothing. 2026-12-24. New in #745.
-* **About 37 tools and 4 games have no suite of their own.** Of the few whose code was read, the Sudoku Solver called any filled grid "Solved" (remade in
+* **About 36 tools and 4 games have no suite of their own.** Of the few whose code was read, the Sudoku Solver called any filled grid "Solved" (remade in
   #710), the EXIF Viewer called iPhone photos with a GPS position clean (#714), the Markdown Table Generator tore cells apart (#715), and the Subtitle Timing Shifter lost the first lines
   on -5 s, +5 s (#716), the Invisible Character Inspector broke the texts it cleaned in 26 of 58 languages (#724), the Unix Timestamp Converter read 30 February as 1 March and dropped "5:00 PM" (#719), the Family Tree Builder stopped saving after the second photo and showed birthdays a day early in America (it had a suite, but only for its layout, #721), the Reaction Time Trainer ignored every tap on a phone and timed clicks until the button was let go (#745), Sudoku lost every digit on the second reload for half of all puzzles (#748), the Regex Tester counted 3 matches where there are 2 and explained `[^a]` as the start of the text (#760): doing a step and then its opposite, or the same thing twice, is a quick way to look. A likely place for quiet faults, by a search of `test/` for each file name, 2026-12-23. New in #710. Passed over: #712, #715. The File Type Identifier named 22 of
   24 made-up files right (the two misses were stubs), #715.
@@ -136,7 +140,7 @@ fresh find may well be better than anything here.
 * **The WCAG Contrast Checker reads what it is given** (`rgba(0,0,0,.5)`, `oklch(60% .15 250)`, `hsl(200deg 50% 50%)`, `2f5bd3`, `#fff8`): nothing to do, listed so that nobody types it again. 2026-12-25. #756.
 * **What Text to Handwriting was not tried on**: a real phone, Firefox and Safari. Its hands come from Google Fonts; its Hebrew and Cyrillic look bolder than the rest of a page, and a paragraph may leave one line alone on the next. 2026-12-25. New in #756.
 * **The Recipe Converter scales only the first of two amounts**: "200ml/7fl oz double cream" doubled reads "400 ml /7fl oz double cream", "250g/9oz plain flour" the same. British recipes often give both. "100 g (3½ oz) butter"
-  comes out right. "Für 4 Personen" is not read as a servings line, though EL and Prise are. Typed twice, 2026-12-25. One parser, with a suite. New in #758. Passed over: #762.
+  comes out right. "Für 4 Personen" is not read as a servings line, though EL and Prise are. Typed twice, 2026-12-25. One parser, with a suite. New in #758. Passed over: #762, #767.
 * **What the Music Player was not tried on**: a real phone, Firefox and Safari. Whether an iPhone plays on when locked (it should: a plain `<audio>` element unless the equalizer is on, and one element for all songs there), whether the next song
   starts then, and how a folder of FLAC files does. It cannot open ALAC in Chrome, WMA or AIFF, and says so for the last two. Lyrics, loudness matching and export of playlists (.m3u) are missing.
   Three critics missed a way to mark a part to repeat on the waveform itself, with two edges to drag: on a phone it takes the Sound sheet, which covers the waveform. 2026-12-25. New in #758.
@@ -175,6 +179,10 @@ fresh find may well be better than anything here.
 
 ## Dropped
 
+* **`test/drop.mjs` fails for the CSS Border Radius Generator**: a picture dropped on the page as it opens goes nowhere, because its file field stands in the Image panel, which is closed. Hardly anybody would notice: that the page takes a picture at all is said
+  only under "Image", and once that is chosen a picture dropped anywhere is taken ("image applied", seen by script and screenshot, 2026-12-26). The suite stays red for this page until somebody works on it: move `#imgFile` out of the panel and switch to "Image" when it changes, a few lines.
+  New in #728. #748, #750, #752, #754, #756, #758, #760, #762, #766, dropped in #767.
+
 * **The homepage finds nothing for "whiteboard", "secret santa" or "darts"**, which the site lacks (40 everyday queries, 2026-12-23; the others led somewhere sensible). Forty more on 2026-12-24: nor for "currency converter", "meme", "screen recorder", "flip a coin", "sticky notes", "teleprompter", "collage" or "calorie calculator" ("webcam test" and "speaker test" have a page since #752). Thirty-five more on the same day: nor for "gamepad tester", "hearing test", "crossword maker", "team generator", "coin flip" or "resume builder"; "bingo card generator" and "word search maker" lead to the games.
   That people look for them here is a guess. Thirty-four more on 2026-12-25: nor for "remove duplicates", "alphabetical order", "sort lines", "compare lists", "average calculator", "grade calculator" or "gpa calculator". Again on 2026-12-25: nor for "multiplication table", "christmas", "blank page", "battleship", "roulette", "gin rummy" or
   "screen ruler"; "random team picker" finds the Decision Wheel, "mp3 to text" the Webcam & Mic Test. And on that day again: nor for "photo collage", "meme generator" or "slow motion".
@@ -187,7 +195,7 @@ fresh find may well be better than anything here.
   Nobody meets them: no list, no sitemap and no page leads there, their old addresses work, and they are 14 decisions of their own, too much work for what that brings. The three finished ones come back as an entry each when
   somebody wants them in the catalogue. #749 to #760, dropped in #762.
 
-* **Eight pages do not work without a script from another host**: Argumentator, Code Minifier, HTML Table Generator, Image Noise Reducer, LaTeX Editor, PDF Editor, PHP Minifier and Timberbound (`probes/no_cdn.mjs [--tools]`). Since #754 `sw.js` keeps such a script
+* **Seven pages do not work without a script from another host**: Argumentator, Code Minifier, HTML Table Generator, Image Noise Reducer, PDF Editor, PHP Minifier and Timberbound (`probes/no_cdn.mjs [--tools]`). Since #754 `sw.js` keeps such a script
   after the first visit, so a host that is down for a day no longer matters to somebody who comes back; what is left is a firewall that blocks it always, and nobody knows of one. A copy of each library in the repository, hundreds of KB for some, is too much
   for that. It belongs into the next remake of each page. #712, #716, #721, #727, #754, #756, #758, dropped in #760.
 
