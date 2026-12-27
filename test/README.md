@@ -1850,6 +1850,7 @@ npm run test:opposites      # Opposite Word Finder suite (plain Node, no server 
 npm run test:synonyms       # Synonym Finder suite (Node; its browser suite needs Chromium and serves the pages itself)
 npm run test:textshadow     # CSS Text Shadow Generator suite (plain Node; its browser suite uses Playwright's Chromium)
 npm run test:gradient       # CSS Gradient Generator suite (plain Node; its browser suite uses Playwright's Chromium)
+npm run test:keyframes      # CSS Keyframe Editor suite (core in plain Node; `same` and `page` use Playwright's Chromium and serve the page themselves)
 npm run test:clippath       # CSS clip-path Generator suite (plain Node; its browser suite uses Playwright's Chromium and serves the page itself)
 npm run test:bmi            # BMI Calculator suite (plain Node, no server or browser)
 npm run test:repcounter     # Workout Rep Counter suite (plain Node, no server or browser)
@@ -2537,6 +2538,13 @@ hues and the shorter way round, stop positions fixed up as CSS Images 3 says, di
 and conic preludes, errors that name the bad part, the old page's printed CSS read back unchanged in meaning, and an sRGB
 fallback that stays within a just-noticeable difference of the real Oklab or OKLCH blend. Its `browser` suite has Chromium draw
 what was pasted and what the page prints and wants the same pixels. Run it after touching the core.
+
+`test/css_keyframes.mjs` runs the DOM-free `<script id="core">` block of `tools/css_keyframe_editor.html`, whose document is the CSS text itself:
+pasted CSS read as a browser reads it (blocks that add up, a timing function that counts for its own block only, prefixes, `!important`, shorthand
+and long form, custom properties), changes that touch only the part that was changed, values between two keyframes, links of the page before.
+Its `same` suite is the one that matters: Chromium draws what was pasted and what the page writes from it, as CSS and as JavaScript, at nine moments of
+the animation, and both must agree; `--css=file.css` judges every animation of another stylesheet. `page` does what a visitor does. Run it after
+touching the page.
 
 `test/tip_calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/tip_calculator.html` against figures worked
 out by hand in whole cents: a tip that is the percentage rounded half up to the cent (1.005 is 1.01, not 1.00), shares that
