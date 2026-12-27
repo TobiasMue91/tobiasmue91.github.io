@@ -18,16 +18,17 @@ fresh find may well be better than anything here.
 
 ## Due
 
-* **16 of the 47 tools with a field for pictures take no Ctrl+V**, the other 31 do, so a screenshot from the clipboard is expected to work. Worth having at least on: EXIF Viewer, Passport Photo Maker, the logo of the QR Code Generator, Sensitive Data Redactor, Border Radius
-  Generator, GPTranslator, Signature Maker, Clip Path Generator, Sleeve. Most of the others (Family Tree, Virtual Gallery, Time Lapse, LaTeX, invoice logo) are not about one picture. Pasted by `probes/paste_picture.mjs`, 2026-12-27. `drop.js` shows how one file could give it to all of them.
-  Each of them has a button that works. New in #772. Passed over: #776, #777, #780, #781, #782.
 * **Audio Normalizer: one file at a time, WAV only.** A quiet MP3 of 2.9 MB comes back as a WAV of 15.9 MB, five files take five rounds, and the page opens on "Peak", which changes the loudness of most music hardly at all; loudness (LUFS) is one tap away.
-  Its numbers are right (it has a suite). By script and from its code, 2026-12-26. The MP3 encoder of the Audio Cutter could serve it. A remake; how many want it is a guess. New in #768. Passed over: #772, #777, #781, #782.
+  Its numbers are right (it has a suite). By script and from its code, 2026-12-26. The MP3 encoder of the Audio Cutter could serve it. A remake; how many want it is a guess. New in #768. Passed over: #772, #777, #781, #782, #NEW.
 
 ## Open
 
+* **What pasting a file (`drop.js`) was not tried on**: a real Mac and Windows. In Chromium and Firefox a picture and a file came from this container's own clipboard; WebKitGTK hands a page nothing from it, so there the paste was a made-up event. What Finder and Explorer put beside a file (nothing, or its name) is from
+  their documented behaviour. Pictures cannot be pasted into a page on most phones. 2026-12-27. New in #NEW.
+* **The same file chosen a second time does nothing** on the Color Picker, the CSS Border Radius Generator and the DICOM Viewer: their file field is never emptied, and a browser reports no change for the same file. By grep, not tried, 2026-12-27. New in #NEW.
+* **A large text pasted into a tool: nothing to do.** 400 KB into the first text area of about 95 tools: the worst stands still for 1.6 s (Text Shadow Generator), 1.2 s (Regex Tester) and 0.8 s (Invoice Generator, Zalgo), the others half a second or less. `probes/big_text.mjs`, 2026-12-27. New in #NEW.
 * **Escapement's start card is cut on a phone**: at 390 x 664 the title reads "ESCAPEMEN", and of the last choice in two rows, "5" balls and "Sound off", 19 of 31 px and 30 of 51 px are gone: the card is narrower than its rows and hides what stands out. It can be played, and both can still be tapped.
-  Seen three times, once with the real font, 2026-12-27, by the new `probes/clipped.mjs`, which found nothing else on 362 pages. A few lines of CSS. New in #782.
+  Seen three times, once with the real font, 2026-12-27, by the new `probes/clipped.mjs`, which found nothing else on 362 pages. A few lines of CSS. New in #782. Passed over: #NEW.
 * **What the remade Image Noise Reducer does not do**: one photo at a time, no RAW files (their grain is far easier to take out than a JPEG's), and strong colour noise in dark red leaves a few dark specks. Never run on a real phone: 18 megapixels take 23 s with three workers in this container, the part in sight 4 s,
   and what an iPhone does with the memory of a photo of 48 megapixels is unknown. 2026-12-27. New in #782.
 * **No tool burns the processor while nobody touches it**, but for two of 227: the 3D Fractal Viewer (98 % of a core, it renders on) and the Time Lapse Creator (22 %, its camera). Nothing to do, listed so that nobody measures again. By script, 2026-12-27. New in #782.
@@ -37,7 +38,7 @@ fresh find may well be better than anything here.
 * **How good the homepage search is, measured blind**: of 178 queries by a helper who knew neither the search nor the catalogue, 135 had a right page first before #780 and 150 after, 145 and 166 among the first five. The suite had said 98 in 100, because its queries were the
   ones it was tuned to: `test/catalogue_blind.tsv` is there now for that. **Tried and useless there: indexing the words of the pages themselves** (buttons, labels, headings, strings in the scripts, 130 to 420 KB): it changed nothing in 177 queries, people use words that stand nowhere on the page.
   Left as it is: what the site lacks still finds something loosely related for about one query in five ("pdf to word"), as before. 2026-12-27. New in #780.
-* **Blobby Volley on a phone**: its menu offers W A D, arrow keys and mouse, "Play" lies below the first screen, and the court takes two fifths of an upright phone; the menu opens with a paragraph on scoring. No suite. Seen and played by script, 2026-12-27. New in #780. Passed over: #782.
+* **Blobby Volley on a phone**: its menu offers W A D, arrow keys and mouse, "Play" lies below the first screen, and the court takes two fifths of an upright phone; the menu opens with a paragraph on scoring. No suite. Seen and played by script, 2026-12-27. New in #780. Passed over: #782, #NEW.
 * **The phone's Back button leaves the page from inside a game.** In Five Rungs, Back from a puzzle goes to the page before and not to the list of five; only Hands Up, the Age Calculator, the App Creator and the Synonym Finder know `popstate`. Rounds are mostly saved, so little is lost. Seen once,
   the rest by grep, 2026-12-27. `CloseWatcher` in Chrome on Android would do it for menus without touching the history; a gesture cannot be tried here. New in #780.
 * **Copying a picture after a wait**: the Photo Editor, the Signature Maker, the Image Cropper (JPG and WebP) and the Everything Converter ask for the clipboard only once the PNG is made, which older Safari refused; 14 other pages hand over a promise. WebKitGTK takes both, so whether Safari today still
@@ -60,10 +61,10 @@ fresh find may well be better than anything here.
 * **What the Video Compressor was not tried on**: a real phone or a computer with a video chip, where its encoder is another one; here it was Chromium's OpenH264 in software, and Firefox's. How near a phone's encoder keeps to a rate decides how often a second try is needed. WebKitGTK writes no H.264, so Safari's MP4 was not
   seen at all; HDR from an iPhone (HEVC) was only imitated with VP9. One film at a time: a queue for several is missing. The AAC encoder it brings for Firefox is about 5 dB behind FFmpeg's on a test tone with hiss. 2026-12-26. New in #772.
 * **Twelve video and audio tools do their work in Safari's engine and in Firefox**: a small MP4 or MP3 opened, and cut, turned into a GIF or a still where that takes one press; exports that need a library from another host could not be tried. Nothing to do. 2026-12-26. New in #772.
-* **`npm run test:related` stood still both times it was run whole**: once beside other suites (17 minutes without a line or any work), once almost alone (nothing after ten). With `rules` or named pages it runs through in seconds; which page holds it was not looked into. 2026-12-26. New in #772.
+* **`npm run test:related` stood still both times it was run whole**: once beside other suites (17 minutes without a line or any work), once almost alone (nothing after ten). With `rules` or named pages it runs through in seconds; which page holds it was not looked into. 2026-12-26. New in #772. Passed over: #NEW.
 * **Three pages still wait for another host before they show anything**: Argumentator (Vue writes the page), HTML Table Generator and PHP Minifier (Tailwind from a CDN). Their whole look hangs on the library, so shown earlier they would be
   bare text; the cure is their next remake. `LATER` in `test/first_paint.mjs` names them, the other pages no longer wait. 2026-12-26. New in #769. The last two are also among the pages longest without a rework
-  (`python util/claim.py --tools --list` has them in that order): the HTML Table Generator's options stand behind tabs cut off at the edge. Looked at twice, 2026-12-27. Passed over: #779, #782.
+  (`python util/claim.py --tools --list` has them in that order): the HTML Table Generator's options stand behind tabs cut off at the edge. Looked at twice, 2026-12-27. Passed over: #779, #782, #NEW.
 * **The Grammar Checker loads 7.2 MB as soon as it is opened**, 15 s at 9 Mbit/s until the first mark (it was twice that until #769). It cannot be less with this checker; whether it should wait for the first tap is open, because the example's marks show what the page does. `sw.js` keeps nothing above 6 MB, so
   the page probably checks nothing offline (from the code). Measured, 2026-12-26. New in #769.
 * **What `util/fonts.py` was not tried on**: a real phone. All its pages open in WebKit and Firefox without a new error and both read the rules (`probes/engines.mjs`), but no font could be fetched there; the first picture was measured in Chromium over a slowed line (`probes/slow_line.mjs`). That Google keeps the addresses of its font files is what eight outdated addresses showed (Roboto v15 and Open Sans v13 of about 2015 among them), all still there on 2026-12-26; Google promises it nowhere. Should they go,
@@ -136,7 +137,7 @@ fresh find may well be better than anything here.
 * **The Word Counter counts a sentence in Chinese, Japanese or Thai as one word**, because it splits at spaces, and says so. Read from its code and its suite (`猫!` is one
   word), 2026-12-23. `Intl.Segmenter` with `granularity: 'word'` would count them; it changes what the suite promises, and a word limit then means something else. New in #723.
 * **Age Calculator: born on 29 February**, the next birthday is given as 28 February without a word on why; many keep 1 March. One tester, 2026-12-23. New in #723.
-* **Paste (Files) to Text takes no paste.** Ctrl+V on the page does nothing although it is named after it; adding a file throws away what was edited in the result; a second file of the same name from another
+* **Paste (Files) to Text takes copied files since #NEW, but still no copied text**, although it is named after it; adding a file throws away what was edited in the result; a second file of the same name from another
   folder is left out with "Files already added"; the order can only be changed by a mouse drag. Tried by script, 2026-12-23. A remake; how many look for it is a guess. New in #726. Passed over: #749, #769.
 * **Text files `anytext.js` still reads wrong**: DOS files other than Russian (browsers have no such code page), a lone word in Chinese or on an old Mac, and a few Polish, Hungarian or Russian DOS lines in an English browser
   (39 of 40 unseen samples right there, 40 of 40 in the file's own language, 2026-12-23). A choice of alphabet on the page, as the Subtitle Timing Shifter has it, would settle those. New in #726.
@@ -172,7 +173,7 @@ fresh find may well be better than anything here.
 * **The Webcam & Mic Test was never tried with a real device**: its limits for "quiet", "noisy" and "light behind you" come from made-up signals and Chromium's pretend devices, and the menu paths it prints from the vendors' help pages (December 2026), which change. New in #752.
 
 * **No countdown to a date.** On 24 December the homepage search finds nothing for "new year countdown" or "christmas"; Online Timer counts minutes, Date Calculator days. A page that counts to New Year, a birthday or a holiday, with a link to share, is missing.
-  Typed, 2026-12-24; demand is a guess, and most of it comes in one week of the year. New in #754. Passed over: #756, #762.
+  Typed, 2026-12-24; demand is a guess, and most of it comes in one week of the year. New in #754. Passed over: #756, #762, #NEW.
 * **The CSS Flexbox Generator on a phone** shows its preview first; the controls start at about 900 px of 3,886. One screenshot, 2026-12-24. New in #754.
 * **What `sw.js` and `offline/` were not tried on**: a real iPhone or Android phone, Firefox and Safari. A round played to its end offline was not either; no game's source asks for a file late, by a search for such calls, 2026-12-24. Video of the homepage's showcase is not kept,
   so offline it shows stills. New in #754.
