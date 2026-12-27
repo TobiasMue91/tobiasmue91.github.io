@@ -168,7 +168,8 @@ Check these before calling a remade page done; each has now shipped broken in se
   a sideways phone as well and may have to give way. `100vh` is no measure of what is in sight either: browsers on phones count it with their
   own bars slid away, and the PDF Editor, 100vh high, had all its tools under Safari's. Write `height:100vh;height:100dvh`, for the `max-height` of a
   dialog too. `npm run test:reach` imitates those bars and checks every page; it cannot see a board that merely became
-  tiny, so `npm run test:sideways` holds a table of games to a board size. Look at the end card sideways as well.
+  tiny, so `npm run test:sideways` holds a table of games to a board size. Nor does it see parts that lie on each other: Color Flood's board, sized by the window's height less a fixed number, and Bingo's last rows
+  lay under their buttons on most phones. Size a board by the box it stands in (`container-type: size`, `100cqh`), give grid rows `minmax(0,1fr)`; `npm run test:covered` checks every page. Look at the end card sideways as well.
 - **Pages that freeze while they open.** Textures, terrain and samples painted in one go on load are instant on a desktop and lock a
   phone for many seconds: nothing scrolls, no tap lands. Timberbound, Fresh Oil, 8-Ball Pool, Watershed, Lanternwind and the Audio
   Pitch Shifter each held it for an estimated 6 to 23 s. The causes were a sine or `pow` per pixel or sample (a table or a recurrence gives the

@@ -33,6 +33,7 @@ const GAMES = {
     'backgammon': {taps: ['#bCpu'], board: ['#board', 210], need: []},
     'kurve': {taps: ['#start'], board: ['#marks', 270], need: ['#pause']},     // half the window steers: its pads are only drawn, and only for touch
     'icy_tower': {taps: ['#startBtn'], board: ['#cv', 200], need: []},
+    'number_guess': {taps: ['.sheet .btn.gold'], board: ['#dial', 260], need: ['#dn', '#up', '.try']},
     'mystery_ai': {taps: ['#go', '#bskip'], board: ['#talk', 240], need: ['#askI', '#accB', '#cast button', '#qs button']},
     'death_by_ai': {taps: ['#bill .btn'], need: ['.slip textarea', '.slip button']},
     'family_feud': {taps: ['#bSolo'], board: ['#game .board', 90], need: ['#game .guess input', '#game .go']},
