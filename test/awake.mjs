@@ -54,6 +54,7 @@ const PAGES = {
     'tools/pdf_to_image_converter': {online: true, go: all(file('#fileInput', 'pdf'), enabled('#dlBtn'), press('#dlBtn'))},
     'tools/pdf_password_unlocker': {go: file('#picker', 'pdf')},
     'tools/image_compressor': {go: (p, f) => p.setInputFiles('#file', [f.png, f.png2, f.png3])},
+    'tools/image_noise_reducer': {go: all(p => p.waitForSelector('.view[data-state=done]'), file('#imageInput', 'png'))},
     'tools/image_converter': {go: (p, f) => p.setInputFiles('#fileInput', f.many)},
     'tools/image_to_svg_converter': {go: file('#file', 'png')},
     'tools/jpg_to_pdf': {go: file('#file', 'png')},
