@@ -2706,11 +2706,12 @@ and that no request but the libraries' and Google Fonts' leaves the page. Run it
 
 `test/pdf_editor.mjs` drives `tools/pdf_editor.html` (PDF Editor), whose promise is that the saved file is what was on the screen.
 It places things on the real page, saves, and measures with poppler where each colour of ink ended up, in points, against the
-canvas: new words over a white cover, pages with /Rotate or an offset CropBox, work on several pages with zooming in between,
+canvas: words printed in the file, clicked and changed in the file's own font (the end of a column stays where it was, nothing of the old
+words is left in any stream, every line of a page taken out and written back leaves the picture as it was), new words over a white cover, pages with /Rotate or an offset CropBox, work on several pages with zooming in between,
 turned, stretched and non-Latin text, things moved together. pypdf then reads the file: filled answers are in the form's own
 fields, bookmarks survive, a deleted page leaves nothing behind. Locked files, a reload, and scrolling and dragging by finger
 follow. Install once with `npm i --no-save --ignore-scripts pdf-lib@1.17.1 pdfjs-dist@3.11.174 fabric@5.3.0
-@jspawn/qpdf-wasm@0.0.2` (cdnjs calls the same fabric build 5.3.1); `PDF_EDITOR_PAGE` runs the suite on another copy of the page.
+@jspawn/qpdf-wasm@0.0.2` (cdnjs calls the same fabric build 5.3.1), with `@fontsource/arimo@5` for the letters a file's font lacks; `PDF_EDITOR_PAGE` runs the suite on another copy of the page.
 
 `test/pdf_page_rotator.mjs` runs the DOM-free `<script id="core">` block of `tools/pdf_page_rotator.html` (Rotate PDF Pages),
 whose promise is that the file it hands back opens with every page turned the way its thumbnail showed and is otherwise the same
