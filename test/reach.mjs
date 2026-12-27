@@ -8,6 +8,10 @@
 // Hangman no letters on a phone held sideways, and Drawing for Kids had no way to save on one held upright.
 // Promises: on a small phone with the browser's bars showing (375 x 553, 667 x 331 turned over, and 844 x 340 for a long one) every visible control of the
 // first screen, and in games of the screen behind the start button, is on the screen or can be scrolled to by hand.
+// 100vh is not what is in sight: browsers on phones count it with their bars slid away, and a page that does not scroll never
+// makes them slide. The PDF Editor, sized 100vh, had its whole row of tools under Safari's bar, and no window here showed it, as
+// a headless one has no bars. So pages are served with every vh as long as it is on such a phone; svh, dvh and % stay as they are.
+// Boxes over the page (dialogs, fixed panels), closed ones as well, may not be let grow taller than what is in sight.
 // Not looked at: drawers and sheets parked outside on purpose, what lies under a full-screen layer, and later screens.
 // Needs Playwright's Chromium and no server. Web fonts are not loaded, so widths can differ by a little.
 import {createServer} from 'node:http';
@@ -24,10 +28,14 @@ const pages = ['games', 'tools'].flatMap(k => JSON.parse(readFileSync(join(ROOT,
     .filter(e => !args.length || args.includes(e.id)).map(e => e.url).filter((u, i) => i % parts === part - 1);
 
 const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml'};
+// 82 px of bars on a phone held upright, 44 on one held sideways
+const barred = html => html.replace(/(?<![\w.#$-])(-?\d*\.?\d+)l?vh\b/g, 'calc(var(--bars-away) * $1)')
+    .replace(/<head[^>]*>/i, '$&<style>:root { --bars-away: calc(1vh + .82px) } @media (orientation: landscape) { :root { --bars-away: calc(1vh + .44px) } }</style>');
 const server = createServer((q, r) => {
     const f = join(ROOT, decodeURIComponent(new URL(q.url, 'http://x').pathname));
     if (!f.startsWith(ROOT) || !existsSync(f) || !statSync(f).isFile()) { r.writeHead(404).end(); return; }
-    r.writeHead(200, {'content-type': TYPES[extname(f)] || 'application/octet-stream'}).end(readFileSync(f));
+    const body = extname(f) === '.html' ? barred(readFileSync(f, 'utf8')) : readFileSync(f);
+    r.writeHead(200, {'content-type': TYPES[extname(f)] || 'application/octet-stream'}).end(body);
 });
 await new Promise(go => server.listen(0, '127.0.0.1', go));
 const base = `http://127.0.0.1:${server.address().port}/`;
@@ -102,6 +110,14 @@ const look = () => {
     }
     return out;
 };
+// Runs in the page: boxes over it, open or not, that may grow taller than the screen, so that their last line stays below it
+const tall = () => [...document.querySelectorAll('body *')].filter(e => {
+    const s = getComputedStyle(e), high = v => /px$/.test(v) && parseFloat(v) > innerHeight + 1;
+    if (!high(s.maxHeight) && !(s.position === 'fixed' && s.pointerEvents !== 'none' && /auto|scroll/.test(s.overflowY) && high(s.height))) return false;
+    if (!/auto|scroll/.test(s.overflowY) && e.tagName !== 'DIALOG') return false;
+    for (let a = e; a && a !== document.body; a = a.parentElement) if (a.tagName === 'DIALOG' || getComputedStyle(a).position === 'fixed') return true;
+    return false;
+}).map(e => (e.id || e.className || e.tagName).toString().slice(0, 24));
 // checkVisibility: what lies in a closed <details> has a box all the same
 // Runs in the page: into the game, by the button that says so
 const start = () => {
@@ -129,11 +145,15 @@ await Promise.all(Array.from({length: 4}, async () => {
             const p = await ctx.newPage();
             await p.addInitScript(() => { Element.prototype.requestFullscreen = async () => {}; }); // a full screen cannot be turned here
             p.on('dialog', d => d.dismiss().catch(() => {}));
+            const boxes = new Set();
             // A control on its way in is not lost: what is out of reach has to stay there
             const check = async where => {
                 await p.waitForTimeout(250);
                 let lost = await p.evaluate(look);
                 for (let i = 0; i < 2 && lost.length; i++) { await p.waitForTimeout(600); const again = await p.evaluate(look); lost = lost.filter(x => again.includes(x)); }
+                let high = await p.evaluate(tall); // just after a turn a closed box may still have the old measure
+                if (high.length) { await p.waitForTimeout(600); const again = await p.evaluate(tall); high = high.filter(x => again.includes(x)); }
+                for (const box of high) if (!boxes.has(box)) { boxes.add(box); fail(`${url}, ${where}: may grow taller than the screen: ${box}`); }
                 if (lost.length) fail(`${url}, ${where}: out of reach: ${lost.slice(0, 5).join(' | ')}${lost.length > 5 ? ` and ${lost.length - 5} more` : ''}`);
             };
             await p.goto(base + url, {waitUntil: 'domcontentloaded', timeout: 30000});
