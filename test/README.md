@@ -320,7 +320,8 @@ tower over, the drain never opens under one's feet, four casual players see it t
 controls, on an upright phone, a sideways one and a desktop, with real taps for every order, and carries on past the ending (letter,
 walk, menu, reload, start over). `buttons` taps everything there is at seven sizes, `price` buys while prices move and tickets swing, `mouse` tries the captured mouse, `picture` the
 adapting resolution. `offices`, `offices_desk` and `offices_buttons` do the same at the second address, `visit` goes there and back from
-the letter, the menu and the title. `surface` draws every surface, whole and cracked, at four places in the air: a flying wall keeps its cracks where they are. `SHOTS=dir` leaves a picture at each tool and step of the ending.
+the letter, the menu and the title. `surface` draws every surface, whole and cracked, at four places in the air: a flying wall keeps its cracks where they are. `loading` holds the
+drawing that goes up while the page loads against the title it turns into: same camera, same pieces, same picture, for every kind of save, and no button that cannot be pressed yet. `SHOTS=dir` leaves a picture at each tool and step of the ending.
 
 ## Bottom of the Sea
 
