@@ -47,7 +47,7 @@ const KEEP = {
     loan_calculator: '#big, #k1', hourly_rate_calculator: '#big', cribwork: '#cands', online_notepad: '#body, #notes'
 };
 // <pre> that holds sentences for people
-const PROSE = {css_keyframe_editor: '#supportOut', contents_may_vary: '#dErr'};
+const PROSE = {contents_may_vary: '#dErr'};
 
 // A lone letter that only labels a control: text size, opacity, picture A and B, a shortcut
 const LABEL = {epub_reader: '.range-label', speed_reading_trainer: '#smaller, #larger', todo_list: '.kbd', image_comparison_slider: 'i', unix_converter: '.tag', color_picker: 'label', chord_identifier: '#words b', online_webcam_filters: 'b', checkers: '.avatar .face'};
