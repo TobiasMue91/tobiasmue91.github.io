@@ -20,19 +20,19 @@ fresh find may well be better than anything here.
 
 * **16 of the 47 tools with a field for pictures take no Ctrl+V**, the other 31 do, so a screenshot from the clipboard is expected to work. Worth having at least on: EXIF Viewer, Passport Photo Maker, the logo of the QR Code Generator, Sensitive Data Redactor, Border Radius
   Generator, GPTranslator, Signature Maker, Clip Path Generator, Sleeve. Most of the others (Family Tree, Virtual Gallery, Time Lapse, LaTeX, invoice logo) are not about one picture. Pasted by `probes/paste_picture.mjs`, 2026-12-27. `drop.js` shows how one file could give it to all of them.
-  Each of them has a button that works. New in #772. Passed over: #776, #777, #780, #PR.
+  Each of them has a button that works. New in #772. Passed over: #776, #777, #780, #782.
 
 ## Open
 
 * **Escapement's start card is cut on a phone**: at 390 x 664 the title reads "ESCAPEMEN", and of the last choice in two rows, "5" balls and "Sound off", 19 of 31 px and 30 of 51 px are gone: the card is narrower than its rows and hides what stands out. It can be played, and both can still be tapped.
-  Seen three times, once with the real font, 2026-12-27, by the new `probes/clipped.mjs`, which found nothing else on 362 pages. A few lines of CSS. New in #PR.
+  Seen three times, once with the real font, 2026-12-27, by the new `probes/clipped.mjs`, which found nothing else on 362 pages. A few lines of CSS. New in #782.
 * **What the remade Image Noise Reducer does not do**: one photo at a time, no RAW files (their grain is far easier to take out than a JPEG's), and strong colour noise in dark red leaves a few dark specks. Never run on a real phone: 18 megapixels take 23 s with three workers in this container, the part in sight 4 s,
-  and what an iPhone does with the memory of a photo of 48 megapixels is unknown. 2026-12-27. New in #PR.
-* **No tool burns the processor while nobody touches it**, but for two of 227: the 3D Fractal Viewer (98 % of a core, it renders on) and the Time Lapse Creator (22 %, its camera). Nothing to do, listed so that nobody measures again. By script, 2026-12-27. New in #PR.
+  and what an iPhone does with the memory of a photo of 48 megapixels is unknown. 2026-12-27. New in #782.
+* **No tool burns the processor while nobody touches it**, but for two of 227: the 3D Fractal Viewer (98 % of a core, it renders on) and the Time Lapse Creator (22 %, its camera). Nothing to do, listed so that nobody measures again. By script, 2026-12-27. New in #782.
 * **How good the homepage search is, measured blind**: of 178 queries by a helper who knew neither the search nor the catalogue, 135 had a right page first before #780 and 150 after, 145 and 166 among the first five. The suite had said 98 in 100, because its queries were the
   ones it was tuned to: `test/catalogue_blind.tsv` is there now for that. **Tried and useless there: indexing the words of the pages themselves** (buttons, labels, headings, strings in the scripts, 130 to 420 KB): it changed nothing in 177 queries, people use words that stand nowhere on the page.
   Left as it is: what the site lacks still finds something loosely related for about one query in five ("pdf to word"), as before. 2026-12-27. New in #780.
-* **Blobby Volley on a phone**: its menu offers W A D, arrow keys and mouse, "Play" lies below the first screen, and the court takes two fifths of an upright phone; the menu opens with a paragraph on scoring. No suite. Seen and played by script, 2026-12-27. New in #780. Passed over: #PR.
+* **Blobby Volley on a phone**: its menu offers W A D, arrow keys and mouse, "Play" lies below the first screen, and the court takes two fifths of an upright phone; the menu opens with a paragraph on scoring. No suite. Seen and played by script, 2026-12-27. New in #780. Passed over: #782.
 * **The phone's Back button leaves the page from inside a game.** In Five Rungs, Back from a puzzle goes to the page before and not to the list of five; only Hands Up, the Age Calculator, the App Creator and the Synonym Finder know `popstate`. Rounds are mostly saved, so little is lost. Seen once,
   the rest by grep, 2026-12-27. `CloseWatcher` in Chrome on Android would do it for menus without touching the history; a gesture cannot be tried here. New in #780.
 * **Copying a picture after a wait**: the Photo Editor, the Signature Maker, the Image Cropper (JPG and WebP) and the Everything Converter ask for the clipboard only once the PNG is made, which older Safari refused; 14 other pages hand over a promise. WebKitGTK takes both, so whether Safari today still
@@ -58,7 +58,7 @@ fresh find may well be better than anything here.
 * **`npm run test:related` stood still both times it was run whole**: once beside other suites (17 minutes without a line or any work), once almost alone (nothing after ten). With `rules` or named pages it runs through in seconds; which page holds it was not looked into. 2026-12-26. New in #772.
 * **Three pages still wait for another host before they show anything**: Argumentator (Vue writes the page), HTML Table Generator and PHP Minifier (Tailwind from a CDN). Their whole look hangs on the library, so shown earlier they would be
   bare text; the cure is their next remake. `LATER` in `test/first_paint.mjs` names them, the other pages no longer wait. 2026-12-26. New in #769. The last two are also among the pages longest without a rework
-  (`python util/claim.py --tools --list` has them in that order): the HTML Table Generator's options stand behind tabs cut off at the edge. Looked at twice, 2026-12-27. Passed over: #779, #PR.
+  (`python util/claim.py --tools --list` has them in that order): the HTML Table Generator's options stand behind tabs cut off at the edge. Looked at twice, 2026-12-27. Passed over: #779, #782.
 * **The Grammar Checker loads 7.2 MB as soon as it is opened**, 15 s at 9 Mbit/s until the first mark (it was twice that until #769). It cannot be less with this checker; whether it should wait for the first tap is open, because the example's marks show what the page does. `sw.js` keeps nothing above 6 MB, so
   the page probably checks nothing offline (from the code). Measured, 2026-12-26. New in #769.
 * **What `util/fonts.py` was not tried on**: a real phone. All its pages open in WebKit and Firefox without a new error and both read the rules (`probes/engines.mjs`), but no font could be fetched there; the first picture was measured in Chromium over a slowed line (`probes/slow_line.mjs`). That Google keeps the addresses of its font files is what eight outdated addresses showed (Roboto v15 and Open Sans v13 of about 2015 among them), all still there on 2026-12-26; Google promises it nowhere. Should they go,
@@ -69,7 +69,7 @@ fresh find may well be better than anything here.
 * **What `canvasfilter.js` was not tried on**: a real iPhone or Mac. In WebKitGTK its pictures match Chromium's own filter; Apple's Safari draws a canvas shadow, which stands in for the blur of a single colour, with a library of its own, so a soft shadow may be a little softer or
   harder there. A 12-megapixel photo was exported from the Photo Editor in 1.2 s, a slider took a quarter of a second. Older iPhones with little memory were not tried. 2026-12-26. New in #768.
 * **Audio Normalizer: one file at a time, WAV only.** A quiet MP3 of 2.9 MB comes back as a WAV of 15.9 MB, five files take five rounds, and the page opens on "Peak", which changes the loudness of most music hardly at all; loudness (LUFS) is one tap away.
-  Its numbers are right (it has a suite). By script and from its code, 2026-12-26. The MP3 encoder of the Audio Cutter could serve it. A remake; how many want it is a guess. New in #768. Passed over: #772, #777, #PR.
+  Its numbers are right (it has a suite). By script and from its code, 2026-12-26. The MP3 encoder of the Audio Cutter could serve it. A remake; how many want it is a guess. New in #768. Passed over: #772, #777, #782.
 * **LegalFinder on a phone**: the field to describe the problem starts at 979 px of 664, under a headline, a paragraph and a list of three. Measured, 2026-12-26. New in #768. Passed over: #772.
 * **DOS Player on a desktop**: below the dark page the window is white, because only `body` has the colour. One line of CSS. Screenshot, 2026-12-26. New in #768. Passed over: #772.
 * **What the LaTeX Editor was not tried on**: a real phone (its keyboard covers half the screen, the page is told so by `visualViewport`), Firefox and Safari, and Safari's way to a PDF. Its judge is pdfLaTeX, but 1,535 `.tex` files from TeX Live's documentation and eight papers
@@ -100,7 +100,7 @@ fresh find may well be better than anything here.
   2026-12-23. Passed over: #689.
 * **Solitaire: the hint never says that a deal is stuck.** With no useful move left it goes on suggesting a draw, then turning the stock
   over, for ever. Seen by a tester who played by keyboard, 2026-12-23; it was so before the keyboard came. New in #707.
-* **HTML Entity Converter converts only on a button**, "Convert in real-time" is off, and on a phone the result lies at the lower edge of the first screen. Typed by hand, 2026-12-23. Its answers are right (`&notit;`, `&#128;`, `&copy` without a semicolon, emoji), 2026-12-25. New in #720. Passed over: #756, #PR.
+* **HTML Entity Converter converts only on a button**, "Convert in real-time" is off, and on a phone the result lies at the lower edge of the first screen. Typed by hand, 2026-12-23. Its answers are right (`&notit;`, `&#128;`, `&copy` without a semicolon, emoji), 2026-12-25. New in #720. Passed over: #756, #782.
 * **Files a page asks for by a field it makes on the click** cannot be found by `drop.js`: Timberbound and Bottom of the Sea
   open a saved game (`.txt`) that way, so one dropped on them opens in a new tab. From the code, 2026-12-23. New in #704.
 * **`test/epub_reader.mjs` fails now and then**, each time at another place (three runs in three, on plain main as well): it reads the book
@@ -219,7 +219,7 @@ fresh find may well be better than anything here.
 ## Dropped
 
 * **`npm run test:offline` is red on the days Mystery AI stands in the homepage's showcase** (next 2027-01-02 and 2027-01-09, `node util/showcase.mjs --days`): the game needs a server, so its picture is not among the files saved for a trip and that one place of six stays without it. One picture on about one day in seven,
-  for somebody who has no connection and looks at the homepage and not at the list of saved games: nobody would notice. If the suite is red for that alone, it is the calendar. #768, #776, #777, #779, #780, dropped in #PR.
+  for somebody who has no connection and looks at the homepage and not at the list of saved games: nobody would notice. If the suite is red for that alone, it is the calendar. #768, #776, #777, #779, #780, dropped in #782.
 * **13 pages wider than a phone of 360 px** (from #769). All 13 looked at by eye, 2026-12-27: nothing is out of reach, the page slides sideways by 5 to 27 px. Three have a button cut at the edge that a swipe brings in (Export in the Video Editor, "Print & save" in the Family Tree Builder,
   the menu of the Physics Simulator). Few phones are that narrow, and hardly anybody would notice.
 * **No tool for lists** (sort lines, take out duplicates, shuffle, number, compare two lists, change the separator). The homepage finds nothing for "alphabetize list", "remove duplicate lines" or "shuffle names", and the Font Inspector for "sort lines"; no
