@@ -30,6 +30,10 @@ window.addEventListener('load', function () {
         l.style.bottom = '10px';
         l.style.right = '10px'
     }
+    // on paper it would lie on top of what is printed
+    const s = document.createElement('style');
+    s.textContent = '@media print{a.logo[href="https://www.gptgames.dev/"]{display:none!important}}';
+    document.head.appendChild(s);
     const i = document.createElement('img');
     i.src = '../img/logo.svg';
     i.alt = 'gptgames.dev';

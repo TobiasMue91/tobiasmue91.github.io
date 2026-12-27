@@ -8,7 +8,7 @@
 //   import {start, serve, sleep} from './engines.mjs';
 //   const base = await serve(), d = await start('webkit');          // or 'firefox'
 //   await d.go(base + 'tools/image_editor.html'); console.log(await d.js(() => 'filter' in CanvasRenderingContext2D.prototype)); await d.quit();
-//   d.wait(async () => ...) for something that takes time, d.shot() for a PNG, d.click(css), d.type(css, text). At most a few MB can come back at once.
+//   d.wait(async () => ...) for something that takes time, d.shot() for a PNG, d.pdf() for a page on paper (Firefox), d.click(css), d.type(css, text). At most a few MB can come back at once.
 // WebKit's driver stops answering once a page holds a frame that d.js() put there, or Contents May Vary's lake: let the page make its frames itself and read the result from document.title.
 // What it is not: an iPhone. WebKitGTK draws and plays sound through other libraries, reads WebM and Ogg, has no touch, no HEIC, a window at least 447 px wide and no graphics card here, so
 // its speed says little. What it shares with Safari is what counts for most faults: which features exist, how JavaScript and CSS are read. Other hosts are not reachable from it (a page that needs a library says so).
@@ -80,6 +80,7 @@ export async function start(engine, {width = 1280, height = 800} = {}) {
     return {
         go: url => call('POST', S + '/url', {url}), js: (f, ...args) => run('sync', f, args), wait: (f, ...args) => run('async', f, args),
         shot: async () => Buffer.from(await call('GET', S + '/screenshot'), 'base64'),
+        pdf: async (page = {width: 21, height: 29.7}) => Buffer.from(await call('POST', S + '/print', {page, background: false}), 'base64'),     // what Firefox prints; WebKitGTK cannot
         click: async css => call('POST', `${S}/element/${await element(css)}/click`, {}), type: async (css, text) => call('POST', `${S}/element/${await element(css)}/value`, {text}),
         quit: async () => { await Promise.race([call('DELETE', S).catch(() => {}), sleep(3000)]); alive.delete(proc); try { process.kill(-proc.pid); } catch (e) {} },
     };
