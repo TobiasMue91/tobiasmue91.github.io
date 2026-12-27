@@ -3,6 +3,8 @@
 // filler words; a typo still finds it (and is reported as fuzzy); nonsense finds nothing; every
 // entry is found by its own title. Of the everyday queries in catalogue_queries.tsv at least 95 in 100 have a right
 // page first and 97 in 100 among the first three, of the whole sentences in catalogue_sentences.tsv 75 and 80; what the site lacks is never passed off as an exact match in bulk.
+// All of that holds with the names alone and with data/search_words.json, which pages load for who searches; every phrase in there finds
+// its page. catalogue_blind.tsv says how the search does on words nobody tuned it to: 83 in 100 first, 88 among the first three.
 // Run: npm run test:search
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
@@ -13,6 +15,7 @@ const box = vm.createContext({});
 vm.runInContext(read('search.js'), box);
 const all = [...JSON.parse(read('data/games.json')), ...JSON.parse(read('data/tools.json'))];
 const find = q => box.CatalogueSearch.find(all, q);
+const learnt = JSON.parse(read('data/search_words.json'));
 
 let failed = 0;
 const ok = (cond, what) => {
@@ -50,7 +53,8 @@ for (const x of all) {
     ok(!fuzzy && list.some(y => y.id === x.id), `its own title finds ${x.id}`);
 }
 
-function everyday(file, least, leastThree) {
+// `honest`: how many of the queries the site cannot serve must not get an exact match in bulk; without it, all of them.
+function everyday(file, least, leastThree, honest) {
     const rows = read(file).split('\n').filter(l => l && l[0] !== '#').map(l => l.split('\t'));
     const wanted = rows.filter(r => r[1] !== '-'), missed = [];
     let first = 0, three = 0;
@@ -62,13 +66,26 @@ function everyday(file, least, leastThree) {
     }
     console.log(`${file}: ${first} first, ${three} in the first three, of ${wanted.length}`);
     ok(first >= least * wanted.length && three >= leastThree * wanted.length, `${file} is below its bar; missed: ${missed.join('; ')}`);
-    for (const [q] of rows.filter(r => r[1] === '-')) {
-        const {list, fuzzy} = find(q);
-        ok(fuzzy || list.length < 3, `"${q}" is not on the site, yet finds ${list.length}`);
-    }
+    const lacking = rows.filter(r => r[1] === '-'), passedOff = lacking.filter(([q]) => { const {list, fuzzy} = find(q); return !fuzzy && list.length > 2; }).map(r => r[0]);
+    ok(honest ? passedOff.length <= (1 - honest) * lacking.length : !passedOff.length, `${file}: not on the site, yet found in bulk: ${passedOff.join('; ')}`);
 }
 everyday('test/catalogue_queries.tsv', .95, .97);
 everyday('test/catalogue_sentences.tsv', .75, .8);
+// And once more as a visitor has it a moment after the first letter, with data/search_words.json.
+box.CatalogueSearch.learn(learnt);
+everyday('test/catalogue_queries.tsv', .95, .97);
+everyday('test/catalogue_sentences.tsv', .83, .89);
+everyday('test/catalogue_blind.tsv', .83, .88, .8);
+for (const x of all) ok(learnt[x.id], `data/search_words.json has no line for ${x.id}: what do people say who want this page?`);
+for (const [id, list] of Object.entries(learnt)) {
+    ok(all.some(x => x.id === id), `data/search_words.json: ${id} is not in the catalogue`);
+    for (const p of list.split(',')) ok(find(p).list.some(x => x.id === id), `data/search_words.json: "${p.trim()}" does not find ${id}`);
+}
+for (const [q, id] of Object.entries({'pdf to jpg': 'pdf_to_image_converter', 'jpg to pdf': 'jpg_to_pdf', 'json to csv': 'csv_json_converter', 'solitaire': 'solitaire',
+    'rotate video': 'online_video_editor', 'join two pdfs': 'pdf_merger', 'turn a photo into a drawing': 'image_to_sketch_converter'}))
+    ok(find(q).list[0]?.id === id, `"${q}": ${id} first, got ${find(q).list.slice(0, 3).map(x => x.id)}`);
+for (const q of ['convert png to jpg', 'svg to png', 'convert heic to jpg'])
+    ok(['image_converter', 'everything_converter'].includes(find(q).list[0]?.id), `"${q}" is a job for a picture converter, got ${find(q).list[0]?.id}`);
 ok(find('charades').list.length === 0 && find('printer').list.length === 0, 'one typo in a short word, not two');
 const {list: qr} = find('make a qr code');
 ok(qr[0]?.id === 'qr_generator', 'filler around an alias does not hide it');

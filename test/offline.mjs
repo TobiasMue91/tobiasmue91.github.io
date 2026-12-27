@@ -161,8 +161,20 @@ async function worker() {
     for (let i = 0; i < 6; i++) { await c3.setOffline(false); await c3.setOffline(true); await nap(150); const [n] = await Promise.all([c3.waitForEvent('page'), o.click('#luckyBtn')]); await n.waitForLoadState('domcontentloaded'); ok(/\/(snake|2048)\.html/.test(n.url()), 'Random opens what is there: ' + n.url()); await n.close(); }
     await c3.setOffline(false); s.mood = 'up'; await o.goto(SITE + 'offline/'); await o.waitForSelector('#all:enabled'); await o.click('#all');
     await o.waitForFunction(() => /All saved/.test(document.getElementById('say').textContent), null, {timeout: 40000});
-    s.mood = 'down'; await c3.setOffline(true); await o.goto(SITE); await o.waitForSelector('#cards a'); await nap(500);
-    ok(await o.evaluate(() => [...document.querySelectorAll('.show a img')].filter(i => i.naturalWidth && i.checkVisibility({visibilityProperty: true})).length) === 6, 'with all saved, the six of the showcase have a picture');
+    // The showcase changes with the calendar. A game that needs a server cannot be saved, so it alone may lack its picture: looked at today and on the next day such a game stands there.
+    const saved = await o.evaluate(() => [...document.querySelectorAll('li[data-k]')].map(l => l.dataset.k));
+    s.mood = 'down'; await c3.setOffline(true);
+    let odd = 0;
+    for (let d = 0; d < 30 && !odd; d++) {
+        const day = new Date(Date.now() + d * 864e5);
+        await o.clock.setFixedTime(day); await o.goto(SITE); await o.waitForSelector('#cards a');
+        const six = () => o.evaluate(() => [...document.querySelectorAll('.show a:has(img)')].map(a => { const i = a.querySelector('img'); return [new URL(a.href).pathname.slice(1).replace('.html', ''), !!i.naturalWidth && i.checkVisibility({visibilityProperty: true})]; }));
+        odd = (await six()).filter(([k]) => !saved.includes(k)).length;
+        if (d && !odd) continue;
+        await nap(500); const now = await six(), name = day.toISOString().slice(0, 10);
+        ok(now.length === 6 && now.every(([k, there]) => there === saved.includes(k)), `with all saved, the games of the showcase have a picture on ${name}, except what needs a server: ${JSON.stringify(now)}`);
+        if (process.env.SHOT && odd) await o.screenshot({path: process.env.SHOT});
+    }
     await end();
 }
 

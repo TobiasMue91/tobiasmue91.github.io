@@ -290,7 +290,7 @@ def stamp_showcase(page, games, home, names):
         pic = f'img/showcase/{gid}{"_s" if i else ""}.webp'
         tiles.append(f'            <li{"" if i else " class=\"big\""}><a href="games/{gid}.html"><img src="{pic}" width="640" height="360" alt="">'
                      f'<span class="show-text"><b>{esc(name)}</b><span>{esc(line)}</span><small>{esc(short)}</small></span></a></li>')
-    tiles.append(f'            <li class="all"><a href="games/"><b>All {len(games)}</b><span>games</span></a></li>')
+    tiles.append(f'            <li class="all"><a href="games/"><b>All {len(games)}</b><span>games<span class="on-phone"> play on a phone</span></span></a></li>')
     block = (f'<script type="application/json" id="places">{data}</script>\n'
              '        <noscript><ul class="show" aria-label="Six games to start with">\n' + '\n'.join(tiles) + '\n        </ul></noscript>')
     return re.sub(r'<!--showcase-->.*?<!--/showcase-->', lambda m: f'<!--showcase-->{block}<!--/showcase-->', page, flags=re.S)

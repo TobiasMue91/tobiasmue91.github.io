@@ -3,7 +3,7 @@
 Tests for individual pages. Distinct from `util/`, which is the site-maintenance toolkit
 (screenshots, sitemap, sidebar, new entries) — nothing in here changes the site.
 
-- `npm run test:search` checks the catalogue search (`search.js`, used by the home page and `404.html`) against the real `data/*.json`: which page comes first for common queries, word order, typos, filler words, and that every entry is found by its own title. `test/catalogue_queries.tsv` holds some 500 everyday queries with the pages that answer them; at least 95 in 100 must have a right page first, and 75 in 100 of the whole sentences in `test/catalogue_sentences.tsv`. A visitor's word that was missed goes in there, and its page's name into `ALIASES` in `search.js`.
+- `npm run test:search` checks the catalogue search (`search.js`, used by the home page and `404.html`) against the real `data/*.json`: which page comes first for common queries, word order, typos, filler words, and that every entry is found by its own title. `test/catalogue_queries.tsv` holds some 500 everyday queries with the pages that answer them; at least 95 in 100 must have a right page first, and 75 in 100 of the whole sentences in `test/catalogue_sentences.tsv`. A visitor's word that was missed goes in there, and its page's name into `ALIASES` in `search.js` or, if it is no name but what people say, into `data/search_words.json`; every page has a line there and every phrase must find its page. `test/catalogue_blind.tsv` holds 397 queries written by two helpers before they had seen the search or the catalogue: do not add to it and do not tune for it (about 20 seconds in all).
 - `npm run test:feedback` checks the feedback form (`feedback/index.html`), the links to it and the Worker behind it (`util/feedback/worker.js`): what a visitor writes can do nothing in the issue it becomes, the limits hold, nothing is sent before Send and then only what is on the page, and a failed note keeps its text. It never calls the real Worker; `node test/feedback.mjs worker` needs no browser.
 - `npm run test:related` checks the suggestions (`related.js`, `data/related.json`): the file is current, every entry suggests two or three others and is suggested somewhere, and in Chromium that every page with `<related-pages>` shows them only after a round is over or under the tool, inside the window, on top of nothing. Tools are found by the element, so a new one needs no entry; a full run takes several minutes, named pages run on their own. `node test/related.mjs rules` needs no browser; `node test/related.mjs wordle --shots=out/` saves the end screens. A page that gains `<related-pages>` on an end screen gets a way there in `ENDS` (one of the game's own functions, called in its own scope) or, where a round has to be played, in `GAMES`; a page without one fails. `--returning` does the same for somebody who comes back, with the offer of `homescreen.js` above the links; `--part=1/6` runs every sixth page.
 - `npm run test:homescreen` checks the offer to put a page on the home screen (`homescreen.js`, `apps/`): every entry has an icon and a manifest that Chromium accepts, nothing is offered on the first day, in a browser that cannot do it or inside the installed app, the cross and an installation end it for good, an iPhone and Firefox on Android get the steps, and on the full-screen tools, which carry the element themselves, it is in the window and under nothing (about 30 seconds). The installation itself and Safari are not checked.
@@ -1851,6 +1851,7 @@ npm run test:opposites      # Opposite Word Finder suite (plain Node, no server 
 npm run test:synonyms       # Synonym Finder suite (Node; its browser suite needs Chromium and serves the pages itself)
 npm run test:textshadow     # CSS Text Shadow Generator suite (plain Node; its browser suite uses Playwright's Chromium)
 npm run test:gradient       # CSS Gradient Generator suite (plain Node; its browser suite uses Playwright's Chromium)
+npm run test:keyframes      # CSS Keyframe Editor suite (core in plain Node; `same` and `page` use Playwright's Chromium and serve the page themselves)
 npm run test:clippath       # CSS clip-path Generator suite (plain Node; its browser suite uses Playwright's Chromium and serves the page itself)
 npm run test:bmi            # BMI Calculator suite (plain Node, no server or browser)
 npm run test:repcounter     # Workout Rep Counter suite (plain Node, no server or browser)
@@ -2538,6 +2539,13 @@ hues and the shorter way round, stop positions fixed up as CSS Images 3 says, di
 and conic preludes, errors that name the bad part, the old page's printed CSS read back unchanged in meaning, and an sRGB
 fallback that stays within a just-noticeable difference of the real Oklab or OKLCH blend. Its `browser` suite has Chromium draw
 what was pasted and what the page prints and wants the same pixels. Run it after touching the core.
+
+`test/css_keyframes.mjs` runs the DOM-free `<script id="core">` block of `tools/css_keyframe_editor.html`, whose document is the CSS text itself:
+pasted CSS read as a browser reads it (blocks that add up, a timing function that counts for its own block only, prefixes, `!important`, shorthand
+and long form, custom properties), changes that touch only the part that was changed, values between two keyframes, links of the page before.
+Its `same` suite is the one that matters: Chromium draws what was pasted and what the page writes from it, as CSS and as JavaScript, at nine moments of
+the animation, and both must agree; `--css=file.css` judges every animation of another stylesheet. `page` does what a visitor does. Run it after
+touching the page.
 
 `test/tip_calculator.mjs` runs the DOM-free `<script id="core">` block of `tools/tip_calculator.html` against figures worked
 out by hand in whole cents: a tip that is the percentage rounded half up to the cent (1.005 is 1.01, not 1.00), shares that
@@ -5292,3 +5300,15 @@ node test/water_sort.mjs rules   # without a browser, about a second
 `water_sort.mjs` reads the rules of `games/water_sort.html` out of its `<script id="core">`. `rules`: pours by hand with hidden layers, padlocks, tumblers and tinted bottles, 200 random games that lose no drop,
 all 100 deals can be sorted without the spare bottle, grow harder and have a par that can be reached, every tune has full bars and a chord for each. The deals are pinned, since a saved game is a list of pours. `page`: in Chromium,
 deals of the day, a round kept over a reload, undo, dead end and Rewind, a whole song by taps up to the next one, hints, the setlist, every house drawn, saves of the first tour (36 songs) and the second (80), and damaged ones.
+
+## Image Noise Reducer
+
+```sh
+npm run test:noisereducer
+node test/image_noise_reducer.mjs core   # without a browser, about ten seconds
+```
+
+`image_noise_reducer.mjs` measures what the page does to a picture. `core`, the `<script id="core">` in Node: the noise found is the noise put in, also behind a JPEG's rounding and not where texture only looks like it; cleaning gains so many dB, less of it leaves more
+grain; a clean picture stays as it is; tiles without a seam; specks go, corners and thin lines stay; transparency, tiny sizes, EXIF. `page`, in Chromium: the example against the same scene at ISO 100 (`test/image_noise_reducer/iso100.jpg`), a file, a paste, no picture, Save pressed early, formats, names, sliders, keyboard.
+The constants of the core were set on 16 pairs of the Natural Image Noise Dataset (a scene at ISO 2500 to 25600 against ISO 100, CC0 and CC BY, on Wikimedia Commons as `NIND_<scene>_ISO<n>`), as they are and as JPEG at quality 82, and judged after a gain and offset per colour, because the exposures differ a little.
+The pairs are too large to keep here. Whoever changes a constant fetches some again: one scene says little.

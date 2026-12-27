@@ -130,6 +130,15 @@ const PAGES = {
         has: s => s[3].includes('i') && s[4].includes('Plum'),
         damaged: {fields: {}, flags: 5}
     },
+    css_keyframe_editor: {
+        async make(p) {
+            await p.click('#presets button:has(span[data-n=bounce])'); await p.click('#track button >> nth=1'); await p.fill('#v-transform-0', '-3rem'); await p.keyboard.press('Enter');
+            await p.fill('#dur', '2'); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
+        },
+        see: () => [document.getElementById('code').value, document.getElementById('dur').value, [...document.querySelectorAll('#track button')].map(b => b.textContent)],
+        has: s => s[0].includes('translateY(-3rem)') && s[0].includes('bounce 2s') && s[2].length === 3,
+        damaged: {css: 'body { color: red }'}
+    },
     latex_editor: {
         async make(p) { await p.evaluate(() => { const t = document.getElementById('typed'); t.value = '\\section{Plums} are $x^2$'; t.dispatchEvent(new Event('input', {bubbles: true})); }); await p.waitForTimeout(1000); },
         see: () => [document.getElementById('typed').value, document.getElementById('preview').textContent.trim().slice(0, 40)],
