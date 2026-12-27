@@ -36,9 +36,9 @@ iPhones save photos as HEIC, which only Safari can read. `heic.js` (its header s
 with a field for photos loads `<script src="../heic.js" defer></script>` after its viewport tag and needs no HEIC code or
 message of its own; the field must be in the document. `npm run test:heic` checks every page.
 
-A file let go beside a page's drop box is opened by the browser, in a tab of its own. A page with an `<input type="file">` that does not take a
-dropped file anywhere itself loads `<script src="../drop.js" defer></script>` (its header says how) after its viewport tag; the field must be in the document.
-As a missed drop now opens the file, a page whose file replaces typed or edited work needs a way back (undo, or a question). `npm run test:drop` checks every page.
+A file let go beside a page's drop box is opened by the browser, in a tab of its own, and a file or screenshot pasted with Ctrl+V goes nowhere. A page with an `<input type="file">` that does not take
+both anywhere itself loads `<script src="../drop.js" defer></script>` (its header says how) after its viewport tag; the field must be in the document. A paste handler of the page's own calls `preventDefault()` on
+the file it takes, or the file is opened twice. As a missed drop or a paste now opens the file, a page whose file replaces typed or edited work needs a way back (undo, or a question). `npm run test:drop` checks every page.
 
 Safari, and so every browser on an iPhone, cannot write WebP: `canvas.toBlob(cb, 'image/webp')` hands back a PNG without a word. A page that
 offers WebP to save loads `<script src="../webp.js"></script>` (its header says how) after its viewport tag, uses `toBlob` and not `toDataURL` for it, and puts

@@ -1,4 +1,4 @@
-/* A file dropped anywhere on a page that opens files is opened by the page, not by the browser.
+/* A file dropped or pasted anywhere on a page that opens files is opened by the page.
 
      <script src="../drop.js" defer></script>        in the head, after the viewport tag
 
@@ -10,6 +10,10 @@
    section, else the first on the page); one in a closed panel or tab is left out, and an open
    modal dialog counts alone. Folder and camera fields never do, nor one marked `data-nodrop`. A file nobody wants is
    not opened either: a line says which ones the page opens.
+   Ctrl+V does the same with a screenshot, a copied picture or a file copied in Explorer or Finder, which the browser otherwise ignores.
+   With several fields the paste goes to the one nearest the text field it lands in, or the place last pressed. Text comes first: cells
+   from Excel bring a picture of themselves along, and stay text. With the cursor in a one-line field or among words already typed
+   nothing is opened, and a line says how to; only an empty text area takes a file.
    Text, links and things dragged within the page are none of its business.
    Test: npm run test:drop */
 (() => {
@@ -89,17 +93,16 @@
         e.dataTransfer.dropEffect = any ? 'copy' : 'none';
         mark(any);
     }
-    function drop(e) {
-        mark(false);
-        if (e.defaultPrevented || native(e)) return;
-        e.preventDefault();
-        const folders = new Set([...e.dataTransfer.items].filter(i => i.kind === 'file').map((i, n) => i.webkitGetAsEntry?.()?.isDirectory ? n : -1));
-        const got = [...e.dataTransfer.files].filter((f, n) => !folders.has(n)), list = fields();
+    const folder = i => !!i.webkitGetAsEntry?.()?.isDirectory;
+    // Puts what came by drop or paste into a field: of those that fit, the one nearest to where it landed.
+    function hand(data, at, act) {
+        const folders = new Set([...data.items].filter(i => i.kind === 'file').map((i, n) => folder(i) ? n : -1));
+        const got = [...data.files].filter((f, n) => !folders.has(n)), list = fields();
         if (!list.length) return dialog() && say('Close this window first, then drop the file again.');
-        if (!got.length) return e.dataTransfer.files.length && say(document.querySelector('input[webkitdirectory]') ? 'That is a folder. Drop it on the box for files.' : 'That is a folder. Drop the files in it instead.');
+        if (!got.length) return data.files.length && say(document.querySelector('input[webkitdirectory]') && act === 'drop' ? 'That is a folder. Drop it on the box for files.' : `That is a folder. ${act === 'drop' ? 'Drop' : 'Copy and paste'} the files in it instead.`);
         const able = list.filter(f => got.some(g => fits(g, f)));
         let field = able[0];
-        for (let at = e.composedPath()[0]; able.length > 1 && at; at = at.parentElement) {
+        for (; able.length > 1 && at; at = at.parentElement) {
             const near = able.find(f => at.contains(f));
             if (near) { field = near; break; }
         }
@@ -111,6 +114,30 @@
         field.dispatchEvent(new Event('input', {bubbles: true}));
         field.dispatchEvent(new Event('change', {bubbles: true}));
         if (take.length < got.length) say(field.multiple ? `${got.length - take.length} of ${got.length} files cannot be opened here.` : `One file at a time: opened ${take[0].name}.`);
+        return true;
+    }
+    function drop(e) {
+        mark(false);
+        if (e.defaultPrevented || native(e)) return;
+        e.preventDefault();
+        hand(e.dataTransfer, e.composedPath()[0], 'drop');
+    }
+
+    let pressed = null;
+    addEventListener('pointerdown', e => { pressed = e.composedPath()[0]; }, true);
+    function paste(e) {
+        const data = e.clipboardData, to = e.composedPath()[0];
+        if (e.defaultPrevented || !data?.files.length) return;
+        // Text goes where it always went. Only a file manager's own note, the name or path of each file, is no text.
+        const lines = data.getData('text/plain').split(/[\r\n]+/).filter(l => l.trim());
+        if (!lines.every(l => [...data.files].some(f => l.trim().endsWith(f.name) || l.trim().endsWith(encodeURIComponent(f.name))))) return;
+        if (to.isContentEditable && to.closest('[contenteditable]')?.contentEditable !== 'plaintext-only') return;    // rich text takes pictures itself
+        // Whoever has the cursor among words wants words, and most often forgot that a screenshot is in the clipboard: it must not replace what they typed.
+        const typing = !to.readOnly && (to.tagName === 'TEXTAREA' ? !!to.value : to.tagName === 'INPUT' && /^(text|search|url|tel|email|password|number|date|time|month|week|datetime-local)$/.test(to.type));
+        if (typing && fields().some(f => [...data.files].some(g => fits(g, f)))) return lines.length || say(`Click beside the text first, then paste ${data.files[0].name} to open it.`);
+        if (dialog() && !fields().length) return;
+        const loose = !to.matches?.('input, textarea, select, button, [contenteditable]') && pressed?.isConnected;
+        if (hand(data, loose ? pressed : to, 'paste')) e.preventDefault();
     }
 
     // Last in line: put behind every listener the page has, anew for each event.
@@ -120,6 +147,7 @@
         cover(type !== 'drop' && fields().length > 0);
         addEventListener(type, fn, {once: true});
     }, true);
+    addEventListener('paste', e => { removeEventListener('paste', paste); addEventListener('paste', paste, {once: true}); }, true);
     addEventListener('dragenter', e => { if (files(e)) cover(fields().length > 0); }, true);
     // A picture dragged from the page itself comes as a file, too.
     addEventListener('dragstart', () => { own = true; }, true);
