@@ -1897,6 +1897,7 @@ npm run test:pdfsign        # Sign PDF suite (core in Node; geometry/write need 
 npm run test:pdfeditor      # PDF Editor suite (needs Chromium, pdfjs-dist, fabric, pdf-lib and qpdf-wasm, poppler and pypdf)
 npm run test:cropper        # Image Cropper suite (plain Node, no server or browser)
 npm run test:passport       # Passport Photo Maker suite (core in Node; its page suite needs Playwright's Chromium and brings its own server)
+npm run test:barcode        # Barcode Generator suite (core in Node; its page suite needs Playwright's Chromium and brings its own server)
 npm run test:wordexplainer  # Word Explainer suite (plain Node, no server or browser)
 npm run test:names          # Baby Name Generator suite (plain Node, no server or browser)
 npm run test:cmv            # Contents May Vary suite (plain Node; its browser suite needs Playwright's Chromium)
@@ -5331,3 +5332,15 @@ node test/image_noise_reducer.mjs core   # without a browser, about ten seconds
 grain; a clean picture stays as it is; tiles without a seam; specks go, corners and thin lines stay; transparency, tiny sizes, EXIF. `page`, in Chromium: the example against the same scene at ISO 100 (`test/image_noise_reducer/iso100.jpg`), a file, a paste, no picture, Save pressed early, formats, names, sliders, keyboard.
 The constants of the core were set on 16 pairs of the Natural Image Noise Dataset (a scene at ISO 2500 to 25600 against ISO 100, CC0 and CC BY, on Wikimedia Commons as `NIND_<scene>_ISO<n>`), as they are and as JPEG at quality 82, and judged after a gain and offset per colour, because the exposures differ a little.
 The pairs are too large to keep here. Whoever changes a constant fetches some again: one scene says little.
+
+## Barcode Generator
+
+```sh
+npm run test:barcode
+node test/barcode_generator.mjs bars read list labels files   # without a browser, two seconds
+python util/barcode_generator/judge.py                        # 2,000 random codes read by zxing-cpp; pip install zxing-cpp pymupdf pillow
+```
+
+`barcode_generator.mjs` runs the `<script id="core">` of `tools/barcode_generator.html` in Node and the page in Chromium; its header says what each part promises. The bars are held to
+`barcode_generator.vectors.json`, 330 codes of eleven kinds that zxing-cpp read out of a PDF drawn by the page. After a change to an encoder run `judge.py`, and with `--write` only once it finds nothing.
+The outlines of the digits come from `util/barcode_generator/glyphs.py`, which writes them into the page from CTAN's free OCR-B.

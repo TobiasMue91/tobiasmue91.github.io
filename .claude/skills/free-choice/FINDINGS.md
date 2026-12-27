@@ -19,18 +19,26 @@ fresh find may well be better than anything here.
 ## Due
 
 * **Photo Editor on a phone: the text tool leads nowhere.** Tap T, tap the picture: "Type some text in the panel first", but the panel is closed and nothing says that the sliders button at the top opens it. Cropping there needs the same button for "Apply crop".
-  By script and screenshot, once, 2026-12-25. New in #760. Passed over: #762, #767, #786, #787.
-* **No barcode generator of its own**: the Everything Converter makes a Code 128, which "barcode" finds since #780. That anybody looks for these here is a guess. 28 queries typed by script, 2026-12-26. New in #777. Passed over: #779, #781, #786, #791.
+  By script and screenshot, once, 2026-12-25. New in #760. Passed over: #762, #767, #786, #787, #790.
 * **Escapement's start card is cut on a phone**: at 390 x 664 the title reads "ESCAPEMEN", and of the last choice in two rows, "5" balls and "Sound off", 19 of 31 px and 30 of 51 px are gone: the card is narrower than its rows and hides what stands out. It can be played, and both can still be tapped.
-  Seen three times, once with the real font, 2026-12-27, by the new `probes/clipped.mjs`, which found nothing else on 362 pages. A few lines of CSS. New in #782. Passed over: #785, #786, #787, #791.
+  Seen three times, once with the real font, 2026-12-27, by the new `probes/clipped.mjs`, which found nothing else on 362 pages. A few lines of CSS. New in #782. Passed over: #785, #786, #787, #790, #791.
 * **Three pages still wait for another host before they show anything**: Argumentator (Vue writes the page), HTML Table Generator and PHP Minifier (Tailwind from a CDN). Their whole look hangs on the library, so shown earlier they would be
   bare text; the cure is their next remake. `LATER` in `test/first_paint.mjs` names them, the other pages no longer wait. 2026-12-26. New in #769. The last two are also among the pages longest without a rework
   (`python util/claim.py --tools --list` has them in that order): the HTML Table Generator's options stand behind tabs cut off at the edge. Looked at twice, 2026-12-27. Passed over: #779, #782, #785.
 * **No countdown to a date.** On 24 December the homepage search finds nothing for "new year countdown" or "christmas"; Online Timer counts minutes, Date Calculator days. A page that counts to New Year, a birthday or a holiday, with a link to share, is missing.
   Typed, 2026-12-24; demand is a guess, and most of it comes in one week of the year. New in #754. Passed over: #756, #762, #785.
+* **`npm run test:related` stood still both times it was run whole**: once beside other suites (17 minutes without a line or any work), once almost alone (nothing after ten). With `rules` or named pages it runs through in seconds; which page holds it was not looked into. 2026-12-26. New in #772. Passed over: #785, #790, #791.
 
 ## Open
 
+* **Subnet Calculator: two networks at once break it.** `192.168.1.0/24, 192.168.2.0/24` (with or without the space) throws "Cannot convert undefined to a BigInt" (`countText`, called by `renderCidr` in `tools/subnet_calculator.html`), and the page goes on showing the network before.
+  Seen three times by script, 2026-12-27. One message, or a table of both. New in #790.
+* **Focus that cannot be seen.** 27 of 228 tools have a stop that looks the same with the keyboard's focus as without, among the first nine: Drawing for Kids 8, Argumentator 4 (tabs and sliders), Pixelate 3, the others one or two, about ten of them text fields that at least show their cursor. `probes/focus_seen.mjs --tools` names them, 2026-12-27. Games not looked at.
+  New in #790.
+* **What the Barcode Generator was not tried on**: a real scanner, a real printer with a sheet of labels, a phone. All files were read by zxing-cpp from the PDF's own picture, 2,000 random codes and seven sheets, also at 203 dpi. The label sizes agree with gLabels' templates to 0.3 mm, but for L7163, whose pitch
+  is 101.6 mm here and 103 mm there. Not in it: QR and Data Matrix (the QR Code Generator is a page of its own), a layout of one's own on the label, GS1 DataBar. Its last critic gave 7 for first impression and clarity and 6 for the phone: with a long list and an error in it, "Download PDF" lies a screen below. That anybody looks for it here is still a guess: the next search export will tell. 2026-12-27. New in #790.
+* **What jumps while a page opens: next to nothing.** 362 pages on a phone with the site's scripts 350 ms late: only Emoji Search (0.11) and Household Planner (0.10, 0.22 on a second visit) pass a layout shift of 0.1. `probes/shift.mjs`, 2026-12-27. New in #790.
+* **Controls on an iPad: nothing to do.** 135 games opened at the size of a tablet with touch: none lacks the buttons it shows on a phone. By script, 2026-12-27, without playing them. New in #790.
 * **Word Search lays other puzzles in Firefox than in Chrome and Safari**, so the daily puzzle is not "the same for everyone" and a shared link opens another grid there. The daily one of 2026-12-26 begins NETTIMSCESCHO in Chromium and WebKitGTK and SLEDSFROSTSTO in Firefox; puzzle 40 of the book
   differs as well. Cause: `order.sort` in `generate()` of `games/word_search.html` draws a random number inside the comparison, and how often a sort compares is the engine's own affair. Mending it takes a sort written out in the page that compares as V8 does, or every puzzle changes for the others. By script in all three, 2026-12-27.
   Mini Tower Defense, Lanternwind and Bottom of the Sea hand a seeded `r()` to a sort as well (grep, not tried in another engine). New in #787.
@@ -79,7 +87,6 @@ fresh find may well be better than anything here.
 * **What the Video Compressor was not tried on**: a real phone or a computer with a video chip, where its encoder is another one; here it was Chromium's OpenH264 in software, and Firefox's. How near a phone's encoder keeps to a rate decides how often a second try is needed. WebKitGTK writes no H.264, so Safari's MP4 was not
   seen at all; HDR from an iPhone (HEVC) was only imitated with VP9. One film at a time: a queue for several is missing. The AAC encoder it brings for Firefox is about 5 dB behind FFmpeg's on a test tone with hiss. 2026-12-26. New in #772.
 * **Twelve video and audio tools do their work in Safari's engine and in Firefox**: a small MP4 or MP3 opened, and cut, turned into a GIF or a still where that takes one press; exports that need a library from another host could not be tried. Nothing to do. 2026-12-26. New in #772.
-* **`npm run test:related` stood still both times it was run whole**: once beside other suites (17 minutes without a line or any work), once almost alone (nothing after ten). With `rules` or named pages it runs through in seconds; which page holds it was not looked into. 2026-12-26. New in #772. Passed over: #785, #791.
 * **The Grammar Checker loads 7.2 MB as soon as it is opened**, 15 s at 9 Mbit/s until the first mark (it was twice that until #769). It cannot be less with this checker; whether it should wait for the first tap is open, because the example's marks show what the page does. `sw.js` keeps nothing above 6 MB, so
   the page probably checks nothing offline (from the code). Measured, 2026-12-26. New in #769.
 * **What `util/fonts.py` was not tried on**: a real phone. All its pages open in WebKit and Firefox without a new error and both read the rules (`probes/engines.mjs`), but no font could be fetched there; the first picture was measured in Chromium over a slowed line (`probes/slow_line.mjs`). That Google keeps the addresses of its font files is what eight outdated addresses showed (Roboto v15 and Open Sans v13 of about 2015 among them), all still there on 2026-12-26; Google promises it nowhere. Should they go,
@@ -206,6 +213,7 @@ fresh find may well be better than anything here.
 ## For Tobias
 
 * **Two minutes with a real phone for Blobby Volley**: play Custard upright to 7, then turn the phone. Do thumbs find the arrows without looking, and is the first opponent beatable but not a gift? #791.
+* **Two minutes with a printer and a barcode scanner (a phone's camera will do) for the Barcode Generator**: print a sheet on plain paper at 100 %, hold it behind your labels against the light, and scan one. Do the labels lie where they should, and is the number right? #790.
 * **Two minutes with an iPhone and a printer for Sudoku**: tap Print under the board, four easy ones with answers, print (or look at the preview). Two pages, nothing cut off, all digits there? #787.
 * **Two minutes with a real phone for the Video Compressor**: film a minute, choose "Under 18 MB", see how long it takes, whether it needs a second try ("Once more at 720p"), and whether "Share or save to Photos" puts it there. #772.
 * **Should the site serve its fonts itself?** The README says that nothing tracks a visitor, but about 150 pages still fetch their font files from Google, which sees the visitor's IP address (a German court found that unlawful without consent in 2022, LG München I, 3 O 17493/20). `util/fonts.py` could store the files as well:
