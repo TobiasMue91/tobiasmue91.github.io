@@ -99,6 +99,7 @@ but not one to stand there often belongs into the longest list. After any change
 arrives with stills; `arcade.js` loads the clips after it, and never with reduced motion.
 `five_minutes` in the same file is the hand-picked list behind "Five minutes to kill" (`?list=five-minutes`), in the order shown: about eight games that
 run after one tap, without rules or a choice first. "Random" opens games only.
+The homepage promises that every game plays on a phone, so a new one has to be playable by touch alone.
 The search and the tool shortcuts stay on the first screen, on a phone too: many visitors come for a tool.
 
 `daily/index.html` is the page of the day: five games from the rota in `daily.js`, the other games with a daily round
