@@ -45,6 +45,12 @@ const STAND_INS = [
 
 // make: work done as a visitor does it. see: what the visitor then sees, output included.
 const PAGES = {
+    barcode_generator: {
+        async make(p) { await p.fill('#src', 'A-1\tMug\nA-2\tBowl'); await p.fill('#copies', '3'); await p.click('#colChecks input'); },
+        see: () => [document.getElementById('src').value, document.getElementById('cap').textContent, document.getElementById('colChecks').querySelectorAll('input:checked').length],
+        has: s => s[0].endsWith('Bowl') && s[1].startsWith('6 labels') && s[2] === 0,
+        damaged: {src: 'A-1', f: [1, 2], off: []}
+    },
     sudoku_solver: {
         async make(p) { await p.locator('.c').first().click(); for (const k of '53') await p.click(`#pad button:text-is("${k}")`); await p.click('#pad [aria-label="Next square"]'); await p.click('#pad button:text-is("7")'); },
         see: () => [[...document.querySelectorAll('.c')].map(e => e.textContent || '.').join(''), document.getElementById('say').textContent],

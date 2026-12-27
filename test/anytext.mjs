@@ -91,6 +91,7 @@ const HTML = '<p>Müller <a href="https://example.com/">Köln</a></p>', CODE = '
 const PAGES = {
     ai_code_explainer: field('#codefile', 'a.js', CODE),
     app_creator: field('#file', 'app.html', '<!DOCTYPE html><title>Müller</title><p>Köln</p>'),
+    barcode_generator: field('#file', 'liste.csv', 'code;name\r\nA-100;Müller\r\nA-101;Köln\r\n'),
     code_minifier: field('#file-input', 'a.js', CODE),
     csv_json_converter: field('#file', 'liste.csv', 'Name;Stadt\r\nMüllerin;Köln\r\n'),
     everything_converter: async p => { const t = await p.evaluate(async bytes => {
