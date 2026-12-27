@@ -165,7 +165,9 @@ Check these before calling a remade page done; each has now shipped broken in se
   save on one held upright (26 pages). A card or menu over the page gets `overflow-y:auto` and `safe center` (plain `center` pushes the top
   out of reach), a board gets a layout of its own, usually board left and everything else right, in `@media (max-height:520px) and
   (min-width:560px)` (not `orientation`: an open keyboard turns an upright phone into "landscape"); rules for `max-width:820px` match
-  a sideways phone as well and may have to give way. `npm run test:reach` checks every page; it cannot see a board that merely became
+  a sideways phone as well and may have to give way. `100vh` is no measure of what is in sight either: browsers on phones count it with their
+  own bars slid away, and the PDF Editor, 100vh high, had all its tools under Safari's. Write `height:100vh;height:100dvh`, for the `max-height` of a
+  dialog too. `npm run test:reach` imitates those bars and checks every page; it cannot see a board that merely became
   tiny, so `npm run test:sideways` holds a table of games to a board size. Look at the end card sideways as well.
 - **Pages that freeze while they open.** Textures, terrain and samples painted in one go on load are instant on a desktop and lock a
   phone for many seconds: nothing scrolls, no tap lands. Timberbound, Fresh Oil, 8-Ball Pool, Watershed, Lanternwind and the Audio

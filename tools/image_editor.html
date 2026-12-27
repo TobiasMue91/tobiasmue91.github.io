@@ -63,7 +63,7 @@
         ::-webkit-scrollbar-track{background:transparent}
 
         /* ---------- App shell ---------- */
-        #app{display:grid;grid-template-rows:auto 1fr auto;height:100vh}
+        #app{display:grid;grid-template-rows:auto 1fr auto;height:100vh;height:100dvh}
 
         /* ---------- Top bar ---------- */
         .topbar{
@@ -306,7 +306,7 @@
         .preset:hover{transform:scale(1.12)}
 
         /* toast */
-        .toast-wrap{position:fixed;bottom:42px;left:50%;transform:translateX(-50%);z-index:200;
+        .toast-wrap{position:fixed;bottom:42px;left:50%;transform:translateX(-50%);z-index:200;pointer-events:none;
             display:flex;flex-direction:column;gap:8px;align-items:center}
         .toast{
             background:#000;border:1px solid var(--line-2);color:var(--ink);
@@ -340,22 +340,45 @@
         .do-btn.sec{background:var(--panel-2);color:var(--ink-dim);border:1px solid var(--line-2)}
         .do-btn.sec:hover{color:var(--ink)}
 
+        /* Under the picture where the settings are a drawer: what the tool wants, what finishes it, and the way to the drawer */
+        .strip{display:none}
         #btnPanel{display:none}
         @media (max-width:880px){
             #app{grid-template-columns:minmax(0,1fr)}
             .topbar{gap:4px;padding:0 8px}
             .topbar .brand .sub,.topbar .sep{display:none}
             #btnPanel{display:flex}
-            .main{grid-template-columns:50px 1fr}
-            .inspector{position:fixed;right:0;top:50px;bottom:28px;width:280px;z-index:30;
+            .main{grid-template:minmax(0,1fr) auto / 50px minmax(0,1fr)}
+            .rail{grid-row:1 / 3}
+            .strip:not([hidden]){display:flex;align-items:center;gap:8px;grid-column:2;height:54px;padding:0 8px;
+                background:var(--panel);border-top:1px solid var(--line);color:var(--ink-dim);font-size:13px;line-height:1.3}
+            #stPosWrap{display:none!important}
+            .statusbar{white-space:nowrap}
+            .strip>span{flex:1;min-width:0}
+            .strip button{flex:none;height:38px;padding:0 13px;border-radius:var(--radius-sm);border:1px solid var(--line-2);
+                background:var(--panel-2);color:var(--ink);font-weight:600;font-size:13px}
+            .strip .go{background:var(--amber);border-color:var(--amber);color:#1a1206}
+            .strip input{flex:1;min-width:0;height:38px;padding:0 10px;font-size:16px;background:var(--bg);color:var(--ink);
+                border:1px solid var(--line-2);border-radius:var(--radius-sm);outline:none}
+            .strip input:focus{border-color:var(--amber)}
+            .toast-wrap{bottom:auto;top:60px;width:max-content;max-width:calc(100vw - 24px)}
+            .inspector{position:fixed;right:0;top:50px;bottom:82px;width:280px;z-index:30;
                 transform:translateX(100%);transition:transform .2s;box-shadow:var(--shadow)}
             .inspector.open{transform:none}
         }
-        @media (max-width:720px){
+        @media (max-width:800px){
             /* Icons only: the labels do not fit, each button keeps its aria-label. */
             .topbar .brand h1{display:none}
             .topbar .tb-btn{font-size:0;gap:0;min-width:38px;height:38px;padding:0 10px;justify-content:center}
             .topbar .tb-btn svg{width:18px;height:18px}
+        }
+        @media (max-width:880px) and (max-height:480px){
+            .statusbar{display:none}
+            .rail{padding:4px 0;gap:1px} /* all eight tools, on 331 px as well; the button beside the zoom fits the picture, too */
+            .rail .tool{height:33px}
+            .rail .spacer,#toolFit{display:none}
+            .zoom-pill{left:auto;right:8px;bottom:8px;transform:none}
+            .inspector{bottom:54px}
         }
         @media (max-height:640px){
             .rail{overflow-y:auto;overscroll-behavior:contain;justify-content:flex-start;scrollbar-width:none}
@@ -478,6 +501,8 @@
                 <button id="zoomFit" title="Fit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 00-2 2v3M16 3h3a2 2 0 012 2v3M21 16v3a2 2 0 01-2 2h-3M3 16v3a2 2 0 002 2h3"/></svg></button>
             </div>
         </div>
+
+        <div class="strip" id="strip" hidden></div>
 
         <!-- INSPECTOR -->
         <div class="inspector" id="inspector">
@@ -859,10 +884,7 @@
     }
     function fitToScreen(){
         if(!State.doc)return;
-        const pad=64;
-        const aw=stageScroll.clientWidth-pad, ah=stageScroll.clientHeight-pad;
-        const z=Math.min(aw/State.doc.w, ah/State.doc.h, 1);
-        setZoom(z);
+        setZoom(fitZoom());
         // center
         requestAnimationFrame(()=>{
             stageScroll.scrollLeft=(frame.offsetWidth-stageScroll.clientWidth)/2;
@@ -928,13 +950,16 @@
         History.stack=[];History.ptr=-1;
         showCanvas();composite();renderLayers();buildInspector();syncAdjustUI();fitToScreen();
         snapshot('New canvas');
-        toast(`New ${w}×${h} canvas`,iconCheck);
+        toast(`New ${w}×${h} canvas`,iconCheck);setStatus(`New ${w}×${h} canvas`);
     }
     function showCanvas(){
         $('#emptyState').style.display='none';
         frame.style.display='block';
+        $('#strip').hidden=false;
         $('#zoomPill').style.display='flex';
         $('#stDimWrap').style.display='flex';
+        // 64 px are a headline on a small picture and too small to read on a photo from a phone, 4000 px wide
+        if(!State.text.sized)State.text.size=Math.max(16,Math.round(State.doc.w*.06));
     }
 
     $('#btnOpen').onclick=$('#emptyLoad').onclick=()=>$('#fileInput').click();
@@ -1069,7 +1094,7 @@
             drawOverlay();
         }
     });
-    stageScroll.addEventListener('pointerup',e=>{
+    const lift=e=>{
         if(pointer.mode==='pan'){stageScroll.style.cursor='';}
         if(pointer.down&&State.tool==='move'){endMove();}
         if(pointer.down&&(State.tool==='brush'||State.tool==='erase')){endStroke();}
@@ -1077,7 +1102,9 @@
         if(pointer.down&&State.tool==='select'&&State._selDraft){commitSelection();}
         if(pointer.down&&State.tool==='shape'&&State._shapeDraft){commitShape();}
         pointer.down=false;pointer.mode=null;
-    });
+    };
+    stageScroll.addEventListener('pointerup',lift);
+    stageScroll.addEventListener('pointercancel',lift); // a call, a gesture of the system: the drag ends where it is
 
     /* ---------- Move tool ----------
        Drags pixel content. With an active selection, only the selected region is
@@ -1122,6 +1149,10 @@
     function endMove(){
         if(!_move){return;}
         const l=_move.layer;
+        if(!_move.remainder){ // a click without a drag: what was lifted goes back, and there is no step to undo
+            l.canvas.getContext('2d').drawImage(_move.float,0,0);
+            _move=null;composite();drawOverlay();return;
+        }
         if(_move.sel0)State.sel={x:Math.round(_move.sel0.x+_move.dx),y:Math.round(_move.sel0.y+_move.dy),w:_move.sel0.w,h:_move.sel0.h};
         l._thumbUrl=null;updateLayerThumb(l);markDirty(l);
         _move=null;
@@ -1368,17 +1399,28 @@
     /* ---------- Text ---------- */
     function placeText(p){
         const txt=State.text.value.trim();
-        if(!txt){toast('Type some text in the panel first');return;}
+        if(!txt){
+            if(!drawer.matches){toast('Type some text in the panel first');return;}
+            toast('Type your text below the picture first');
+            stageScroll.addEventListener('click',()=>$('#stripText')?.focus(),{once:true}); // after the tap, which would take the focus away again
+            return;
+        }
         const l=makeLayer('Text — '+txt.slice(0,14),State.doc.w,State.doc.h);
         const ctx=l.canvas.getContext('2d');
         ctx.fillStyle=State.text.color;
         ctx.font=`${State.text.bold?'700':'400'} ${State.text.size}px ${State.text.font}, sans-serif`;
         ctx.textBaseline='middle';ctx.textAlign='left';
-        ctx.fillText(txt,p.x,p.y);
+        // What runs out of the picture is lost for good: such a line starts further left, or is set smaller
+        const full=State.doc.w*.94,wide=ctx.measureText(txt).width;
+        if(wide>full)ctx.font=ctx.font.replace(/[\d.]+px/,Math.max(8,Math.floor(State.text.size*full/wide))+'px');
+        const room=(State.doc.w+full)/2-ctx.measureText(txt).width;
+        ctx.fillText(txt,room>0?Math.min(p.x,room):p.x,p.y);
+        l._text=true;
         const idx=State.layers.indexOf(activeLayer());
         State.layers.splice(idx+1,0,l);State.activeId=l.id;
         composite();renderLayers();snapshot('Add text');
-        toast('Text added',iconCheck);
+        toast(wide>full?'Text added, smaller so that it fits':'Text added',iconCheck);
+        if(drawer.matches){$('#stripText')?.blur();State.text.value='';setTool('move');} // a second tap would stamp it again; what a finger wants next is to shift it
     }
 
     /* =========================================================================
@@ -1388,7 +1430,7 @@
     function inRect(p,r){return p.x>=r.x&&p.x<=r.x+r.w&&p.y>=r.y&&p.y<=r.y+r.h;}
     function cropHandleAt(p){
         if(!State.crop)return null;
-        const r=State.crop,t=12/State.zoom;
+        const r=State.crop,t=Math.min((matchMedia('(pointer:coarse)').matches?24:12)/State.zoom,Math.max(4/State.zoom,Math.min(r.w,r.h)/4)); // the middle of a small box still moves it
         const near=(a,b)=>Math.abs(a-b)<t;
         const L=near(p.x,r.x),R=near(p.x,r.x+r.w),T=near(p.y,r.y),B=near(p.y,r.y+r.h);
         if(L&&T)return'nw';if(R&&T)return'ne';if(L&&B)return'sw';if(R&&B)return'se';
@@ -1427,7 +1469,7 @@
         });
         State.doc={w,h};State.crop=null;State.sel=null;
         composite();renderLayers();fitToScreen();snapshot('Crop');
-        toast('Cropped to '+w+'×'+h,iconCheck);
+        toast('Cropped to '+w+'×'+h,iconCheck);setStatus('Cropped to '+w+'×'+h);
     }
 
     /* =========================================================================
@@ -1497,6 +1539,7 @@
         octx.clearRect(0,0,overlay.width,overlay.height);
         // Work in image-space coordinates regardless of preview downscaling.
         octx.setTransform(ps,0,0,ps,0,0);
+        syncStrip();
         if(State.tool==='crop'&&State.crop)drawCropOverlay();
         if((State.tool==='select'||State.tool==='move')&&(State.sel||State._selDraft))drawSelectionOverlay();
         if(State.tool==='shape'&&State._shapeDraft)drawShapeDraftOverlay();
@@ -1600,6 +1643,7 @@
     ];
     function buildInspector(){
         const body=$('#inspBody');const t=State.tool;
+        syncStrip();
         $('#inspTitle').textContent=(toolPanels[t]||toolPanels.move).title;
         $('#inspDesc').textContent=(toolPanels[t]||toolPanels.move).desc;
         body.innerHTML='';
@@ -1883,8 +1927,8 @@
     <input type="text" id="txtVal" placeholder="Type here…" value="${State.text.value.replace(/"/g,'&quot;')}" style="font-size:13px">
   </div>`;
         $('#txtVal')&&($('#txtVal').oninput=e=>State.text.value=e.target.value);
-        setTimeout(()=>{const tv=$('#txtVal');if(tv){tv.oninput=e=>State.text.value=e.target.value;tv.focus();}},0);
-        sliderGeneric(c,'Size',8,400,State.text.size,v=>State.text.size=v,'px');
+        setTimeout(()=>{const tv=$('#txtVal');if(tv){tv.oninput=e=>{State.text.value=e.target.value;const st=$('#stripText');if(st)st.value=tv.value;};if(!drawer.matches)tv.focus();}},0);
+        sliderGeneric(c,'Size',8,Math.max(400,Math.round(State.doc.w*.3)),State.text.size,v=>{State.text.size=v;State.text.sized=true;},'px');
         // font
         const fr=document.createElement('div');fr.className='num-field';fr.style.margin='12px 0';
         fr.innerHTML=`<label>Typeface</label>
@@ -1905,7 +1949,7 @@
         c.appendChild(cw);
         setTimeout(()=>{const tc=$('#txtColor');if(tc)tc.oninput=e=>State.text.color=e.target.value;},0);
         const note=document.createElement('div');note.className='empty-note';note.style.textAlign='left';note.style.padding='10px 0 0';
-        note.textContent='Click on the canvas to stamp the text as a new layer.';
+        note.textContent='Click or tap the picture to put the text there, on a layer of its own.';
         c.appendChild(note);
     }
 
@@ -2147,8 +2191,8 @@
         let m=$('#exportModal');
         if(m)m.remove();
         m=document.createElement('div');m.id='exportModal';
-        m.style.cssText='position:fixed;inset:0;background:rgba(5,4,3,.72);z-index:300;display:grid;place-items:center;backdrop-filter:blur(3px)';
-        m.innerHTML=`<div style="background:var(--panel);border:1px solid var(--line-2);border-radius:12px;width:380px;box-shadow:var(--shadow);overflow:hidden">
+        m.style.cssText='position:fixed;inset:0;background:rgba(5,4,3,.72);z-index:300;display:grid;place-items:safe center;padding:12px;overflow-y:auto;backdrop-filter:blur(3px)';
+        m.innerHTML=`<div style="background:var(--panel);border:1px solid var(--line-2);border-radius:12px;width:min(380px,100%);box-shadow:var(--shadow);overflow:hidden">
     <div style="padding:16px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between">
       <div style="font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--amber);font-weight:600">Export frame</div>
       <button id="expClose" style="color:var(--ink-faint);width:26px;height:26px;border-radius:5px;display:grid;place-items:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
@@ -2219,7 +2263,48 @@
     function setPanel(open){
         $('#inspector').classList.toggle('open',open);
         $('#btnPanel').setAttribute('aria-expanded',String(open));
+labelMore();
     }
+    function labelMore(){
+        const more=$('#strip .more'),open=$('#inspector').classList.contains('open');if(!more)return;
+        more.dataset.label=more.dataset.label||more.textContent;
+        more.textContent=open?'Close':more.dataset.label;more.setAttribute('aria-expanded',String(open));
+    }
+    const drawer=matchMedia('(max-width:880px)');
+    // The strip under the picture. Built again only when it has something else to say, so that typing is never interrupted.
+    function syncStrip(){
+        const t=State.tool,crop=t==='crop'&&State.crop&&Math.abs(State.crop.w)>=4,sel=t==='select'&&!!State.sel,moved=t==='move'&&activeLayer()?._text;
+        const key=[t,crop,sel,moved].join(),strip=$('#strip');
+        if(strip.dataset.key===key)return;
+        strip.dataset.key=key;
+        const say=s=>`<span>${s}</span>`,more=s=>`<button class="more" aria-controls="inspector" aria-expanded="false">${s}</button>`;
+        strip.innerHTML=
+            t==='text'?'<input type="text" id="stripText" aria-label="Text to put on the picture" placeholder="Type, then tap the picture" enterkeyhint="done">'+more('Style'):
+            crop?more('Ratio')+say('')+'<button data-do="uncrop">Clear</button><button class="go" data-do="crop">Apply crop</button>':
+            t==='crop'?say('Drag over the part to keep')+more('Size &amp; turn'):
+            sel?say('Region marked')+'<button data-do="cropsel">Crop to it</button>'+more('Actions'):
+            t==='select'?say('Drag over a region')+more('Actions'):
+            t==='shape'?say('Drag to draw')+more('Shape &amp; color'):
+            t==='brush'?say('Paint on the picture')+more('Size &amp; color'):
+            t==='erase'?say('Rub out the active layer')+more('Size'):
+            t==='eyedrop'?say('Tap a color to pick it up')+more('Color'):
+            say(moved?'Drag the text into place':'Light, color, filters, layers')+more('Adjust');
+        labelMore();
+        const inp=$('#stripText');
+        if(inp){
+            inp.value=State.text.value;
+            inp.oninput=()=>{State.text.value=inp.value;const tv=$('#txtVal');if(tv)tv.value=inp.value;};
+            inp.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){inp.blur();if(inp.value.trim())toast('Now tap the picture where the text goes');}};
+        }
+    }
+    $('#strip').addEventListener('click',e=>{
+        const b=e.target.closest('button');if(!b)return;
+        if(b.classList.contains('more'))setPanel(!$('#inspector').classList.contains('open'));
+        else if(b.dataset.do==='crop')applyCrop();
+        else if(b.dataset.do==='uncrop'){State.crop=null;drawOverlay();updateCropFields();}
+        else if(b.dataset.do==='cropsel')cropToSelection();
+    });
+    syncStrip();
     $('#btnPanel').onclick=()=>setPanel(!$('#inspector').classList.contains('open'));
     $('.stage-wrap').addEventListener('pointerdown',()=>setPanel(false));
     $('#btnExport').onclick=()=>{if(!State.doc){toast('Load an image first');return;}buildExportSheet();};
@@ -2228,9 +2313,9 @@
     function buildNewCanvasSheet(){
         let m=$('#newModal');if(m)m.remove();
         m=document.createElement('div');m.id='newModal';
-        m.style.cssText='position:fixed;inset:0;background:rgba(5,4,3,.72);z-index:300;display:grid;place-items:center;backdrop-filter:blur(3px)';
+        m.style.cssText='position:fixed;inset:0;background:rgba(5,4,3,.72);z-index:300;display:grid;place-items:safe center;padding:12px;overflow-y:auto;backdrop-filter:blur(3px)';
         const presets=[['1280 × 800','Desktop',1280,800],['1080 × 1080','Square',1080,1080],['1920 × 1080','HD 16:9',1920,1080],['1080 × 1920','Story 9:16',1080,1920],['2480 × 3508','A4 300dpi',2480,3508],['800 × 600','Small',800,600]];
-        m.innerHTML=`<div style="background:var(--panel);border:1px solid var(--line-2);border-radius:12px;width:420px;box-shadow:var(--shadow);overflow:hidden">
+        m.innerHTML=`<div style="background:var(--panel);border:1px solid var(--line-2);border-radius:12px;width:min(420px,100%);box-shadow:var(--shadow);overflow:hidden">
     <div style="padding:16px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between">
       <div style="font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--amber);font-weight:600">New canvas</div>
       <button id="newClose" style="color:var(--ink-faint);width:26px;height:26px;border-radius:5px;display:grid;place-items:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
@@ -2376,7 +2461,7 @@
        ========================================================================= */
     buildInspector();
     window.addEventListener('resize',()=>{if(State.doc&&State.zoom<=fitZoom()*1.02)fitToScreen();});
-    function fitZoom(){const pad=64;return Math.min((stageScroll.clientWidth-pad)/State.doc.w,(stageScroll.clientHeight-pad)/State.doc.h,1);}
+    function fitZoom(){const pad=64;return Math.min((stageScroll.clientWidth-(drawer.matches?24:pad))/State.doc.w,(stageScroll.clientHeight-(drawer.matches&&innerHeight<=480?24:pad))/State.doc.h,1);}
     setStatus('Ready — open an image to begin');
 
     /* Re-render filter thumbnails when develop tab is shown and image present */

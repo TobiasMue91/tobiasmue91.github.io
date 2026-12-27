@@ -18,12 +18,17 @@ fresh find may well be better than anything here.
 
 ## Due
 
-* **Blobby Volley on a phone**: its menu offers W A D, arrow keys and mouse, "Play" lies below the first screen, and the court takes two fifths of an upright phone; the menu opens with a paragraph on scoring. No suite. Seen and played by script, 2026-12-27. New in #780. Passed over: #782, #785, #786, #787, #790.
-* **Photo Editor on a phone: the text tool leads nowhere.** Tap T, tap the picture: "Type some text in the panel first", but the panel is closed and nothing says that the sliders button at the top opens it. Cropping there needs the same button for "Apply crop".
-  By script and screenshot, once, 2026-12-25. New in #760. Passed over: #762, #767, #786, #787, #790.
+* **Blobby Volley on a phone**: its menu offers W A D, arrow keys and mouse, "Play" lies below the first screen, and the court takes two fifths of an upright phone; the menu opens with a paragraph on scoring. No suite. Seen and played by script, 2026-12-27. New in #780. Passed over: #782, #785, #786, #787, #789, #790.
 
 ## Open
 
+* **What lies under a phone browser's own bar was measured with an imitated bar** (`test/reach.mjs` makes every `vh` as long as on a phone with its bars showing, 82 px upright and 44 sideways): 15 of 362 pages had something there, all mended in #789. It sees first screens, the game behind a start button, and closed
+  dialogs that scroll in themselves; not a dialog without `overflow` (the PDF Editor's signature dialog was found by eye), and nothing that comes up later. No real phone was tried. 2026-12-27. New in #789.
+* **What the Photo Editor's strip under the picture was not tried on**: a real phone, above all whether the text field in it stays above an iPhone's keyboard. A text still cannot be changed once it stands (undo, and again); two fingers do not zoom the picture; a drag with Move shifts the photo itself where no text was added, as before. That one click with Move wiped out the whole photo, on a desktop too, was found only because a tester tapped where nothing was asked of them (mended in #789): let testers wander. 2026-12-27. New in #789.
+* **Signing in the PDF Editor on a phone**: the signature lands on the text in the middle of the page, the properties box then covers half of it where it is dragged to the lower third, and its handles lie so close together that one tester turned it upside down. One tester, screenshots, 2026-12-27. New in #789.
+* **`test/reach.mjs` needs `games/webcraft.html` run twice to be sure**: its missing buttons on a long phone held sideways (mended in #789) were reported in some runs and not in others, with 3D drawn in software. 2026-12-27. New in #789.
+* **Turning the phone in the middle of a game: nothing to do** in every third game (45 of 135; upright, sideways, back; errors and squashed canvases, by script). **Blurred canvases on a phone with three pixels to the point: nothing to do**: only Worms (on slow devices) and the Fractal Viewer draw coarser, both on purpose. **The Subnet Calculator reads awkward input right**
+  (`/33`, a wildcard mask, leading zeros, a pasted address with `http://`, a zone index); two networks at once it does not, see below). Listed so that nobody repeats it. 2026-12-27. New in #789.
 * **Subnet Calculator: two networks at once break it.** `192.168.1.0/24, 192.168.2.0/24` (with or without the space) throws "Cannot convert undefined to a BigInt" (`countText`, called by `renderCidr` in `tools/subnet_calculator.html`), and the page goes on showing the network before.
   Seen three times by script, 2026-12-27. One message, or a table of both. New in #790.
 * **Focus that cannot be seen.** 27 of 228 tools have a stop that looks the same with the keyboard's focus as without, among the first nine: Drawing for Kids 8, Argumentator 4 (tabs and sliders), Pixelate 3, the others one or two, about ten of them text fields that at least show their cursor. `probes/focus_seen.mjs --tools` names them, 2026-12-27. Games not looked at.
@@ -63,7 +68,7 @@ fresh find may well be better than anything here.
   file straight from a present-day Microsoft Word. Tried: about 20 real files (Chrome, LibreOffice, Google Docs, LaTeX, NIST, two forms of the IRS); every line taken out and written back leaves their text the same and the picture all but the same. Limits by design: one line at a time, no flow into the next one;
   writing from right to left, letters without a known meaning and drawn letters are refused with the reason; scans need Whiteout; a letter no font at hand has turns its line into a picture. It leans on insides of pdf.js 3.11.174 (`_intentStates`): `npm run test:pdfeditor` before any newer one. 2026-12-27. New in #779.
 * **PDF Editor, small things a critic and four testers named**: the page previews on the left never show what was changed, only a blue dot; pulling a line shows no guide; a signature typed by keyboard looks rough when enlarged; nothing closes the gap a deleted line leaves, one pulls the next ones up. 2026-12-27. New in #779.
-* **Online Webcam Filters opens on a black screen** with "CATHODE" and "TUNE IN" and shows nothing of what it does before it asks for the camera. Seen on phone and desktop, 2026-12-27. That people leave there is a guess. New in #779.
+* **Online Webcam Filters opens on a black screen** with "CATHODE" and "TUNE IN" and shows nothing of what it does before it asks for the camera. Seen on phone and desktop, 2026-12-27. That people leave there is a guess. New in #779. Passed over: #789.
 * **Video Thumbnail Extractor and Video Frame Extractor** look like two pages for one job. Both opened once, not compared; an address that ranks would be given up. 2026-12-27. New in #779.
 * **Online Video Editor at 360 x 640**: the top of the card "Add your videos" lies under the header. One screenshot, 2026-12-27. New in #779.
 * **What the remade Connect Four was not tried on**: a real phone, and its sounds by ear. The sentence after a game (which disc decided it) is exact, but the first six or so discs of a game cannot be solved while somebody waits;
@@ -79,7 +84,7 @@ fresh find may well be better than anything here.
 * **`npm run test:related` stood still both times it was run whole**: once beside other suites (17 minutes without a line or any work), once almost alone (nothing after ten). With `rules` or named pages it runs through in seconds; which page holds it was not looked into. 2026-12-26. New in #772. Passed over: #785, #790.
 * **Three pages still wait for another host before they show anything**: Argumentator (Vue writes the page), HTML Table Generator and PHP Minifier (Tailwind from a CDN). Their whole look hangs on the library, so shown earlier they would be
   bare text; the cure is their next remake. `LATER` in `test/first_paint.mjs` names them, the other pages no longer wait. 2026-12-26. New in #769. The last two are also among the pages longest without a rework
-  (`python util/claim.py --tools --list` has them in that order): the HTML Table Generator's options stand behind tabs cut off at the edge. Looked at twice, 2026-12-27. Passed over: #779, #782, #785.
+  (`python util/claim.py --tools --list` has them in that order): the HTML Table Generator's options stand behind tabs cut off at the edge. Looked at twice, 2026-12-27. Passed over: #779, #782, #785, #789.
 * **The Grammar Checker loads 7.2 MB as soon as it is opened**, 15 s at 9 Mbit/s until the first mark (it was twice that until #769). It cannot be less with this checker; whether it should wait for the first tap is open, because the example's marks show what the page does. `sw.js` keeps nothing above 6 MB, so
   the page probably checks nothing offline (from the code). Measured, 2026-12-26. New in #769.
 * **What `util/fonts.py` was not tried on**: a real phone. All its pages open in WebKit and Firefox without a new error and both read the rules (`probes/engines.mjs`), but no font could be fetched there; the first picture was measured in Chromium over a slowed line (`probes/slow_line.mjs`). That Google keeps the addresses of its font files is what eight outdated addresses showed (Roboto v15 and Open Sans v13 of about 2015 among them), all still there on 2026-12-26; Google promises it nowhere. Should they go,
@@ -143,7 +148,7 @@ fresh find may well be better than anything here.
   their code, not tried). Reloading on return, as `onetab.js` does, would cost them a round that is not saved: they need a merge of their own. 2026-12-23. New in #722.
 * **Tools that save when they are left write over a second tab**: Flashcard Creator, Invoice Generator, Decision Wheel, Pixel Art Animator, Recipe Converter, Translator, Physics Simulator and four more:
   `probes/old_tab.mjs --tools`, 2026-12-23. `onetab.js` is wrong there, because two tabs may hold two documents. New in #722.
-* **Rack opens on a wall of rules on a phone**: at 390 x 664 "How to play" fills the first screen and its button lies below. Seen once, 2026-12-23. New in #722.
+* **Rack opens on a wall of rules on a phone**: at 390 x 664 "How to play" fills the first screen and its button lies below. Seen twice, 2026-12-27; since #789 the card at least ends above the browser's bar. New in #722.
 * **Tools that go on showing the last answer when the field is emptied or cannot be read.** `probes/stale_answer.mjs` lists the fields (its header
   says what it cannot tell apart). Most hold the last good number on purpose (colours, CSS sliders); File Size Converter, Unit Converter, Recipe Converter and Running Pace keep a whole
   result under an empty field. None was used by hand, 2026-12-23. New in #719, measured in #721. Date Calculator, CSV to JSON and Sober Time Tracker were tried in #722: they say so or grey the old answer out.
@@ -207,6 +212,7 @@ fresh find may well be better than anything here.
 
 ## For Tobias
 
+* **One minute with a real phone for the PDF Editor and the Photo Editor**: open a PDF while the browser's bars show; the two rows of tools should stand above them. Then a photo, the T tool, type a word below the picture, tap the picture. #789.
 * **Two minutes with a printer and a barcode scanner (a phone's camera will do) for the Barcode Generator**: print a sheet on plain paper at 100 %, hold it behind your labels against the light, and scan one. Do the labels lie where they should, and is the number right? #790.
 * **Two minutes with an iPhone and a printer for Sudoku**: tap Print under the board, four easy ones with answers, print (or look at the preview). Two pages, nothing cut off, all digits there? #787.
 * **Two minutes with a real phone for the Video Compressor**: film a minute, choose "Under 18 MB", see how long it takes, whether it needs a second try ("Once more at 720p"), and whether "Share or save to Photos" puts it there. #772.
