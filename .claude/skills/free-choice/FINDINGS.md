@@ -19,17 +19,17 @@ fresh find may well be better than anything here.
 ## Due
 
 * **Escapement's start card is cut on a phone**: at 390 x 664 the title reads "ESCAPEMEN", and of the last choice in two rows, "5" balls and "Sound off", 19 of 31 px and 30 of 51 px are gone: the card is narrower than its rows and hides what stands out. It can be played, and both can still be tapped.
-  Seen three times, once with the real font, 2026-12-27, by the new `probes/clipped.mjs`, which found nothing else on 362 pages. A few lines of CSS. New in #782. Passed over: #785, #786, #787, #790, #791, #NNN.
+  Seen three times, once with the real font, 2026-12-27, by the new `probes/clipped.mjs`, which found nothing else on 362 pages. A few lines of CSS. New in #782. Passed over: #785, #786, #787, #790, #791, #792.
 * **No countdown to a date.** On 24 December the homepage search finds nothing for "new year countdown" or "christmas"; Online Timer counts minutes, Date Calculator days. A page that counts to New Year, a birthday or a holiday, with a link to share, is missing.
-  Typed, 2026-12-24; demand is a guess, and most of it comes in one week of the year. New in #754. Passed over: #756, #762, #785, #NNN.
+  Typed, 2026-12-24; demand is a guess, and most of it comes in one week of the year. New in #754. Passed over: #756, #762, #785, #792.
 
 ## Open
 
 * **Sound Effect Generator on a phone**: Play, Save and WAV lie some 2,200 px below the presets, on a page 2,776 px high. "Coin" is one gliding tone where a coin is two notes; the WAV rolls its noise anew, so the file is not the sound that was heard; every file is called `sound-effect.wav`; there is no suite.
-  Measured and read in the code, 2026-12-27. A remake. New in #NNN.
-* **Memory Match on a phone**: at 390 x 664 "Find the matching pairs" is printed under the Skills button. Two screenshots, 2026-12-27. A line of CSS. New in #NNN.
+  Measured and read in the code, 2026-12-27. A remake. New in #792.
+* **Memory Match on a phone**: at 390 x 664 "Find the matching pairs" is printed under the Skills button. Two screenshots, 2026-12-27. A line of CSS. New in #792.
 * **What the HTML Table Generator was not tried on**: a real phone (does the cell stay in sight above an iPhone's keyboard?), and real e-mail programs: its inline styles were only compared with its CSS, pixel by pixel in Chromium, never sent. Outlook on Windows draws with Word and knows no rounded corners. A copy from a real Excel or
-  Google Sheets was imitated from their known HTML. 2026-12-27. New in #NNN.
+  Google Sheets was imitated from their known HTML. 2026-12-27. New in #792.
 * **What lies under a phone browser's own bar was measured with an imitated bar** (`test/reach.mjs` makes every `vh` as long as on a phone with its bars showing, 82 px upright and 44 sideways): 15 of 362 pages had something there, all mended in #789. It sees first screens, the game behind a start button, and closed
   dialogs that scroll in themselves; not a dialog without `overflow` (the PDF Editor's signature dialog was found by eye), and nothing that comes up later. No real phone was tried. 2026-12-27. New in #789.
 * **What the Photo Editor's strip under the picture was not tried on**: a real phone, above all whether the text field in it stays above an iPhone's keyboard. A text still cannot be changed once it stands (undo, and again); two fingers do not zoom the picture; a drag with Move shifts the photo itself where no text was added, as before. That one click with Move wiped out the whole photo, on a desktop too, was found only because a tester tapped where nothing was asked of them (mended in #789): let testers wander. 2026-12-27. New in #789.
@@ -126,7 +126,7 @@ fresh find may well be better than anything here.
   2026-12-23. Passed over: #689.
 * **Solitaire: the hint never says that a deal is stuck.** With no useful move left it goes on suggesting a draw, then turning the stock
   over, for ever. Seen by a tester who played by keyboard, 2026-12-23; it was so before the keyboard came. New in #707.
-* **HTML Entity Converter converts only on a button**, "Convert in real-time" is off, and on a phone the result lies at the lower edge of the first screen. Typed by hand, 2026-12-23. Its answers are right (`&notit;`, `&#128;`, `&copy` without a semicolon, emoji), 2026-12-25. New in #720. Passed over: #756, #782, #NNN.
+* **HTML Entity Converter converts only on a button**, "Convert in real-time" is off, and on a phone the result lies at the lower edge of the first screen. Typed by hand, 2026-12-23. Its answers are right (`&notit;`, `&#128;`, `&copy` without a semicolon, emoji), 2026-12-25. New in #720. Passed over: #756, #782, #792.
 * **Files a page asks for by a field it makes on the click** cannot be found by `drop.js`: Timberbound and Bottom of the Sea
   open a saved game (`.txt`) that way, so one dropped on them opens in a new tab. From the code, 2026-12-23. New in #704.
 * **`test/epub_reader.mjs` fails now and then**, each time at another place (three runs in three, on plain main as well): it reads the book
@@ -214,7 +214,7 @@ fresh find may well be better than anything here.
 
 ## For Tobias
 
-* **One minute with a real phone for the HTML Table Generator**: tap a cell and type; does it stay in sight above the keyboard? Then "Copy for Word or Gmail" and paste into a mail to yourself. #NNN.
+* **One minute with a real phone for the HTML Table Generator**: tap a cell and type; does it stay in sight above the keyboard? Then "Copy for Word or Gmail" and paste into a mail to yourself. #792.
 * **Two minutes with a real phone for Blobby Volley**: play Custard upright to 7, then turn the phone. Do thumbs find the arrows without looking, and is the first opponent beatable but not a gift? #791.
 * **One minute with a real phone for the PDF Editor and the Photo Editor**: open a PDF while the browser's bars show; the two rows of tools should stand above them. Then a photo, the T tool, type a word below the picture, tap the picture. #789.
 * **Two minutes with a printer and a barcode scanner (a phone's camera will do) for the Barcode Generator**: print a sheet on plain paper at 100 %, hold it behind your labels against the light, and scan one. Do the labels lie where they should, and is the number right? #790.
@@ -248,7 +248,7 @@ fresh find may well be better than anything here.
 ## Dropped
 
 * **Argumentator and PHP Minifier wait for another host before they show anything** (Vue writes the one, Tailwind from a CDN dresses the other; `LATER` in `test/first_paint.mjs`). Their whole look hangs on the library, so shown earlier they would be bare text, and the cure is a remake of each: too much work for the
-  half second it brings. It belongs into the next remake, as with the HTML Table Generator, the third of them, in #NNN. #769, #779, #782, #785, #789, dropped in #NNN.
+  half second it brings. It belongs into the next remake, as with the HTML Table Generator, the third of them, in #792. #769, #779, #782, #785, #789, dropped in #792.
 * **13 pages wider than a phone of 360 px** (from #769). All 13 looked at by eye, 2026-12-27: nothing is out of reach, the page slides sideways by 5 to 27 px. Three have a button cut at the edge that a swipe brings in (Export in the Video Editor, "Print & save" in the Family Tree Builder,
   the menu of the Physics Simulator). Few phones are that narrow, and hardly anybody would notice.
 * **No tool for lists** (sort lines, take out duplicates, shuffle, number, compare two lists, change the separator). The homepage finds nothing for "alphabetize list", "remove duplicate lines" or "shuffle names", and the Font Inspector for "sort lines"; no
@@ -307,6 +307,6 @@ fresh find may well be better than anything here.
   2026-12-23), but most are played by taps, long rounds are saved, and whether the page really reloads cannot be seen in
   headless Chromium. Comes back with a report from a real phone. #702.
 * **Buttons and fields without a name for screen readers, site-wide.** Passed over eight times (#660 to #703) while the count fell
-  from 53 pages to 20 controls on 10 pages. Seven were the HTML Table Generator's (named since its remake in #NNN), about six
+  from 53 pages to 20 controls on 10 pages. Seven were the HTML Table Generator's (named since its remake in #792), about six
   are buttons nobody meets before they have a text; the seven or so left are one here and one there, to be named when their page
   is next worked on. `probes/names.mjs` finds them. Comes back if it grows again. #704.
