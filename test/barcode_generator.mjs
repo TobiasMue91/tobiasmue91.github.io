@@ -77,6 +77,11 @@ function list() {
     const own = Array.from({length: 20}, (_, i) => String(20260000 + i)); ok(rows(own.join('\n')).every(r => r.startsWith('code128')), 'own eight-digit numbers all become one kind, those that fit by chance too');
     eq(rows('36000291452\n12345678905'), ['upca:36000291452', 'upca:12345678905'], 'zeros lost in a spreadsheet'); eq(rows('9506000134352\n(01)09506000134352(10)A,B'), ['ean13:9506000134352', 'gs1:(01)09506000134352(10)A,B'], 'a comma in one line is no column');
     eq(rows(''), [], 'nothing'); eq(rows('Name\tEAN\nMug\t\nBowl\t9506000134352'), ['no:', 'ean13:9506000134352'], 'a row without a code is named');
+    const W = B.list('Honey 9506000134352 6.50\nOat biscuits 9506000134369 3,20 €\n9506000134376 Green tea 500 g $4.80\nMug 9506000134380 9.00');
+    eq([W.heads, W.rows.map(r => [r.code, ...r.text]), W.rows.map(r => r.got.ok)], [['number', 'name', 'price'], [['9506000134352', 'Honey', '6.50'], ['9506000134369', 'Oat biscuits', '3,20 €'], ['9506000134376', 'Green tea 500 g', '$4.80'], ['9506000134380', 'Mug', '9.00']], [true, true, true, false]], 'number, name and price with spaces between them');
+    eq(B.list('Honey 9506000134352 6,50\nTea 9506000134369 3,20').rows.map(r => r.text), [['Honey', '6,50'], ['Tea', '3,20']], 'decimal commas are no columns'); eq(B.list('Name EAN Price\nHoney - 9506000134352').rows.map(r => [r.line, r.code, ...r.text]), [[2, '9506000134352', 'Honey']], 'headings and a dash');
+    eq(rows('Honey 9506000134352 6.50', 'code128'), ['code128:Honey 9506000134352 6.50'], 'all of it in the bars, if asked for'); eq(rows('9780306406157 $14.99\nISBN 978-0-306-40615-7'), ['isbn:9780306406157 $14.99', 'isbn:ISBN 978-0-306-40615-7'], 'the price behind an ISBN goes into its bars'); eq(rows('9506000134352 12'), ['ean13:9506000134352 12'], 'an issue number is no price');
+    eq(rows('SHELF 12 ROW 3\nSHELF 12 ROW 4'), ['code128:SHELF 12 ROW 3', 'code128:SHELF 12 ROW 4'], 'words without a product number stay one code');
     eq(B.series('A-0098', 4), ['A-0098', 'A-0099', 'A-0100', 'A-0101'], 'series keeps zeros'); eq(B.series('9'.repeat(20), 2), ['9'.repeat(20), '1' + '0'.repeat(20)], 'series beyond 2^53'); eq(B.series('2-10X', 2, 5), ['2-10X', '2-15X'], 'series: the last number counts'); eq(B.series('abc', 3), null, 'series without a number');
     const big = Array.from({length: 10000}, (_, i) => 'SKU-' + i).join('\n'), t = Date.now(); eq(B.list(big).rows.length, 10000, '10,000 lines'); ok(Date.now() - t < 3000, '10,000 lines are read in under three seconds');
 }
@@ -92,6 +97,8 @@ function labels() {
     }
     for (const [id, type] of [['l7160', 'ean13'], ['5160', 'upca'], ['l7651', 'ean13'], ['5167', 'upca'], ['r1', 'ean13'], ['l7160', 'code128']]) for (const dpi of [203, 600]) { const r = B.label(one[type], ['Name', '9.99'], [...B.SHEETS, ...B.ROLLS].find(s => s.id === id), B.helv, dpi); ok(r.fits && !r.fine, `${type} fits ${id} at ${dpi} dpi with bars a till reads`); }
     for (const S of B.SHEETS) { const a = B.place(S, 0), z = B.place(S, S.cols * S.rows - 1); ok(a.x > -.01 && a.y > -.01 && z.x + S.w < S.page[0] + .01 && z.y + S.h < S.page[1] + .01 && z.page === 0 && B.place(S, S.cols * S.rows).page === 1, `${S.id} lies on its paper`); }
+    for (const c of ['9506000134352', '9780306406157 51499', 'INV-0042', '95012346']) { const d = B.draw(B.read(c), {x: .33, h: 20, pad: 1}), y = d.ops.flatMap(o => o.r ? [o.r[1], o.r[1] + o.r[3]] : B.glyphPath(o, (k, p) => p.filter((_, i) => i % 2) + ',').split(',').filter(Boolean).map(Number)); ok(Math.min(...y) >= .7 && Math.max(...y) <= d.h - .7, c + ': a file of its own has white above and below, and no digit is cut'); }
+    eq([B.read('978-0-306-40615-7').head, B.read('0-306-40615-2').head, B.read('9780306406157').head], ['ISBN 978-0-306-40615-7', 'ISBN 978-0-306-40615-7', 'ISBN 9780306406157'], 'an ISBN keeps the hyphens it was typed with');
     const s = B.SHEETS.find(x => x.id === '5160'); eq([s.left, s.top, s.px, s.w].map(v => +(v / 25.4).toFixed(4)), [.1875, .5, 2.75, 2.625], 'Avery 5160 as Microsoft lists it, in inches');
     const d = B.draw(B.read('9506000134352'), {x: .33, h: 22.85}); eq([+d.w.toFixed(2), +(d.h).toFixed(1)], [37.29, 25.7], 'an EAN-13 at 100 % is 37.29 mm wide');
 }
@@ -139,6 +146,12 @@ async function page() {
         const p = await open({viewport: {width: 1000, height: 800}, locale: 'en-US'}); eq(await p.inputValue('#paper'), '5160', 'American visitors start with American labels');
         await p.click('#t2'); ok(/30 labels on 1 page/.test(await text(p, 'cap')), 'one code fills the sheet'); await p.selectOption('#paper', 'custom'); await p.fill('#cw', '90'); ok(/wider or higher than the paper/.test(await text(p, 'cap')) && await p.isDisabled('#pdf'), 'labels wider than the paper are not printed');
         await p.setInputFiles('#file', {name: 'list.csv', mimeType: 'text/csv', buffer: Buffer.from('SKU;Artikel\nA-1;Gr\xf6\xdfe L\nA-2;Klein', 'latin1')}); await p.waitForTimeout(300); ok(/Größe L/.test(await p.inputValue('#src')) && /2 barcodes/.test(await text(p, 'say')), 'a CSV from Excel is opened, umlauts right'); await p.click('#say .link'); eq(await p.inputValue('#src'), '9506000134352', 'and can be undone');
+        await p.context().close();
+    })(), (async () => {
+        const p = await open({viewport: {width: 700, height: 360}, isMobile: true, hasTouch: true}), tab = () => p.getAttribute('#t2', 'aria-selected');
+        ok(await p.evaluate(() => document.getElementById('png').getBoundingClientRect().bottom <= innerHeight), 'phone held sideways: bars and Download side by side with the field');
+        await p.fill('#src', 'Honey 9506000134352 6.50\nTea 9506000134369 3.20'); eq(await tab(), 'true', 'a list in words opens the sheet'); ok(/>Honey<.*>6.50<.*>Tea</s.test(await p.innerHTML('#sheet')) && await p.isHidden('#colBox'), 'with name and price on the labels');
+        await p.click('#say .link'); eq(await p.inputValue('#type'), 'code128', 'or all of it in the bars'); await p.tap('#t2'); await p.fill('#src', '9506000134352'); await p.selectOption('#type', 'auto'); eq(await tab(), 'false', 'one number after a list is one barcode again');
         await p.context().close();
     })()]);
     eq(errors, [], 'no errors'); eq(out, [], 'no request to another host');
