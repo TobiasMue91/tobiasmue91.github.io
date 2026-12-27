@@ -18,18 +18,22 @@ fresh find may well be better than anything here.
 
 ## Due
 
-* **Escapement's start card is cut on a phone**: at 390 x 664 the title reads "ESCAPEMEN", and of the last choice in two rows, "5" balls and "Sound off", 19 of 31 px and 30 of 51 px are gone: the card is narrower than its rows and hides what stands out. It can be played, and both can still be tapped.
-  Seen three times, once with the real font, 2026-12-27, by the new `probes/clipped.mjs`, which found nothing else on 362 pages. A few lines of CSS. New in #782. Passed over: #785, #786, #787, #790, #791, #792.
 * **No countdown to a date.** On 24 December the homepage search finds nothing for "new year countdown" or "christmas"; Online Timer counts minutes, Date Calculator days. A page that counts to New Year, a birthday or a holiday, with a link to share, is missing.
-  Typed, 2026-12-24; demand is a guess, and most of it comes in one week of the year. New in #754. Passed over: #756, #762, #785, #792.
+  Typed, 2026-12-24; demand is a guess, and most of it comes in one week of the year. New in #754. Passed over: #756, #762, #785, #792, #793.
 
 ## Open
 
 * **Sound Effect Generator on a phone**: Play, Save and WAV lie some 2,200 px below the presets, on a page 2,776 px high. "Coin" is one gliding tone where a coin is two notes; the WAV rolls its noise anew, so the file is not the sound that was heard; every file is called `sound-effect.wav`; there is no suite.
   Measured and read in the code, 2026-12-27. A remake. New in #792.
-* **Memory Match on a phone**: at 390 x 664 "Find the matching pairs" is printed under the Skills button. Two screenshots, 2026-12-27. A line of CSS. New in #792.
 * **What the HTML Table Generator was not tried on**: a real phone (does the cell stay in sight above an iPhone's keyboard?), and real e-mail programs: its inline styles were only compared with its CSS, pixel by pixel in Chromium, never sent. Outlook on Windows draws with Word and knows no rounded corners. A copy from a real Excel or
   Google Sheets was imitated from their known HTML. 2026-12-27. New in #792.
+* **PHP Minifier breaks code where a number stands beside a dot**: `$n + 1 . " left"` becomes `$n+1." left"`, a syntax error, `1 . 2` becomes `1.2`, and `5 . "x"` and `7 . PHP_EOL` no longer parse either. Four of 13 snippets run through PHP before and after, 2026-12-27.
+  A digit beside the dot has to keep its space (`collapseCode` in `tools/php_code_minifier.html`). New in #793.
+* **Homepage search: "make a table" shows the Interactive Periodic Table first**, then the Markdown and the HTML Table Generator. Typed on a phone, 2026-12-27. New in #793.
+* **What `test/covered.mjs` does not see** (parts of a page lying on each other; 17 pages mended in #793): what is placed absolutely (Memory Match's hint over its Skills button was found by eye), what is drawn on a canvas, screens after the first round, and overlaps under 14 px (Ludo's rings, by eye). Every game was looked at once by eye after its
+  start button, upright and sideways, 2026-12-27; menus, end cards and tools only by script. No real phone was tried. New in #793.
+* **Sound switched off stays off after a reload: nothing to do**, but for Sunset Hoops, where nothing in the page saves it. 78 games by script, ten more by reading their code, 39 have no switch on the first screen and were not looked at. 2026-12-27. New in #793.
+* **Memory Match on a phone held sideways**: the cards of the first plate are 55 px wide, a third of the height goes to score, clock and the Skills button. Screenshot, 2026-12-27; it was so before. New in #793.
 * **What lies under a phone browser's own bar was measured with an imitated bar** (`test/reach.mjs` makes every `vh` as long as on a phone with its bars showing, 82 px upright and 44 sideways): 15 of 362 pages had something there, all mended in #789. It sees first screens, the game behind a start button, and closed
   dialogs that scroll in themselves; not a dialog without `overflow` (the PDF Editor's signature dialog was found by eye), and nothing that comes up later. No real phone was tried. 2026-12-27. New in #789.
 * **What the Photo Editor's strip under the picture was not tried on**: a real phone, above all whether the text field in it stays above an iPhone's keyboard. A text still cannot be changed once it stands (undo, and again); two fingers do not zoom the picture; a drag with Move shifts the photo itself where no text was added, as before. That one click with Move wiped out the whole photo, on a desktop too, was found only because a tester tapped where nothing was asked of them (mended in #789): let testers wander. 2026-12-27. New in #789.
@@ -47,7 +51,7 @@ fresh find may well be better than anything here.
 * **Controls on an iPad: nothing to do.** 135 games opened at the size of a tablet with touch: none lacks the buttons it shows on a phone. By script, 2026-12-27, without playing them. New in #790.
 * **Word Search lays other puzzles in Firefox than in Chrome and Safari**, so the daily puzzle is not "the same for everyone" and a shared link opens another grid there. The daily one of 2026-12-26 begins NETTIMSCESCHO in Chromium and WebKitGTK and SLEDSFROSTSTO in Firefox; puzzle 40 of the book
   differs as well. Cause: `order.sort` in `generate()` of `games/word_search.html` draws a random number inside the comparison, and how often a sort compares is the engine's own affair. Mending it takes a sort written out in the page that compares as V8 does, or every puzzle changes for the others. By script in all three, 2026-12-27.
-  Mini Tower Defense, Lanternwind and Bottom of the Sea hand a seeded `r()` to a sort as well (grep, not tried in another engine). New in #787.
+  Mini Tower Defense, Lanternwind and Bottom of the Sea hand a seeded `r()` to a sort as well (grep, not tried in another engine). New in #787. Passed over: #793.
 * **Puzzles on paper, what is missing or was not tried**: a printer, an iPhone and Safari (WebKitGTK cannot print here; Chromium and Firefox did); the Nonogram has no print button on a phone, where its head is full (the browser's own Print works); Word Search and Nonogram print one puzzle at a time, Sudoku up to ten pages.
   Of 227 tools' first screens printed without backgrounds only the Flashcard Maker came out blank (mended); the other games were not printed. 2026-12-27. New in #787.
 * **Copied links bring back what they promise**: nothing to do. About 185 pages with something in their address, fields changed, link copied and opened in a fresh profile by `probes/share_links.mjs`; what differs is the visitor's own setting, a clock or a text the page says is not in the link. About 8 games not reached. 2026-12-27. New in #787.
@@ -82,7 +86,6 @@ fresh find may well be better than anything here.
 * **PDF Editor, small things a critic and four testers named**: the page previews on the left never show what was changed, only a blue dot; pulling a line shows no guide; a signature typed by keyboard looks rough when enlarged; nothing closes the gap a deleted line leaves, one pulls the next ones up. 2026-12-27. New in #779.
 * **Online Webcam Filters opens on a black screen** with "CATHODE" and "TUNE IN" and shows nothing of what it does before it asks for the camera. Seen on phone and desktop, 2026-12-27. That people leave there is a guess. New in #779. Passed over: #789.
 * **Video Thumbnail Extractor and Video Frame Extractor** look like two pages for one job. Both opened once, not compared; an address that ranks would be given up. 2026-12-27. New in #779.
-* **Online Video Editor at 360 x 640**: the top of the card "Add your videos" lies under the header. One screenshot, 2026-12-27. New in #779.
 * **What the remade Connect Four was not tried on**: a real phone, and its sounds by ear. The sentence after a game (which disc decided it) is exact, but the first six or so discs of a game cannot be solved while somebody waits;
   there it says how the trap at the end was made, not where the game was lost. The Hard computer still plays by the old search; it could play the last twenty discs perfectly with `judge`, which is in the page. 2026-12-26. New in #777.
 * **What `pdfpages.js` was not tried on**: Adobe Acrobat and Apple's Preview, and a form with sums that a visitor fills in after merging. Results were read by MuPDF, PDFium, Poppler, qpdf and Chrome's own viewer; 345 real PDFs look the same before and after. Not carried over, as before: tags for
@@ -248,7 +251,7 @@ fresh find may well be better than anything here.
 ## Dropped
 
 * **Argumentator and PHP Minifier wait for another host before they show anything** (Vue writes the one, Tailwind from a CDN dresses the other; `LATER` in `test/first_paint.mjs`). Their whole look hangs on the library, so shown earlier they would be bare text, and the cure is a remake of each: too much work for the
-  half second it brings. It belongs into the next remake, as with the HTML Table Generator, the third of them, in #792. #769, #779, #782, #785, #789, dropped in #792.
+  half second it brings. It belongs into the next remake, as with the HTML Table Generator, the third of them, in #792. #769, #779, #782, #785, #789, #793, dropped in #792.
 * **13 pages wider than a phone of 360 px** (from #769). All 13 looked at by eye, 2026-12-27: nothing is out of reach, the page slides sideways by 5 to 27 px. Three have a button cut at the edge that a swipe brings in (Export in the Video Editor, "Print & save" in the Family Tree Builder,
   the menu of the Physics Simulator). Few phones are that narrow, and hardly anybody would notice.
 * **No tool for lists** (sort lines, take out duplicates, shuffle, number, compare two lists, change the separator). The homepage finds nothing for "alphabetize list", "remove duplicate lines" or "shuffle names", and the Font Inspector for "sort lines"; no
