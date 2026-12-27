@@ -224,13 +224,13 @@ async function page() {
     }
     const server = await serve(), url = `http://127.0.0.1:${server.address().port}/tools/sql_minifier.html`;
     const b = await chromium.launch(process.env.CHROMIUM_PATH ? {executablePath: process.env.CHROMIUM_PATH} : {});
-    const errors = [];
+    const errors = [], asked = [];
     const open = async (hash = '', init) => {
         const c = await b.newContext({viewport: {width: 360, height: 740}, permissions: ['clipboard-read', 'clipboard-write']});
         if (init) await c.addInitScript(init);
         const p = await c.newPage();
         p.on('pageerror', e => errors.push(e.message));
-        p.on('dialog', d => { errors.push('dialog ' + d.message()); d.dismiss(); });
+        p.on('dialog', d => { if (/^Replace your SQL with/.test(d.message())) { asked.push(d.message()); return asked.length % 2 ? d.dismiss() : d.accept(); } errors.push('dialog ' + d.message()); d.dismiss(); });     // first a no, then a yes
         await p.goto(url + hash);
         return p;
     };
@@ -267,6 +267,9 @@ async function page() {
             const p = await open('', () => localStorage.setItem('sqlRecentQueries', JSON.stringify([{preview: 'select <img src=x onerror=alert(1)>', full: 'select 42 from old', timestamp: 1700000000000}])));
             await p.click('#recent .load');
             check(await until(p, '42'), 'recent queries of the old page load');
+            await p.locator('#file').setInputFiles({name: 'no.sql', mimeType: '', buffer: Buffer.from('select 13')});
+            await p.waitForTimeout(200);
+            check(asked.join() === 'Replace your SQL with no.sql?' && await p.inputValue("#input") === "select 42 from old", 'a file asks before it replaces typed SQL, and a no keeps it');
             await p.locator('#file').setInputFiles({name: 'ssms.sql', mimeType: '', buffer: Buffer.from('\uFEFFselect N\'ü\' from [T]', 'utf16le')});
             check(await until(p, "N'ü'"), 'a UTF-16 file from Management Studio');
             const row = "INSERT INTO `t` VALUES (1,'O\\'Brien','x; y'),(2,NULL,'-- z');\n";

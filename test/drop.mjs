@@ -1,4 +1,4 @@
-// A file let go anywhere on a page that opens files is opened by the page, never by the browser.
+// A file let go or pasted (Ctrl+V) anywhere on a page that opens files is opened by the page, never by the browser.
 //   node test/drop.mjs                     # drop.js itself and every page with a file field (under a minute)
 //   node test/drop.mjs image_noise_reducer # drop.js itself and named pages
 //   SITE=/path/to/another/checkout node test/drop.mjs
@@ -8,13 +8,14 @@
 // Chromium does what it does for a visitor) over six spots of each page and wants (1) no tab opened and no page left;
 // (2) the file taken: read by the page's own drop handler, or put by drop.js into a field that accepts it; (3) a file the page cannot open
 // opened by nobody. For drop.js, on a page of its own: which field gets a file, several files, folders, dialogs, a visible field, the
-// page's own drop box first, things dragged within the page, HEIC through heic.js's second drop.
+// page's own drop box first, things dragged within the page, HEIC through heic.js's second drop. (4) A pasted file is taken on every page as well,
+// once and not twice; for drop.js: text wins over the picture Excel puts beside it, the field nearest to the cursor or the last press gets the file.
 // Not checked: what a page does with the file (its own suite's business), the state after a file is open, frames within
 // a page, and fields a page makes by script on a click (it then has no drop.js to find them by). Needs Playwright's Chromium.
 import {createServer} from 'node:http';
 import {readFileSync, existsSync, statSync, mkdtempSync, writeFileSync, mkdirSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join, extname} from 'node:path';
+import {join, extname, basename} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
 
@@ -26,6 +27,9 @@ const ok = (yes, what) => { if (!yes) { failed++; console.log('FAIL ' + what); }
 
 // Pages that take a file anywhere by themselves, but only once a library has loaded from its CDN: checked with --online.
 const LATER = {pdf_editor: 'pdf-lib', virtual_art_gallery: 'three.js'};
+
+// Take a pasted file without cancelling the event; they do not load drop.js, so nobody takes it a second time.
+const QUIET = ['online_music_player', 'video_to_gif_converter', 'time_lapse_creator', 'image_editor', 'jigsaw'];
 
 const src = u => readFileSync(join(ROOT, u), 'utf8');
 const pages = ['games', 'tools'].flatMap(k => JSON.parse(src(`data/${k}.json`))).filter(e => !names.length || names.includes(e.id))
@@ -44,9 +48,11 @@ const FIXTURE = `<!DOCTYPE html><meta name="viewport" content="width=device-widt
 <input type="file" id="no" data-nodrop hidden>
 <input type="file" id="one" accept="image/*" hidden><input type="file" id="many" accept=".txt,.csv" multiple hidden>
 <div id="sec">a section<input type="file" id="near" accept="image/*" hidden></div><input type="file" id="seen" accept=".pdf,application/pdf">
+<textarea id="words" style="position:absolute;left:700px;top:600px"></textarea><input id="line" style="position:absolute;left:700px;top:700px"><div id="rich" contenteditable>rich</div><div id="plain" contenteditable="plaintext-only">plain</div>
 <dialog id="d1"><p>nothing here</p></dialog><dialog id="d2"><input type="file" id="inner" accept="image/*" hidden></dialog>
 <script>const log=[];addEventListener('change',e=>log.push(e.target.id+':'+[...e.target.files].map(f=>f.name)));
 box.ondragover=e=>e.preventDefault();box.ondrop=e=>{e.preventDefault();log.push('box:'+e.dataTransfer.files[0].name)};
+addEventListener('paste',e=>{if(e.target===box){e.preventDefault();log.push('box:'+e.clipboardData.files[0].name)}});
 // a page's own listener on the window, put there after drop.js ran: it still comes first
 addEventListener('load',()=>addEventListener('drop',e=>{if(e.clientX>1000){e.preventDefault();log.push('window')}}));</script>`;
 
@@ -127,6 +133,47 @@ async function open(url) {
     ok(await p.evaluate(() => log.length) === 0, "the page's own picture is left alone");
     await p.mouse.move(500, 500);
     await is('a file after that', 'one:a.png', null, 700, 500, [png]);
+    // ---------- pasted ----------
+    const paste = async (what, want, says, files, {to = 'body', text = '', press} = {}) => {
+        if (press) await p.mouse.click(...press);
+        const [g, t, taken] = await p.evaluate(([files, to, text]) => {
+            log.length = 0; document.querySelector('[role=status]')?.remove();
+            const d = new DataTransfer();
+            for (const [name, type] of files) d.items.add(new File(['x'], name, {type}));
+            if (text) d.setData('text/plain', text);
+            const e = new ClipboardEvent('paste', {clipboardData: d, bubbles: true, cancelable: true, composed: true});
+            document.querySelector(to).dispatchEvent(e);
+            return [log.join(' '), document.querySelector('[role=status]')?.textContent || '', e.defaultPrevented];
+        }, [files, to, text]);
+        ok(g === want, `pasted, ${what}: got "${g}", wanted "${want}"`);
+        ok(says ? says.test(t) : !t, `pasted, ${what}: said "${t}"`);
+        ok(taken === !!want, `pasted, ${what}: ${taken ? 'kept from' : 'left to'} the browser`);
+    };
+    const shot = ['image.png', 'image/png'];
+    await p.mouse.click(600, 700);
+    await paste('a screenshot', 'one:image.png', null, [shot]);
+    await paste('a screenshot, the cursor in a text field', 'one:image.png', null, [shot], {to: '#words'});
+    await paste('after a press in a section', 'near:image.png', null, [shot], {press: [850, 130]});
+    await paste('the cursor counts more than the last press', 'one:image.png', null, [shot], {to: '#words'});
+    await paste('cells from Excel with their picture', '', null, [shot], {to: '#words', text: 'a\tb\n1\t2'});
+    await paste('cells on no field at all', '', null, [shot], {text: 'a\tb'});
+    await paste("a file with its name beside it, as from the Mac's Finder", 'many:my list.csv', null, [['my list.csv', 'text/csv']], {text: 'my list.csv'});
+    await paste('a file with its address beside it', 'many:my list.csv', null, [['my list.csv', '']], {text: 'file:///home/me/my%20list.csv\r\n'});
+    await p.fill('#words', 'typed');
+    await paste('a screenshot among typed words', '', /Click beside the text first, then paste image\.png/, [shot], {to: '#words'});
+    await paste("a file from the Mac's Finder among typed words", '', null, [['my list.csv', 'text/csv']], {to: '#words', text: 'my list.csv'});
+    await p.fill('#words', '');
+    await paste('a screenshot into a line of text', '', /Click beside the text first/, [shot], {to: '#line'});
+    await paste('into rich text', '', null, [shot], {to: '#rich'});
+    await paste('into plain editable text', 'one:image.png', null, [shot], {to: '#plain', press: [600, 700]});
+    await paste('what the page takes itself', 'box:image.png', null, [shot], {to: '#box'});
+    await paste('a file nobody opens', '', /e\.zzz cannot be opened here/, [['e.zzz', '']]);
+    await paste('two pictures, room for one', 'one:a.png', /One file at a time: opened a\.png/, [['a.png', 'image/png'], ['b.png', 'image/png']]);
+    await paste('text alone', '', null, [], {text: 'words'});
+    await p.evaluate(() => d1.showModal());
+    await paste('behind a dialog', '', null, [shot]);
+    await p.evaluate(() => { d1.close(); d2.showModal(); });
+    await paste('a dialog with its own field', 'inner:image.png', null, [shot]);
     ok(!left.length, 'the browser opened ' + left);
     await c.close();
 }
@@ -140,7 +187,7 @@ const fileFor = accept => {
 };
 const SPOTS = [[640, 6], [6, 400], [1270, 300], [640, 400], [320, 790], [1000, 650]];
 const count = pages.length;
-await Promise.all([1, 2, 3].map(async () => {
+await Promise.all([1, 2, 3, 4].map(async () => {
     for (let e; (e = pages.shift());) {
         let c;
         try {
@@ -150,7 +197,7 @@ await Promise.all([1, 2, 3].map(async () => {
                 return (all.find(i => i.parentElement.checkVisibility()) || all[0])?.accept ?? null;
             });
             if (accept === null) { ok(false, `${e.id}: no file field in the document as it opens`); continue; }
-            const fits = fileFor(accept), alien = make('t.zzz');
+            const fits = e.id === 'code_diff' ? make('t.txt') : fileFor(accept), alien = make('t.zzz');
             const bad = [], deaf = [];
             for (const [x, y] of SPOTS) {
                 const n = o.left.length;
@@ -165,6 +212,21 @@ await Promise.all([1, 2, 3].map(async () => {
             ok(!bad.length, `${e.id}: the browser opens a file dropped at ${bad.join(' ')} (load drop.js)`);
             ok(!deaf.length, `${e.id}: a file dropped at ${deaf.join(' ')} goes nowhere`);
             ok(bad.length || o.left.length === n, `${e.id}: the browser opens a file the page cannot`);
+            await c.close();
+            o = await open(e.url); c = o.c;     // fresh: the file dropped last may have left a question open
+            const [got, taken, read] = await o.p.evaluate(([name, bytes]) => {
+                const type = {png: 'image/png', mp3: 'audio/mpeg', mp4: 'video/mp4', mkv: 'video/x-matroska', mov: 'video/quicktime', pdf: 'application/pdf', json: 'application/json'}[name.split('.').pop()] || '';
+                const d = new DataTransfer();
+                d.items.add(new File([new Uint8Array(bytes)], name, {type}));
+                const ev = new ClipboardEvent('paste', {clipboardData: d, bubbles: true, cancelable: true, composed: true});
+                __got.length = 0; __read = 0;
+                document.body.dispatchEvent(ev);
+                return [__got.length, ev.defaultPrevented, __read];
+            }, [basename(fits), [...readFileSync(fits)]]);
+            ok(taken || (QUIET.includes(e.id) && read), `${e.id}: a pasted file goes nowhere (load drop.js)`);
+            ok(got < 2, `${e.id}: a pasted file is opened ${got} times`);
+            const loads = /drop\.js"/.test(src(e.url));
+            ok(!loads || !QUIET.includes(e.id), `${e.id}: takes a pasted file without cancelling the paste, so drop.js opens it again`);
         } catch (err) { ok(false, `${e.id}: ${err.message.split('\n')[0]}`); }
         finally { await c?.close(); }
     }

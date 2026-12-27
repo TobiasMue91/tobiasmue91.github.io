@@ -260,6 +260,7 @@ if (suites.includes('files') || suites.includes('page')) {
         if (r.ok) lame = await r.text();
     } catch (e) {}
     if (!lame) console.log('  no MP3 encoder at hand: its checks are left out');
+    else vm.runInContext(lame + '\nthis.lamejs = lamejs;', ctx);
 }
 const latin = s => Uint8Array.from(s, c => c.charCodeAt(0)), join8 = (...p) => Uint8Array.from(p.flatMap(x => [...x]));
 const frame3 = (id, body) => join8(latin(id), [0, 0, body.length >> 8, body.length & 255, 0, 0], body);
@@ -320,7 +321,6 @@ if (suites.includes('files')) {
         check(cuts[0].from === 0 && cuts.at(-1).to === n && cuts.every((c, i) => c.from + c.skip * g === i * 800 * g), `${n} samples at ${rate} Hz are cut without a gap`);
     }
     if (lame) {
-        vm.runInContext(lame + '\nthis.lamejs = lamejs;', ctx);
         const encode = (chans, rate, kbps) => { const e = new ctx.lamejs.Mp3Encoder(chans.length, rate, kbps), a = e.encodeBuffer(...chans), b = e.flush(); return join8(a, b); };
         const rnd = mulberry(5), n = 1152 * 60 + 333, pcm = Int16Array.from({length: n}, (_, i) => 6000 * Math.sin(i * .03) + 4000 * (rnd() - .5));
         const whole = encode([pcm], 44100, 128), split = Files.pieces(n, 44100, 20).map(c => Files.cutFrames(encode([pcm.subarray(c.from, c.to)], 44100, 128), c.skip, c.take));
