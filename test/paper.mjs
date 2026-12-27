@@ -76,7 +76,7 @@ job('sudoku', 'games/sudoku.html?d=hard&seed=11', async p => {
     eq(await sheets(p), 1, 'Ctrl+P prints one page');
     const [g] = await p.evaluate(readGrids), s = await p.evaluate(() => ({given: S.grid.reduce((a, v, i) => a + (S.given[i] ? v : 0), ''), hand: S.grid.reduce((a, v, i) => a + (S.given[i] ? 0 : v), '')}));
     eq([g.print.join(''), g.hand.join(''), g.notes], [s.given, s.hand, 2], 'the board\'s digits, the player\'s digit and notes'); eq(await alone(p), 'paper', 'and nothing else');
-    await p.click('#print-btn'); check(await p.evaluate(() => S.paused), 'the clock waits while printing'); await p.click('#print-this');
+    await p.click('#print-btn'); check(await p.evaluate(() => S.paused), 'the clock waits while printing'); eq(await p.evaluate(() => [printer.mode, document.querySelector('#print-close').textContent]), ['this', 'Back to the game'], 'a game under way is what the print window opens on');
     await p.click('label:has(#print-mine)'); await p.click('label:has(#print-answers)'); await p.click('#print-go'); eq(await p.evaluate(() => window.printed), 2, 'this puzzle and its answer');
     const [q, a] = await p.evaluate(readGrids), sol = await p.evaluate(() => [...S.solution].join(''));
     eq([q.hand.filter(Boolean).length, q.notes, a.print.map((v, i) => v || a.hand[i]).join('')], [0, 0, sol], 'clean when asked, and the right answer');
