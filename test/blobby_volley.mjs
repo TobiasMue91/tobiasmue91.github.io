@@ -99,8 +99,9 @@ if (suites.includes('page')) {
     const x = (p, i = 0) => p.evaluate(i => blobby.S.b[i].x, i), y = p => p.evaluate(() => blobby.S.b[0].y);
     const phone = async (size, name) => {
         const p = await fresh(true, {}, size); await p.tap('#play'); await p.waitForTimeout(700);
-        const pads = await p.evaluate(() => [...document.querySelectorAll('.pad')].map(e => { const r = e.getBoundingClientRect(); return {x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height, in: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight}; }));
-        check(pads.length === 3 && pads.every(q => q.in && q.w >= 60 && q.h >= 60), `${name}: three pads, large and on the screen`, JSON.stringify(pads));
+        const pads = await p.evaluate(() => [...document.querySelectorAll('.pad')].map(e => { const r = e.getBoundingClientRect(); return {x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height, off: r.right <= blobby.cam.ox + 1 || r.left >= blobby.cam.ox + 800 * blobby.cam.k - 1, in: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight}; }));
+        check(pads.length === 3 && pads.every(q => q.in && q.w >= 48 && q.h >= 60), `${name}: three pads, large and on the screen`, JSON.stringify(pads));
+        if (size) check(pads.every(q => q.off), `${name}: no pad over the court`, JSON.stringify(pads));
         const cdp = await p.context().newCDPSession(p), send = (type, ...t) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: t.map(([id, x, y]) => ({id, x, y}))});
         let a = await x(p); await send('touchStart', [1, pads[1].x, pads[1].y]); await p.waitForTimeout(250); let b = await x(p); check(b > a + 20, `${name}: right walks right`, `${a} ${b}`);
         await send('touchMove', [1, pads[0].x, pads[0].y]); await p.waitForTimeout(450); a = await x(p); check(a < b - 20, `${name}: sliding to the left arrow turns round`, `${b} ${a}`);
@@ -131,7 +132,7 @@ if (suites.includes('page')) {
         check(n === 5, 'a tap shorter than a frame jumps', n + ' of 5');
         const dots = await p.evaluate(() => { let seen = 0, off = 0, runs = 0, last = null; blobby.pause(); blobby.minds = [structuredClone(blobby.minds[1]), blobby.minds[1]]; for (let i = 0; i < 6000; i++) { blobby.save.aimed = 0; blobby.step(1); const l = blobby.lesson; if (l !== last) { last = l; runs++; } if (!l || l.t >= .85 || !l.n) continue; const q = 2 * (l.n - 1); seen++; if (Math.hypot(l.p[q] - blobby.S.ball.x, l.p[q + 1] - blobby.S.ball.y) > 3) off++; } return {seen, off, runs}; });
         check(dots.runs > 5 && dots.seen > 100 && !dots.off, 'the dots after a touch are where the ball goes', JSON.stringify(dots));
-    })(), phone({width: 844, height: 340}, 'sideways'), (async () => {
+    })(), phone({width: 844, height: 340}, 'sideways'), phone({width: 667, height: 331}, 'sideways on a small phone'), (async () => {
         const p = await fresh(true); await p.tap('#two'); await p.waitForTimeout(700); check(await p.evaluate(() => document.querySelectorAll('.pad').length === 6 && !blobby.minds[1]), 'two players: six pads and no computer');
         check(await p.evaluate(() => { const r = [...document.querySelectorAll('.pad')].map(e => e.getBoundingClientRect()); return r.every((a, i) => a.width >= 48 && a.height >= 48 && a.left >= 0 && a.right <= innerWidth && r.every((b, k) => k <= i || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top)); }), 'none too small, none over another');
         const q = await fresh(false, {'blobby.v2': '{"foe":"you","to":-3,"match":{"score":[1]},"beat":7', 'blobby-muted': '1'}); check(await q.evaluate(() => blobby.save.to === 7 && !Object.keys(blobby.save.matches).length), 'a damaged save starts afresh');

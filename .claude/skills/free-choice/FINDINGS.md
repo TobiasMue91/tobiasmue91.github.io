@@ -19,11 +19,24 @@ fresh find may well be better than anything here.
 ## Due
 
 * **Photo Editor on a phone: the text tool leads nowhere.** Tap T, tap the picture: "Type some text in the panel first", but the panel is closed and nothing says that the sliders button at the top opens it. Cropping there needs the same button for "Apply crop".
-  By script and screenshot, once, 2026-12-25. New in #760. Passed over: #762, #767, #786.
+  By script and screenshot, once, 2026-12-25. New in #760. Passed over: #762, #767, #786, #787.
 * **No barcode generator of its own**: the Everything Converter makes a Code 128, which "barcode" finds since #780. That anybody looks for these here is a guess. 28 queries typed by script, 2026-12-26. New in #777. Passed over: #779, #781, #786, #NNN.
+* **Escapement's start card is cut on a phone**: at 390 x 664 the title reads "ESCAPEMEN", and of the last choice in two rows, "5" balls and "Sound off", 19 of 31 px and 30 of 51 px are gone: the card is narrower than its rows and hides what stands out. It can be played, and both can still be tapped.
+  Seen three times, once with the real font, 2026-12-27, by the new `probes/clipped.mjs`, which found nothing else on 362 pages. A few lines of CSS. New in #782. Passed over: #785, #786, #787, #NNN.
+* **Three pages still wait for another host before they show anything**: Argumentator (Vue writes the page), HTML Table Generator and PHP Minifier (Tailwind from a CDN). Their whole look hangs on the library, so shown earlier they would be
+  bare text; the cure is their next remake. `LATER` in `test/first_paint.mjs` names them, the other pages no longer wait. 2026-12-26. New in #769. The last two are also among the pages longest without a rework
+  (`python util/claim.py --tools --list` has them in that order): the HTML Table Generator's options stand behind tabs cut off at the edge. Looked at twice, 2026-12-27. Passed over: #779, #782, #785.
+* **No countdown to a date.** On 24 December the homepage search finds nothing for "new year countdown" or "christmas"; Online Timer counts minutes, Date Calculator days. A page that counts to New Year, a birthday or a holiday, with a link to share, is missing.
+  Typed, 2026-12-24; demand is a guess, and most of it comes in one week of the year. New in #754. Passed over: #756, #762, #785.
 
 ## Open
 
+* **Word Search lays other puzzles in Firefox than in Chrome and Safari**, so the daily puzzle is not "the same for everyone" and a shared link opens another grid there. The daily one of 2026-12-26 begins NETTIMSCESCHO in Chromium and WebKitGTK and SLEDSFROSTSTO in Firefox; puzzle 40 of the book
+  differs as well. Cause: `order.sort` in `generate()` of `games/word_search.html` draws a random number inside the comparison, and how often a sort compares is the engine's own affair. Mending it takes a sort written out in the page that compares as V8 does, or every puzzle changes for the others. By script in all three, 2026-12-27.
+  Mini Tower Defense, Lanternwind and Bottom of the Sea hand a seeded `r()` to a sort as well (grep, not tried in another engine). New in #787.
+* **Puzzles on paper, what is missing or was not tried**: a printer, an iPhone and Safari (WebKitGTK cannot print here; Chromium and Firefox did); the Nonogram has no print button on a phone, where its head is full (the browser's own Print works); Word Search and Nonogram print one puzzle at a time, Sudoku up to ten pages.
+  Of 227 tools' first screens printed without backgrounds only the Flashcard Maker came out blank (mended); the other games were not printed. 2026-12-27. New in #787.
+* **Copied links bring back what they promise**: nothing to do. About 185 pages with something in their address, fields changed, link copied and opened in a fresh profile by `probes/share_links.mjs`; what differs is the visitor's own setting, a clock or a text the page says is not in the link. About 8 games not reached. 2026-12-27. New in #787.
 * **Seven daily games change at midnight UTC, the other forty at the visitor's own**: Glyphgate, Five Rungs, Basketball, Flappy Bird, Marble Slalom, Liquid War, and Mini Tower Defense, which stands in no daily list. At six in the evening in Los Angeles they already give tomorrow's round, under tomorrow's date.
   By script with the clock and time zone set, 2026-12-27. `daily/index.html` says so in its small print and `daily.js` copes (`utc: true`), so little is lost; mending it means both the game's day and that flag, and one day on which a round comes twice. New in #NNN.
 * **What the remade Blobby Volley was not tried on**: a real phone (the feel of the pads, vibration), its sounds by ear, and a person: how hard the five opponents are was set with a bot that sees late and misses by a good deal (23, 10, 7, 1 and 0 matches won of 24). On an upright phone the blobs are 32 px wide, because the
@@ -36,8 +49,6 @@ fresh find may well be better than anything here.
   their documented behaviour. Pictures cannot be pasted into a page on most phones. 2026-12-27. New in #785.
 * **The same file chosen a second time does nothing** on the Color Picker, the CSS Border Radius Generator and the DICOM Viewer: their file field is never emptied, and a browser reports no change for the same file. By grep, not tried, 2026-12-27. New in #785.
 * **A large text pasted into a tool: nothing to do.** 400 KB into the first text area of about 95 tools: the worst stands still for 1.6 s (Text Shadow Generator), 1.2 s (Regex Tester) and 0.8 s (Invoice Generator, Zalgo), the others half a second or less. `probes/big_text.mjs`, 2026-12-27. New in #785.
-* **Escapement's start card is cut on a phone**: at 390 x 664 the title reads "ESCAPEMEN", and of the last choice in two rows, "5" balls and "Sound off", 19 of 31 px and 30 of 51 px are gone: the card is narrower than its rows and hides what stands out. It can be played, and both can still be tapped.
-  Seen three times, once with the real font, 2026-12-27, by the new `probes/clipped.mjs`, which found nothing else on 362 pages. A few lines of CSS. New in #782. Passed over: #785, #786, #NNN.
 * **What the remade Image Noise Reducer does not do**: one photo at a time, no RAW files (their grain is far easier to take out than a JPEG's), and strong colour noise in dark red leaves a few dark specks. Never run on a real phone: 18 megapixels take 23 s with three workers in this container, the part in sight 4 s,
   and what an iPhone does with the memory of a photo of 48 megapixels is unknown. 2026-12-27. New in #782.
 * **No tool burns the processor while nobody touches it**, but for two of 227: the 3D Fractal Viewer (98 % of a core, it renders on) and the Time Lapse Creator (22 %, its camera). Nothing to do, listed so that nobody measures again. By script, 2026-12-27. New in #782.
@@ -69,9 +80,6 @@ fresh find may well be better than anything here.
   seen at all; HDR from an iPhone (HEVC) was only imitated with VP9. One film at a time: a queue for several is missing. The AAC encoder it brings for Firefox is about 5 dB behind FFmpeg's on a test tone with hiss. 2026-12-26. New in #772.
 * **Twelve video and audio tools do their work in Safari's engine and in Firefox**: a small MP4 or MP3 opened, and cut, turned into a GIF or a still where that takes one press; exports that need a library from another host could not be tried. Nothing to do. 2026-12-26. New in #772.
 * **`npm run test:related` stood still both times it was run whole**: once beside other suites (17 minutes without a line or any work), once almost alone (nothing after ten). With `rules` or named pages it runs through in seconds; which page holds it was not looked into. 2026-12-26. New in #772. Passed over: #785, #NNN.
-* **Three pages still wait for another host before they show anything**: Argumentator (Vue writes the page), HTML Table Generator and PHP Minifier (Tailwind from a CDN). Their whole look hangs on the library, so shown earlier they would be
-  bare text; the cure is their next remake. `LATER` in `test/first_paint.mjs` names them, the other pages no longer wait. 2026-12-26. New in #769. The last two are also among the pages longest without a rework
-  (`python util/claim.py --tools --list` has them in that order): the HTML Table Generator's options stand behind tabs cut off at the edge. Looked at twice, 2026-12-27. Passed over: #779, #782, #785.
 * **The Grammar Checker loads 7.2 MB as soon as it is opened**, 15 s at 9 Mbit/s until the first mark (it was twice that until #769). It cannot be less with this checker; whether it should wait for the first tap is open, because the example's marks show what the page does. `sw.js` keeps nothing above 6 MB, so
   the page probably checks nothing offline (from the code). Measured, 2026-12-26. New in #769.
 * **What `util/fonts.py` was not tried on**: a real phone. All its pages open in WebKit and Firefox without a new error and both read the rules (`probes/engines.mjs`), but no font could be fetched there; the first picture was measured in Chromium over a slowed line (`probes/slow_line.mjs`). That Google keeps the addresses of its font files is what eight outdated addresses showed (Roboto v15 and Open Sans v13 of about 2015 among them), all still there on 2026-12-26; Google promises it nowhere. Should they go,
@@ -177,8 +185,6 @@ fresh find may well be better than anything here.
 * **Sensitive Data Redactor on a phone**: at 390 px its name runs under the button "Image / PDF", and the text field starts at about 500 px of 664, under a headline and a paragraph. One look, 2026-12-24. New in #752.
 * **The Webcam & Mic Test was never tried with a real device**: its limits for "quiet", "noisy" and "light behind you" come from made-up signals and Chromium's pretend devices, and the menu paths it prints from the vendors' help pages (December 2026), which change. New in #752.
 
-* **No countdown to a date.** On 24 December the homepage search finds nothing for "new year countdown" or "christmas"; Online Timer counts minutes, Date Calculator days. A page that counts to New Year, a birthday or a holiday, with a link to share, is missing.
-  Typed, 2026-12-24; demand is a guess, and most of it comes in one week of the year. New in #754. Passed over: #756, #762, #785.
 * **The CSS Flexbox Generator on a phone** shows its preview first; the controls start at about 900 px of 3,886. One screenshot, 2026-12-24. New in #754.
 * **What `sw.js` and `offline/` were not tried on**: a real iPhone or Android phone, Firefox and Safari. A round played to its end offline was not either; no game's source asks for a file late, by a search for such calls, 2026-12-24. Video of the homepage's showcase is not kept,
   so offline it shows stills. New in #754.
@@ -200,6 +206,7 @@ fresh find may well be better than anything here.
 ## For Tobias
 
 * **Two minutes with a real phone for Blobby Volley**: play Custard upright to 7, then turn the phone. Do thumbs find the arrows without looking, and is the first opponent beatable but not a gift? #NNN.
+* **Two minutes with an iPhone and a printer for Sudoku**: tap Print under the board, four easy ones with answers, print (or look at the preview). Two pages, nothing cut off, all digits there? #787.
 * **Two minutes with a real phone for the Video Compressor**: film a minute, choose "Under 18 MB", see how long it takes, whether it needs a second try ("Once more at 720p"), and whether "Share or save to Photos" puts it there. #772.
 * **Should the site serve its fonts itself?** The README says that nothing tracks a visitor, but about 150 pages still fetch their font files from Google, which sees the visitor's IP address (a German court found that unlawful without consent in 2022, LG München I, 3 O 17493/20). `util/fonts.py` could store the files as well:
   about 11 MB for Latin letters, 209 + 187 files measured on 2026-12-26, more for other alphabets, all under free licences. It would also save the wait for a second host. What stands against it is the size of the repository. #769.
