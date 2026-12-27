@@ -86,8 +86,10 @@ after its viewport tag and has a `<home-screen></home-screen>` where there is ro
 appears on the site only once it is in that JSON. The ranking lives in `search.js`, shared with `404.html`
 (which GitHub Pages serves for every unknown address, so all its paths start at the root); a name people
 search for that a page's title and description lack goes into its `ALIASES` (only if the page really
-does it), a true synonym of a common word into `SAME`; `npm run test:search` holds the ranking to `test/catalogue_queries.tsv`
-and `test/catalogue_sentences.tsv`.
+does it), a true synonym of a common word into `SAME`. What people *say* when they want the page ("turn video sideways", "flash cards",
+"shopping list") goes into its line of `data/search_words.json`: those words count less than names and are loaded only by who searches.
+`npm run test:search` holds the ranking to `test/catalogue_queries.tsv`, `test/catalogue_sentences.tsv` and `test/catalogue_blind.tsv`; nobody tunes the last one, so it is
+the one that says how good the search is.
 
 The top of the homepage is a showcase: one big game in motion and five more, each a picture that opens its game. **What stands there is
 `showcase` in `data/home.json`**: six places, the first is the big one, each with a list of games of one kind that take turns, a new one every day by the visitor's calendar
@@ -223,7 +225,7 @@ edits). By hand it means eight edits:
 1. `games/<id>.html` or `tools/<id>.html` — the `<title>` and `<meta name="description">` are what the
    catalogue and its search read.
 2. `data/games.json` / `data/tools.json` — append an entry. `id` matches the filename. Add the names people know it by to
-   `ALIASES` in `search.js`. `category` is exactly one id from `data/categories.json`, which also says what belongs in
+   `ALIASES` in `search.js`, and a line of everyday words for what it does to `data/search_words.json`. `category` is exactly one id from `data/categories.json`, which also says what belongs in
    each: go by what a visitor does on the page. There is no "other"; when a group passes 40 entries (`util/check_site.py` says so), split it there.
    A game two or more people can play together gets `"multiplayer": true`, `aiPowered` marks entries that call a language model, and a daily
    round is known from `daily.js`: these three are the switches beside the categories. `tags` (vocabulary in `util/new_entry.py`) and, on older entries,
