@@ -8,6 +8,8 @@
 // If nothing contains all the words, these are tried in turn and `fuzzy` is true: words written
 // apart or together ("stop watch"), words one or two typos away, and last the entries that have
 // the weightier words of the query. A single word nothing knows still finds nothing.
+// CatalogueSearch.learn(words) adds data/search_words.json: per page the everyday words for what it does ("flash cards",
+// "turn video sideways"). They count less than a name, and pages load them once somebody starts to search.
 // CatalogueSearch.place(query) -> a page beside the catalogue the query asks for ("offline games"), or undefined.
 // Test: node test/catalogue_search.mjs (test/catalogue_queries.tsv holds what people type)
 (function (root) {
@@ -15,7 +17,7 @@
     const FILLER = new Set(('a an the to for of and or with in on at by from into it is be my me your i you we us do does can how what '
         + 'that this some any want need please free online browser web app website best good make making made get use using '
         + 'something someone without take show am are really '
-        + 'put out look like looks have has been kind should would when which if so there all give want wants several many much').split(' '));
+        + 'play put out look like looks have has been kind should would when which if so there all give want wants several many much').split(' '));
     const TYPE_WORDS = {game: 'game', games: 'game', tool: 'tool', tools: 'tool'};
     // Words that ask for the same thing. Only true equals belong here: a word that merely lies near ("cut" and
     // "crop") sends people to the wrong page. What only one page is called goes into ALIASES.
@@ -48,7 +50,7 @@
         interactive_buddy: 'kick the buddy, ragdoll', jump: 'doodle jump', kurve: 'zatacka, curve fever, tron curve game', lanternwind: 'flying game',
         lights_out: 'lights out', liquid_war: 'army game', living_rps: 'rock paper scissors simulation', lumenwright: 'laser puzzle, mirrors',
         mastermind: 'bulls and cows', memory_match: 'memory, memory game, matching pairs, pairs, concentration', menagerie: 'natural selection, evolution game',
-        mind_meter: 'human benchmark, brain training', mini_tower_defense: 'td game', monkeytype: 'wpm typing speed', moorhuhn: 'crazy chicken, moorhuhn',
+        mind_meter: 'human benchmark, brain training, brain test', mini_tower_defense: 'td game', monkeytype: 'wpm typing speed, typing test', moorhuhn: 'crazy chicken, moorhuhn',
         mushy_peas: 'demolition simulator, destruction game, destroy city, smash game, wrecking game, teardown, rage room, theme park, first person', mystery_ai: 'detective game, murder mystery, crime game', nine_holes: 'crazy golf, putt putt', nonogram: 'picross, griddler, hanjie',
         number_guess: 'guess the number, higher or lower', obstacle_dodge: 'dodge game', one_evening: 'detective game, whodunit', peggle: 'pachinko, peg shooter, peg game',
         pingu_throw: 'yeti sports, penguin game', procession: 'slay the spire', pulseforge: 'guitar hero, music game, rhythm game, osu',
@@ -57,7 +59,7 @@
         simon_says: 'simon, repeat the pattern', solitaire: 'klondike patience', space_invaders: 'galaga, alien shooter', spider_solitaire: 'spider, spider cards, spider patience',
         sql_minifier: 'sql beautifier, pretty print sql, sql formatter', sprocket: 'jump and run, super mario', stack_tower: 'stack', strata: 'falling sand, powder game, sandbox', suika: 'watermelon game, fruit merge',
         sudoku: 'soduko, sodoku', sunset_hoops: 'basketball shooting', tic_tac_toe_mp: 'tik tak toe, noughts and crosses, xo', tilt_maze: 'ball maze, marble labyrinth',
-        timberbound: 'lumberjack, tree cutting', topple: 'party game', two_truths_one_lie: 'icebreaker', typing_game: 'typing race, learn to type, typing game',
+        timberbound: 'lumberjack, tree cutting', topple: 'party game', two_truths_one_lie: 'icebreaker', typing_game: 'typing race, learn to type, typing game, typing test',
         void: 'hole io', void_runner: 'endless runner', webcraft: 'minecraft', water_sort: 'color sort, ball sort, sort puzzle, liquid sort, bottle sort, tube sort, sortpuz, fish sort, bird sort, sorting game',
         whac: 'whack a mole',
         who_wants_to_be_a_millionaire: 'quiz, quiz game, trivia, general knowledge', word_rain: 'falling words', word_search: 'wordsearch, find words',
@@ -122,6 +124,7 @@
         password_generator: 'random password, strong password, passphrase',
         password_strength_checker: 'is my password safe secure, how strong is my password, test password',
         paste_to_download: 'save clipboard to file, clipboard to png jpg, paste screenshot, save screenshot, save text as file, excel to csv', paste_table: 'copy table from website, table to excel', pdf_compressor: 'shrink pdf, reduce pdf size, make pdf smaller, compress pdf to 200kb, compress pdf to 100kb, compress pdf to 1mb, pdf too big for email, pdf too large', pdf_editor: 'write on pdf, fill pdf, edit text in pdf, change text in pdf, edit words in pdf, replace text in pdf, change date on pdf, whiteout pdf, white out text, erase text from pdf, typewriter pdf, correct a typo in a pdf', pdf_merger: 'combine join, one pdf',
+        pdf_merger: 'merge pdf, merge pdfs, combine pdf, join pdf, join pdfs, join two pdfs, put several pdfs into one',
         pdf_page_rotator: 'turn pdf upside down, sideways pdf', pdf_password_unlocker: 'unlock pdf, remove pdf password',
         pdf_sign: 'e signature, sign document', pdf_splitter: 'extract pdf pages, take one page out of a pdf, separate pdf pages',
         percentage_calculator: 'percent off, discount calculator, percentage increase', photo_filter_editor: 'instagram filters, black and white photo',
@@ -163,7 +166,11 @@
     // out as well, so "make a qr code" is the alias "qr code"; an alias keeps its own ("what time is it" is not "time").
     const phrase = (s, bare) => words(s).filter(w => !TYPE_WORDS[w] && !(bare && FILLER.has(w))).map(stem).join(' ');
 
-    const indexed = new WeakMap();
+    let indexed = new WeakMap(), learnt = {};
+    function learn(words) {
+        learnt = words || {};
+        indexed = new WeakMap();
+    }
 
     function index(x) {
         let i = indexed.get(x);
@@ -175,6 +182,8 @@
                 id: [...own, ...words(ALIASES[x.id]).filter(w => !FILLER.has(w))],
                 tags: words(tags.map(t => t + ' ' + (TAG_WORDS[t] || '')).join(' ')),
                 desc: words(x.description),
+                said: words(learnt[x.id]).filter(w => !FILLER.has(w)),
+                asks: new Set((learnt[x.id] || '').split(',').map(s => phrase(s, true)).filter(Boolean)),
                 names: new Set((ALIASES[x.id] || '').split(',').map(s => phrase(s)).filter(Boolean))
             };
             // Neighbours written as one word, for "wordsearch" and "minegolf"; ids for "8ball".
@@ -190,9 +199,10 @@
     function fieldScore(list, w, whole, start, inside) {
         let best = 0;
         for (const c of list) {
-            if (c === w || stem(c) === w) return whole;
-            if (c.startsWith(w)) best = Math.max(best, start);
-            else if (w.length > 4 && c.includes(w)) best = Math.max(best, inside);
+            if (c.startsWith(w)) {
+                if (c.length === w.length || c.length === w.length + 1 && stem(c) === w) return whole;
+                best = Math.max(best, start);
+            } else if (w.length > 4 && c.includes(w)) best = Math.max(best, inside);
         }
         return best;
     }
@@ -241,10 +251,27 @@
         return 0;
     }
 
+    // "pdf to jpg" is not "jpg to pdf": +1 for a title that turns the one into the other as asked, -1 for one that
+    // makes something else of either. Only titles with a "to" of their own have a direction.
+    const PICTURE = new Set('image picture photo jpg jpeg png webp heic gif bmp avif'.split(' '));
+    const alike = (a, b) => a === b || (SAME.get(a) || []).includes(b) || PICTURE.has(a) && PICTURE.has(b);
+    function direction({title, desc}, from, to) {
+        const at = title.indexOf('to');
+        if (at < 1) return 0;
+        if (desc.some((w, n) => w === 'to' && stem(desc[n - 1]) === from && stem(desc[n + 1]) === to)) return 1;   // "or JSON to CSV"
+        const has = (list, w) => list.some(c => alike(stem(c), w)), before = title.slice(Math.max(0, at - 2), at), after = title.slice(at + 1, at + 3);
+        return has(after, to) ? +has(before, from) : -(has(before, to) || has(before, from) && !desc.some(w => stem(w) === to));
+    }
+
+    // The same for the words of data/search_words.json: at most 20.
+    const saidScore = (i, w) => Math.max(fieldScore(i.said, w, 20, w.length > 3 ? 12 : 0, 0), ...(SAME.get(w) || []).map(o => fieldScore(i.said, o, 16, 0, 0)));
+
     function find(entries, query) {
         const all = [...new Set(words(query))];
         let type = null;
         let terms = all.filter(w => !FILLER.has(w));
+        // "turn a photo into a drawing" does not turn the photo round.
+        if (/\bturn\b.*\b(in)?to\b/.test(norm(query))) terms = terms.filter(w => w !== 'turn');
         const named = terms.filter(w => !TYPE_WORDS[w]);
         if (named.length && named.length < terms.length) type = TYPE_WORDS[terms.find(w => TYPE_WORDS[w])];
         // "games" on its own is a wish for the games, not for the word.
@@ -254,36 +281,40 @@
         terms = terms.map(stem);
         if (!terms.length) return {list: [...entries], fuzzy: false};
         const whole = phrase(query), bare = phrase(query, true);
+        const turn = norm(query).match(/([\p{L}\p{N}]+)s? (?:in)?to (?:an? )?([\p{L}\p{N}]+)/u);
 
         const kept = new Map();   // the passes below ask for the same words again
-        const column = (w, fuzzy) => {
-            const key = w + (fuzzy ? '~' : '');
-            if (!kept.has(key)) kept.set(key, entries.map(x => wordScore(index(x), w, fuzzy)));
+        const column = (w, fuzzy, wide) => {
+            const key = w + (fuzzy ? '~' : '') + (wide ? '+' : '');
+            if (!kept.has(key)) kept.set(key, wide ? column(w, fuzzy).map((s, n) => s < 20 ? Math.max(s, saidScore(index(entries[n]), w)) : s)
+                : entries.map(x => wordScore(index(x), w, fuzzy)));
             return kept.get(key);
         };
-        const run = (terms, fuzzy) => {
-            const columns = terms.map(w => column(w, fuzzy)), scores = entries.map((x, n) => columns.map(c => c[n]));
+        const run = (terms, fuzzy, wide) => {
+            const columns = terms.map(w => column(w, fuzzy, wide)), scores = entries.map((x, n) => columns.map(c => c[n]));
             return entries.map((x, n) => {
-                const i = index(x), called = i.names.has(whole) ? 130 : i.names.has(bare) ? 100 : 0, s = scores[n];
-                if (!called && s.includes(0)) return null;
+                const i = index(x), called = i.names.has(whole) ? 130 : i.names.has(bare) ? 100 : 0, asked = wide && i.asks.has(bare), s = scores[n];
+                if (!called && !asked && s.includes(0)) return null;
                 let score = s.reduce((a, b) => a + b, 0);
+                if (asked) score = Math.max(score, 60 * terms.length);   // as good as a name, never better than a title
                 // The more of the title the query covers, the likelier it is the page itself: "timer"
                 // is Timer before Pomodoro Timer.
                 const said = c => terms.includes(stem(c)) || (fuzzy && terms.some(w => near(w, c)));
                 score += 30 * i.title.filter(said).length / (i.title.length || 1);
-                if (norm(x.id).split('_').every(said)) score += 20;
+                if (norm(x.id).split('_').every(said)) score += terms.join('_') === stem(norm(x.id)) ? 80 : 20;   // "solitaire" is Solitaire before Mahjong Solitaire
                 score += called * terms.length;   // as typed before without its filler
+                if (turn) score += 130 * direction(i, stem(turn[1]), stem(turn[2]));
                 // "card game" leans towards games without hiding the tools.
                 if (type && x.type === type) score += 90;
-                return {x, n, score};
+                return {x, n, score, asked, named: Math.max(...s) >= 45};
             }).filter(Boolean).sort((a, b) => b.score - a.score
-                || String(b.x.date).localeCompare(String(a.x.date)) || a.n - b.n).map(r => r.x);
+                || String(b.x.date).localeCompare(String(a.x.date)) || a.n - b.n);
         };
 
         // The entries that answer most of a longer query, each word weighing the more the fewer entries know it, and
         // half as much when only the description has it. One word there proves nothing; two together do.
         const closest = () => {
-            const columns = terms.map(w => column(w, false));
+            const columns = terms.map(w => column(w, false, true));
             const weight = columns.map(c => Math.log(1 + entries.length / Math.max(1, c.filter(Boolean).length)));
             const total = weight.reduce((a, b) => a + b, 0);
             return entries.map((x, n) => {
@@ -298,14 +329,19 @@
             }).filter(r => r.fits).sort((a, b) => b.score - a.score || a.n - b.n).slice(0, 8).map(r => r.x);
         };
 
-        let list = run(terms, false);
+        // The everyday words join in: as a whole phrase, or to go with a word of the page's name ("weather" is no wish for
+        // the page that has "weather abroad" among its phrases), and not far behind the best of the list.
+        const only = rows => rows.map(r => r.x);
+        const exact = new Set(only(run(terms, false))), wide = run(terms, false, true).filter(r => exact.has(r.x) || r.asked || r.named);
+        let list = exact.size || wide.some(r => r.asked)
+            ? only(wide.filter(r => exact.has(r.x) || r.asked || r.score >= .25 * wide[0].score)) : [];
         // A number no page knows is part of the job, not of the name: "12 minute timer".
         const plain = terms.filter(w => !/^\d+$/.test(w));
-        if (!list.length && plain.length && plain.length < terms.length) list = run(plain, false);
+        if (!list.length && plain.length && plain.length < terms.length) list = only(run(plain, false));
         if (list.length) return {list, fuzzy: false};
-        for (let n = 1; n < terms.length && !list.length; n++) list = run([...terms.slice(0, n - 1), terms[n - 1] + terms[n], ...terms.slice(n + 1)], false);
-        if (!list.length) list = run(terms, true);
-        if (!list.length && terms.length > 1) list = closest();
+        for (let n = 1; n < terms.length && !list.length; n++) list = only(run([...terms.slice(0, n - 1), terms[n - 1] + terms[n], ...terms.slice(n + 1)], false));
+        if (!list.length) list = only(run(terms, true));
+        if (!list.length) list = [...new Set([...(terms.length > 1 ? closest() : []), ...only(wide)])].slice(0, 8);
         return {list, fuzzy: list.length > 0};
     }
 
@@ -320,5 +356,5 @@
         asks: /\boff ?line\b|\b(no|without|with no) (a |any )?(wi ?fi|internet|connection|network|data)\b|\b(air|aero)?plane mode\b|\bon (a|the) (air|aero)?plane\b|^(air|aero)?plane$/}];
     const place = query => PLACES.find(p => p.asks.test(String(query).toLowerCase().replace(/[-\u2010-\u2015\s]+/g, ' ')));
 
-    root.CatalogueSearch = {find, terms, place};
+    root.CatalogueSearch = {find, terms, place, learn};
 })(typeof globalThis !== 'undefined' ? globalThis : window);

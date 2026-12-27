@@ -555,7 +555,8 @@
         let {list, fuzzy} = CatalogueSearch.find(all, q);
         if (place && fuzzy) list = [], fuzzy = false;   // what is close to "no wifi" is no answer beside the page itself
         const found = list.length + (place ? 1 : 0), count = found === 1 ? '1 match' : `${found} matches`;
-        set('hitsStatus', !found ? 'Nothing found' : fuzzy ? `No exact match, ${list.length} close` : count);
+        const waiting = !found && learn.asked && !learn.done;   // the words that may still find it are on their way
+        set('hitsStatus', waiting ? '' : !found ? 'Nothing found' : fuzzy ? `No exact match, ${list.length} close` : count);
         const first = place ? `
       <a class="hit" role="option" id="hitPlace" tabindex="-1" aria-selected="false" href="${place.url}">
         <img src="img/android-chrome-192x192.png" alt="" width="44" height="44">
@@ -567,7 +568,7 @@
         <span style="min-width:0"><b>${esc(name(x))}</b><small>${esc(hitLine(x))}</small></span>
         <i class="${x.type}">${x.type}</i>
       </a>`).join('') + (list.length > HITS ? `<a class="hit all" role="option" id="hitAll" tabindex="-1" aria-selected="false" href="#browse">Show all ${list.length} ${fuzzy ? 'close matches' : 'matches'}</a>` : '')
-            : `<p>Nothing found for “${esc(q)}”. Try another word, or look through <a href="games/">all games</a> or <a href="tools/">all tools</a>.</p>`;
+            : waiting ? '<p>Searching…</p>' : `<p>Nothing found for “${esc(q)}”. Try another word, or look through <a href="games/">all games</a> or <a href="tools/">all tools</a>.</p>`;
         hits.scrollTop = 0;
         hits.hidden = false;
         field.setAttribute('aria-expanded', String(found > 0));
@@ -923,6 +924,19 @@
         restoringFromURL = false;
     });
 
+    // The everyday words for what each page does are 28 KB on the line, so only who searches loads them. The hits are
+    // there before; with the words they are gone through once more, unless an arrow key stands on one of them already.
+    const learn = () => learn.asked ||= fetch('data/search_words.json').then(r => r.json()).then(words => {
+        CatalogueSearch.learn(words);
+        if (!state.search.trim()) return;
+        urlWriteMode = 'replace';
+        apply();
+    }).catch(() => { /* the names alone find most of it */ }).finally(() => {
+        learn.done = true;
+        if (!hits.hidden && at < 0) showHits();
+    });
+    ['srch', 'srchTop', 'srchMobile', 'srchBrowse'].forEach(id => ['focus', 'input'].forEach(t => document.getElementById(id)?.addEventListener(t, learn)));
+
     // First paint: seed the inputs from the URL and normalise the address bar
     // (replaceState, so we don't push a bogus entry on top of the landing page).
     const early = !hadURLState && field.value;   // typed before the catalogue had arrived
@@ -932,6 +946,7 @@
     apply();
     updateBurgerDot();
     if (early) showHits();
+    if (state.search) learn();
 
     // A shared link points at a filtered result set — land the reader on it.
     if (hadURLState && !location.hash) {
