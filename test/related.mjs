@@ -173,7 +173,7 @@ const ENDS = {
     aye_or_nay: ['finish', '', 'finish()'],
     backgammon: ['doOver', '#bCpu', "S.result = {winner: 0, kind: 'single', mult: 1}; doOver(runId)"],
     bingo: ['finish', '#goAlt', 'finish()'],
-    blobby_volley: ['showOver', '#startBtn', 'setTimeout(showOver)'],
+    blobby_volley: ['showOver', '#play', 'setTimeout(showOver)'],
     bubble_shooter: ['gameOver', '#sNew', 'gameOver()'],
     catchcircle: ['show', 'start()', "game.lives = 0; game.over = true; onEvents([{type: 'over'}])"],
     checkers: ['finish', '#play', "finish({winner: C.RED, why: 'moves'})"],

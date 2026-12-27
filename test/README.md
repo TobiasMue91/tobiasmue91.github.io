@@ -235,6 +235,18 @@ Node's `vm`. The page around them is checked in Chromium.
 Each check has been seen failing: a solver that settles a subset difference as mines too
 eagerly, a flood fill that reopens open cells, and a deal that spares only the clicked cell.
 
+## Blobby Volley
+
+```sh
+npm run test:blobby                      # or: node test/blobby_volley.mjs, about 25 s
+node test/blobby_volley.mjs rules ladder # one or more named suites: physics, rules, ladder, page
+```
+
+`physics`, `rules` and `ladder` run the page's `<script id="core">` in Node: the ball's one speed and direction after a touch, jump heights, both
+sides mirror images; touches, serve, scoring, two clear points; and that each of the five opponents beats the one before it and none ever stands still
+for good (a serve it jumped past did that once). `page` needs Chromium and plays with real touches, keys and the mouse, upright and sideways.
+A changed number in `CAST` needs `ladder`; how a newcomer fares was tuned with a bot, see the pull request that brought the suite.
+
 ## Connect Four
 
 ```sh

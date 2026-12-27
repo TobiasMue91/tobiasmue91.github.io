@@ -18,7 +18,14 @@ fresh find may well be better than anything here.
 
 ## Due
 
-* **Blobby Volley on a phone**: its menu offers W A D, arrow keys and mouse, "Play" lies below the first screen, and the court takes two fifths of an upright phone; the menu opens with a paragraph on scoring. No suite. Seen and played by script, 2026-12-27. New in #780. Passed over: #782, #785, #786, #787, #789, #790.
+* **Escapement's start card is cut on a phone**: at 390 x 664 the title reads "ESCAPEMEN", and of the last choice in two rows, "5" balls and "Sound off", 19 of 31 px and 30 of 51 px are gone: the card is narrower than its rows and hides what stands out. It can be played, and both can still be tapped.
+  Seen three times, once with the real font, 2026-12-27, by the new `probes/clipped.mjs`, which found nothing else on 362 pages. A few lines of CSS. New in #782. Passed over: #785, #786, #787, #790, #791.
+* **Three pages still wait for another host before they show anything**: Argumentator (Vue writes the page), HTML Table Generator and PHP Minifier (Tailwind from a CDN). Their whole look hangs on the library, so shown earlier they would be
+  bare text; the cure is their next remake. `LATER` in `test/first_paint.mjs` names them, the other pages no longer wait. 2026-12-26. New in #769. The last two are also among the pages longest without a rework
+  (`python util/claim.py --tools --list` has them in that order): the HTML Table Generator's options stand behind tabs cut off at the edge. Looked at twice, 2026-12-27. Passed over: #779, #782, #785, #789.
+* **No countdown to a date.** On 24 December the homepage search finds nothing for "new year countdown" or "christmas"; Online Timer counts minutes, Date Calculator days. A page that counts to New Year, a birthday or a holiday, with a link to share, is missing.
+  Typed, 2026-12-24; demand is a guess, and most of it comes in one week of the year. New in #754. Passed over: #756, #762, #785.
+* **`npm run test:related` stood still both times it was run whole**: once beside other suites (17 minutes without a line or any work), once almost alone (nothing after ten). With `rules` or named pages it runs through in seconds; which page holds it was not looked into. 2026-12-26. New in #772. Passed over: #785, #790, #791.
 
 ## Open
 
@@ -43,14 +50,18 @@ fresh find may well be better than anything here.
 * **Puzzles on paper, what is missing or was not tried**: a printer, an iPhone and Safari (WebKitGTK cannot print here; Chromium and Firefox did); the Nonogram has no print button on a phone, where its head is full (the browser's own Print works); Word Search and Nonogram print one puzzle at a time, Sudoku up to ten pages.
   Of 227 tools' first screens printed without backgrounds only the Flashcard Maker came out blank (mended); the other games were not printed. 2026-12-27. New in #787.
 * **Copied links bring back what they promise**: nothing to do. About 185 pages with something in their address, fields changed, link copied and opened in a fresh profile by `probes/share_links.mjs`; what differs is the visitor's own setting, a clock or a text the page says is not in the link. About 8 games not reached. 2026-12-27. New in #787.
+* **Seven daily games change at midnight UTC, the other forty at the visitor's own**: Glyphgate, Five Rungs, Basketball, Flappy Bird, Marble Slalom, Liquid War, and Mini Tower Defense, which stands in no daily list. At six in the evening in Los Angeles they already give tomorrow's round, under tomorrow's date.
+  By script with the clock and time zone set, 2026-12-27. `daily/index.html` says so in its small print and `daily.js` copes (`utc: true`), so little is lost; mending it means both the game's day and that flag, and one day on which a round comes twice. New in #791.
+* **What the remade Blobby Volley was not tried on**: a real phone (the feel of the pads, vibration), its sounds by ear, and a person: how hard the five opponents are was set with a bot that sees late and misses by a good deal (23, 10, 7, 1 and 0 matches won of 24). On an upright phone the blobs are 32 px wide, because the
+  court has to be as wide as the screen. WebKitGTK and Firefox play it without an error. 2026-12-27. New in #791.
+* **Alarms in a tab that is not in front: nothing to do** for the Timer and the Pomodoro Timer. Chrome wakes a hidden tab's repeating timers once a minute after five minutes; the Timer puts its alarm on the audio clock when it starts, the Pomodoro and the To-Do List wait with a single timeout. From the code, 2026-12-27. New in #791.
+* **77 of 243 tool pages have no dark colours** (`prefers-color-scheme`), some of them because they are dark anyway. By grep, not gone through; as many designs as pages. 2026-12-27. New in #791.
 * **What the remade Audio Normalizer was not tried on**: a real phone (one hour of stereo took 2.6 GB of memory and three minutes here, beside other work; an iPhone may drop the page), real voices (its talkers are synthesised; "Even out" has 24 dB of lift, which raises a room's hum with a whisper), and
   the MP3 encoder in Safari and Firefox, which could not load it here; both play, compute and save WAV. It writes no M4A or OGG, takes over only an MP3's title and cover, and of a video gives the sound, not the film. New in #786, 2026-12-27.
 * **What pasting a file (`drop.js`) was not tried on**: a real Mac and Windows. In Chromium and Firefox a picture and a file came from this container's own clipboard; WebKitGTK hands a page nothing from it, so there the paste was a made-up event. What Finder and Explorer put beside a file (nothing, or its name) is from
   their documented behaviour. Pictures cannot be pasted into a page on most phones. 2026-12-27. New in #785.
 * **The same file chosen a second time does nothing** on the Color Picker, the CSS Border Radius Generator and the DICOM Viewer: their file field is never emptied, and a browser reports no change for the same file. By grep, not tried, 2026-12-27. New in #785.
 * **A large text pasted into a tool: nothing to do.** 400 KB into the first text area of about 95 tools: the worst stands still for 1.6 s (Text Shadow Generator), 1.2 s (Regex Tester) and 0.8 s (Invoice Generator, Zalgo), the others half a second or less. `probes/big_text.mjs`, 2026-12-27. New in #785.
-* **Escapement's start card is cut on a phone**: at 390 x 664 the title reads "ESCAPEMEN", and of the last choice in two rows, "5" balls and "Sound off", 19 of 31 px and 30 of 51 px are gone: the card is narrower than its rows and hides what stands out. It can be played, and both can still be tapped.
-  Seen three times, once with the real font, 2026-12-27, by the new `probes/clipped.mjs`, which found nothing else on 362 pages. A few lines of CSS. New in #782. Passed over: #785, #786, #787, #790.
 * **What the remade Image Noise Reducer does not do**: one photo at a time, no RAW files (their grain is far easier to take out than a JPEG's), and strong colour noise in dark red leaves a few dark specks. Never run on a real phone: 18 megapixels take 23 s with three workers in this container, the part in sight 4 s,
   and what an iPhone does with the memory of a photo of 48 megapixels is unknown. 2026-12-27. New in #782.
 * **No tool burns the processor while nobody touches it**, but for two of 227: the 3D Fractal Viewer (98 % of a core, it renders on) and the Time Lapse Creator (22 %, its camera). Nothing to do, listed so that nobody measures again. By script, 2026-12-27. New in #782.
@@ -81,10 +92,6 @@ fresh find may well be better than anything here.
 * **What the Video Compressor was not tried on**: a real phone or a computer with a video chip, where its encoder is another one; here it was Chromium's OpenH264 in software, and Firefox's. How near a phone's encoder keeps to a rate decides how often a second try is needed. WebKitGTK writes no H.264, so Safari's MP4 was not
   seen at all; HDR from an iPhone (HEVC) was only imitated with VP9. One film at a time: a queue for several is missing. The AAC encoder it brings for Firefox is about 5 dB behind FFmpeg's on a test tone with hiss. 2026-12-26. New in #772.
 * **Twelve video and audio tools do their work in Safari's engine and in Firefox**: a small MP4 or MP3 opened, and cut, turned into a GIF or a still where that takes one press; exports that need a library from another host could not be tried. Nothing to do. 2026-12-26. New in #772.
-* **`npm run test:related` stood still both times it was run whole**: once beside other suites (17 minutes without a line or any work), once almost alone (nothing after ten). With `rules` or named pages it runs through in seconds; which page holds it was not looked into. 2026-12-26. New in #772. Passed over: #785, #790.
-* **Three pages still wait for another host before they show anything**: Argumentator (Vue writes the page), HTML Table Generator and PHP Minifier (Tailwind from a CDN). Their whole look hangs on the library, so shown earlier they would be
-  bare text; the cure is their next remake. `LATER` in `test/first_paint.mjs` names them, the other pages no longer wait. 2026-12-26. New in #769. The last two are also among the pages longest without a rework
-  (`python util/claim.py --tools --list` has them in that order): the HTML Table Generator's options stand behind tabs cut off at the edge. Looked at twice, 2026-12-27. Passed over: #779, #782, #785, #789.
 * **The Grammar Checker loads 7.2 MB as soon as it is opened**, 15 s at 9 Mbit/s until the first mark (it was twice that until #769). It cannot be less with this checker; whether it should wait for the first tap is open, because the example's marks show what the page does. `sw.js` keeps nothing above 6 MB, so
   the page probably checks nothing offline (from the code). Measured, 2026-12-26. New in #769.
 * **What `util/fonts.py` was not tried on**: a real phone. All its pages open in WebKit and Firefox without a new error and both read the rules (`probes/engines.mjs`), but no font could be fetched there; the first picture was measured in Chromium over a slowed line (`probes/slow_line.mjs`). That Google keeps the addresses of its font files is what eight outdated addresses showed (Roboto v15 and Open Sans v13 of about 2015 among them), all still there on 2026-12-26; Google promises it nowhere. Should they go,
@@ -106,7 +113,7 @@ fresh find may well be better than anything here.
 * **What the Passport Photo Maker was not tried on**: a real phone, Firefox and Safari, a real printer, and no photo of it was handed in at an office. The face finder (`data/facefinder`) found the face in seven of eight portraits, all at the right way up; its lines were off by about a tenth of the head at worst, which is why the page calls them a guess. Three-quarter views and hats are the visitor's to place.
   Whether the head is measured with the hair (US, Indian visa and OCI, New Zealand) or to the skull (Schengen, Canada, Australia, Singapore) decides the cut; the pages of China, Japan and Passport Seva do not say, and the skull is taken there.
   The rules of the US, Australia, New Zealand (passport), Canada (visa), Ireland, Germany and Japan were read in excerpts a search engine shows of the official pages, because those sites refused this container; the others on the pages themselves. All 2026-12-25; they change, a look once a year is due. New in #766.
-* **Fractal Viewer on a phone**: the live Julia window and the read-out cover about two thirds of a picture 240 px high. Two screenshots, 2026-12-25. New in #760.
+* **Fractal Viewer on a phone**: the live Julia window and the read-out cover about two thirds of a picture 240 px high. Two screenshots, 2026-12-25. New in #760. Passed over: #791.
 * **What the Regex Tester was not tried on**: a real phone, Firefox and Safari. Its marks lie behind the text field and have to break lines where the field does; an iPhone's text area has 3 px more of its own, allowed for from other pages' experience.
   The code it writes was run by Python 3.13, PHP 8.3, Java 21 and Go 1.27; C# and Ruby are missing, C# because no .NET was there to test it. The code finds whole matches only, not their groups. The answer to a tap on a line stands below the text, where a real phone's keyboard may cover it. 2026-12-25. New in #760.
 
@@ -190,8 +197,6 @@ fresh find may well be better than anything here.
 * **Sensitive Data Redactor on a phone**: at 390 px its name runs under the button "Image / PDF", and the text field starts at about 500 px of 664, under a headline and a paragraph. One look, 2026-12-24. New in #752.
 * **The Webcam & Mic Test was never tried with a real device**: its limits for "quiet", "noisy" and "light behind you" come from made-up signals and Chromium's pretend devices, and the menu paths it prints from the vendors' help pages (December 2026), which change. New in #752.
 
-* **No countdown to a date.** On 24 December the homepage search finds nothing for "new year countdown" or "christmas"; Online Timer counts minutes, Date Calculator days. A page that counts to New Year, a birthday or a holiday, with a link to share, is missing.
-  Typed, 2026-12-24; demand is a guess, and most of it comes in one week of the year. New in #754. Passed over: #756, #762, #785.
 * **The CSS Flexbox Generator on a phone** shows its preview first; the controls start at about 900 px of 3,886. One screenshot, 2026-12-24. New in #754.
 * **What `sw.js` and `offline/` were not tried on**: a real iPhone or Android phone, Firefox and Safari. A round played to its end offline was not either; no game's source asks for a file late, by a search for such calls, 2026-12-24. Video of the homepage's showcase is not kept,
   so offline it shows stills. New in #754.
@@ -212,6 +217,7 @@ fresh find may well be better than anything here.
 
 ## For Tobias
 
+* **Two minutes with a real phone for Blobby Volley**: play Custard upright to 7, then turn the phone. Do thumbs find the arrows without looking, and is the first opponent beatable but not a gift? #791.
 * **One minute with a real phone for the PDF Editor and the Photo Editor**: open a PDF while the browser's bars show; the two rows of tools should stand above them. Then a photo, the T tool, type a word below the picture, tap the picture. #789.
 * **Two minutes with a printer and a barcode scanner (a phone's camera will do) for the Barcode Generator**: print a sheet on plain paper at 100 %, hold it behind your labels against the light, and scan one. Do the labels lie where they should, and is the number right? #790.
 * **Two minutes with an iPhone and a printer for Sudoku**: tap Print under the board, four easy ones with answers, print (or look at the preview). Two pages, nothing cut off, all digits there? #787.
