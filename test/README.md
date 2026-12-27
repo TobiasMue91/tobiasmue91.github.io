@@ -5291,3 +5291,15 @@ node test/water_sort.mjs rules   # without a browser, about a second
 `water_sort.mjs` reads the rules of `games/water_sort.html` out of its `<script id="core">`. `rules`: pours by hand with hidden layers, padlocks, tumblers and tinted bottles, 200 random games that lose no drop,
 all 100 deals can be sorted without the spare bottle, grow harder and have a par that can be reached, every tune has full bars and a chord for each. The deals are pinned, since a saved game is a list of pours. `page`: in Chromium,
 deals of the day, a round kept over a reload, undo, dead end and Rewind, a whole song by taps up to the next one, hints, the setlist, every house drawn, saves of the first tour (36 songs) and the second (80), and damaged ones.
+
+## Image Noise Reducer
+
+```sh
+npm run test:noisereducer
+node test/image_noise_reducer.mjs core   # without a browser, about ten seconds
+```
+
+`image_noise_reducer.mjs` measures what the page does to a picture. `core`, the `<script id="core">` in Node: the noise found is the noise put in, also behind a JPEG's rounding and not where texture only looks like it; cleaning gains so many dB, less of it leaves more
+grain; a clean picture stays as it is; tiles without a seam; specks go, corners and thin lines stay; transparency, tiny sizes, EXIF. `page`, in Chromium: the example against the same scene at ISO 100 (`test/image_noise_reducer/iso100.jpg`), a file, a paste, no picture, Save pressed early, formats, names, sliders, keyboard.
+The constants of the core were set on 16 pairs of the Natural Image Noise Dataset (a scene at ISO 2500 to 25600 against ISO 100, CC0 and CC BY, on Wikimedia Commons as `NIND_<scene>_ISO<n>`), as they are and as JPEG at quality 82, and judged after a gain and offset per colour, because the exposures differ a little.
+The pairs are too large to keep here. Whoever changes a constant fetches some again: one scene says little.

@@ -22,7 +22,6 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url)), PATIENCE = 8000;
 // Pages whose whole look is made by a library of another host: painted before it, they would be a heap of bare text. Take one out with its next remake.
 const LATER = {
     argumentator: 'Vue writes the page', html_table_generator: 'Tailwind from a CDN', php_code_minifier: 'Tailwind from a CDN',
-    image_noise_reducer: 'Bootstrap from a CDN',
 };
 
 const names = process.argv.slice(2);
