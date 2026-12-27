@@ -143,6 +143,9 @@ const SUITES = {
             await p.fill('#q', ''); await p.click('#l9 .t'); await p.click('#inside'); eq(await p.inputValue('#in'), '{"q":[1]}', 'JSON inside a text can be opened');
             // A large file: worker, only the lines in sight, the last line reachable, nothing lost.
             const big = '[' + Array.from({length: 40000}, (_, i) => `{"id":${i},"price":${i}.50,"name":"user ${i}"}`).join() + ']';
+            let question = '', answer = false; p.on('dialog', d => { question = d.message(); answer ? d.accept() : d.dismiss(); });
+            await p.setInputFiles('#pick', {name: 'small.json', mimeType: 'application/json', buffer: Buffer.from('[0]')}); await p.waitForTimeout(150);
+            eq([question, await p.inputValue('#in')], ['Replace your text with small.json?', '{"q":[1]}'], 'a file asks before it replaces text, and a no keeps it'); answer = true;
             const t = Date.now(); await p.setInputFiles('#pick', {name: 'orders.json', mimeType: 'application/json', buffer: Buffer.from(big)}); await p.waitForFunction(() => document.getElementById('say').innerText.includes('160,001 values'), null, {timeout: 20000});
             check(Date.now() - t < 10000, 'a 2 MB file in seconds', Date.now() - t); check(await p.locator('.l').count() < 200, 'only what is in sight is drawn'); eq(await p.isVisible('#in'), false, 'it is not pressed into the field');
             await p.evaluate(() => { const o = document.getElementById('out'); o.scrollTop = o.scrollHeight; }); await p.waitForTimeout(200); eq(await p.locator('.l .t').last().innerText(), ']', 'the end can be reached');
