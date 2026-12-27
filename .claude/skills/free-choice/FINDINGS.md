@@ -18,21 +18,21 @@ fresh find may well be better than anything here.
 
 ## Due
 
-* **Blobby Volley on a phone**: its menu offers W A D, arrow keys and mouse, "Play" lies below the first screen, and the court takes two fifths of an upright phone; the menu opens with a paragraph on scoring. No suite. Seen and played by script, 2026-12-27. New in #780. Passed over: #782, #785, #NNN.
+* **Blobby Volley on a phone**: its menu offers W A D, arrow keys and mouse, "Play" lies below the first screen, and the court takes two fifths of an upright phone; the menu opens with a paragraph on scoring. No suite. Seen and played by script, 2026-12-27. New in #780. Passed over: #782, #785, #786.
 * **Photo Editor on a phone: the text tool leads nowhere.** Tap T, tap the picture: "Type some text in the panel first", but the panel is closed and nothing says that the sliders button at the top opens it. Cropping there needs the same button for "Apply crop".
-  By script and screenshot, once, 2026-12-25. New in #760. Passed over: #762, #767, #NNN.
-* **No barcode generator of its own**: the Everything Converter makes a Code 128, which "barcode" finds since #780. That anybody looks for these here is a guess. 28 queries typed by script, 2026-12-26. New in #777. Passed over: #779, #781, #NNN.
+  By script and screenshot, once, 2026-12-25. New in #760. Passed over: #762, #767, #786.
+* **No barcode generator of its own**: the Everything Converter makes a Code 128, which "barcode" finds since #780. That anybody looks for these here is a guess. 28 queries typed by script, 2026-12-26. New in #777. Passed over: #779, #781, #786.
 
 ## Open
 
 * **What the remade Audio Normalizer was not tried on**: a real phone (one hour of stereo took 2.6 GB of memory and three minutes here, beside other work; an iPhone may drop the page), real voices (its talkers are synthesised; "Even out" has 24 dB of lift, which raises a room's hum with a whisper), and
-  the MP3 encoder in Safari and Firefox, which could not load it here; both play, compute and save WAV. It writes no M4A or OGG, takes over only an MP3's title and cover, and of a video gives the sound, not the film. New in #NNN, 2026-12-27.
+  the MP3 encoder in Safari and Firefox, which could not load it here; both play, compute and save WAV. It writes no M4A or OGG, takes over only an MP3's title and cover, and of a video gives the sound, not the film. New in #786, 2026-12-27.
 * **What pasting a file (`drop.js`) was not tried on**: a real Mac and Windows. In Chromium and Firefox a picture and a file came from this container's own clipboard; WebKitGTK hands a page nothing from it, so there the paste was a made-up event. What Finder and Explorer put beside a file (nothing, or its name) is from
   their documented behaviour. Pictures cannot be pasted into a page on most phones. 2026-12-27. New in #785.
 * **The same file chosen a second time does nothing** on the Color Picker, the CSS Border Radius Generator and the DICOM Viewer: their file field is never emptied, and a browser reports no change for the same file. By grep, not tried, 2026-12-27. New in #785.
 * **A large text pasted into a tool: nothing to do.** 400 KB into the first text area of about 95 tools: the worst stands still for 1.6 s (Text Shadow Generator), 1.2 s (Regex Tester) and 0.8 s (Invoice Generator, Zalgo), the others half a second or less. `probes/big_text.mjs`, 2026-12-27. New in #785.
 * **Escapement's start card is cut on a phone**: at 390 x 664 the title reads "ESCAPEMEN", and of the last choice in two rows, "5" balls and "Sound off", 19 of 31 px and 30 of 51 px are gone: the card is narrower than its rows and hides what stands out. It can be played, and both can still be tapped.
-  Seen three times, once with the real font, 2026-12-27, by the new `probes/clipped.mjs`, which found nothing else on 362 pages. A few lines of CSS. New in #782. Passed over: #785, #NNN.
+  Seen three times, once with the real font, 2026-12-27, by the new `probes/clipped.mjs`, which found nothing else on 362 pages. A few lines of CSS. New in #782. Passed over: #785, #786.
 * **What the remade Image Noise Reducer does not do**: one photo at a time, no RAW files (their grain is far easier to take out than a JPEG's), and strong colour noise in dark red leaves a few dark specks. Never run on a real phone: 18 megapixels take 23 s with three workers in this container, the part in sight 4 s,
   and what an iPhone does with the memory of a photo of 48 megapixels is unknown. 2026-12-27. New in #782.
 * **No tool burns the processor while nobody touches it**, but for two of 227: the 3D Fractal Viewer (98 % of a core, it renders on) and the Time Lapse Creator (22 %, its camera). Nothing to do, listed so that nobody measures again. By script, 2026-12-27. New in #782.
@@ -190,7 +190,7 @@ fresh find may well be better than anything here.
   it (a lit screen for a whole night did not seem right). In Sudoku, Chess and the like it goes dark while somebody thinks; nothing is lost there. From the code, 2026-12-25. New in #762.
 * **Microphones that stay open**: Pocket keeps its microphone after a take, Hummingbird on its pause and end cards, and the "mic live" of the Webcam Filters until the page is left. The phone's orange dot stays on. From the code, 2026-12-25. New in #762.
 * **Letter keys that listen for one letter only**: Duck Hunt, Curling, Snake, Suika, Bubble Shooter and about 20 more games compare `e.key` with a Latin letter, some in one case only, so Caps Lock or a Russian keyboard makes them deaf to it. By grep,
-  none tried; most have the arrows or a button beside it. 2026-12-25. New in #762. Passed over: #NNN.
+  none tried; most have the arrows or a button beside it. 2026-12-25. New in #762. Passed over: #786.
 
 ## For Tobias
 
