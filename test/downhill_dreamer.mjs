@@ -6,14 +6,15 @@
 // whether anyone ever crawls. None of that is visible in a diff, and every number in the
 // tuning table pulls on all of it. So the page keeps its terrain, flight and rules in a
 // <script id="core"> block with no DOM, and this runs that block in Node: bots play whole
-// days on fixed seeds, and the rules are poked one landing at a time. No browser, no server.
+// days on fixed seeds, and the rules are poked one landing at a time. The suite `page` opens the
+// page itself in Chromium: old scores are carried over, a half-played run waits, a day ends in a card.
 //
 //   node test/downhill_dreamer.mjs                  # everything (about 30 seconds)
 //   node test/downhill_dreamer.mjs rules guide      # named suites only
 //   node test/downhill_dreamer.mjs --record         # print a fresh GOLDEN table
 //   node test/downhill_dreamer.mjs --page=old.html  # run against another copy of the page
 //
-// Suites: world, rules, guide, feel, golden.
+// Suites: world, rules, guide, feel, golden, page (needs Playwright's Chromium, 10 seconds).
 
 import {readFileSync} from 'fs';
 import {fileURLToPath} from 'url';
@@ -25,7 +26,7 @@ const args = process.argv.slice(2);
 const pageArg = args.find(a => a.startsWith('--page='));
 const PAGE = pageArg ? pageArg.slice(7) : join(HERE, '..', 'games', 'downhill_dreamer.html');
 const RECORD = args.includes('--record');
-const ALL = ['world', 'rules', 'guide', 'feel', 'golden'];
+const ALL = ['world', 'rules', 'guide', 'feel', 'golden', 'page'];
 const picked = args.filter(a => !a.startsWith('--'));
 const suites = RECORD ? ['golden'] : picked.length ? picked : ALL;
 
@@ -364,6 +365,59 @@ if (suites.includes('golden')) {
             check(want && want.join() === row.join(), `seed ${row[0]}: ${want ? want.join(', ') : '(not recorded)'}`, `got ${row.join(', ')}`);
         }
     }
+}
+
+/* ---------------- page ---------------- */
+if (suites.includes('page') && !pageArg) {
+    section('page');
+    const {createServer} = await import('http'), {createRequire} = await import('module'), {extname} = await import('path');
+    const {chromium} = createRequire(import.meta.url)('playwright');
+    const ROOT = join(HERE, '..'), TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml'};
+    const server = createServer((q, r) => {
+        try { const f = join(ROOT, new URL(q.url, 'http://x').pathname), b = readFileSync(f); r.writeHead(200, {'content-type': TYPES[extname(f)] || 'application/octet-stream'}).end(b); } catch (e) { r.writeHead(404).end(); }
+    });
+    await new Promise(go => server.listen(0, '127.0.0.1', go));
+    const URL0 = `http://127.0.0.1:${server.address().port}/games/downhill_dreamer.html`, browser = await chromium.launch(), errors = [];
+    const open = async (keep = {}, {query = '', gl = false, block = false} = {}) => {        // without WebGL unless asked: the rules of the page do not depend on it, and it is quicker
+        const p = await (await browser.newContext({viewport: {width: 390, height: 700}})).newPage();
+        p.on('pageerror', e => errors.push(e.message)); await p.route(u => !u.href.startsWith('http://127.0.0.1'), r => r.abort());
+        await p.addInitScript(([keep, gl, block]) => {
+            if (!gl) window.NO_GL = true;
+            if (block) Object.defineProperty(window, 'localStorage', {get() { throw new Error('blocked'); }});
+            else if (!sessionStorage.on) { sessionStorage.on = 1; for (const k in keep) localStorage.setItem(k, JSON.stringify(keep[k])); }
+        }, [keep, gl, block]);
+        await p.goto(URL0 + query); await p.waitForFunction(() => T > .05); return p;
+    };
+    const today = new Date(), num = (today.getFullYear() % 100) * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
+    await Promise.all([
+        (async () => {
+            const p = await open({'downhillDreamer.best.0': 41250, ['downhillDreamer.best.' + num]: 900, 'downhillDreamer.best.77': 5, 'downhillDreamer.muted': true, 'downhillDreamer.runs': 12});
+            const m = await p.evaluate(() => ({best: me.best, day: me.days[TODAY], hill: me.hills[77], sound: me.sound, learnt: me.learnt, line: $('bestLine').textContent}));
+            check(m.best === 41250 && m.day === 900 && m.hill === 5 && !m.sound && m.learnt === 1 && m.line === 'Best 41,250', 'scores, sound and experience of the first version are carried over', JSON.stringify(m));
+            await p.evaluate(() => { begin(0, 'title'); S.day = .001; }); await p.waitForFunction(() => mode === 'end');
+            check(await p.evaluate(() => me.best) === 41250 && await p.textContent('#endBest') === 'Best 41,250', 'a worse day leaves the best alone');
+            await p.evaluate(() => { begin(0, 'end'); S.score = 50000; S.day = .001; }); await p.waitForFunction(() => mode === 'end');
+            check(await p.evaluate(() => JSON.parse(localStorage['downhillDreamer.v2']).best) >= 50000 && /New best! It was 41,250/.test(await p.textContent('#endBest')), 'a better one is kept, and says so', await p.textContent('#endBest'));
+        })(),
+        (async () => {
+            const p = await open(); await p.click('#startBtn'); await p.waitForFunction(() => S.t > .3);
+            await p.evaluate(() => { lesson = 9; S.t = 20; S.score = 4321; S.p.x = 5000; S.p.y = S.world.y(5000) - 300; S.p.onGround = false; });
+            await p.waitForFunction(() => S.t > 20.2); await p.reload(); await p.waitForFunction(() => T >= 0 && mode === 'run');
+            const r = await p.evaluate(() => ({paused, x: S.p.x, score: S.score}));
+            check(r.paused && r.x > 5000 && r.score >= 4321, 'a run cut off by a reload waits, paused', JSON.stringify(r));
+            await p.click('#resumeBtn'); const t = await p.evaluate(() => S.t); await p.waitForFunction(t => S.t > t + .1, t); check(true, 'and flies on');
+            await p.keyboard.press('p'); await p.click('#leaveBtn'); await p.reload(); check(await p.evaluate(() => mode) === 'title', 'one that was given up does not come back');
+        })(),
+        (async () => {
+            const p = await open({'downhillDreamer.v2': {best: 'x', days: 5, quilt: [0, 99, 'a']}, 'downhillDreamer.run': {v: 1, s: {}}});
+            check(await p.evaluate(() => mode === 'title' && me.best === 0 && me.quilt.join() === '0'), 'a damaged save starts afresh');
+            await p.keyboard.press('Space'); await p.waitForFunction(() => mode === 'run'); await p.keyboard.down('Space'); check(await p.evaluate(() => held), 'the space bar starts and dives'); await p.keyboard.up('Space'); check(!await p.evaluate(() => held), 'and lets go');
+        })(),
+        (async () => { const p = await open({}, {block: true}); await p.click('#startBtn'); await p.evaluate(() => { S.day = .001; }); await p.waitForFunction(() => mode === 'end'); check(true, 'with storage blocked a day can be played to its end'); })(),
+        (async () => { const p = await open({}, {gl: true}); await p.click('#dailyBtn'); await p.waitForFunction(() => S.t > .05); check(await p.evaluate(() => !!loom && seed === DAILY && R.daily === TODAY), 'the daily hills are today\'s, drawn with WebGL'); })(),
+    ]);
+    check(!errors.length, 'no script errors', errors.join(' | '));
+    await browser.close(); server.close();
 }
 
 console.log(`\n${passes} passed, ${failures} failed`);
