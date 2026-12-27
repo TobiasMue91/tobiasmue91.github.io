@@ -15,7 +15,7 @@
 // several pages, zooming, undo, stroke widths), text (other alphabets, turned, stretched, several lines, a group
 // moved together), form (filling fields, still a form afterwards), pages (delete, reorder, duplicate, add), steps (undo and redo,
 // what may happen while the pages are being organized), locked
-// (passwords), reload (work survives), phone (fits, scrolls by finger), printed (words printed in the file, changed in
+// (passwords), reload (work survives), phone (fits, scrolls by finger, signing sideways), printed (words printed in the file, changed in
 // place: same font, same end of the line, nothing left of the old ones), letters (what the file's font lacks), untouched
 // (lines opened and written back leave the picture as it was), cut (a cover takes the words under it out of the file).
 // Needs Chromium, pdftoppm and pdftotext, and Python's pypdf. PDFEDITOR_DEPS points at a folder whose node_modules
@@ -479,6 +479,13 @@ print(json.dumps({'n':len(r.pages),'outline':[o.title for o in r.outline if not 
     const r = await page.evaluate(() => { const b = document.querySelector('.upper-canvas').getBoundingClientRect(); return {l: b.left, r: b.right, q: S.fabricCanvas.backgroundImage.width / b.width}; });
     check(r.l >= 0 && r.r <= 390, 'the page fits the width of a phone', r);
     check(r.q > 1.9, 'and is drawn sharp', r);
+    // signing with the phone held sideways: the pad, the way out and "Place signature" are in sight (the tools themselves: test/reach.mjs)
+    await page.setViewportSize({width: 667, height: 331});
+    await page.locator('[title=Sign], [aria-label=Sign]').first().tap(); await page.waitForTimeout(300);
+    const dlg = await page.evaluate(() => [...document.querySelectorAll('#sign-modal .modal-close, #sign-modal .modal-foot button, #sig-draw-pad')].map(e => { const b = e.getBoundingClientRect(), o = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2); return b.top >= 0 && b.bottom <= innerHeight && (e === o || e.contains(o)); }));
+    check(dlg.length === 4 && dlg.every(Boolean), 'the signature dialog fits a phone held sideways', dlg);
+    await page.locator('#sign-modal .modal-close').tap();
+    await page.setViewportSize({width: 390, height: 844}); await page.waitForTimeout(200);
     await put(page, 'rect', 100, 100, {stroke: '#ff0000'});
     await zoomTo(page, 1.2);
     const cdp = await page.context().newCDPSession(page);
