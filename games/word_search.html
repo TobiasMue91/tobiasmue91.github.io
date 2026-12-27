@@ -59,7 +59,8 @@ button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--theme)
 }
 .run button { display: flex; align-items: center; gap: 6px; height: 46px; letter-spacing: inherit; color: inherit; padding: 0 2px; }
 .run .back { justify-self: start; }
-.run .sound { justify-self: end; }
+.run .ends { justify-self: end; display: flex; gap: 14px; }
+@media (max-width: 899px) { .run .print span { display: none; } .run .print { padding: 0 8px; } .run .ends { gap: 6px; } }
 .run svg { width: 15px; height: 15px; flex: none; }
 .run .sound .off { display: none; }
 .muted .run .sound .on { display: none; }
@@ -257,6 +258,16 @@ button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--theme)
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
 }
+/* Paper gets a drawing of its own, without buttons, colours and what was found already */
+#paper { display: none; }
+@media print {
+    @page { size: portrait; margin: 12mm; }
+    html, .on-paper body { background: #fff !important; }
+    .on-paper body { display: block !important; min-height: 0; height: auto; padding: 0; overflow: visible; }
+    .on-paper body > * { display: none !important; }
+    .on-paper body > #paper { display: block !important; }
+    #paper svg { display: block; width: 186mm; max-width: 100%; margin: 0 auto; }
+}
 /* a phone held sideways, or a low window: side by side */
 @media (min-width: 560px) and (max-height: 599px) {
     :root { --bw: min(calc(100dvh - 64px), 50vw); }
@@ -303,10 +314,13 @@ button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--theme)
         <header class="run">
             <button class="back" id="back" aria-label="All puzzles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Puzzles</button>
             <span class="folio" id="folio"></span>
+            <span class="ends">
+            <button class="print" id="print" aria-label="Print this puzzle" title="Print this puzzle"><span>Print</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9V3h10v6M7 18H4v-7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7h-3M7 14h10v7H7z"/></svg></button>
             <button class="sound" id="sound" aria-label="Sound" aria-pressed="true">Sound
                 <svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 010 7"/></svg>
                 <svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>
             </button>
+            </span>
         </header>
 
         <section class="screen" id="play" hidden>
@@ -342,6 +356,7 @@ button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--theme)
         </section>
     </div>
 </main>
+<div id="paper" translate="no"></div>
 
 <script id="core">
 // Highlight - rules. DOM-free: the page draws and sounds what this returns, test/word_search.mjs checks it.
@@ -1546,7 +1561,7 @@ var SeekCore = (function () {
             var e = $(s); e.hidden = s !== id;
             if (s === id) { e.classList.remove('fade-in'); void e.offsetWidth; e.classList.add('fade-in'); }
         });
-        $('back').style.visibility = id === 'play' ? 'visible' : 'hidden';
+        $('back').style.visibility = $('print').style.visibility = id === 'play' ? 'visible' : 'hidden';
     }
     function showContents() {
         clockOff(); storeProgress(); P = null; key = '';
@@ -1604,6 +1619,43 @@ var SeekCore = (function () {
         open(target);
         window.scrollTo({top: 0});
     }
+
+    // ---------------------------------------------------------------- on paper
+    // One page in millimetres (it fits A4 and US Letter): the puzzle as it came, its answers small and upside down below.
+    function paperSVG() {
+        var W = 186, H = 246, n = P.size, side = Math.min(136, n * 13), c = side / n, x0 = (W - side) / 2, y0 = 17, out = '';
+        var text = function (x, y, size, t, more) { return '<text x="' + x + '" y="' + y + '" font-size="' + size + '" ' + (more || '') + '>' + t + '</text>'; };
+        var mid = 'text-anchor="middle"', bold = mid + ' font-weight="700"';
+        out += text(0, 7, 8, P.name, 'font-weight="700"');
+        out += text(W, 7, 3.6, 'Word search, ' + (key.indexOf('day:') === 0 ? 'daily, ' + shortDate(key.slice(4)) : 'No. ' + key.slice(5)), 'text-anchor="end" fill="#444"');
+        out += '<rect x="' + (x0 - 2) + '" y="' + (y0 - 2) + '" width="' + (side + 4) + '" height="' + (side + 4) + '" fill="none" stroke="#000" stroke-width=".5"/>';
+        P.grid.forEach(function (ch, i) { out += text(x0 + (i % n + .5) * c, y0 + (Math.floor(i / n) + .5) * c + c * .22, c * .62, ch, bold); });
+        var y = y0 + side + 11, cols = 5;
+        var last = P.words.length % cols || cols, full = P.words.length - last;      // a short last row stands in the middle
+        P.words.forEach(function (w, i) { out += text(W / cols * (i % cols + .5 + (i < full ? 0 : (cols - last) / 2)), y + Math.floor(i / cols) * 6.4, 4.4, w.word, mid); });
+        y += Math.ceil(P.words.length / cols) * 6.4 + 4;
+        out += text(W / 2, y, 3.8, 'The letters no word uses, read line by line, spell a message:', mid + ' fill="#444"');
+        var lines = balance(C.messageWords(P), P.messageCells.length > 20 ? 2 : 1);
+        lines.forEach(function (ws, k) {
+            var len = ws.join('').length + (ws.length - 1), s = Math.min(8, W / len), x = (W - len * s) / 2;
+            ws.forEach(function (w) { for (var i = 0; i < w.length; i++, x += s) out += '<path d="M' + (x + s * .1) + ' ' + (y + 10 + k * 10) + 'h' + s * .8 + '" stroke="#000" stroke-width=".4"/>'; x += s; });
+        });
+        var a = Math.min(60, H - (y + lines.length * 10 + 8)), ac = a / n, ends = '';
+        P.words.forEach(function (w) {
+            var f = w.cells[0], l = w.cells[w.cells.length - 1], at = function (i) { return ((i % n + .5) * ac) + ' ' + ((Math.floor(i / n) + .5) * ac); };
+            ends += '<path d="M' + at(f) + 'L' + at(l) + '" stroke="#999" stroke-width=".3" stroke-linecap="round"/>';
+        });
+        P.grid.forEach(function (ch, i) { ends += text((i % n + .5) * ac, (Math.floor(i / n) + .5) * ac + ac * .25, ac * .68, ch, mid); });
+        out += '<g transform="translate(' + W + ' ' + H + ') rotate(180)">' + ends + text(a + 5, 4, 3.4, 'Answers', 'font-weight="700"') + text(a + 5, 9.5, 3.2, P.message) + '</g>';
+        out += text(0, H - 1, 3.2, 'gptgames.dev/games/word_search.html', 'fill="#444"');
+        return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" fill="#000" font-family="Helvetica, Arial, sans-serif">' + out + '</svg>';
+    }
+    function toPaper() {
+        document.documentElement.classList.toggle('on-paper', !!P);
+        if (P) $('paper').innerHTML = paperSVG();
+    }
+    $('print').addEventListener('click', function () { toPaper(); if (window.print) window.print(); });
+    window.addEventListener('beforeprint', toPaper);
 
     // ---------------------------------------------------------------- chrome
     $('back').addEventListener('click', function () { showContents(); });

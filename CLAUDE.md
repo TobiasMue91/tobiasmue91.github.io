@@ -72,6 +72,10 @@ Many visitors read a page through Chrome's translator, which takes every text fo
 `1.580,17 €`. Put `translate="no"` (in a script `el.translate = false`) on what must stay as it is: words to type, letters and cards, code, the visitor's own text, output to copy,
 an amount that stands alone. Not on labels, and not on a word or amount inside a sentence, which it tears apart. `npm run test:translated` checks every page.
 
+Browsers leave backgrounds out when they print, and a background laid over something comes out as white: Sudoku printed an empty box, the Nonogram no grid, the Flashcard Maker a blank page on Ctrl+P. A page people
+put on paper (a puzzle, cards, a plan) draws a sheet of its own on `beforeprint`, with lines and letters and no buttons: copy `paperSVG` and the `@media print` rules of `games/nonogram.html`. Look at the result with
+`page.pdf({printBackground: false})`. `npm run test:paper` checks the pages that do it.
+
 Pages open without a connection. `sw.js` (registered by `offline.js`, which `related.js` loads, on https only) copies what passes, asks the network first, always, and
 shows a copy only when there is no answer; its header says what is kept and how to switch it off. `offline/index.html` saves all games that need no server, for a trip.
 It reads in a page's source what it needs, so a file a game loads has its whole path or address written out there, not put together from parts, and a library from a new host goes

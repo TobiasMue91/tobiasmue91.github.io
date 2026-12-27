@@ -30,6 +30,8 @@ Tests for individual pages. Distinct from `util/`, which is the site-maintenance
 - `npm run test:shortcuts` presses the browser's shortcuts (Back, reload, find, bookmark, print, copy, save, zoom) on every page that listens to keys, in games also behind the start button, and wants that no page takes them, goes fullscreen or writes to the clipboard (about a minute; `node test/shortcuts.mjs snake` for named pages, `SITE=<another checkout>` asks an older version). A page that means it, such as Ctrl+S in an editor, stands in `OWN` with the reason. Blockdrop, which turns with Ctrl, is held to still doing so.
 - `npm run test:keys` checks that a phone's number pad can type what a field takes: a minus, a colon, 5 ft 11 (`keys.js`; about 10 seconds). It taps the added keys on 18 tools and looks at what the page makes of the value,
   checks where the bar stands, in a dialog and at the edge too, and reads every page's source for a number pad in a field whose own example shows a sign the pad lacks. That an iPhone keeps its keyboard up needs the phone.
+- `npm run test:paper` checks what comes out of the printer (about 10 seconds; `node test/paper.mjs sudoku` for one part: `sudoku`, `others`, `logo`): Sudoku's sheets have one solution each, right answers and the
+  number of pages asked for on A4 and Letter; Word Search, Nonogram and the Flashcard Maker print the puzzle or the cards alone, also on Ctrl+P; the floating logo stays off the paper.
 - `npm run test:hidden` checks on every page that what it puts away with `hidden` is gone from the screen (about a minute; `node test/hidden.mjs sudoku` for named pages, `SITE=<another checkout>` asks an older version, `--online` lets the style sheets of other hosts in): the attribute in the markup, everything the scripts set it on while the page opens and its first buttons are pressed, and what the source sets `.hidden` on. A `display` in the page's CSS outranks the attribute; on 18 pages something stayed in sight that way. Things that fade or keep their place (`visibility: hidden`, or opacity 0 without a pointer) count as gone. An element made by a script further in is not seen.
 - `npm run test:translated` checks on every page that the browser's translator leaves alone what must stay as it is (about a minute; `node test/translated.mjs wordle` for named pages): code, editable text, single letters and amounts of money by rule, words to type and output to copy by a table in the suite. It asks for `translate="no"` and needs no network; what the real translator does to a page shows `.claude/skills/free-choice/probes/translated.mjs`.
 - `npm run test:reach` opens every page on a small phone, upright and turned on its side (and on a long phone), in games also behind the start button: every visible control is on the screen or can be scrolled to with a finger (about two minutes; `--part 1/2` and `--part 2/2` side by side halve that, `node test/reach.mjs hangman` for named pages). It works out what a finger can scroll, so `overflow:hidden` pages, which look fine to a width check, are covered. Pages are served with every `vh` as long as it is on a phone whose browser shows its bars (a headless browser has none), so a page 100vh high fails when its foot lies under them; so does a dialog or fixed panel, open or not, that may grow taller than what is in sight.
@@ -1884,6 +1886,7 @@ npm run test:pdfsign        # Sign PDF suite (core in Node; geometry/write need 
 npm run test:pdfeditor      # PDF Editor suite (needs Chromium, pdfjs-dist, fabric, pdf-lib and qpdf-wasm, poppler and pypdf)
 npm run test:cropper        # Image Cropper suite (plain Node, no server or browser)
 npm run test:passport       # Passport Photo Maker suite (core in Node; its page suite needs Playwright's Chromium and brings its own server)
+npm run test:barcode        # Barcode Generator suite (core in Node; its page suite needs Playwright's Chromium and brings its own server)
 npm run test:wordexplainer  # Word Explainer suite (plain Node, no server or browser)
 npm run test:names          # Baby Name Generator suite (plain Node, no server or browser)
 npm run test:cmv            # Contents May Vary suite (plain Node; its browser suite needs Playwright's Chromium)
@@ -5318,3 +5321,15 @@ node test/image_noise_reducer.mjs core   # without a browser, about ten seconds
 grain; a clean picture stays as it is; tiles without a seam; specks go, corners and thin lines stay; transparency, tiny sizes, EXIF. `page`, in Chromium: the example against the same scene at ISO 100 (`test/image_noise_reducer/iso100.jpg`), a file, a paste, no picture, Save pressed early, formats, names, sliders, keyboard.
 The constants of the core were set on 16 pairs of the Natural Image Noise Dataset (a scene at ISO 2500 to 25600 against ISO 100, CC0 and CC BY, on Wikimedia Commons as `NIND_<scene>_ISO<n>`), as they are and as JPEG at quality 82, and judged after a gain and offset per colour, because the exposures differ a little.
 The pairs are too large to keep here. Whoever changes a constant fetches some again: one scene says little.
+
+## Barcode Generator
+
+```sh
+npm run test:barcode
+node test/barcode_generator.mjs bars read list labels files   # without a browser, two seconds
+python util/barcode_generator/judge.py                        # 2,000 random codes read by zxing-cpp; pip install zxing-cpp pymupdf pillow
+```
+
+`barcode_generator.mjs` runs the `<script id="core">` of `tools/barcode_generator.html` in Node and the page in Chromium; its header says what each part promises. The bars are held to
+`barcode_generator.vectors.json`, 330 codes of eleven kinds that zxing-cpp read out of a PDF drawn by the page. After a change to an encoder run `judge.py`, and with `--write` only once it finds nothing.
+The outlines of the digits come from `util/barcode_generator/glyphs.py`, which writes them into the page from CTAN's free OCR-B.
