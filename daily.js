@@ -212,6 +212,9 @@
             const o = s.json('tiltmaze.v2'), d = (o.days || {})[day], r = (o.runs || {}).day;
             return d && d.t > 0 ? done(clock(d.t)) : r && r.seed === day ? open('Board ' + (r.i + 1) + ' of 5') : null;
         }},
+        {id: 'downhill_dreamer', name: 'Downhill Dreamer', group: 'arcade', link: () => '?daily', read(s, day) {
+            return points((s.json('downhillDreamer.v2').days || {})[day]);
+        }},
         {id: 'void_runner', name: 'Void Runner', group: 'arcade', read(s, day) {
             const d = s.json('voidRunner.v2').daily;
             return d && d.day === day ? points(d.best) : null;

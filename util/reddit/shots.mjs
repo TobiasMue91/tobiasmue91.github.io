@@ -36,7 +36,7 @@ export default {
     peggle: {url: 'games/peggle.html', rev: '71c004d0fd7011e4badb0f8451267e9451480ce2', len: 90, warm: 160, start: PLAY(/^play/i), act: async (n, p) => { if (n === -150) await p.mouse.move(560, 420); if (n === -110) await p.mouse.click(560, 420); }},
     stack: {url: 'games/stack_tower.html', len: 90, warm: 700, act: async (n, p) => { if (n % 50 === 0) await p.mouse.click(640, 400); }},
     qix: {url: 'games/qix.html', len: 60, warm: 120, start: PLAY(/^play/i)},
-    bird: {url: 'games/downhill_dreamer.html', len: 90, warm: 300, start: PLAY(/flight/i), bot: "const q=(n+300)%70;if(q===0)dispatchEvent(new KeyboardEvent('keydown',{code:'Space',key:' ',bubbles:true}));if(q===34)dispatchEvent(new KeyboardEvent('keyup',{code:'Space',key:' ',bubbles:true}))"},
+    bird: {url: 'games/downhill_dreamer.html', len: 90, warm: 300, start: PLAY(/^fly$/i), bot: "const q=(n+300)%70;if(q===0)dispatchEvent(new KeyboardEvent('keydown',{code:'Space',key:' ',bubbles:true}));if(q===34)dispatchEvent(new KeyboardEvent('keyup',{code:'Space',key:' ',bubbles:true}))"},
     // one page as it was
     bo23: {url: 'games/breakout.html', rev: '9902f2ca4d44a23ca1e0cdb3cdc92409ecd999eb', zoom: 3, settle: 60, len: 110, act: async (n, p) => { const x = await p.evaluate(() => ballLeft + 18); await p.mouse.move(x + 20 * Math.sin(n / 19), 318); }},
     bo25: {url: 'games/breakout.html', rev: 'f89c14eb1e3f3ad05007bf4143dddd742f7918ba', zoom: 1.45, css: 'body{position:relative;top:0}', len: 60, warm: 150, start: async p => { await p.click('#start-btn'); await p.waitForTimeout(900); },

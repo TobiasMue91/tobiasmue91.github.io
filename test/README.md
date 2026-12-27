@@ -1763,7 +1763,7 @@ npm run test:minesweeper    # Minesweeper suite (plain Node, one part in Chromiu
 npm run test:connect4       # Connect Four AI suite (plain Node, no server or browser)
 npm run test:readingtime    # Reading Time Estimator suite (plain Node, no server or browser)
 npm run test:urlencoder     # URL Encoder / Decoder suite (plain Node, no server or browser)
-npm run test:downhill       # Downhill Dreamer suite (plain Node, no server or browser)
+npm run test:downhill       # Downhill Dreamer suite (the rules in plain Node; the page in Chromium)
 npm run test:bubble         # Bubble Break suite (plain Node, no server or browser)
 npm run test:towers         # Three Gates suite (plain Node, no server or browser)
 npm run test:firefly        # Firefly Jar suite (plain Node, no server or browser)
@@ -1921,6 +1921,7 @@ is the one an independent solver finds. Run it after touching the core.
 `games/downhill_dreamer.html` (terrain, flight, rules): bots of four skill levels play whole
 days and must get what each deserves, and the landing guide must show where the bird really
 lands. Run it after touching any number in that block; `--record` re-records its golden table.
+With Chromium at hand it also plays the page: scores of the first version are carried over, a run left half played waits on return, and the page works without WebGL.
 `test/bubble_break.mjs` runs the DOM-free `<script id="core">` block of `games/bubble_break.html`
 (sheets, verbs, trees, economy, orders, stickers, special deliveries, lightning): the sheet and lasso geometry
 against brute force, every special rule and material, that a machine alone never replaces the player, that chain reactions die out, that
