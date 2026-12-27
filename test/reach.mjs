@@ -151,7 +151,9 @@ await Promise.all(Array.from({length: 4}, async () => {
                 await p.waitForTimeout(250);
                 let lost = await p.evaluate(look);
                 for (let i = 0; i < 2 && lost.length; i++) { await p.waitForTimeout(600); const again = await p.evaluate(look); lost = lost.filter(x => again.includes(x)); }
-                for (const box of await p.evaluate(tall)) if (!boxes.has(box)) { boxes.add(box); fail(`${url}, ${where}: may grow taller than the screen: ${box}`); }
+                let high = await p.evaluate(tall); // just after a turn a closed box may still have the old measure
+                if (high.length) { await p.waitForTimeout(600); const again = await p.evaluate(tall); high = high.filter(x => again.includes(x)); }
+                for (const box of high) if (!boxes.has(box)) { boxes.add(box); fail(`${url}, ${where}: may grow taller than the screen: ${box}`); }
                 if (lost.length) fail(`${url}, ${where}: out of reach: ${lost.slice(0, 5).join(' | ')}${lost.length > 5 ? ` and ${lost.length - 5} more` : ''}`);
             };
             await p.goto(base + url, {waitUntil: 'domcontentloaded', timeout: 30000});
