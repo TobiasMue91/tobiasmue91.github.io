@@ -534,7 +534,8 @@ on six recordings while ffmpeg's `ebur128` read anywhere from -18.3 to -13.8. Th
 and the limiter live in a `<script id="core">` block with no DOM, and the suite runs that block
 in Node's `vm` against references that do not come from the page. Programme material is
 synthesised from a seed (talkers with pauses and plosives, a bass-heavy groove), since no
-recordings are committed. It takes about 7 seconds.
+recordings are committed. `page` uses the page in Chromium with files made on the spot and measures what it saves. All of it takes about 45 seconds;
+the MP3 checks need the encoder (`npm i --no-save @breezystack/lamejs@1.2.7`, else it is fetched from its CDN; without either they are left out and the suite says so).
 
 | suite | what it checks |
 | --- | --- |
@@ -542,6 +543,9 @@ recordings are committed. It takes about 7 seconds.
 | `truepeak` | the fast scan agrees with a plain implementation of the Annex 2 interpolator on arrays of awkward lengths with bursts at both ends; a quarter-rate sine at 45° reads 0 dBTP though its samples sit 3 dB lower |
 | `limiter` | speech and music driven 3 to 20 dB over stay under -1 dBTP at 44.1 and 48 kHz; audio under the ceiling passes through bit for bit; a lone spike gets exactly the gain it needs, reached by a straight ramp that starts 5 ms ahead; a file that starts loud and one that ends on a burst are both caught |
 | `render` | speech and music land within 0.1 LU of -23, -16 and -14 under -1 dBTP; a 0 LUFS target stops short instead of piling on gain; without a ceiling it is a plain gain; a DC offset comes off first |
+| `even` | two talkers 18 dB apart come within 4 dB, by at most 24 dB up and 10 down, without a step and without lifting the pauses; a steady sound stays; several files read as one programme like the same sound in one file |
+| `files` | a tag keeps title and cover and loses old volume notes (ReplayGain, iTunNORM, RVA2); 16 and 24 bit WAV; CRC-32; an MP3 encoded in pieces has the same frames as one encoded in one go, none leaning on an earlier one |
+| `page` | many files each land on the target under -1 dBTP, the ZIP is whole, another target sets all again, an album keeps its distances also at a loud target, a comma in the target, settings after a reload, changing one's mind while it works, an MP3 keeps its tag and lands on the number once decoded, bad files and a missing encoder say so |
 
 Each check has been seen failing, by planting the bug back into a copy of the page: the
 high-pass Q read as decibels and the missing gate (both in the page this replaced, caught by 12
@@ -1765,7 +1769,7 @@ npm run test:minesweeper    # Minesweeper suite (plain Node, one part in Chromiu
 npm run test:connect4       # Connect Four AI suite (plain Node, no server or browser)
 npm run test:readingtime    # Reading Time Estimator suite (plain Node, no server or browser)
 npm run test:urlencoder     # URL Encoder / Decoder suite (plain Node, no server or browser)
-npm run test:downhill       # Downhill Dreamer suite (plain Node, no server or browser)
+npm run test:downhill       # Downhill Dreamer suite (the rules in plain Node; the page in Chromium)
 npm run test:bubble         # Bubble Break suite (plain Node, no server or browser)
 npm run test:towers         # Three Gates suite (plain Node, no server or browser)
 npm run test:firefly        # Firefly Jar suite (plain Node, no server or browser)
@@ -1923,6 +1927,7 @@ is the one an independent solver finds. Run it after touching the core.
 `games/downhill_dreamer.html` (terrain, flight, rules): bots of four skill levels play whole
 days and must get what each deserves, and the landing guide must show where the bird really
 lands. Run it after touching any number in that block; `--record` re-records its golden table.
+With Chromium at hand it also plays the page: scores of the first version are carried over, a run left half played waits on return, and the page works without WebGL.
 `test/bubble_break.mjs` runs the DOM-free `<script id="core">` block of `games/bubble_break.html`
 (sheets, verbs, trees, economy, orders, stickers, special deliveries, lightning): the sheet and lasso geometry
 against brute force, every special rule and material, that a machine alone never replaces the player, that chain reactions die out, that
@@ -1946,7 +1951,7 @@ meter, true peak, limiter) against things that are certain: the EBU Tech 3341 si
 K-weighting curve from the coefficients BS.1770 prints, analytic true peaks, and a limiter that
 must hold -1 dBTP from the first sample to the last while each preset lands on its number. The
 page grades its own output with the same meter, so this is the only place a wrong one shows.
-Run it after touching the core.
+It also opens the page and measures what it saves. Run it after touching either.
 `test/audio_pitch_shifter.mjs` runs the DOM-free core of `tools/audio_pitch_shifter.html` (the phase
 vocoder, the WAV writer, the header sniffer and the shift parser) against pure tones, chords, a
 synthetic vowel and hand-built file headers: every partial must land within a cent of 2^(n/12), the

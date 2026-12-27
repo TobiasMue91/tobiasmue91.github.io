@@ -48,7 +48,7 @@ const PAGES = {
     }}],
     'tools/image_background_remover': {go: file('#fileInput', 'png')},
     'tools/audio_pitch_shifter': {go: press('#micbtn'), end: press('#micbtn')},
-    'tools/audio_normalizer': {go: all(file('#fileInput', 'wav'), enabled('#normalizeBtn'), press('#normalizeBtn'))},
+    'tools/audio_normalizer': {go: file('#fileInput', 'wav')},
     'tools/audio_cutter': [{go: file('#pickFile', 'wav')}, {go: all(file('#pickFile', 'wav'), p => p.waitForSelector('#busy', {state: 'hidden'}), p => p.selectOption('#fmt', 'mp3'), enabled('#saveBtn'), press('#saveBtn'))}],
     'tools/pdf_compressor': {go: file('#file', 'pdf')},
     'tools/pdf_to_image_converter': {online: true, go: all(file('#fileInput', 'pdf'), enabled('#dlBtn'), press('#dlBtn'))},

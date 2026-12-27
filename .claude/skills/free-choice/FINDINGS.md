@@ -18,10 +18,10 @@ fresh find may well be better than anything here.
 
 ## Due
 
-* **Audio Normalizer: one file at a time, WAV only.** A quiet MP3 of 2.9 MB comes back as a WAV of 15.9 MB, five files take five rounds, and the page opens on "Peak", which changes the loudness of most music hardly at all; loudness (LUFS) is one tap away.
-  Its numbers are right (it has a suite). By script and from its code, 2026-12-26. The MP3 encoder of the Audio Cutter could serve it. A remake; how many want it is a guess. New in #768. Passed over: #772, #777, #781, #782, #785.
+* **Blobby Volley on a phone**: its menu offers W A D, arrow keys and mouse, "Play" lies below the first screen, and the court takes two fifths of an upright phone; the menu opens with a paragraph on scoring. No suite. Seen and played by script, 2026-12-27. New in #780. Passed over: #782, #785, #786, #787.
 * **Photo Editor on a phone: the text tool leads nowhere.** Tap T, tap the picture: "Type some text in the panel first", but the panel is closed and nothing says that the sliders button at the top opens it. Cropping there needs the same button for "Apply crop".
-  By script and screenshot, once, 2026-12-25. New in #760. Passed over: #762, #767, #787.
+  By script and screenshot, once, 2026-12-25. New in #760. Passed over: #762, #767, #786, #787.
+* **No barcode generator of its own**: the Everything Converter makes a Code 128, which "barcode" finds since #780. That anybody looks for these here is a guess. 28 queries typed by script, 2026-12-26. New in #777. Passed over: #779, #781, #786.
 
 ## Open
 
@@ -31,12 +31,14 @@ fresh find may well be better than anything here.
 * **Puzzles on paper, what is missing or was not tried**: a printer, an iPhone and Safari (WebKitGTK cannot print here; Chromium and Firefox did); the Nonogram has no print button on a phone, where its head is full (the browser's own Print works); Word Search and Nonogram print one puzzle at a time, Sudoku up to ten pages.
   Of 227 tools' first screens printed without backgrounds only the Flashcard Maker came out blank (mended); the other games were not printed. 2026-12-27. New in #787.
 * **Copied links bring back what they promise**: nothing to do. About 185 pages with something in their address, fields changed, link copied and opened in a fresh profile by `probes/share_links.mjs`; what differs is the visitor's own setting, a clock or a text the page says is not in the link. About 8 games not reached. 2026-12-27. New in #787.
+* **What the remade Audio Normalizer was not tried on**: a real phone (one hour of stereo took 2.6 GB of memory and three minutes here, beside other work; an iPhone may drop the page), real voices (its talkers are synthesised; "Even out" has 24 dB of lift, which raises a room's hum with a whisper), and
+  the MP3 encoder in Safari and Firefox, which could not load it here; both play, compute and save WAV. It writes no M4A or OGG, takes over only an MP3's title and cover, and of a video gives the sound, not the film. New in #786, 2026-12-27.
 * **What pasting a file (`drop.js`) was not tried on**: a real Mac and Windows. In Chromium and Firefox a picture and a file came from this container's own clipboard; WebKitGTK hands a page nothing from it, so there the paste was a made-up event. What Finder and Explorer put beside a file (nothing, or its name) is from
   their documented behaviour. Pictures cannot be pasted into a page on most phones. 2026-12-27. New in #785.
 * **The same file chosen a second time does nothing** on the Color Picker, the CSS Border Radius Generator and the DICOM Viewer: their file field is never emptied, and a browser reports no change for the same file. By grep, not tried, 2026-12-27. New in #785.
 * **A large text pasted into a tool: nothing to do.** 400 KB into the first text area of about 95 tools: the worst stands still for 1.6 s (Text Shadow Generator), 1.2 s (Regex Tester) and 0.8 s (Invoice Generator, Zalgo), the others half a second or less. `probes/big_text.mjs`, 2026-12-27. New in #785.
 * **Escapement's start card is cut on a phone**: at 390 x 664 the title reads "ESCAPEMEN", and of the last choice in two rows, "5" balls and "Sound off", 19 of 31 px and 30 of 51 px are gone: the card is narrower than its rows and hides what stands out. It can be played, and both can still be tapped.
-  Seen three times, once with the real font, 2026-12-27, by the new `probes/clipped.mjs`, which found nothing else on 362 pages. A few lines of CSS. New in #782. Passed over: #785, #787.
+  Seen three times, once with the real font, 2026-12-27, by the new `probes/clipped.mjs`, which found nothing else on 362 pages. A few lines of CSS. New in #782. Passed over: #785, #786, #787.
 * **What the remade Image Noise Reducer does not do**: one photo at a time, no RAW files (their grain is far easier to take out than a JPEG's), and strong colour noise in dark red leaves a few dark specks. Never run on a real phone: 18 megapixels take 23 s with three workers in this container, the part in sight 4 s,
   and what an iPhone does with the memory of a photo of 48 megapixels is unknown. 2026-12-27. New in #782.
 * **No tool burns the processor while nobody touches it**, but for two of 227: the 3D Fractal Viewer (98 % of a core, it renders on) and the Time Lapse Creator (22 %, its camera). Nothing to do, listed so that nobody measures again. By script, 2026-12-27. New in #782.
@@ -46,7 +48,6 @@ fresh find may well be better than anything here.
 * **How good the homepage search is, measured blind**: of 178 queries by a helper who knew neither the search nor the catalogue, 135 had a right page first before #780 and 150 after, 145 and 166 among the first five. The suite had said 98 in 100, because its queries were the
   ones it was tuned to: `test/catalogue_blind.tsv` is there now for that. **Tried and useless there: indexing the words of the pages themselves** (buttons, labels, headings, strings in the scripts, 130 to 420 KB): it changed nothing in 177 queries, people use words that stand nowhere on the page.
   Left as it is: what the site lacks still finds something loosely related for about one query in five ("pdf to word"), as before. 2026-12-27. New in #780.
-* **Blobby Volley on a phone**: its menu offers W A D, arrow keys and mouse, "Play" lies below the first screen, and the court takes two fifths of an upright phone; the menu opens with a paragraph on scoring. No suite. Seen and played by script, 2026-12-27. New in #780. Passed over: #782, #785, #787.
 * **The phone's Back button leaves the page from inside a game.** In Five Rungs, Back from a puzzle goes to the page before and not to the list of five; only Hands Up, the Age Calculator, the App Creator and the Synonym Finder know `popstate`. Rounds are mostly saved, so little is lost. Seen once,
   the rest by grep, 2026-12-27. `CloseWatcher` in Chrome on Android would do it for menus without touching the history; a gesture cannot be tried here. New in #780.
 * **Copying a picture after a wait**: the Photo Editor, the Signature Maker, the Image Cropper (JPG and WebP) and the Everything Converter ask for the clipboard only once the PNG is made, which older Safari refused; 14 other pages hand over a promise. WebKitGTK takes both, so whether Safari today still
@@ -60,7 +61,6 @@ fresh find may well be better than anything here.
 * **Online Video Editor at 360 x 640**: the top of the card "Add your videos" lies under the header. One screenshot, 2026-12-27. New in #779.
 * **What the remade Connect Four was not tried on**: a real phone, and its sounds by ear. The sentence after a game (which disc decided it) is exact, but the first six or so discs of a game cannot be solved while somebody waits;
   there it says how the trap at the end was made, not where the game was lost. The Hard computer still plays by the old search; it could play the last twenty discs perfectly with `judge`, which is in the page. 2026-12-26. New in #777.
-* **No barcode generator of its own**: the Everything Converter makes a Code 128, which "barcode" finds since #780. That anybody looks for these here is a guess. 28 queries typed by script, 2026-12-26. New in #777. Passed over: #779, #781.
 * **What `pdfpages.js` was not tried on**: Adobe Acrobat and Apple's Preview, and a form with sums that a visitor fills in after merging. Results were read by MuPDF, PDFium, Poppler, qpdf and Chrome's own viewer; 345 real PDFs look the same before and after. Not carried over, as before: tags for
   screen readers, page labels, attached files (the XML of an e-invoice, too), scripts of the whole document. Two limits by design, neither said on the pages: a second form with the same field names keeps its sums as numbers but no longer adds up, and a page whose drawing commands are damaged keeps the whole
   list of pictures it shares with others. 2026-12-26. New in #776.
@@ -196,7 +196,7 @@ fresh find may well be better than anything here.
   it (a lit screen for a whole night did not seem right). In Sudoku, Chess and the like it goes dark while somebody thinks; nothing is lost there. From the code, 2026-12-25. New in #762.
 * **Microphones that stay open**: Pocket keeps its microphone after a take, Hummingbird on its pause and end cards, and the "mic live" of the Webcam Filters until the page is left. The phone's orange dot stays on. From the code, 2026-12-25. New in #762.
 * **Letter keys that listen for one letter only**: Duck Hunt, Curling, Snake, Suika, Bubble Shooter and about 20 more games compare `e.key` with a Latin letter, some in one case only, so Caps Lock or a Russian keyboard makes them deaf to it. By grep,
-  none tried; most have the arrows or a button beside it. 2026-12-25. New in #762.
+  none tried; most have the arrows or a button beside it. 2026-12-25. New in #762. Passed over: #786.
 
 ## For Tobias
 
