@@ -100,6 +100,7 @@ const PAGES = {
     flashcard_creator: field('input[type=file]', 'karten.csv', 'Müller;miller\r\nKöln;Cologne\r\n'),
     gptranslator: field('input[type=file]', 'brief.txt'),
     html_link_extractor: field('input[type=file]', 'seite.html', HTML),
+    html_table_generator: field('#file', 'liste.csv', 'Name;Stadt\r\nMüller;Köln\r\n'),
     javascript_obfuscator: field('input[type=file]', 'a.js', CODE),
     json_formatter: field('#pick', 'a.json', '[{"name":"Müller","stadt":"Köln"}]'),
     latex_editor: field('#tex-file', 'a.tex', '\\section{Müller}'),

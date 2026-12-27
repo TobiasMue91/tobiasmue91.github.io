@@ -6,7 +6,8 @@
 //   node test/related.mjs wordle 2048     # named pages only (HEAVY ones, 3D worlds, take a minute or two each)
 //   node test/related.mjs --shots=out/    # also save a picture of every end state, phone and desktop
 //   node test/related.mjs --returning     # the same as a visitor who comes back, with the offer of homescreen.js above the links
-//   node test/related.mjs --part=1/4      # every fourth page, to run it in pieces
+//   node test/related.mjs --part=1/4      # every fourth page, to run it in pieces; three pieces of twelve side by side take under three minutes on 4 cores
+// bottom_of_the_sea loads three.js from cdn.jsdelivr.net: where that host is out of reach it fails after a minute, and nothing is wrong with the game.
 //
 // Promises: data/related.json is what util/related.mjs makes of today's catalogue; every entry is suggested
 // somewhere and suggests two or three others. On a page: nothing of it is seen and nothing is fetched while a
@@ -324,6 +325,7 @@ async function pages() {
         .filter(([dir, id, v]) => dir === 'games' || FULL.includes(id) || only.length || v !== 'small')
         .filter(([, id, v]) => !['asteroids_3d', 'death_by_ai'].includes(id) || v !== 'small') // no room for it there, the page leaves it out
         .filter(([, id]) => { ids.add(id); return ([...ids].indexOf(id) + 1) % piece[1] === piece[0] % piece[1]; });
+    let done = 0; const total = jobs.length;
     const worker = async jobs => {
         for (let job = jobs.shift(); job; job = jobs.shift()) {
             const [dir, id, view] = job, what = `${id} (${view})`;
@@ -426,6 +428,7 @@ async function pages() {
             } catch (e) { ok(false, what + ' ran', String(e.message || e).split('\n').slice(0, 4).join(' ')); }
             ok(!errors.length, what + ': no script errors', errors.join(' | '));
             await ctx.close();
+            if (++done % 20 === 0 && done < total) process.stderr.write(`  ${done} of ${total} looked at, last ${what}\n`); // whole it runs for minutes, and silence looked like standing still
         }
     };
     const light = jobs.filter(([, id]) => !HEAVY.includes(id));

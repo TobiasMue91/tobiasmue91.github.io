@@ -18,17 +18,15 @@ fresh find may well be better than anything here.
 
 ## Due
 
-* **Three pages still wait for another host before they show anything**: Argumentator (Vue writes the page), HTML Table Generator and PHP Minifier (Tailwind from a CDN). Their whole look hangs on the library, so shown earlier they would be
-  bare text; the cure is their next remake. `LATER` in `test/first_paint.mjs` names them, the other pages no longer wait. 2026-12-26. New in #769. The last two are also among the pages longest without a rework
-  (`python util/claim.py --tools --list` has them in that order): the HTML Table Generator's options stand behind tabs cut off at the edge. Looked at twice, 2026-12-27. Passed over: #779, #782, #785, #789, #793.
-  **What a remake of the HTML Table Generator has to mend**, by hand and by script, 2026-12-27: a cell cannot be typed into (click and type leaves "Cell 1,1"); none of its six templates changes a colour and none has a hover effect, though the page promises both; "Responsive" writes `table, thead, tbody, th, td, tr { display: block }` into
-  the code, which breaks every other table on the visitor's page; at 1280 px its swatches are slivers 8 px wide; seven controls have no name for a screen reader (`probes/names.mjs --tools`).
 * **No countdown to a date.** On 24 December the homepage search finds nothing for "new year countdown" or "christmas"; Online Timer counts minutes, Date Calculator days. A page that counts to New Year, a birthday or a holiday, with a link to share, is missing.
-  Typed, 2026-12-24; demand is a guess, and most of it comes in one week of the year. New in #754. Passed over: #756, #762, #785, #793.
-* **`npm run test:related` stood still both times it was run whole**: once beside other suites (17 minutes without a line or any work), once almost alone (nothing after ten). With `rules` or named pages it runs through in seconds; which page holds it was not looked into. 2026-12-26. New in #772. Passed over: #785, #790, #791, #793.
+  Typed, 2026-12-24; demand is a guess, and most of it comes in one week of the year. New in #754. Passed over: #756, #762, #785, #792, #793.
 
 ## Open
 
+* **Sound Effect Generator on a phone**: Play, Save and WAV lie some 2,200 px below the presets, on a page 2,776 px high. "Coin" is one gliding tone where a coin is two notes; the WAV rolls its noise anew, so the file is not the sound that was heard; every file is called `sound-effect.wav`; there is no suite.
+  Measured and read in the code, 2026-12-27. A remake. New in #792.
+* **What the HTML Table Generator was not tried on**: a real phone (does the cell stay in sight above an iPhone's keyboard?), and real e-mail programs: its inline styles were only compared with its CSS, pixel by pixel in Chromium, never sent. Outlook on Windows draws with Word and knows no rounded corners. A copy from a real Excel or
+  Google Sheets was imitated from their known HTML. 2026-12-27. New in #792.
 * **PHP Minifier breaks code where a number stands beside a dot**: `$n + 1 . " left"` becomes `$n+1." left"`, a syntax error, `1 . 2` becomes `1.2`, and `5 . "x"` and `7 . PHP_EOL` no longer parse either. Four of 13 snippets run through PHP before and after, 2026-12-27.
   A digit beside the dot has to keep its space (`collapseCode` in `tools/php_code_minifier.html`). New in #793.
 * **Homepage search: "make a table" shows the Interactive Periodic Table first**, then the Markdown and the HTML Table Generator. Typed on a phone, 2026-12-27. New in #793.
@@ -113,7 +111,6 @@ fresh find may well be better than anything here.
   from arXiv were only read for false alarms, not compared line by line. Known gaps stand in `LOOSE` in `test/latex_editor.mjs`. Three critics who use Overleaf missed most: real pages in the preview (footnotes at the foot, page numbers in the contents), simple TikZ pictures (a box now), Beamer themes, find and replace,
   an outline. 2026-12-26. New in #767.
 * **Two pages for one job**: RegExpress (`regexpress`) and Regex Tester, HTML Minifier (`minify`) and Code Minifier. Whether the weaker ones should lead to the better was not decided: each was opened once, none compared, and an address that ranks would be given up. 2026-12-25. New in #767. Passed over: #781.
-* **`npm run test:related` runs longer than two minutes here** and is cut off by the usual limit of a foreground command, which looks like a failure. Run it in the background. 2026-12-25. New in #767.
 * **Pictures and videos saved on an iPhone land in the Files app, not in Photos**, when a page only has a download link; about 45 to 52 pages with a picture or a video to save have no share button, 24 have one. By grep and from WebKit's bug reports, 2026-12-25; it cannot be seen here, and a newer iOS
   may offer Photos by itself: needs a look at a real iPhone first. New in #766.
 * **What the Passport Photo Maker was not tried on**: a real phone, Firefox and Safari, a real printer, and no photo of it was handed in at an office. The face finder (`data/facefinder`) found the face in seven of eight portraits, all at the right way up; its lines were off by about a tenth of the head at worst, which is why the page calls them a guess. Three-quarter views and hats are the visitor's to place.
@@ -132,7 +129,7 @@ fresh find may well be better than anything here.
   2026-12-23. Passed over: #689.
 * **Solitaire: the hint never says that a deal is stuck.** With no useful move left it goes on suggesting a draw, then turning the stock
   over, for ever. Seen by a tester who played by keyboard, 2026-12-23; it was so before the keyboard came. New in #707.
-* **HTML Entity Converter converts only on a button**, "Convert in real-time" is off, and on a phone the result lies at the lower edge of the first screen. Typed by hand, 2026-12-23. Its answers are right (`&notit;`, `&#128;`, `&copy` without a semicolon, emoji), 2026-12-25. New in #720. Passed over: #756, #782.
+* **HTML Entity Converter converts only on a button**, "Convert in real-time" is off, and on a phone the result lies at the lower edge of the first screen. Typed by hand, 2026-12-23. Its answers are right (`&notit;`, `&#128;`, `&copy` without a semicolon, emoji), 2026-12-25. New in #720. Passed over: #756, #782, #792.
 * **Files a page asks for by a field it makes on the click** cannot be found by `drop.js`: Timberbound and Bottom of the Sea
   open a saved game (`.txt`) that way, so one dropped on them opens in a new tab. From the code, 2026-12-23. New in #704.
 * **`test/epub_reader.mjs` fails now and then**, each time at another place (three runs in three, on plain main as well): it reads the book
@@ -220,6 +217,7 @@ fresh find may well be better than anything here.
 
 ## For Tobias
 
+* **One minute with a real phone for the HTML Table Generator**: tap a cell and type; does it stay in sight above the keyboard? Then "Copy for Word or Gmail" and paste into a mail to yourself. #792.
 * **Two minutes with a real phone for Blobby Volley**: play Custard upright to 7, then turn the phone. Do thumbs find the arrows without looking, and is the first opponent beatable but not a gift? #791.
 * **One minute with a real phone for the PDF Editor and the Photo Editor**: open a PDF while the browser's bars show; the two rows of tools should stand above them. Then a photo, the T tool, type a word below the picture, tap the picture. #789.
 * **Two minutes with a printer and a barcode scanner (a phone's camera will do) for the Barcode Generator**: print a sheet on plain paper at 100 %, hold it behind your labels against the light, and scan one. Do the labels lie where they should, and is the number right? #790.
@@ -252,6 +250,8 @@ fresh find may well be better than anything here.
 
 ## Dropped
 
+* **Argumentator and PHP Minifier wait for another host before they show anything** (Vue writes the one, Tailwind from a CDN dresses the other; `LATER` in `test/first_paint.mjs`). Their whole look hangs on the library, so shown earlier they would be bare text, and the cure is a remake of each: too much work for the
+  half second it brings. It belongs into the next remake, as with the HTML Table Generator, the third of them, in #792. #769, #779, #782, #785, #789, #793, dropped in #792.
 * **13 pages wider than a phone of 360 px** (from #769). All 13 looked at by eye, 2026-12-27: nothing is out of reach, the page slides sideways by 5 to 27 px. Three have a button cut at the edge that a swipe brings in (Export in the Video Editor, "Print & save" in the Family Tree Builder,
   the menu of the Physics Simulator). Few phones are that narrow, and hardly anybody would notice.
 * **No tool for lists** (sort lines, take out duplicates, shuffle, number, compare two lists, change the separator). The homepage finds nothing for "alphabetize list", "remove duplicate lines" or "shuffle names", and the Font Inspector for "sort lines"; no
@@ -269,7 +269,7 @@ fresh find may well be better than anything here.
   Nobody meets them: no list, no sitemap and no page leads there, their old addresses work, and they are 14 decisions of their own, too much work for what that brings. The three finished ones come back as an entry each when
   somebody wants them in the catalogue. #749 to #760, dropped in #762.
 
-* **Six pages do not work without a script from another host**: Argumentator, Code Minifier, HTML Table Generator, PDF Editor, PHP Minifier and Timberbound (`probes/no_cdn.mjs [--tools]`). Since #754 `sw.js` keeps such a script
+* **Five pages do not work without a script from another host**: Argumentator, Code Minifier, PDF Editor, PHP Minifier and Timberbound (`probes/no_cdn.mjs [--tools]`). Since #754 `sw.js` keeps such a script
   after the first visit, so a host that is down for a day no longer matters to somebody who comes back; what is left is a firewall that blocks it always, and nobody knows of one. A copy of each library in the repository, hundreds of KB for some, is too much
   for that. It belongs into the next remake of each page. #712, #716, #721, #727, #754, #756, #758, dropped in #760.
 
@@ -310,6 +310,6 @@ fresh find may well be better than anything here.
   2026-12-23), but most are played by taps, long rounds are saved, and whether the page really reloads cannot be seen in
   headless Chromium. Comes back with a report from a real phone. #702.
 * **Buttons and fields without a name for screen readers, site-wide.** Passed over eight times (#660 to #703) while the count fell
-  from 53 pages to 20 controls on 10 pages. Seven are the HTML Table Generator's and stand with that page above, about six
+  from 53 pages to 20 controls on 10 pages. Seven were the HTML Table Generator's (named since its remake in #792), about six
   are buttons nobody meets before they have a text; the seven or so left are one here and one there, to be named when their page
   is next worked on. `probes/names.mjs` finds them. Comes back if it grows again. #704.

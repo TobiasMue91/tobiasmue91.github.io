@@ -38,7 +38,6 @@ const OWN = {
     'tools/ascii_camera.html': ['Ctrl+C', 'Cmd+C', 'Ctrl+S'],
     'tools/binary_to_text_converter.html': ['Ctrl+S'],
     'tools/epub_reader.html': ['Ctrl+F', 'Cmd+F'],                     // searches the whole book, not the open page
-    'tools/html_table_generator.html': ['Ctrl+D', 'Cmd+D', 'Ctrl+C', 'Cmd+C'],
     'tools/html_tag_stripper.html': ['Ctrl+S'],
     'tools/image_cropper.html': ['Cmd+Left', 'Cmd+Right'],             // turns the photo; Cmd+[ still goes back
     'tools/image_editor.html': ['Ctrl+S'],

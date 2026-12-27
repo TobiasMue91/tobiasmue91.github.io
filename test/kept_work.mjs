@@ -75,13 +75,12 @@ const PAGES = {
     },
     html_table_generator: {
         async make(p) {
-            await p.fill('#rows', '5'); await p.fill('#cell-width', '140');
-            await p.evaluate(() => { const e = document.getElementById('content-type'); e.value = 'paste'; e.dispatchEvent(new Event('input', {bubbles: true})); e.dispatchEvent(new Event('change', {bubbles: true}));
-                const t = document.getElementById('paste-data'); t.value = 'Fruit\tPrice\nPlum\t3'; t.dispatchEvent(new Event('input', {bubbles: true})); });
+            await p.click('#live .e[data-r="1"][data-c="0"]'); await p.keyboard.press('Control+a'); await p.keyboard.type('Plum');
+            await p.click('#designs >> text=Bold');
             await p.waitForTimeout(500);
         },
-        see: () => [document.getElementById('table-preview').innerHTML, document.getElementById('generated-code').textContent, document.getElementById('cell-width').value, document.getElementById('paste-data-container').classList.contains('hidden')],
-        has: s => s[0].includes('Plum') && s[1].includes('Plum') && s[2] === '140',
+        see: () => [document.querySelector('#live table').innerText, document.getElementById('code').textContent, document.querySelector('#designs [aria-pressed=true]').dataset.d],
+        has: s => s[0].includes('Plum') && s[1].includes('Plum') && s[2] === 'Bold',
         damaged: ['x']
     },
     paste_table: {
@@ -285,8 +284,8 @@ const EXTRA = {
         const v = await visit('html_table_generator'); await v.open();
         await v.p.evaluate(() => localStorage.setItem('tableGenerator-state', JSON.stringify({rows: 4, cols: 6, cellWidth: 133, striped: true, borderColor: '#ff0000', contentType: 'empty', captionText: 'Plums', caption: true})));
         await v.reload();
-        const s = await v.p.evaluate(() => [document.getElementById('columns').value, document.getElementById('cell-width').value, document.getElementById('border-color').value, document.querySelectorAll('#table-preview tbody tr').length, document.querySelector('#table-preview caption')?.textContent.trim()]);
-        ok(same(s, ['6', '133', '#ff0000', 4, 'Plums']), 'takes over the settings of the older version, table included', short(s));
+        const s = await v.p.evaluate(() => { const code = document.getElementById('code').textContent; return [document.querySelectorAll('#live thead th').length, code.includes('width: 133px'), code.includes('1px solid #ff0000'), document.querySelectorAll('#live tbody tr').length, document.querySelector('#live caption')?.textContent.trim()]; });
+        ok(same(s, [6, true, true, 4, 'Plums']), 'takes over the settings of the older version, table included', short(s));
         await v.c.close();
     },
     async html_template_generator(ok) {
