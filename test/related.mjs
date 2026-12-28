@@ -107,6 +107,8 @@ const GAMES = {
         await p.keyboard.press('Escape');
         await until(p, () => !document.getElementById('pause').classList.contains('hidden'));
     },
+    // the calendar one saves is the end of the year; it opens on the road, too
+    bicycle_ride: async p => { await until(p, () => window.YR && YR.mode === 'cover', null, 90000); await p.evaluate(() => { document.getElementById('go').click(); YR.sim(80); document.getElementById('block').click(); }); await until(p, () => YR.mode === 'pages'); },
     // a toy without an end: the links are in the dialog for a new land
     watershed: async p => { await until(p, () => window.watershed && watershed.cam.basis); await p.evaluate(() => document.querySelector('#bMore').click()); },
     '2048': async p => {
@@ -304,7 +306,7 @@ const OPEN = {fractal_viewer_3d: async p => {
 
 const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png'};
 // 3D worlds that draw one or two frames a second without a graphics card: one at a time and with patience
-const HEAVY = ['mushy_peas', 'moorhuhn', 'timberbound', 'lanternwind', 'webcraft', 'bottom_of_the_sea'];
+const HEAVY = ['bicycle_ride', 'mushy_peas', 'moorhuhn', 'timberbound', 'lanternwind', 'webcraft', 'bottom_of_the_sea'];
 const SIDEWAYS = ['timberbound']; // asks for the phone to be turned
 const VIEWS = {phone: {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true}, small: {viewport: {width: 360, height: 640}, isMobile: true, hasTouch: true}, desktop: {viewport: {width: 1280, height: 800}}};
 
