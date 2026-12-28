@@ -43,6 +43,12 @@ for (const q of ['offline games', 'Off-line', 'no wifi games', 'games without in
     ok(place(q) === 'offline/', `"${q}" asks for offline/`);
 for (const q of ['wifi qr code', 'timeline', 'internet speed test', 'paper plane', 'json without comments'])
     ok(!place(q), `"${q}" does not ask for offline/`);
+for (const q of ['transfer', 'new phone', 'Move my saves', 'backup', 'back up my games', 'transfer progress', 'play on another device', 'my progress', 'savegame', 'lost my streak', 'import save games'])
+    ok(place(q) === 'saves/', `"${q}" asks for saves/`);
+for (const q of ['save as pdf', 'file transfer', 'progress bar', 'new computer games', 'another browser game', 'score keeper', 'save video', 'import csv', 'move the box game', 'sync subtitles', 'copy text'])
+    ok(!place(q), `"${q}" does not ask for saves/`);
+for (const f of ['queries', 'sentences', 'blind']) for (const l of read(`test/catalogue_${f}.tsv`).split('\n'))
+    if (l && l[0] !== '#') ok(place(l.split('\t')[0]) !== 'saves/', `"${l.split('\t')[0]}" asks for a page of the catalogue, not for saves/`);
 ok(find('xyzzyq').list.length === 0, 'nonsense finds nothing');
 ok(find('').list.length === all.length, 'an empty query is everything');
 ok(find('games').list.every(x => x.type === 'game') && find('games').list.length > 100, '"games" is the games');

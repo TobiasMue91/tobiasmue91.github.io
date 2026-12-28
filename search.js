@@ -355,7 +355,9 @@
 
     // Pages of the site that are no game or tool and so stand in no catalogue, by what people ask for them.
     const PLACES = [{url: 'offline/', title: 'Play offline', line: 'Save the games to this device and play without Wi-Fi',
-        asks: /\boff ?line\b|\b(no|without|with no) (a |any )?(wi ?fi|internet|connection|network|data)\b|\b(air|aero)?plane mode\b|\bon (a|the) (air|aero)?plane\b|^(air|aero)?plane$/}];
+        asks: /\boff ?line\b|\b(no|without|with no) (a |any )?(wi ?fi|internet|connection|network|data)\b|\b(air|aero)?plane mode\b|\bon (a|the) (air|aero)?plane\b|^(air|aero)?plane$/},
+        {url: 'saves/', title: 'Take your saves with you', line: 'Scores, streaks and half-played games, to a new phone or another browser',
+        asks: /^(?!.*\bfiles?\b).*?(?:^(my )?(saves|save ?games?|progress|transfer|back ?up|sync|restore)$|\b(my|game|games) (saves?|progress)\b|\bmy (high ?)?(scores?|streaks?)\b|\b(new|another|other|different|second) (phone|iphone|ipad|tablet|device|browser|computer|laptop|pc)\b(?! (games?|tools?)\b)|\b(transfer|export|import|back ?up|restore|sync|move|lost|copy) (my |the |all |all my )?(saves?|save ?games?|progress|(high ?)?scores?|streaks?)\b|\b(transfer|back ?up|restore|sync) (my |the |all |all my )?games?\b)/}];
     const place = query => PLACES.find(p => p.asks.test(String(query).toLowerCase().replace(/[-\u2010-\u2015\s]+/g, ' ')));
 
     root.CatalogueSearch = {find, terms, place, learn};

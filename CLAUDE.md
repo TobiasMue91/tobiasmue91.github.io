@@ -88,6 +88,10 @@ Every page can go on the home screen as an app of its own: `homescreen.js` gives
 the same page on a second day, never on a first visit and never over the page. `related.js` loads it; a page without `related.js` loads `<script src="../homescreen.js" defer></script>`
 after its viewport tag and has a `<home-screen></home-screen>` where there is room (its header says how). `npm run test:homescreen` checks it; `node test/related.mjs --returning <id>` looks at an end screen with the offer on it.
 
+What a game keeps stays in one browser, and an app on an iPhone's home screen is another one. `saves/` packs it into a file, a text or a QR code and unpacks it elsewhere; on an iPhone the steps for the home screen
+offer to copy the save, and the app asks for it at its first start (`saves.js`; its header says how, what never leaves and what is refused). `data/saves.json` says which localStorage keys are whose: a page that
+changes its save key runs `node util/saves.mjs <id>`. `npm run test:saves` checks it, `node test/saves.mjs games <id>` plays a game and moves it to an empty browser.
+
 `index.html` + `arcade.js` are the catalogue front end. They fetch `data/games.json` and
 `data/tools.json` at runtime and render the cards, filters, search and daily pick — so a new page
 appears on the site only once it is in that JSON. The ranking lives in `search.js`, shared with `404.html`
@@ -231,7 +235,7 @@ uses the same exports to put pages that are seen most first in the rework queue.
 ## Adding a game or tool
 
 `util/new_entry.py` does this interactively (Selenium screenshot, LLM classification, JSON and sidebar
-edits). By hand it means eight edits:
+edits). By hand it means nine edits:
 
 1. `games/<id>.html` or `tools/<id>.html` — the `<title>` and `<meta name="description">` are what the
    catalogue and its search read.
@@ -264,6 +268,8 @@ edits). By hand it means eight edits:
    a game without an end has it in its pause or settings menu, and a line in `GAMES` or `ENDS` of `test/related.mjs` that opens it.
 8. `util/app_icons/icons.txt` — one line for the icon on a home screen: a drawing or letters, and a colour that sets it apart from its neighbours of the same subject; then
    `node util/app_icons/build.mjs` (its header says what to install once) writes `apps/<games|tools>/<id>.png` and `.webmanifest`. Look at the icon. Run it after a renamed page, too, after step 7.
+9. `node util/saves.mjs <id>` — writes the page's line in `data/saves.json`, the keys of its scores and saves, so that visitors can take them to another device. A tool only if people make or collect something
+   on it: then its id goes into `WORK` there first. Read the line it wrote; run it again after a renamed page.
 
 ## Changing an existing game or tool
 
