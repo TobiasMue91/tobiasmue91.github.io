@@ -8,7 +8,7 @@
 // Promises: (rules) every game has a line in data/saves.json that still fits its source, no key belongs to two pages. (box) what is packed comes out the
 // same, wrapped, quoted or as the digits of the QR code; a text that was cut is refused; undo puts back every key, also after a full storage; the App
 // Creator's key to a paid account and this browser's own lists never leave; dailies are joined; a game with markup in its save is left out, and an
-// address brings no tools. (page) out by file, text and QR code, in by file, paste and address, nothing changes before the button; of a game on both
+// address brings no tools. (page) out by file, text and QR code, in by file, paste and address, nothing changes before the button, what was opened and the way back outlast a look at another page; of a game on both
 // sides the older one is proposed and the choice is kept. (app) an iPhone's app asks once, takes the save, and the running game does not write over it; who starts afresh
 // can still bring it in later.
 // The QR code is read back with jsqr (`npm i --no-save jsqr`; skipped without it). Not checked: a real iPhone, a real camera.
@@ -98,6 +98,14 @@ async function box(b) {
         fill({'serpentine-v1': '{"best":"<img src=x onerror=alert(1)>"}', 'neon-serpent-save-v2': 'fine', g2048: '{"a":"1 < 2 <3"}'});
         const odd = await Saves.read((await Saves.pack()).code);
         out.stranger = [...odd.units.keys()].join() + ' without ' + odd.refused.join();
+        out.tricks = [];
+        for (const v of [String.raw`{"n":"\u003cimg src=x>"}`, String.raw`{"a":"{\"n\":\"\\u003Csvg/onload=1>\"}"}`, '%3Cscript%3E', String.raw`{"n":"x\" onerror = alert(1) "}`, '{"u":"JavaScript:alert(1)"}']) {
+            fill({g2048: v, kemari: '5'});
+            const p = await Saves.read((await Saves.pack()).code);
+            if (p.units.has('games/2048') || !p.units.has('games/ball_bouncing')) out.tricks.push(v);
+        }
+        fill({'eyesdown-daily-<img src=x>': '1'});
+        try { await Saves.read((await Saves.pack()).code); out.tricks.push('a key'); } catch (e) { /* nothing left to bring */ }
         // a megabyte
         fill({notes: Array.from({length: 1e5}, (_, i) => (i * 7919 % 104729).toString(36)).join(' ')});
         const big = await Saves.pack(), much = localStorage.notes;
@@ -116,6 +124,7 @@ async function box(b) {
     ok(r.undone, 'undo puts everything back');
     ok(r.room === 'room' && r.kept, 'without room nothing changes', r.room + ' ' + r.kept);
     ok(r.stranger === 'games/2048 without games/snake', 'a game with a tag in its save is left out as a whole, one with "<3" is not', r.stranger);
+    ok(!r.tricks.length, 'markup is found in its disguises, too', r.tricks.join(' | '));
     ok(r.big, 'a large text comes through');
     await c.close();
 }
@@ -156,8 +165,11 @@ async function page(b) {
     // the file, everything, and back
     await q.click('#away');
     await q.setInputFiles('#pick', {name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from(text)});
-    await until(() => q.isVisible('#bring'), 'the file is opened'); await q.click('.pair label >> nth=1'); await q.click('#bring');
+    await until(() => q.isVisible('#bring'), 'the file is opened');
+    await q.goto(B + 'blank'); await q.goto(B + 'saves/'); await until(() => q.isVisible('#bring'), 'who leaves to compare finds the file still open');
+    await q.click('.pair label >> nth=1'); await q.click('#bring');
     await until(async () => await q.evaluate(() => localStorage['serpentine-v1'] + localStorage.todo_v2_tasks) === '{"best":77}[{"id":"a","text":"Milk"}]', 'the file brings the tool, too');
+    await q.goto(B + 'blank'); await q.goto(B + 'saves/'); await until(() => q.isVisible('#undo'), 'who leaves to look at the game can still undo');
     await q.click('#undo'); await until(async () => await q.evaluate(() => localStorage['serpentine-v1'] + localStorage.todo_v2_tasks) === '{"best":3}undefined', 'undo on the page');
     await q.click('#away'); await q.evaluate(t => navigator.clipboard.writeText(t), text.slice(0, -30)); await q.click('#paste');
     await until(async () => /cut off/.test(await q.textContent('#inSay')), 'a text that was cut is named as such');
@@ -203,9 +215,14 @@ async function app(b) {
         let code = ''; await until(async () => /gptgames1z/.test(code = await p.evaluate(() => navigator.clipboard.readText())), 'the step copies it');
         await r.goto(B + g + '.html'); await until(() => dialog(r), 'the app asks'); await dialog(r, '.plain');
         await until(async () => /Bring in .*Safari/.test(await row(r)), 'who starts fresh finds the way to bring it later');
-        await r.evaluate(t => navigator.clipboard.writeText(t), code); await row(r, true); await until(async () => /takes the place/.test(await dialog(r)), 'and is told what it replaces'); await dialog(r, '.ok');
+        await r.evaluate(t => navigator.clipboard.writeText(t), code); await row(r, true); await until(async () => /replaces what is/.test(await dialog(r)), 'and is told what it replaces'); await dialog(r, '.ok');
         await until(() => r.evaluate(l => localStorage.todo_v2_tasks === l || /Milk/.test(localStorage.todo_v2_tasks), list), 'it comes in later, too');
-        await r.waitForTimeout(700); ok(!await row(r) && await dialog(r) === null, 'after that nothing is offered any more', await row(r));
+        // what was in the app comes back by "Undo", and the way in stands there again
+        await until(async () => /unless you undo/.test(await dialog(r)), 'the app says that something is gone'); await dialog(r, '.plain');
+        await until(async () => !/Milk/.test(await r.evaluate(() => localStorage.todo_v2_tasks || '')) && /Bring in .*Safari/.test(await row(r)), 'undo in the app');
+        await row(r, true); await until(async () => /replaces what is/.test(await dialog(r)), 'it can be brought once more'); await dialog(r, '.ok');
+        await until(async () => /unless you undo/.test(await dialog(r)), 'and is in again'); await dialog(r, '.ok');
+        await r.goto(B + g + '.html'); await r.waitForTimeout(700); ok(!await row(r) && await dialog(r) === null && /Milk/.test(await r.evaluate(() => localStorage.todo_v2_tasks)), 'after that nothing is offered any more', await row(r));
         await c.close(); await a.close();
     }
     // nobody else is asked: an Android app, Safari itself, the app of the whole site

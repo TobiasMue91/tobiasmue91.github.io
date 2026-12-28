@@ -6,8 +6,8 @@
 // Each name is a browser of its own, on this checkout under the site's real address (absolute links stay in it, the clipboard works). `app` is an iPhone's app from the home
 // screen. `old=iphone:seed.json` starts with that localStorage ({"key": "value"}). --out=<dir> takes the pictures and saved files (a folder in the system's temp directory otherwise), --port=8123.
 // Commands: shot | open?url= | tap?x=&y= | scroll?dy= | type?text= | key?name=Enter | back | clipboard | sendclipboard?to=<name> (a chat) | pickfile (the newest file saved on any of them, in an open file dialog)
-// Give the tester these lines and the task, nothing about how the page is meant to work, and ask where they hesitated. The first use (#NNN): two tasks, 93 calls, under five minutes,
-// and seven things to mend that no script had seen.
+// Give the tester these lines and the task, nothing about how the page is meant to work, and ask where they hesitated. In #NNN two of them, with two tasks each,
+// took under five minutes apiece and named a dozen things to mend that no script had seen.
 import {createServer} from 'node:http';
 import {readFileSync, existsSync, statSync, mkdirSync, mkdtempSync} from 'node:fs';
 import {join, extname, basename} from 'node:path';

@@ -202,34 +202,47 @@ li .plain{min-height:44px;border-color:#1f5fd6}
 
     // ---------- the first start of the app on an iPhone ----------
     // In the app of the whole site somebody has come by its homepage or another page: there nobody is asked page by page.
+    const UNDO = 'saves.undo';
+    // the page behind would write its own game over the one that has just come in
+    const restart = () => { Storage.prototype.setItem = Storage.prototype.removeItem = () => {}; location.replace(location.pathname); };
+    function card(title, text, ...rest) {
+        const host = node('div'), root = host.attachShadow({mode: 'open'}), box = node('dialog'), top = node('div', 'top'), h = node('h2'), p = node('p', 'note');
+        host.style.cssText = 'position:fixed;width:0;height:0;margin:0';
+        h.id = 'title';
+        h.textContent = title;
+        p.textContent = text;
+        box.setAttribute('aria-labelledby', 'title');
+        top.append(Object.assign(node('img'), {src: file('.png'), alt: ''}), h);
+        for (const e of rest) if (e.localName === 'button') e.type = 'button';
+        box.append(top, p, ...rest);
+        for (const t of ['pointerdown', 'mousedown', 'touchstart', 'pointerup', 'mouseup', 'touchend', 'click', 'keydown', 'keyup', 'paste']) host.addEventListener(t, e => e.stopPropagation(), {passive: true});
+        root.append(node('style', '', CSS), box);
+        document.body.append(host);
+        box.showModal();
+        return {box, done: () => { box.close(); host.remove(); }};
+    }
     async function welcome(again) {
         const S = await saves(), [{units}, {short_name: name}] = await Promise.all([S.here(), known()]);
         if (!units.has(PAGE) && !(await S.knows(PAGE))) return write(today);
-        const host = node('div'), root = host.attachShadow({mode: 'open'}), box = node('dialog'), top = node('div', 'top'), title = node('h2'), text = node('p', 'note'), say = node('p', 'note bad'), field = node('textarea'), paste = node('button', 'ok', game ? 'Paste my save' : 'Paste it'), fresh = node('button', 'ok plain', again ? 'Not now' : 'Start fresh');
-        title.textContent = `${game ? 'Played' : 'Used'} ${name} in Safari before?`;
-        host.style.cssText = 'position:fixed;width:0;height:0;margin:0';
-        title.id = 'title';
-        box.setAttribute('aria-labelledby', 'title');
-        text.textContent = again ? 'Copy it in Safari, on gptgames.dev/saves, and paste it here. It takes the place of what is in the app now.' : 'This app starts empty. If you have copied your save in Safari, paste it here. If not, copy it there first, on gptgames.dev/saves: now or later.';
+        const say = node('p', 'note bad'), field = node('textarea'), paste = node('button', 'ok', game ? 'Paste my save' : 'Paste it'), fresh = node('button', 'ok plain', again ? 'Not now' : 'Start fresh');
+        const {box, done} = card(`${game ? 'Played' : 'Used'} ${name} in Safari before?`, again ? 'Copy it in Safari, on gptgames.dev/saves, and paste it here. It replaces what is in the app now.'
+            : `This app starts empty. If you have copied your save in Safari, paste it here. If not, copy it there first, on gptgames.dev/saves. Not now? You find this again above “${game ? 'Play next' : 'Related tools'}”.`, field, say, paste, fresh);
         say.setAttribute('role', 'alert');
         say.hidden = field.hidden = true;
         field.setAttribute('aria-label', 'Paste your save here');
         field.placeholder = 'Paste your save here';
-        paste.type = fresh.type = 'button';
-        top.append(Object.assign(node('img'), {src: file('.png'), alt: ''}), title);
-        box.append(top, text, field, say, paste, fresh);
-        const done = () => { box.close(); host.remove(); };
+        // back from Safari with the copy: what it said before is no longer so
+        document.addEventListener('visibilitychange', () => { say.hidden = true; });
         const take = async t => {
             say.hidden = true;
             try {
                 const parcel = await S.read(t), first = parcel.days[PAGE];
                 if (!parcel.units.has(PAGE)) throw Object.assign(new Error(`There is no save of ${name} in it. Copy it in Safari, on gptgames.dev/saves.`), {code: 'other'});
-                await S.bring(parcel, [PAGE, 'daily']);
+                const undo = await S.bring(parcel, [PAGE, 'daily']);
+                if (again) try { sessionStorage.setItem(UNDO, JSON.stringify(undo.steps)); } catch (e) { /* too much for it: no way back, as the text said */ }
                 if (!first) write(today);
                 write(1, 'brought');
-                // the page behind would write its empty game over the one that has just come in
-                Storage.prototype.setItem = Storage.prototype.removeItem = () => {};
-                location.replace(location.pathname);
+                restart();
             } catch (e) {
                 say.textContent = e.code ? e.code === 'none' || e.code === 'empty' ? 'There is no save to paste yet. Copy it in Safari, on gptgames.dev/saves, and come back.' : e.message : 'That did not work. Try again.';
                 say.hidden = false;
@@ -244,10 +257,19 @@ li .plain{min-height:44px;border-color:#1f5fd6}
         const no = () => { if (!again) write(today); done(); tell(); };
         fresh.onclick = no;
         box.oncancel = e => { e.preventDefault(); no(); };
-        for (const t of ['pointerdown', 'mousedown', 'touchstart', 'pointerup', 'mouseup', 'touchend', 'click', 'keydown', 'keyup', 'paste']) host.addEventListener(t, e => e.stopPropagation(), {passive: true});
-        root.append(node('style', '', CSS), box);
-        document.body.append(host);
-        box.showModal();
     }
-    try { if (iPhone && inApp && !Object.keys(read()).length && !localStorage.getItem('home.recent.v1')) welcome().catch(() => { /* it starts as it always did */ }); } catch (e) { /* no storage, nothing to bring */ }
+    // Something was in the app before: the way back, once, after the reload.
+    async function arrived(steps) {
+        const S = await saves(), ok = node('button', 'ok', 'Good'), no = node('button', 'ok plain', 'Undo');
+        sessionStorage.removeItem(UNDO);
+        const {box, done} = card(game ? 'Your save is in' : 'It is in', 'What was in the app before is gone, unless you undo it now.', ok, no);
+        ok.onclick = done;
+        box.oncancel = done;
+        no.onclick = () => { S.back(steps); restart(); };
+    }
+    try {
+        const steps = iPhone && inApp && JSON.parse(sessionStorage.getItem(UNDO));
+        if (steps) arrived(steps).catch(() => { /* it is in all the same */ });
+        else if (iPhone && inApp && !Object.keys(read()).length && !localStorage.getItem('home.recent.v1')) welcome().catch(() => { /* it starts as it always did */ });
+    } catch (e) { /* no storage, nothing to bring */ }
 })();

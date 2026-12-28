@@ -4,7 +4,8 @@
      const {code} = await Saves.pack(['games/snake']);           // without a list: everything; {short, digits} is the same for a QR code
      const text = Saves.letter(code, 'Snake');                   // with a line for whoever finds it later
      const parcel = await Saves.read(text);                      // throws an Error whose message is for the visitor
-     const undo = await Saves.bring(parcel, ['games/snake']);    // puts them here; undo() puts back what was here before
+     const undo = await Saves.bring(parcel, ['games/snake']);    // puts them here; undo() puts back what was here before,
+                                                                // and Saves.back(undo.steps) does it after a reload
 
    saves/ is the page for it; homescreen.js uses it for one game, because an app on an iPhone's home screen does not see what Safari has kept.
    Nothing is sent anywhere: the visitor carries the text over, as a file, by the clipboard or as a QR code.
@@ -20,7 +21,9 @@
    Test: npm run test:saves */
 (() => {
     const ROOT = new URL('.', document.currentScript.src), MARK = 'gptgames', VERSION = 1;
-    const STAYS = /^(tab\.|home\.|homescreen\.|feedback\.|saves\.|gptgames_app_creator_api_config$)/, TAG = /<[a-z!/]/i;
+    const STAYS = /^(tab\.|home\.|homescreen\.|feedback\.|saves\.|gptgames_app_creator_api_config$)/;
+    // a tag or an event handler, also where JSON or an address writes the bracket as \u003c or %3c
+    const CODE = /<[a-z!/]|\bon[a-z]{3,}\s*=|javascript:/i, code = s => CODE.test(s) || CODE.test(s.replace(/\\u([0-9a-f]{4})/gi, (_, x) => String.fromCharCode(parseInt(x, 16))).replace(/%3c/gi, '<').replace(/%20/g, ' ').replace(/%3d/gi, '='));
     const DAILY = 'daily.v1', FIRST = 'homescreen.v1';
     const json = (s, or) => { try { const v = JSON.parse(s); return v && typeof v === 'object' ? v : or; } catch (e) { return or; } };
     const wrong = (what, code) => Object.assign(new Error(what), {code});
@@ -100,13 +103,13 @@
         const unit = sorter(await load()), game = u => u === 'daily' || u.startsWith('games/');
         const units = group(Object.entries(d.keep), unit), refused = [];
         for (const [u, save] of units) {
-            const bad = Object.values(save).some(v => typeof v !== 'string' || game(u) && TAG.test(v));
+            const bad = Object.entries(save).some(([k, v]) => typeof v !== 'string' || game(u) && (code(k) || code(v)));
             if (bad) refused.push(u);
             if (bad || gamesOnly && !game(u)) units.delete(u);
         }
         const since = d.days && typeof d.days === 'object' ? d.days : {};
         if (!units.size) throw wrong('There is nothing in it that this page could bring in.', 'none');
-        return {units, refused, days: Object.fromEntries(Object.entries(since).filter(([, v]) => /^\d{4}-\d\d-\d\d$/.test(v))), at: isNaN(Date.parse(d.at)) ? null : new Date(d.at), from: typeof d.from === 'string' && !TAG.test(d.from) ? d.from.slice(0, 40) : ''};
+        return {units, refused, days: Object.fromEntries(Object.entries(since).filter(([, v]) => /^\d{4}-\d\d-\d\d$/.test(v))), at: isNaN(Date.parse(d.at)) ? null : new Date(d.at), from: typeof d.from === 'string' && !code(d.from) ? d.from.slice(0, 40) : ''};
     }
 
     // Both lists of finished dailies in one: a day played there and a day played here count for the same streak.
@@ -117,10 +120,11 @@
     };
     const same = (a, b) => { const k = Object.keys(a); return k.length === Object.keys(b).length && k.every(x => a[x] === b[x]); };
 
+    const back = steps => { for (const [k] of steps) localStorage.removeItem(k); for (const [k, v] of steps) if (v !== null) localStorage.setItem(k, v); };
     async function bring(parcel, pages) {
         const now = await here(), before = new Map(), touched = new Set(), put = (k, v) => v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v);
         const note = k => { if (!before.has(k)) before.set(k, localStorage.getItem(k)); };
-        const undo = () => { for (const k of before.keys()) localStorage.removeItem(k); for (const [k, v] of before) if (v !== null) put(k, v); };
+        const undo = () => back([...before]);
         const list = await load();
         try {
             for (const u of pages) {
@@ -143,9 +147,10 @@
             undo();
             throw wrong('There is not enough room in this browser for all of it. Nothing was changed: try fewer at once.', 'room');
         }
+        undo.steps = [...before];
         return undo;
     }
 
     const knows = async page => page in await load();
-    window.Saves = {here, knows, pack, read, bring, letter, device, same};
+    window.Saves = {here, knows, pack, read, bring, back, letter, device, same};
 })();
