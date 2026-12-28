@@ -159,6 +159,12 @@ def check(entries):
         if lacking:
             errors.append(f'{e["id"]}: no {", ".join(lacking)} for the home screen (a line in util/app_icons/icons.txt, then node util/app_icons/build.mjs)')
 
+    saves, nothing = json.loads(read('data/saves.json')), re.search(r'NOTHING = \[(.*?)\]', read('util/saves.mjs'))[1]
+    for e in entries:
+        page = e['url'][:-5]
+        if page.startswith('games/') and page not in saves and f"'{page}'" not in nothing:
+            errors.append(f'{e["id"]}: data/saves.json does not say where its scores are kept (node util/saves.mjs {e["id"]})')
+
     categories = json.loads(read('data/categories.json'))
     for e in entries:
         if e.get('category') not in {c['id'] for c in categories[e['url'].split('/')[0]]}:

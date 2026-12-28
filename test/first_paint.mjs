@@ -26,7 +26,7 @@ const LATER = {
 
 const names = process.argv.slice(2);
 const pages = ['games', 'tools'].flatMap(k => JSON.parse(readFileSync(join(ROOT, `data/${k}.json`), 'utf8')).map(e => ({id: e.id, path: (e.url || `${k}/${e.id}.html`).split('?')[0]})))
-    .concat(['index', 'daily/index', 'games/index', 'tools/index', 'ai-games/index', 'offline/index', 'feedback/index', '404'].map(p => ({id: p, path: p + '.html'})))
+    .concat(['index', 'daily/index', 'games/index', 'tools/index', 'ai-games/index', 'offline/index', 'feedback/index', 'saves/index', '404'].map(p => ({id: p, path: p + '.html'})))
     .filter(e => names.length ? names.includes(e.id) : true);
 for (const n of names) if (!pages.some(e => e.id === n)) throw new Error('not in the catalogue: ' + n);
 let failed = 0;
