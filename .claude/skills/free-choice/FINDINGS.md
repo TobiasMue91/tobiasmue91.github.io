@@ -20,15 +20,15 @@ fresh find may well be better than anything here.
 ## Due
 
 * **Sound Effect Generator on a phone**: Play, Save and WAV lie some 2,200 px below the presets, on a page 2,776 px high. "Coin" is one gliding tone where a coin is two notes; the WAV rolls its noise anew, so the file is not the sound that was heard; every file is called `sound-effect.wav`; there is no suite.
-  Measured and read in the code, 2026-12-27; "Explosion" saved twice gave two different files, 2026-12-28. A remake. sfxr's source and jsfxr can be read from here, so its presets and its WAV can be compared number by number, though nobody here hears them. New in #792. Passed over: #794, #795, #796, #PRNUM.
+  Measured and read in the code, 2026-12-27; "Explosion" saved twice gave two different files, 2026-12-28. A remake. sfxr's source and jsfxr can be read from here, so its presets and its WAV can be compared number by number, though nobody here hears them. New in #792. Passed over: #794, #795, #796, #799.
 
 ## Open
 
 * **Some 27 tools are dead on an iPhone older than iOS 16.4** (March 2023): a regular expression with a lookbehind, `(?<=` or `(?<!`, is a syntax error there, and one stops the page's whole script. `grep -lE '\(\?<[=!]' tools/*.html games/*.html` names 29 (in the Regex Tester it is only text), the Tip Calculator, Word Counter, Invoice Generator, Expense Splitter and Printable Calendar among them; no game.
-  Checked with a parser set to the older language, 2026-12-28; never run, as Safari's engine here is newer. How many still have such a phone is a guess (one or two in a hundred). Most are one line each: capture the character and put it back, or `split` with a capture. New in #PRNUM.
+  Checked with a parser set to the older language, 2026-12-28; never run, as Safari's engine here is newer. How many still have such a phone is a guess (one or two in a hundred). Most are one line each: capture the character and put it back, or `split` with a capture. New in #799.
 * **What the Animal Size Comparison was not tried on**: a real phone, a real screen reader, a biologist. Every outline is scaled by one published measurement (`util/animal_size/animals.txt`, read in Wikipedia 2026-12-28), and what follows from the outline was checked against published ranges; the gorilla's height on all fours is worked out from the length of its limbs.
-  Patagotitan, Supersaurus and Mamenchisaurus are missing: PhyloPic has no free outline of the first two. New in #PRNUM.
-* **Homepage search: "explosion noise" finds the Image Noise Reducer**, not the Sound Effect Generator. Typed, 2026-12-28. New in #PRNUM.
+  Patagotitan, Supersaurus and Mamenchisaurus are missing: PhyloPic has no free outline of the first two. New in #799.
+* **Homepage search: "explosion noise" finds the Image Noise Reducer**, not the Sound Effect Generator. Typed, 2026-12-28. New in #799.
 * **What `saves/` was not tried on** (scores and saves taken to another browser, by file, text or QR code; an iPhone's app that asks for them): a real iPhone, the share sheet, a real camera at the QR code. Safari's engine and Firefox ran the whole way here, 2026-12-28; the QR codes of all 40 sizes were read by zxing-cpp (jsQR fails from size 23 on: its gap).
   WebKit says that an app on the home screen has a storage of its own by design (bug 181849) and that Safari deletes what a site has kept after seven days of use without a visit (its blog of March 2020, bug 209501); whether an app is spared is told both ways, so no page claims it. Files a tool keeps in IndexedDB (photos, songs, recordings) do not travel.
   Where a game was played on both sides the page can only say since when, not how far: each game counts in its own way, and a line per game ("best 20,480") would have to be read out of 135 kinds of save; `daily.js` does it for fifty. How many people change device is a guess. New in #796.
@@ -52,7 +52,7 @@ fresh find may well be better than anything here.
 * **What the HTML Table Generator was not tried on**: a real phone (does the cell stay in sight above an iPhone's keyboard?), and real e-mail programs: its inline styles were only compared with its CSS, pixel by pixel in Chromium, never sent. Outlook on Windows draws with Word and knows no rounded corners. A copy from a real Excel or
   Google Sheets was imitated from their known HTML. 2026-12-27. New in #792.
 * **PHP Minifier breaks code where a number stands beside a dot**: `$n + 1 . " left"` becomes `$n+1." left"`, a syntax error, `1 . 2` becomes `1.2`, and `5 . "x"` and `7 . PHP_EOL` no longer parse either. Four of 13 snippets run through PHP before and after, 2026-12-27.
-  A digit beside the dot has to keep its space (`collapseCode` in `tools/php_code_minifier.html`). New in #793. Passed over: #794, #796, #PRNUM.
+  A digit beside the dot has to keep its space (`collapseCode` in `tools/php_code_minifier.html`). New in #793. Passed over: #794, #796, #799.
 * **Homepage search: "make a table" shows the Interactive Periodic Table first**, then the Markdown and the HTML Table Generator. Typed on a phone, 2026-12-27. New in #793.
 * **What `test/covered.mjs` does not see** (parts of a page lying on each other; 17 pages mended in #793): what is placed absolutely (Memory Match's hint over its Skills button was found by eye), what is drawn on a canvas, screens after the first round, and overlaps under 14 px (Ludo's rings, by eye). Every game was looked at once by eye after its
   start button, upright and sideways, 2026-12-27; menus, end cards and tools only by script. No real phone was tried. New in #793.
@@ -184,7 +184,7 @@ fresh find may well be better than anything here.
   word), 2026-12-23. `Intl.Segmenter` with `granularity: 'word'` would count them; it changes what the suite promises, and a word limit then means something else. New in #723.
 * **Age Calculator: born on 29 February**, the next birthday is given as 28 February without a word on why; many keep 1 March. One tester, 2026-12-23. New in #723.
 * **Paste (Files) to Text takes copied files since #785, but still no copied text**, although it is named after it; adding a file throws away what was edited in the result; a second file of the same name from another
-  folder is left out with "Files already added"; the order can only be changed by a mouse drag. Tried by script, 2026-12-23. A remake; how many look for it is a guess. New in #726. Passed over: #749, #769, #PRNUM.
+  folder is left out with "Files already added"; the order can only be changed by a mouse drag. Tried by script, 2026-12-23. A remake; how many look for it is a guess. New in #726. Passed over: #749, #769, #799.
 * **Text files `anytext.js` still reads wrong**: DOS files other than Russian (browsers have no such code page), a lone word in Chinese or on an old Mac, and a few Polish, Hungarian or Russian DOS lines in an English browser
   (39 of 40 unseen samples right there, 40 of 40 in the file's own language, 2026-12-23). A choice of alphabet on the page, as the Subtitle Timing Shifter has it, would settle those. New in #726.
 * **A decimal comma is read by every calculator** that was typed into (about 50 fields on 45 tools, `2.5` against `2,5`, German browser, 2026-12-23): nothing to do, listed so that nobody measures it again. #726.
@@ -274,7 +274,7 @@ fresh find may well be better than anything here.
 ## Dropped
 
 * **Word Search lays other puzzles in Firefox than in Chrome and Safari**, the daily one too: `order.sort` in `generate()` draws a random number inside the comparison, and engines compare in their own order. Nobody would notice: it shows only when two people lay the same day side by side, one of them in Firefox, and mending it means writing out V8's sort in the page
-  or changing every puzzle for everybody else. Belongs into the next change of its generator. Mini Tower Defense, Lanternwind and Bottom of the Sea sort with a seeded `r()` as well (grep). New in #787. #793, #794, #796, dropped in #PRNUM.
+  or changing every puzzle for everybody else. Belongs into the next change of its generator. Mini Tower Defense, Lanternwind and Bottom of the Sea sort with a seeded `r()` as well (grep). New in #787. #793, #794, #796, dropped in #799.
 * **No countdown to a date.** The homepage search finds nothing for "new year countdown" or "christmas"; Online Timer counts minutes, Date Calculator days. It is a page the site lacks and not a fault of one it has, that anybody looks for it here is a guess, and New Year and Christmas
   are over before a search engine knows a new page: too much work for what it is known to bring. Comes back with search data, or as somebody's choice of a new tool in autumn. New in #754. #756, #762, #785, #792, #793, dropped in #794 and, unaware of it, in #795.
 * **Argumentator and PHP Minifier wait for another host before they show anything** (Vue writes the one, Tailwind from a CDN dresses the other; `LATER` in `test/first_paint.mjs`). Their whole look hangs on the library, so shown earlier they would be bare text, and the cure is a remake of each: too much work for the
