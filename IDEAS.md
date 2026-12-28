@@ -244,6 +244,11 @@ one common ranking throws every dealt state away; keeping the best few *for each
 two suits and 352 of 800 with four, and a mutable cache on columns that are never changed made it five times faster. **Fill a picture from the side the
 board leaves free**: the web behind the cards was first spun from the top, where the columns hid it until the game was over.
 
+Filled since: **a printable calendar**, by `tools/printable_calendar.html`; the blind search list had "printable calendar" with no page to answer it. Three
+things generalise. **Draw the screen, the print and the PDF from one list of strokes and words**: the suite then compares the three word for word, and "what you see is
+what prints" is a fact, not a hope. **Check a table of dates against two sources that do not know each other** (a holiday library, the government's own page, the time
+zones built into Node) and look into every difference: a source can be the one that is behind, as Node was on the parts of Canada that stopped changing their clocks in 2026. **A list typed by hand is read back with its weekday**, because that is how people notice a wrong one.
+
 Filled since: **a loan and mortgage calculator**, by `tools/loan_calculator.html`, handed on by more than eight free choices because nobody
 could show demand; the catalogue search's own list had it as missing. Two things generalise. **Compare money with exact fractions, not with a second
 floating-point formula**: BigInt fractions settled every half cent, and only then could the schedule's rounding be judged. **An iPhone's number pad has no
@@ -1692,7 +1697,6 @@ rather than only a judgement.
 - Online Post-it Board: A collaborative board for users to create, edit, and organize digital Post-it notes.
 - CSS Selector Tester: A tool to test and experiment with CSS selectors on sample HTML code.
 - CSS Box Model Visualizer: A tool to visualize and understand the CSS box model, with options to modify padding, border, and margin values.
-- Online Calendar Creator: A tool to create and download custom calendars with customizable dates, holidays, and events.
 - JavaScript Event Listener Tester: A tool to test and experiment with JavaScript event listeners and their effects on HTML elements.
 - Web Font Tester: A tool to preview and compare different web fonts on sample text, with options to adjust size, color, and other styling properties.
 - Online Receipt Generator: A tool to create and download custom receipts for personal or business purposes.
@@ -1735,7 +1739,6 @@ rather than only a judgement.
 - Recipe Builder
 - Online PDF Editor
 - Banner Ad Creator
-- Online Calendar Maker
 - GIF to Video Converter
 - Online Whiteboard
 - Social Media Image Resizer

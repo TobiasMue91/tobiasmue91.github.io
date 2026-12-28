@@ -1903,6 +1903,7 @@ npm run test:pdfeditor      # PDF Editor suite (needs Chromium, pdfjs-dist, fabr
 npm run test:cropper        # Image Cropper suite (plain Node, no server or browser)
 npm run test:passport       # Passport Photo Maker suite (core in Node; its page suite needs Playwright's Chromium and brings its own server)
 npm run test:barcode        # Barcode Generator suite (core in Node; its page suite needs Playwright's Chromium and brings its own server)
+npm run test:printcal       # Printable Calendar suite (core in Node; its page part needs Playwright's Chromium and brings its own server)
 npm run test:wordexplainer  # Word Explainer suite (plain Node, no server or browser)
 npm run test:names          # Baby Name Generator suite (plain Node, no server or browser)
 npm run test:cmv            # Contents May Vary suite (plain Node; its browser suite needs Playwright's Chromium)
@@ -5349,3 +5350,15 @@ python util/barcode_generator/judge.py                        # 2,000 random cod
 `barcode_generator.mjs` runs the `<script id="core">` of `tools/barcode_generator.html` in Node and the page in Chromium; its header says what each part promises. The bars are held to
 `barcode_generator.vectors.json`, 330 codes of eleven kinds that zxing-cpp read out of a PDF drawn by the page. After a change to an encoder run `judge.py`, and with `--write` only once it finds nothing.
 The outlines of the digits come from `util/barcode_generator/glyphs.py`, which writes them into the page from CTAN's free OCR-B.
+
+## Printable Calendar
+
+```sh
+npm run test:printcal
+node test/printable_calendar.mjs days holidays clocks read files sheets pdf   # without a browser, ten seconds
+python util/printable_calendar/make_vectors.py                                # holidays, ISO weeks and Easter again; pip install holidays
+```
+
+`printable_calendar.mjs` runs the `<script id="core">` of `tools/printable_calendar.html` in Node and the page in Chromium; its header says what each part promises. The holidays of 29 countries and their regions are held to
+`printable_calendar.vectors.json`, written by the `holidays` package for 2026 to 2036; where the page is right to differ, `EXPLAINED` in the suite says why, and a reason that is no longer needed fails too. When a country changes its law, or a new
+year's official list (gov.uk, opm.gov) differs, change the rule in the core first, then the vectors. The clock changes are checked against the time zones of the Node that runs the suite, so an old Node may be the one that is wrong.
