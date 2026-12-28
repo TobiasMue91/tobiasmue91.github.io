@@ -26,6 +26,8 @@ Nothing at the moment.
   in WebKitGTK the hook works as in Chromium. Not mended: bug 273511 (a context that is "interrupted" from its first moment and refuses `resume()`) and 283419 (silent while state and clock both say it runs). New in #795.
 * **No game is slow by its own code**: nothing to do. The main thread's time per frame in play, all 135 games on a phone's screen, by script and by a profile of the eight highest, 2026-12-28: under 2 ms of the page's own JavaScript everywhere but Timberbound (11 ms, three.js's matrices). The rest is drawing, which this container does without a graphics card, so
   high numbers here (Escapement's `drawImage`, 11 ms) say nothing about a phone. New in #795.
+* **`test/code_minifier.mjs` fails now and then on Hummingbird** ("layout use 73,88 -> use 74,88"): the bird's wing beats by a CSS animation, and the suite compares two pictures of it. The same file loaded 120 times gave 73 in 12 and 74 in 105, 2026-12-28. Nothing is wrong with the page or the
+  minifiers; the suite should stop animations before it measures. New in #795.
 * **"Clear" with no way back.** On 23 of 118 text tools one tap empties what was typed. Ctrl+Z brings it back on 17 of them, not on 1337, HTML Entity Converter, JavaScript Obfuscator, PHP Minifier, Cribwork and Sensitive Data Redactor, and a phone has no Ctrl+Z; none asks or offers an undo. The buttons mostly stand beside Copy.
   Typed and pressed by script, 2026-12-28. That people hit it by mistake is a guess. New in #795.
 * **Right-to-left text in text tools**: about 90 of 106 tools with a text area have no `dir="auto"`, so Arabic and Hebrew stand on the left with the full stop on the wrong side. By grep, 2026-12-28; not for fields that hold code. New in #795.
