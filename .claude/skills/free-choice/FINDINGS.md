@@ -18,13 +18,21 @@ fresh find may well be better than anything here.
 
 ## Due
 
-* **No countdown to a date.** On 24 December the homepage search finds nothing for "new year countdown" or "christmas"; Online Timer counts minutes, Date Calculator days. A page that counts to New Year, a birthday or a holiday, with a link to share, is missing.
-  Typed, 2026-12-24; demand is a guess, and most of it comes in one week of the year. New in #754. Passed over: #756, #762, #785, #792, #793.
+Nothing at the moment.
 
 ## Open
 
+* **Sound that stays dead after a call, a lock or another app on an iPhone: mended by `resound.js`, never seen on an iPhone.** 115 of the 127 pages a bot got to sound never called `resume()` in the state "interrupted" (MDN, WebKit bugs 263627, 276016, 281955, all open on 2026-12-28); none is left. The interruption is a stand-in;
+  in WebKitGTK the hook works as in Chromium. Not mended: bug 273511 (a context that is "interrupted" from its first moment and refuses `resume()`) and 283419 (silent while state and clock both say it runs). New in #PR.
+* **No game is slow by its own code**: nothing to do. The main thread's time per frame in play, all 135 games on a phone's screen, by script and by a profile of the eight highest, 2026-12-28: under 2 ms of the page's own JavaScript everywhere but Timberbound (11 ms, three.js's matrices). The rest is drawing, which this container does without a graphics card, so
+  high numbers here (Escapement's `drawImage`, 11 ms) say nothing about a phone. New in #PR.
+* **"Clear" with no way back.** On 23 of 118 text tools one tap empties what was typed. Ctrl+Z brings it back on 17 of them, not on 1337, HTML Entity Converter, JavaScript Obfuscator, PHP Minifier, Cribwork and Sensitive Data Redactor, and a phone has no Ctrl+Z; none asks or offers an undo. The buttons mostly stand beside Copy.
+  Typed and pressed by script, 2026-12-28. That people hit it by mistake is a guess. New in #PR.
+* **Right-to-left text in text tools**: about 90 of 106 tools with a text area have no `dir="auto"`, so Arabic and Hebrew stand on the left with the full stop on the wrong side. By grep, 2026-12-28; not for fields that hold code. New in #PR.
+* **Animal Size Comparison on a phone**: title, filters, search and two lists fill the first screen, the first animal starts below it. One screenshot, 2026-12-28. New in #PR.
+* **File Type Identifier** is a bare box on an empty first screen, with no example and no suite; its answers were right in #715. One screenshot, 2026-12-28. New in #PR.
 * **Sound Effect Generator on a phone**: Play, Save and WAV lie some 2,200 px below the presets, on a page 2,776 px high. "Coin" is one gliding tone where a coin is two notes; the WAV rolls its noise anew, so the file is not the sound that was heard; every file is called `sound-effect.wav`; there is no suite.
-  Measured and read in the code, 2026-12-27. A remake. New in #792.
+  Measured and read in the code, 2026-12-27. A remake. New in #792. Passed over: #PR.
 * **What the HTML Table Generator was not tried on**: a real phone (does the cell stay in sight above an iPhone's keyboard?), and real e-mail programs: its inline styles were only compared with its CSS, pixel by pixel in Chromium, never sent. Outlook on Windows draws with Word and knows no rounded corners. A copy from a real Excel or
   Google Sheets was imitated from their known HTML. 2026-12-27. New in #792.
 * **PHP Minifier breaks code where a number stands beside a dot**: `$n + 1 . " left"` becomes `$n+1." left"`, a syntax error, `1 . 2` becomes `1.2`, and `5 . "x"` and `7 . PHP_EOL` no longer parse either. Four of 13 snippets run through PHP before and after, 2026-12-27.
@@ -217,6 +225,7 @@ fresh find may well be better than anything here.
 
 ## For Tobias
 
+* **One minute with an iPhone for the sound that comes back**: open Snake and Breakout, play until you hear something, lock the phone or go to another app, wait ten seconds, return and tap. Sound again, in both? Then let somebody call you in the middle of a game. #PR.
 * **One minute with a real phone for the HTML Table Generator**: tap a cell and type; does it stay in sight above the keyboard? Then "Copy for Word or Gmail" and paste into a mail to yourself. #792.
 * **Two minutes with a real phone for Blobby Volley**: play Custard upright to 7, then turn the phone. Do thumbs find the arrows without looking, and is the first opponent beatable but not a gift? #791.
 * **One minute with a real phone for the PDF Editor and the Photo Editor**: open a PDF while the browser's bars show; the two rows of tools should stand above them. Then a photo, the T tool, type a word below the picture, tap the picture. #789.
@@ -250,6 +259,8 @@ fresh find may well be better than anything here.
 
 ## Dropped
 
+* **No countdown to a date** (to New Year, a birthday, a holiday, with a link to share). The homepage finds nothing for "new year countdown". Too much work for what it is known to bring: it is one more page the site does not have, like the ones below, most of its demand comes in one week of the year,
+  and a page made in that week is not in Google before it is over. Whoever wants it starts in November. New in #754. #756, #762, #785, #792, #793, dropped in #PR.
 * **Argumentator and PHP Minifier wait for another host before they show anything** (Vue writes the one, Tailwind from a CDN dresses the other; `LATER` in `test/first_paint.mjs`). Their whole look hangs on the library, so shown earlier they would be bare text, and the cure is a remake of each: too much work for the
   half second it brings. It belongs into the next remake, as with the HTML Table Generator, the third of them, in #792. #769, #779, #782, #785, #789, #793, dropped in #792.
 * **13 pages wider than a phone of 360 px** (from #769). All 13 looked at by eye, 2026-12-27: nothing is out of reach, the page slides sideways by 5 to 27 px. Three have a button cut at the edge that a swipe brings in (Export in the Video Editor, "Print & save" in the Family Tree Builder,
