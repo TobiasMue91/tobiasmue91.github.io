@@ -1,6 +1,6 @@
 # GPTGames
 
-Some 130 browser games and over 220 browser tools, almost all of them written by language models.
+Some 135 browser games and nearly 230 browser tools, written by language models.
 Plain HTML, CSS and JS — every page is a single self-contained file, no framework, no build step.
 
 **Play it here:** https://www.gptgames.dev/
@@ -21,16 +21,6 @@ Plain HTML, CSS and JS — every page is a single self-contained file, no framew
 
 There are also [daily games](https://www.gptgames.dev/daily/) and a list of [games you play with an AI](https://www.gptgames.dev/ai-games/).
 
----
-
-**Disclaimer:**
-
-~99.3% of the code has been written and improved by AI — first [ChatGPT](https://chatgpt.com/),
-today mostly [Claude](https://claude.ai/). Other models are tested as they appear.
-(0.7% were debugging and minor styling tweaks done by me)
-
-Some games contain assets (mainly background images). The images have been generated with the help of MidJourney and some sounds have been taken from pixabay.
-
 ## Data
 
 There is no analytics and no tracking, and the site sets no cookies of its own. Almost everything runs in the
@@ -47,18 +37,18 @@ browser, and settings, scores and saved games stay there. The exceptions:
 
 ## Workflow
 
-The early entries were copy-pasted out of a chat window. These days most work runs through
-[Claude Code](https://claude.com/claude-code), usually from the web app against this repository:
+The early entries were copy-pasted out of a [ChatGPT](https://chatgpt.com/) window and touched up by hand.
+Today I no longer edit the code myself: all changes go through [Claude Code](https://claude.com/claude-code),
+usually from the web app against this repository.
 
 - `CLAUDE.md` tells the agent how a page is built and what has to be touched when one is added.
 - `IDEAS.md` is the backlog; new entries are pitched from there.
 - A session develops on its own branch and opens a pull request; merging to `main` publishes,
   since GitHub Pages serves the repository as-is.
 
-Registering a finished page takes seven edits (`games/` or `tools/`, the JSON catalogue,
-`sidebar.html`, `sitemap.xml`, a screenshot, the generated lists, the suggested pages) — `util/new_entry.py` does most of
-them interactively, `util/hub_pages.py` rewrites the lists, `util/related.mjs` the suggestions, `util/update.py` refreshes dates and stale
-screenshots, and `util/check_site.py` says whether everything still fits together.
+A finished page also has to be registered in the catalogue, the sitemap, the generated lists and a few other places.
+`CLAUDE.md` has the steps, scripts in `util/` do most of them, and `util/check_site.py` says whether everything
+still fits together.
 
 ## Running it locally
 
@@ -78,6 +68,11 @@ From the early ChatGPT days, kept as an archive:
 - [Prompt Examples](https://www.gptgames.dev/PROMPTS) - See examples of prompts used to create the games and tools.
 - [Prompt Engineering Tips](https://www.gptgames.dev/TIPS) - Discover tips and tricks for effective prompt engineering.
 - [Instructions for Custom GPTs](https://www.gptgames.dev/GPTS) - Instructions for GPTs that have been created by me.
+
+## Assets
+
+Most graphics and sounds are made in code. Some older games use background images generated with Midjourney
+and a few sounds from Pixabay.
 
 ## Attribution
 
