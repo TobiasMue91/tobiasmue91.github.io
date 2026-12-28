@@ -387,5 +387,5 @@ if __name__ == "__main__":
     print(f"\nAdded new {entry_type} entry to {json_file}:")
     print(json.dumps(json_entry, indent=2))
     print("\nAll files have been added to git.")
-    print("Still to do: node util/related.mjs, then a line in util/app_icons/icons.txt and node util/app_icons/build.mjs (CLAUDE.md, adding a game or tool)")
+    print("Still to do: node util/related.mjs, then a line in util/app_icons/icons.txt and node util/app_icons/build.mjs, then node util/saves.mjs <id> (CLAUDE.md, adding a game or tool)")
     print("Don't forget to commit the changes!")
