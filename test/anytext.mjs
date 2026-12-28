@@ -101,6 +101,7 @@ const PAGES = {
     gptranslator: field('input[type=file]', 'brief.txt'),
     html_link_extractor: field('input[type=file]', 'seite.html', HTML),
     html_table_generator: field('#file', 'liste.csv', 'Name;Stadt\r\nMüller;Köln\r\n'),
+    printable_calendar: field('#file', 'geburtstage.csv', 'Name;Datum\r\nMüller;14.03.1961\r\nKöln;02.11.1958\r\n'),
     javascript_obfuscator: field('input[type=file]', 'a.js', CODE),
     json_formatter: field('#pick', 'a.json', '[{"name":"Müller","stadt":"Köln"}]'),
     latex_editor: field('#tex-file', 'a.tex', '\\section{Müller}'),

@@ -51,6 +51,12 @@ const PAGES = {
         has: s => s[0].endsWith('Bowl') && s[1].startsWith('6 labels') && s[2] === 0,
         damaged: {src: 'A-1', f: [1, 2], off: []}
     },
+    printable_calendar: {
+        async make(p) { await p.fill('#text', 'Mum 14 March 1961'); await p.waitForTimeout(300); await p.click('[data-v=year]'); },
+        see: () => [document.getElementById('text').value, [...document.querySelectorAll('#view text')].map(t => t.textContent).join(' ').slice(0, 30), document.getElementById('view').textContent.includes('Mum (')],
+        has: s => s[0].includes('Mum') && s[2],
+        damaged: {text: 7, layout: 'week'}
+    },
     sudoku_solver: {
         async make(p) { await p.locator('.c').first().click(); for (const k of '53') await p.click(`#pad button:text-is("${k}")`); await p.click('#pad [aria-label="Next square"]'); await p.click('#pad button:text-is("7")'); },
         see: () => [[...document.querySelectorAll('.c')].map(e => e.textContent || '.').join(''), document.getElementById('say').textContent],
