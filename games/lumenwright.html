@@ -266,7 +266,7 @@ main{flex:1 1 auto;position:relative;display:grid;place-items:center;min-height:
   <h3>Settings</h3>
   <div class="toggles">
     <button class="toggle" id="tSound" role="switch" aria-checked="true"><span>Sound<small class="keys">Key M</small></span><i class="sw"></i></button>
-    <button class="toggle" id="tLabels" role="switch" aria-checked="true"><span>Colour letters<small>R G B Y M C W on lasers and detectors<span class="keys"> · key L</span></small></span><i class="sw"></i></button>
+    <button class="toggle" id="tLabels" role="switch" aria-checked="true"><span>Colour letters<small>R G B Y M C W on lasers, beams and detectors, for whoever cannot tell red from green<span class="keys"> · key L</span></small></span><i class="sw"></i></button>
   </div>
   <div class="row" style="margin-top:14px"><button class="btn" id="helpBtn">How it works</button><button class="btn" id="menuClose">Back to the bench</button></div>
   <related-pages compact></related-pages>
@@ -1419,6 +1419,9 @@ var LW = (function () {
     x.strokeStyle = '#6b7bff'; x.beginPath(); x.moveTo(fc[0] - inset * 0.3, fc[1] - inset); x.lineTo(fd[0] + inset * 0.6, fd[1] - inset); x.stroke();
     x.fillStyle = '#3dff7a'; x.beginPath(); x.arc(R * 0.72, 0, s * 0.03, 0, 7); x.fill();
     x.restore();
+    if (save.labels) [['R', -Math.PI / 2], ['G', 0], ['B', Math.PI / 2]].forEach(function (f) {   // each letter stands where that colour comes out
+      var a = ang + f[1], k = s * (f[0] === 'G' ? 0.13 : 0.12); label(x, cx + Math.cos(a) * k, cy + Math.sin(a) * k, s * 0.72, f[0], '#0b0d11', null, true);
+    });
     // a fixed specular glint from the lamp
     x.fillStyle = 'rgba(255,255,255,.8)'; x.beginPath(); x.arc(cx - s * 0.07, cy - s * 0.08, s * 0.022, 0, 7); x.fill();
   }
@@ -1532,7 +1535,10 @@ var LW = (function () {
       x.strokeStyle = hexA(want, 0.9 * (1 - la / 0.6)); x.lineWidth = s * 0.07 * (1 - la / 0.6) + 1;
       x.beginPath(); x.arc(cx, cy, R + e * s * 0.35, 0, 7); x.stroke();
     }
-    if (save.labels) label(x, cx, cy + s * 0.005, s, LETTER[p.want], sat > 0.5 || lit > 0.5 ? 'rgba(10,12,16,.9)' : '#e8ebf0', null, sat > 0.5 || lit > 0.5);
+    if (save.labels) {   // on a disc of its own: the lens behind it may be dark, lit, or half of each
+      x.fillStyle = 'rgba(8,10,14,.88)'; x.beginPath(); x.arc(cx, cy, s * 0.15, 0, 7); x.fill();
+      label(x, cx, cy + 0.5, s, LETTER[p.want], '#fff', null, true);
+    }
   }
   // a gel of coloured glass held in a blackened steel cell, bolted to the plate
   // a square pane of coloured glass in a blackened steel frame, bolted to the plate
@@ -1701,6 +1707,22 @@ var LW = (function () {
     x.restore();
   }
 
+  // Colour letters: every beam says once what it is made of, on the first cell after the piece it leaves.
+  function beamLetters(x) {
+    var n = P.board.w * P.board.h, w = P.board.w, cells = P.board.cells;
+    for (var s = 0; s < n * 4; s++) {
+      var m = tr.out[s], i = s >> 2, d = s & 3;
+      if (!m || !cells[i] || cells[i].t === 'emitter') continue;
+      var rv = revSeg(s);
+      if (rv < 0) continue;                                       // off the plate
+      if (!(m & 1 && beamA[s * 3] > 0.5 || m & 2 && beamA[s * 3 + 1] > 0.5 || m & 4 && beamA[s * 3 + 2] > 0.5)) continue;
+      var c = centre(i), px = c[0] + LW.DX[d] * cell * 0.5, py = c[1] + LW.DY[d] * cell * 0.5, r = cell * 0.13;
+      x.fillStyle = 'rgba(8,10,14,.88)'; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill();
+      m |= tr.out[rv];                                            // light both ways is seen as one colour
+      x.strokeStyle = CSS[m]; x.lineWidth = Math.max(1, cell * 0.02); x.stroke();
+      label(x, px, py + 0.5, cell * 0.8, LETTER[m], '#fff', null, true);
+    }
+  }
   // ================= frame =================
   var last = performance.now(), timeScale = 1;
   function frame(now) {
@@ -1793,6 +1815,7 @@ var LW = (function () {
       } else if (q.t === 'emitter') emitterPiece(x, cc[0], cc[1], s, q, t);
       else if (q.t === 'detector') detectorPiece(x, cc[0], cc[1], s, q, detA[j], t, j);
     }
+    if (save.labels) beamLetters(x);
     if (drag && drag.twisting) dial(x, drag.i);
     // the solve: as the surge passes each mount, its brass catches the light
     if (pulse && !calm) {
