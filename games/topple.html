@@ -46,7 +46,8 @@ footer a{color:#cfdbe3}
 #game.on{display:block}
 #chips{position:absolute;left:0;right:0;top:0;height:36px;display:flex;justify-content:center;gap:6px;padding:5px 44px 0;overflow:hidden}
 .chip{display:flex;align-items:center;gap:5px;background:#0005;border-radius:14px;padding:2px 9px 2px 5px;font-size:14px;white-space:nowrap}
-.chip i{width:12px;height:12px;border-radius:50%;background:var(--c);display:inline-block}
+.mark{fill:var(--c);width:15px;height:15px;flex:none;vertical-align:-2px}
+.dot{display:grid;place-items:center}.dot .mark{box-sizing:border-box;width:20px;height:20px;padding:4px;border-radius:50%;background:#fff8ea;fill:#2a2118;box-shadow:0 0 0 1px #0005}.pad .mark{margin-right:5px}
 .chip.out{opacity:.4}
 #stage{position:absolute;display:flex;align-items:center;justify-content:center}
 canvas#cv{display:block;-webkit-mask-image:radial-gradient(closest-side,#000 91%,transparent 100%);mask-image:radial-gradient(closest-side,#000 91%,transparent 100%)}
@@ -216,6 +217,14 @@ const SEATS = [
   {name: 'Pink', col: '#e06aa8', key: 'Numpad0', lab: 'Num 0'},
   {name: 'Orange', col: '#ee7f2d', key: 'Space', lab: 'Space'},
 ];
+// A shape on every top besides its colour: eight colours are more than anybody tells apart at a glance, and for one man in twelve
+// red and green, blue and violet, teal and pink are the same top. Paths in a box from -1 to 1.
+const dot = r => `M${-r} 0A${r} ${r} 0 1 0 ${r} 0A${r} ${r} 0 1 0 ${-r} 0Z`;
+const MARKS = ['M-.36-1H.36V-.36H1V.36H.36V1H-.36V.36H-1V-.36H-.36Z', 'M0-1.05L.3-.36L1.03-.3L.47.18L.65.9L0 .5L-.65.9L-.47.18L-1.03-.3L-.3-.36Z', 'M-.8-.8H.8V.8H-.8Z', dot(.88),
+  dot(1) + dot(.5), 'M0-1.1L.78 0L0 1.1L-.78 0Z', 'M0 1C-1.5-.1-.8-1.25 0-.45C.8-1.25 1.5-.1 0 1Z', 'M0-1L1.02 .8H-1.02Z'];
+const markSVG = i => `<svg class="mark" viewBox="-1.15 -1.15 2.3 2.3" aria-hidden="true"><path fill-rule="evenodd" d="${MARKS[i]}"/></svg>`;
+const markPath = MARKS.map(d => new Path2D(d));
+function drawMark(x, i, cx, cy, r, fill) { x.save(); x.translate(cx, cy); x.scale(r, r); x.fillStyle = fill; x.fill(markPath[i], 'evenodd'); x.restore(); }
 const MODES = {keys: 'Key', touch: 'Touch', bot: 'Bot', off: 'Off'};
 const params = new URLSearchParams(location.search);
 const SPEED = +params.get('speed') || 1;
@@ -233,7 +242,7 @@ function renderSeats() {
     const d = document.createElement('div');
     d.className = 'seat' + (modes[i] === 'off' ? ' off' : ''); d.style.setProperty('--c', S.col); d.id = 'seat' + i;
     const how = modes[i] === 'keys' ? `hold <kbd>${S.lab}</kbd>` : modes[i] === 'touch' ? 'a button on the table edge' : modes[i] === 'bot' ? 'played by the computer' : 'empty seat';
-    d.innerHTML = `<div class="dot"></div><div class="who"><b>${S.name}</b><span>${how}</span></div><button class="mode">${MODES[modes[i]]}</button>`;
+    d.innerHTML = `<div class="dot">${markSVG(i)}</div><div class="who"><b>${S.name}</b><span>${how}</span></div><button class="mode">${MODES[modes[i]]}</button>`;
     d.querySelector('button').onclick = () => { modes[i] = nextMode(i); renderSeats(); };
     el.appendChild(d);
   });
@@ -305,7 +314,7 @@ function buildPads() {
   match.seats.forEach((si, ci) => {
     if (modes[si] !== 'touch') return;
     const el = document.createElement('div'); el.className = 'pad'; el.style.setProperty('--c', SEATS[si].col);
-    el.innerHTML = `<span>${SEATS[si].name} · hold</span><b>0</b>`;
+    el.innerHTML = `<span>${markSVG(si)}${SEATS[si].name} · hold</span><b>0</b>`;
     const ptrs = new Set(), upd = () => { padHold[si] = ptrs.size > 0; el.classList.toggle('on', padHold[si]); };
     el.addEventListener('pointerdown', e => { e.preventDefault(); audio(); el.setPointerCapture(e.pointerId); ptrs.add(e.pointerId); upd(); });
     const end = e => { ptrs.delete(e.pointerId); upd(); };
@@ -317,7 +326,7 @@ function buildPads() {
 function buildChips() {
   const el = $('#chips'); el.innerHTML = '';
   match.seats.forEach(si => { const c = document.createElement('div'); c.className = 'chip'; c.style.setProperty('--c', SEATS[si].col);
-    c.innerHTML = `<i></i>${SEATS[si].name}${modes[si] === 'keys' ? ` <kbd style="color:#222">${SEATS[si].lab}</kbd>` : ''}<b>0</b>`; el.appendChild(c); });
+    c.innerHTML = `${markSVG(si)}${SEATS[si].name}${modes[si] === 'keys' ? ` <kbd style="color:#222">${SEATS[si].lab}</kbd>` : ''}<b>0</b>`; el.appendChild(c); });
 }
 let K = 1, dpr = 1, SZ = 700;
 function layout() {
@@ -409,8 +418,8 @@ function drawTrail(x, tr, col) {
   }
   x.globalAlpha = 1;
 }
-function drawTop(x, p, col, spinAng, scale, alpha, holdGlow, reel = 0, charge = 0) {
-  const r = Core.P.r, dark = shade(col, -.45), mid = shade(col, -.15), lite = shade(col, .35);
+function drawTop(x, p, si, spinAng, scale, alpha, holdGlow, reel = 0, charge = 0) {
+  const r = Core.P.r, col = SEATS[si].col, dark = shade(col, -.45), mid = shade(col, -.15), lite = shade(col, .35);
   x.save(); x.translate(p.x, p.y); x.globalAlpha = alpha;
   // contact shadow: soft, offset away from the light
   const sg = x.createRadialGradient(4 * scale, 8 * scale, 0, 4 * scale, 8 * scale, r * 1.25 * scale);
@@ -435,11 +444,11 @@ function drawTop(x, p, col, spinAng, scale, alpha, holdGlow, reel = 0, charge = 
   x.restore();
   x.strokeStyle = 'rgba(0,0,0,.6)'; x.lineWidth = 1.5; x.beginPath(); x.arc(0, 0, r, 0, 7); x.stroke();
   x.strokeStyle = 'rgba(255,255,255,.45)'; x.lineWidth = 1.2; x.beginPath(); x.arc(0, 0, r - 1.5, Math.PI * 1.05, Math.PI * 1.55); x.stroke();
-  // the stem: a little turned handle standing up out of the middle
-  x.fillStyle = 'rgba(0,0,0,.3)'; x.beginPath(); x.ellipse(1.5, 2.5, 5.5, 5, 0, 0, 7); x.fill();
-  const st = x.createLinearGradient(-5, -5, 5, 5); st.addColorStop(0, '#fff8ea'); st.addColorStop(1, '#b8a888');
-  x.fillStyle = st; x.beginPath(); x.arc(0, -1, 5, 0, 7); x.fill(); x.strokeStyle = 'rgba(0,0,0,.45)'; x.lineWidth = 1; x.stroke();
-  x.fillStyle = col; x.beginPath(); x.arc(-.5, -1.5, 2.2, 0, 7); x.fill();
+  // the handle: a little turned knob standing up out of the middle, the owner's mark burnt into its flat top
+  x.fillStyle = 'rgba(0,0,0,.35)'; x.beginPath(); x.ellipse(2, 3, 11, 10.5, 0, 0, 7); x.fill();
+  const st = x.createLinearGradient(-10, -11, 9, 10); st.addColorStop(0, '#fffaf0'); st.addColorStop(1, '#d6c6a4');
+  x.fillStyle = st; x.beginPath(); x.arc(0, -1, 10.5, 0, 7); x.fill(); x.strokeStyle = 'rgba(0,0,0,.5)'; x.lineWidth = 1; x.stroke();
+  drawMark(x, si, 0, -1, 7.6, '#2a2118');
   // the arrow: where a hold will send this top; while held, a ring fills with the speed gathered
   x.rotate(p.a);
   if (holdGlow) {
@@ -475,13 +484,13 @@ function draw() {
   m.seats.forEach((si, ci) => {
     const p = s.p[ci], f = m.falls[ci]; if (p.alive || !f) return;
     const u = c01((m.gt - f.t0) / .7); if (u >= 1) return;
-    drawTop(x, {x: f.x + f.vx * .15 * ease.out(u), y: f.y + f.vy * .15 * ease.out(u) + 24 * ease.in(u), a: p.a}, SEATS[si].col, m.spinV[ci], 1 - .5 * ease.in(u), 1 - ease.in(u), false, 1);
+    drawTop(x, {x: f.x + f.vx * .15 * ease.out(u), y: f.y + f.vy * .15 * ease.out(u) + 24 * ease.in(u), a: p.a}, si, m.spinV[ci], 1 - .5 * ease.in(u), 1 - ease.in(u), false, 1);
   });
   const drop = m.phase === 'count' ? c01(m.t / .6) : m.phase === 'roll' ? 1 - c01(m.t / .5) : 1;
   m.seats.forEach((si, ci) => {
     const p = s.p[ci]; if (!p.alive) return;
     const sc = m.phase === 'count' ? 1 + .6 * (1 - ease.out(drop)) : 1;
-    drawTop(x, p, SEATS[si].col, m.spinV[ci], sc, m.phase === 'count' ? ease.out(drop) : drop, p.hold && m.phase === 'play', m.reel[ci], Math.min(1, Math.hypot(p.vx, p.vy) / Core.P.vmax));
+    drawTop(x, p, si, m.spinV[ci], sc, m.phase === 'count' ? ease.out(drop) : drop, p.hold && m.phase === 'play', m.reel[ci], Math.min(1, Math.hypot(p.vx, p.vy) / Core.P.vmax));
   });
   if (m.phase === 'count' && m.t > .5) {
     const tt = m.t - .5, n = 3 - Math.floor(tt / .5);
@@ -508,7 +517,7 @@ function drawBoard(x) {
   const u = ease.out(c01((t - .35) / .7));
   m.seats.forEach((si, ci) => {
     const y = Y + 76 + ci * 28, v = m.from[ci] + (s.scores[ci] - m.from[ci]) * (fin ? 1 : u);
-    x.fillStyle = SEATS[si].col; x.beginPath(); x.arc(X + 22, y + 9, 7, 0, 7); x.fill();
+    drawMark(x, si, X + 22, y + 9, 7.5, SEATS[si].col);
     x.textAlign = 'left'; x.fillStyle = '#eef3f6'; x.font = '400 15px "Trebuchet MS", sans-serif'; x.fillText(SEATS[si].name, X + 36, y + 14);
     x.fillStyle = 'rgba(255,255,255,.1)'; x.fillRect(X + 106, y + 4, 180, 10); x.fillStyle = SEATS[si].col; x.fillRect(X + 106, y + 4, 180 * Math.min(1, v / tg), 10);
     x.textAlign = 'right'; x.fillStyle = '#eef3f6'; x.fillText(Math.round(v), X + w - 16, y + 14);
