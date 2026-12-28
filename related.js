@@ -38,6 +38,13 @@ if (/^http/.test(location.protocol)) {
     if (document.readyState === 'complete') go(); else addEventListener('load', go);
 }
 
+// Sound that comes back after a call or a locked phone, on pages that make any.
+if ([...document.scripts].some(s => s.text.includes('AudioContext'))) {
+    const s = document.createElement('script');
+    s.src = new URL('resound.js', document.currentScript.src);
+    document.head.append(s);
+}
+
 (() => {
     if (!window.customElements || customElements.get('related-pages')) return;
     const ROOT = new URL('.', document.currentScript.src);

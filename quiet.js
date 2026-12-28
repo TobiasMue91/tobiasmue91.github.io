@@ -20,7 +20,7 @@
     };
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden) return wake();
-        for (const ctx of all) if (ctx.state !== 'closed' && (ctx.state !== 'suspended' || held.has(ctx))) {
+        for (const ctx of all) if (ctx.state !== 'closed' && (ctx.state !== 'suspended' || held.has(ctx) || window.resound && window.resound.lost(ctx))) {
             held.add(ctx);
             ctx.suspend().catch(() => {});
         }

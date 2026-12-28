@@ -57,6 +57,9 @@ the same to it. `npm run test:anytext` checks every page.
 An iPhone's silent switch mutes Web Audio. A tool that is there for its sound loads `<script src="../loud.js"></script>` (its header says how, and why games and
 mere clicks do not) after its viewport tag; an alarm asks for it only while it rings. `npm run test:loud` checks every tool.
 
+An iPhone takes the sound from a page for a call, a lock or another app, and leaves its AudioContext "interrupted" for good; 115 of 127 pages stayed silent until a reload. `resound.js` (its header says how) wakes it, and `related.js`
+loads it wherever a page's scripts mention AudioContext, so there is nothing to do; a page with sound and without `related.js` loads `<script src="../resound.js" defer></script>` after its viewport tag. To mute or pause, call `ctx.suspend()` without asking whether it is running. `npm run test:resound` checks every page.
+
 A phone locks itself after half a minute without a touch, and an iPhone then freezes the page: a video half compressed stands still, the microphone closes. A page that can work or listen for longer than
 about 20 seconds, or is read rather than touched, loads `<script src="../awake.js" data-while="#busy"></script>` (its header says how, also for camera, microphone and reading) after its viewport tag. `npm run test:awake` checks every page.
 
