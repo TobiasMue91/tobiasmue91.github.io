@@ -80,6 +80,7 @@
         markdown_table_generator: 'excel to markdown, csv to markdown, markdown table editor, markdown table formatter, github table, readme table', css_keyframe_editor: 'css animation, css animations, css animation generator, keyframe generator, css keyframes, fade in animation, animate css', cps_test: 'click speed test, clicks per second, how fast can i click, click test, spacebar test, spacebar counter, right click test, jitter click, butterfly click, tap speed', cron_expression_builder: 'crontab, cron job, crontab generator, cron parser, quartz cron, cron schedule',
         daily_quote_generator: 'inspirational quotes, quote of the day, motivational quotes, famous quotes',
         date_calculator: 'day counter, days until, how many days',
+        printable_calendar: 'calendar maker, calendar generator, calendar 2027, calendar 2028, year planner, wall calendar, monthly calendar, blank calendar',
         decision_wheel: 'wheel of names, spin the wheel, random name picker, wheel of fortune, raffle',
         descriptocraft: 'adjectives, adjectives to describe a person', dos_player: 'dosbox, old dos games',
         loan_calculator: 'mortgage calculator, mortgage repayment calculator, home loan, car loan, car payment calculator, auto loan, emi calculator, monthly payment, amortization schedule, how much can i borrow, pay off mortgage early, overpayment calculator, interest calculator, credit, refinance, student loan',
