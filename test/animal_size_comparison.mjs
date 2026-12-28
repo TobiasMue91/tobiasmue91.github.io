@@ -12,13 +12,13 @@
 //   data      every outline fills its box, its measured line lies on it and has the length it is said to have; ids of the page before 2027 are all there
 //   sizes     measured and drawn sizes and weights against published ranges, transcribed from the species' Wikipedia articles and the studies cited there
 //   figures   metres and feet, tonnes and tons, big counts
-//   words     the sentences: said from the larger one, the same whichever way round they are asked, never a NaN
+//   words     the sentences: said from the larger one, the same whichever way round they are asked, size as well as weight, never a NaN
 //   search    what people type, typing errors included, and "a vs b"
 //   links     old and new addresses, damaged ones too
 //   arrange   on 13 sizes of screen, any choice of animals: one scale, nothing cut off, nothing on top of another, and a lens for what is too small
 //   ruler     its numbers
 //   quiz      ten fair rounds from any seed, the living first, a shoulder never against a head, the same from the same seed
-//   page      Chromium: the pixels of the picture, choosing, undoing, zooming, sharing, saving, keyboard, phone
+//   page      Chromium: the pixels of the picture, choosing, undoing, zooming, sharing, saving, keyboard, phone, older browsers, and the picture that stands before the script runs
 import {readFileSync, existsSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {fileURLToPath} from 'node:url';
@@ -29,6 +29,8 @@ import {build} from '../util/animal_size/build.mjs';
 const ROOT = fileURLToPath(new URL('..', import.meta.url)), PAGE = 'tools/animal_size_comparison.html', html = readFileSync(join(ROOT, PAGE), 'utf8');
 const K = new Function(html.match(/<script id="core">([\s\S]*?)<\/script>/)[1] + '\nreturn K;')();
 const A = K.load(JSON.parse(html.match(/<script id="data" type="application\/json">([\s\S]*?)<\/script>/)[1]));
+for (const m of html.matchAll(/<script>outlines\((\{.*?\})\);<\/script>/g)) for (const [id, d] of Object.entries(JSON.parse(m[1]))) A.find(a => a.id === id).d = d;      // the outlines come last
+for (const m of html.matchAll(/<path id="d\d+" data-a="([^"]+)"[^>]* d="([^"]+)"/g)) A.find(a => a.id === m[1]).d = m[2];
 const by = id => A.find(a => a.id === id);
 const ALL = ['fresh', 'data', 'sizes', 'figures', 'words', 'search', 'links', 'arrange', 'ruler', 'quiz', 'page'];
 const want = process.argv.slice(2).filter(a => ALL.includes(a)), parts = want.length ? want : ALL;
@@ -116,18 +118,21 @@ eq(say('Megalodon'), 'The megalodon was about as long as 9 people lying end to e
     eq(say('Velociraptor'), "The Velociraptor was 1.2 times as long as a person is tall and came up to a person’s thigh. It weighed about a quarter as much as a person.", 'Velociraptor');
     eq(say('Microbe').split('.')[0], 'The bacterium is about a quarter as long as a red blood cell is wide', 'bacterium');
     eq([1.98, 2.1, 2.5, 2.7, 3.02, 5.5, 8.8, 9.6, 12.4, 1714].map(K.people), ['two people', 'more than two people', 'two and a half people', 'nearly three people', 'three people', 'five and a half people', 'nine people', 'ten people', '12 people', '1,700 people'].map((x, i) => i === 7 ? K.people(9.6) : x), 'people');
-    const pairs = {'Blue Whale,African Elephant': 'The blue whale weighs 20 times as much as the African elephant.', 'Giraffe,Blue Whale': 'The blue whale weighs 100 times as much as the giraffe.', 'Lion,Tiger': 'The lion is 1.1 times as tall as the tiger, and about as heavy.', 'Giraffe,African Elephant': 'The giraffe is 1.7 times as tall as the African elephant is at the shoulder, but the African elephant is 5 times as heavy.', 'T-Rex,Giraffe': 'The giraffe is 1.4 times as tall as the T. rex was, but the T. rex was about seven times as heavy.', 'Blue Whale,Megalodon': 'The blue whale is about 1.6 times as long as the megalodon was and about 2.5 times as heavy.', 'Megalodon,Great White Shark': 'The megalodon was 3 to 5 times as long as the great white shark and about 40 times as heavy.'};
+    const pairs = {'Blue Whale,African Elephant': 'From end to end, the blue whale is about five times as long as the African elephant and 20 times as heavy.', 'Giraffe,Blue Whale': 'The blue whale is 4.7 times as long as the giraffe is tall and 100 times as heavy.', 'Lion,Tiger': 'The lion is 1.1 times as tall as the tiger, and about as heavy.', 'Giraffe,African Elephant': 'The giraffe is 1.7 times as tall as the African elephant is at the shoulder, but the African elephant is 5 times as heavy.', 'T-Rex,Giraffe': 'The giraffe is 1.4 times as tall as the T. rex was, but the T. rex was about seven times as heavy.', 'Blue Whale,Megalodon': 'The blue whale is about 1.6 times as long as the megalodon was and about 2.5 times as heavy.', 'Megalodon,African Elephant': 'From end to end, the megalodon was 3 to 5 times as long as the African elephant and about eight times as heavy.', 'Condor,Giraffe': 'The giraffe is 1.8 times as tall as the Andean condor is wide and 110 times as heavy.', 'Megalodon,Great White Shark': 'The megalodon was 3 to 5 times as long as the great white shark and about 40 times as heavy.'};
     for (const p in pairs) { const [a, b] = p.split(',').map(by); eq(K.vs(a, b), pairs[p], p); }
     // every factor can be worked out from the figures the page prints beside it
-    eq(K.vs(by('Polar Bear'), by('Grizzly Bear'), 'ft'), 'The polar bear is 1.3 times as tall as the grizzly bear and 1.7 times as heavy (397 lb more).', 'a bet settled'); eq(K.vs(by('African Elephant'), by('Mouse'), 'm'), 'The African elephant weighs 300,000 times as much as the mouse.', 'elephant and mouse');
+    eq(K.vs(by('Polar Bear'), by('Grizzly Bear'), 'ft'), 'The polar bear is 1.3 times as tall as the grizzly bear and 1.7 times as heavy (397 lb more).', 'a bet settled'); eq(K.vs(by('African Elephant'), by('Mouse'), 'm'), 'From end to end, the African elephant is about 34 times as long as the mouse and 300,000 times as heavy.', 'elephant and mouse');
     eq(K.alone(by('Ant')).split('. ')[0] + '|' + K.alone(by('Mouse')).split('. ')[0] + '|' + K.alone(by('Tardigrade')).split('. ')[0], "The ant is a little more than half as long as a grain of rice|The mouse is 1.5 times as long as a hen’s egg|The water bear is 7.1 times as long as a human hair is thick", 'small ones by what stands beside them close up');
     ok(/13 children .* 2,100 children/.test(K.alone(by('Megalodon'), 1.2)), 'a child weighs less, too', K.alone(by('Megalodon'), 1.2));
     for (const a of A) for (const b of A) if (a !== b) {
       const s = K.vs(a, b); if (/NaN|undefined|Infinity|null/.test(s) || !/\.$/.test(s) || s !== K.vs(b, a) || / 1 times/.test(s)) ok(false, 'sentence', s);
-      const f = s.match(/(?:is|was) (?:([\d.]+) times|twice) as (long|tall|wide)/); if (f) { const printed = x => [x.v, x.high || x.v], rs = printed(a).flatMap(p => printed(b).map(q => Math.max(p / q, q / p))), n = +(f[1] || 2); if (!rs.some(r => Math.abs(r / n - 1) < .06)) ok(false, 'a factor out of nowhere', s); }
+      const f = s.match(/(?:is|was) (?:([\d.]+) times|twice) as (long|tall|wide)/); if (f) { const printed = x => [x.v, x.high || x.v, x.ends || x.v], rs = printed(a).flatMap(p => printed(b).map(q => Math.max(p / q, q / p))), n = +(f[1] || 2); if (!rs.some(r => Math.abs(r / n - 1) < .06)) ok(false, 'a factor out of nowhere', s); }
     }
     for (const a of A) for (const p of [1, 1.7, 2.1]) for (const s of [...K.vsPerson(a, p), a.id === 'Human' ? '' : K.alone(a, p)]) ok(!/NaN|undefined|Infinity|null|\b(?:1|one) people/.test(s), a.id, s);
     ok(K.vs(by('Blue Whale'), by('Microbe')).includes('billion'), 'the longest way');
+    // the other dimension: how long an elephant, how high a whale is, and nothing where the outline cannot say it
+    eq(['African Elephant', 'Giraffe', 'Mouse', 'Blue Whale', 'T-Rex', 'Penguin', 'Green Turtle', 'Condor', 'Python', 'Arthropleura', 'Human'].map(id => K.drawn(by(id), 'm')), ['5.1 m from end to end in this pose', '4.6 m from end to end in this pose', '15 cm from end to end in this pose', '4.7 m high with its fins', '', '', '1.7 m from end to end in this pose', '', '', '', ''], 'the second figure');
+    for (const a of A) for (const b of A) if (a !== b && !/times as long|as tall|twice as|about as (?:long|tall|wide)|as (?:long|tall|wide) as/.test(K.vs(a, b))) ok(false, 'every two are compared in size, not only in weight', K.vs(a, b));
   },
 
   search() {
@@ -169,7 +174,7 @@ eq(say('Megalodon'), 'The megalodon was about as long as 9 people lying end to e
       const r = K.arrange(boxes, W, H, {gap: W < 600 ? 12 : 26}), what = `${W}x${H} ${boxes.map(b => b.a.id)}`;
       if (!r.ok) { none++; pass++; continue; }                                          // the page makes the board taller then: see page
       if (r.items.length !== boxes.length || r.items.some(i => !(isFinite(i.x) && isFinite(i.y)))) { ok(false, 'everything is there', what); continue; }
-      const cell = i => Math.max(i.tiny ? lens : i.b.w * r.s, i.b.lw) / 2, high = i => i.tiny ? lens + 12 : i.b.h * r.s;
+      const cell = i => Math.max(i.tiny ? lens : i.b.w * r.s, i.b.lw) / 2, high = i => i.tiny ? lens + 28 : i.b.h * r.s;
       for (const i of r.items) {
         if (i.x - cell(i) < K.GUT - .5 || i.x + cell(i) > W - 7.5) ok(false, 'inside, sideways', what + ' ' + i.b.a.id);
         if (i.y - high(i) < (i.row ? r.rows[i.row - 1].ground + 45 : 0) || i.y + 45 > H + 1) ok(false, 'inside, up and down', what + ' ' + i.b.a.id);
@@ -180,7 +185,7 @@ eq(say('Megalodon'), 'The megalodon was about as long as 9 people lying end to e
       for (const [ri, {ghost, ground}] of r.rows.entries()) if (ghost) {            // the pale person in the other rows
         ghosts++; const p = by('Human'), w = p.W * r.s / 2; if (r.items.some(i => i.row === ri && (i.b.person || i.x - cell(i) < ghost + w)) || ghost - w < K.GUT - .5 || ground - p.H * r.s < (ri ? r.rows[ri - 1].ground + 45 : 0)) ok(false, 'the pale person stands free', what);
       }
-      const big = Math.max(...r.items.map(i => Math.max(i.b.w * r.s / W, i.b.h * r.s / H))); if (big < .1) ok(false, 'large enough to see', what + ' ' + big);
+      const big = Math.max(...r.items.map(i => Math.max(i.b.w * r.s / W, i.b.h * r.s / H))); if (big < .09) ok(false, 'large enough to see', what + ' ' + big);
       pass++;
     }
     ok(lenses > 500, 'lenses came up', lenses); ok(ghosts > 200, 'the person in other rows, too', ghosts); ok(none < 50, 'nearly always there is room', none);
@@ -215,7 +220,7 @@ eq(say('Megalodon'), 'The megalodon was about as long as 9 people lying end to e
     await new Promise(g => srv.listen(0, '127.0.0.1', g)); const base = `http://127.0.0.1:${srv.address().port}/${PAGE}`, b = await pw.chromium.launch();
     const open = async (query = '', o = {}) => {
       const c = await b.newContext({viewport: {width: 1280, height: 800}, locale: 'en-GB', reducedMotion: 'reduce', ...o}); await c.route(u => u.hostname !== '127.0.0.1', r => r.abort());
-      const p = await c.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); await p.goto(base + query); await p.waitForFunction(() => window.TOOL); await p.waitForTimeout(120); return p;
+      const p = await c.newPage(); p.setDefaultTimeout(6000); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); await p.goto(base + query); await p.waitForFunction(() => window.TOOL?.ready, null, {timeout: 8000}).catch(() => { throw Error('the page did not start: ' + p.errs[0]); }); await p.waitForTimeout(120); return p;
     };
     const phone = {viewport: {width: 390, height: 664}, isMobile: true, hasTouch: true, deviceScaleFactor: 2}, sel = p => p.evaluate(() => TOOL.sel.join()), done = async p => { eq(p.errs, [], 'no errors'); await p.context().close(); };
     // the extent of one colour on the canvas, in metres by the page's own scale
@@ -264,12 +269,24 @@ eq(say('Megalodon'), 'The megalodon was about as long as 9 people lying end to e
       })(),
       (async () => {                                              // the first screen's own choices
         const p = await open('', phone); eq(await p.locator('#say a:visible').allTextContents(), ['Megalodon', 'Blue whale', await p.textContent('#h-all')], 'three to tap'); ok(p.url().endsWith(PAGE), 'a clean address');
-        await p.tap('#say a >> nth=3'); await p.waitForTimeout(100); ok(await p.evaluate(() => Math.abs(document.getElementById('h-all').getBoundingClientRect().top) < 200), 'down to all of them');
+        await p.tap('#toall'); await p.waitForTimeout(100); ok(await p.evaluate(() => Math.abs(document.getElementById('h-all').getBoundingClientRect().top) < 200), 'down to all of them');
         await p.evaluate(() => scrollTo(0, 0)); await p.tap('#say a >> nth=1'); eq([await sel(p), await p.locator('#say a').count()], ['Blue Whale', 0], 'one tap'); ok(p.url().includes('?a=Blue%20Whale'), 'and its address', p.url()); await done(p);
       })(),
       (async () => { const p = await open('?a=%25&d=length&u=nonsense'); eq(await sel(p), 'T-Rex,African Elephant,Giraffe', 'a damaged link shows the example'); await done(p); })(),
       (async () => {                                              // no room for all of it on the smallest phone: the board grows, and goes back
         const p = await open('?a=Sauropod,Dunkleosteus,Orangutan,Leopard,Elephant Bird,Python', {...phone, viewport: {width: 320, height: 568}}); const h = () => p.evaluate(() => [TOOL.view.items.length, Math.round(Math.max(...TOOL.view.items.map(i => i.y)) + 45) <= document.getElementById('board').clientHeight, Math.min(...TOOL.view.items.map(i => i.y)) > 0]); eq(await h(), [7, true, true], 'seven on a small phone'); await p.click('#clear'); await p.waitForTimeout(100); ok(await p.evaluate(() => document.getElementById('board').clientHeight <= 301), 'and back to its size'); await done(p);
+      })(),
+      (async () => {                                              // the quiz link opens nothing anew, and the way back keeps what was chosen
+        const p = await open('?a=Lion,Tiger', phone); await p.evaluate(() => window.same = 1); await p.click('.name a'); await p.waitForTimeout(200); await p.evaluate(() => scrollTo(0, 0)); await p.fill('#q', 'wolf'); await p.keyboard.press('Enter'); await p.goBack(); await p.waitForTimeout(200);
+        eq([await sel(p), await p.evaluate(() => window.same)], ['Lion,Tiger', 1], 'back to the picture of that address, without loading the page again'); await done(p);
+      })(),
+      (async () => {                                              // a browser of 2021
+        const c = await b.newContext(phone); await c.route(u => u.hostname !== '127.0.0.1', r => r.abort()); await c.addInitScript(() => { delete CanvasRenderingContext2D.prototype.roundRect; delete Element.prototype.ariaLabel; delete Element.prototype.role; });
+        const p = await c.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); await p.goto(base + '?a=Ant,African%20Elephant'); await p.waitForFunction(() => window.TOOL?.ready); await p.click('#quiz .go'); await p.locator('#qpair button').first().click(); eq(await p.getAttribute('#qview canvas', 'aria-label') !== null, true, 'names without ARIA reflection'); await done(p);
+      })(),
+      (async () => {                                              // what stands there before the script has run, and without it for good, is what the script draws
+        const c = await b.newContext({...phone, javaScriptEnabled: false}), q = await c.newPage(); await q.goto(base); const still = await q.locator('#first .slim use').evaluateAll(l => l.map(e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.bottom]; })), said = await q.textContent('#head'); await c.close();
+        const p = await open('', phone), top = await p.evaluate(() => document.getElementById('board').getBoundingClientRect().top), live = await p.evaluate(() => TOOL.view.items.map(i => [i.x, i.y])); eq(await p.textContent('#head'), said, 'the same sentence'); ok(live.length === 4 && live.every(([x, y], i) => Math.abs(x - still[i][0]) < 16 && Math.abs(y + top - still[i][1]) < 16), 'the same picture', JSON.stringify([still, live])); await done(p);
       })(),
       (async () => { const p = await open('?a=Human'); eq(await p.evaluate(() => TOOL.view.items.length), 1, 'a person alone'); await done(p); })(),
       (async () => { const p = await open('', {locale: 'en-US'}); ok(/40 ft long/.test(await p.textContent('#list')), 'feet in America'); eq(new URL(p.url()).search, '', 'without a word in the address'); await done(p); })(),

@@ -22,7 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ANIMALS, OUT = os.path.join(HERE, 'animals.txt'), os.path.join(HERE, 'outlines.json')
 Image.MAX_IMAGE_PIXELS = None
 
-FLIP = set('Walrus,Elephant Seal,Shrimp,Hippo,Camel,Grizzly Bear,Leopard,Jaguar,Cheetah,Gorilla,Chimpanzee,Horse,Zebra,Cow,Deer,Kangaroo,Sheep,Panda,Red Panda,Beaver,Meerkat,Hedgehog,Mouse,Rat,Frog,Snail,Ladybug,Ant,Cockroach,Fly,Scorpion,Ostrich,Swan,Peacock,Parrot,Turkey,Goose,Bluebird,Crocodile,Snake,Python,Dire Wolf,Moa,Elephant Bird,Sauropod,Giraffe'.split(','))
+FLIP = set('Wolf,Walrus,Elephant Seal,Shrimp,Hippo,Camel,Grizzly Bear,Leopard,Jaguar,Cheetah,Gorilla,Chimpanzee,Horse,Zebra,Cow,Deer,Kangaroo,Sheep,Panda,Red Panda,Beaver,Meerkat,Hedgehog,Mouse,Rat,Frog,Snail,Ladybug,Ant,Cockroach,Fly,Scorpion,Ostrich,Swan,Peacock,Parrot,Turkey,Goose,Bluebird,Crocodile,Snake,Python,Dire Wolf,Moa,Elephant Bird,Sauropod,Giraffe'.split(','))
 TURN = {'Anaconda': 90, 'Titanoboa': 90, 'Axolotl': -24, 'Crocodile': 19, **dict.fromkeys('Green Turtle,Leatherback Turtle,Beetle,Goliath Beetle,Cricket,Spider,Tarantula'.split(','), 90)}
 # hair and rough edges smoothed, by a blur of this share of the length
 SMOOTH = {'Giraffe': .004, 'Horse': .006, 'Hippo': .007, 'Camel': .006, 'Sunfish': .005, 'African Elephant': .004, 'Chimpanzee': .004, 'Beetle': .002, 'Goliath Beetle': .002, 'Tarantula': .002, 'Rooster': .002, 'Hedgehog': .002, 'Dire Wolf': .002, 'Moose': .002, 'Human': .0015,
@@ -32,7 +32,8 @@ CLOSE = {'Meganeura': .012, 'Fly': .006}                                        
 HOLES = {'Butterfly'}                                                                              # its pattern is kept
 LARGEST = {'Sloth', 'Therizinosaurus', 'Hammerhead Shark', 'Lobster'}                              # without the branch, the scale bar, the label
 CROP = {'Hamster': (0, 0, .79, 1), 'Therizinosaurus': (0, 0, 1, .985)}
-ERASE = {'African Elephant': [(-.1, .36), (.036, .36), (.036, .54), (-.1, .54)],                    # the tip of a tusk that looks like a horn on its trunk
+ERASE = {'Mouse': [(.84, 1.1), (.84, .84), (1.1, .80), (1.1, 1.1)],                                 # the tip of its tail, which hung below its feet
+         'African Elephant': [(-.1, .36), (.036, .36), (.036, .54), (-.1, .54)],                    # the tip of a tusk that looks like a horn on its trunk
          'Kangaroo': [(-.1, .592), (.083, .598), (.10, .66), (.112, .72), (.118, .752), (-.1, .78)]}  # the young one in its pouch
 THIN = set('Jellyfish,Shrimp,Cockroach,Ant,Mosquito,Spider,Cricket,Dragonfly,Meganeura,Tarantula,Diplodocus,Microbe'.split(','))
 LONG = {'Human': 1500, 'Butterfly': 4200, 'Microbe': 2600}                                         # characters of path allowed, else 2100

@@ -25,7 +25,8 @@ fresh find may well be better than anything here.
 ## Open
 
 * **Some 27 tools are dead on an iPhone older than iOS 16.4** (March 2023): a regular expression with a lookbehind, `(?<=` or `(?<!`, is a syntax error there, and one stops the page's whole script. `grep -lE '\(\?<[=!]' tools/*.html games/*.html` names 29 (in the Regex Tester it is only text), the Tip Calculator, Word Counter, Invoice Generator, Expense Splitter and Printable Calendar among them; no game.
-  Checked with a parser set to the older language, 2026-12-28; never run, as Safari's engine here is newer. How many still have such a phone is a guess (one or two in a hundred). Most are one line each: capture the character and put it back, or `split` with a capture. New in #799.
+  Checked with a parser set to the older language, 2026-12-28; never run, as Safari's engine here is newer. How many still have such a phone is a guess (one or two in a hundred). Most are one line each: capture the character and put it back, or `split` with a capture.
+  `related.js` itself calls `seen.at(-1)`, which Safari has since 15.4: before that the related pages stay empty on every page (read in the code). New in #799.
 * **What the Animal Size Comparison was not tried on**: a real phone, a real screen reader, a biologist. Every outline is scaled by one published measurement (`util/animal_size/animals.txt`, read in Wikipedia 2026-12-28), and what follows from the outline was checked against published ranges; the gorilla's height on all fours is worked out from the length of its limbs.
   Patagotitan, Supersaurus and Mamenchisaurus are missing: PhyloPic has no free outline of the first two. New in #799.
 * **Homepage search: "explosion noise" finds the Image Noise Reducer**, not the Sound Effect Generator. Typed, 2026-12-28. New in #799.

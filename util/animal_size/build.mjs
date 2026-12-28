@@ -1,5 +1,6 @@
-// Writes the animals into tools/animal_size_comparison.html: the outlines and figures the page draws with, and below them the
-// table and the credits that a crawler reads.
+// Writes the animals into tools/animal_size_comparison.html: the figures the page works with, below its script the table and the credits
+// that a crawler reads, and last the outlines, 100 KB of them, which nobody on a slow line has to wait for. The picture and the sentence
+// of a first visit stand in the page as they are, and the script draws over them.
 //
 //   node util/animal_size/build.mjs           after any change to animals.txt or outlines.json
 //   node util/animal_size/build.mjs --check   exit 1 if the page is not what they say
@@ -12,6 +13,10 @@ import {fileURLToPath} from 'node:url';
 const here = f => fileURLToPath(new URL(f, import.meta.url)), PAGE = here('../../tools/animal_size_comparison.html');
 export const GROUPS = {land: 'Land mammals', sea: 'Sea', bird: 'Birds and bats', reptile: 'Reptiles and amphibians', small: 'Insects and other small ones',
   dino: 'Dinosaurs and pterosaurs', extinct: 'Other extinct animals', myth: 'Mythical'};
+
+// the picture of a first visit, [animal, width of its label], then those that most links and thumbnails ask for
+const FIRST = {Human: 55, 'T-Rex': 70, 'African Elephant': 120, Giraffe: 57};
+const SOON = ['Megalodon', 'Blue Whale', 'Velociraptor', 'Great White Shark', 'Wolf', 'Lion', 'Tiger', 'Argentinosaurus', 'Diplodocus', 'Brontosaurus', 'Sauropod', 'Orca', 'Polar Bear', 'Gorilla', 'Horse', 'Dog', 'Cat', 'Mouse', 'Spinosaurus', 'Mammoth', 'Titanoboa', 'Crocodile', 'Penguin', 'Eagle', 'Tarantula'];
 
 export function animals() {
   const O = JSON.parse(readFileSync(here('outlines.json'), 'utf8')), out = [];
@@ -41,11 +46,21 @@ export async function build(html) {
   // the page's own core says the figures, so table and tool cannot differ
   const core = html.match(/<script id="core">([\s\S]*?)<\/script>/)[1], K = new Function(core + '\nreturn K;')();
   const data = '[\n' + list.map(a => JSON.stringify([a.id, a.name, a.kind, a.group, a.t, a.v, +a.m.toPrecision(5), a.words, a.kg, a.also.join(','), a.fact, a.note, a.wiki === a.id ? '' : a.wiki, a.w, a.h,
-    a.line.flat(), a.licence.startsWith('CC BY') ? a.by + ', ' + a.licence : '', a.d])).join(',\n') + '\n]';
+    a.line.flat(), a.licence.startsWith('CC BY') ? a.by + ', ' + a.licence : '', ''])).join(',\n') + '\n]';
   html = between(html, '<script id="data" type="application/json">', '</script>', data);
-  const A = K.load(JSON.parse(data)), N = A.filter(a => a.group !== 'myth' && a.id !== 'Human' && a.id !== 'Microbe').length;          // animals, and real ones
+  const rank = a => (SOON.indexOf(a.id) + 1 || 99), late = list.filter(a => !(a.id in FIRST)).sort((a, b) => rank(a) - rank(b)), parts = [];
+  for (let i = 0; i < late.length; i += i ? 50 : SOON.length) parts.push(late.slice(i, i + (i ? 50 : SOON.length)));
+  html = between(html, '<!--OUTLINES-->', '<!--/OUTLINES-->', '\n' + parts.map(p => `<script>outlines(${JSON.stringify(Object.fromEntries(p.map(a => [a.id, a.d])))});</script>`).join('\n') + '\n');
+  const A = K.load(JSON.parse(data)), four = Object.keys(FIRST).map(id => A.find(a => a.id === id)), dye = K.dyes(four.slice(1)), r1 = n => +n.toFixed(1);
+  const still = (cls, W, H, gap) => { const r = K.arrange(four.map(a => ({a, w: a.W, h: a.H, lw: FIRST[a.id], person: a.id === 'Human'})), W, H, {gap}); return `<svg class="${cls}" viewBox="0 0 ${W} ${H}">` + r.rows.map(o => `<path d="M0 ${r1(o.ground)}H${W}" stroke="var(--ink)" stroke-width="1.5"/>`).join('') +
+    r.items.map(({b: {a}, x, y}) => `<use href="#d${a.i}" fill="var(--${a.id === 'Human' ? 'ink' : 'c' + (dye.get(a) + 1)})" transform="translate(${r1(x - a.W * r.s / 2)} ${r1(y - a.H * r.s)})scale(${+(a.m * r.s).toPrecision(4)})"/>`).join('') + '</svg>'; };
+  html = between(html, '<!--FIRST-->', '<!--/FIRST-->', '<svg width="0" height="0"><defs>' + four.map(a => `<path id="d${a.i}" data-a="${a.id}" fill-rule="evenodd" d="${list[a.i].d}"/>`).join('') + '</defs></svg>' + still('slim', 390, 317, 12) + still('wide', 1208, 323, 26));
+  html = between(html, '<!--HEAD-->', '<!--/HEAD-->', K.alone(four[1]).replace(/T\. rex/g, 'T.&nbsp;rex'));
+  const N = A.filter(a => a.group !== 'myth' && a.id !== 'Human' && a.id !== 'Microbe').length;          // animals, and real ones
+  const plus = t => t && ` <i>${esc(t)}</i>`, high = a => a.adj === 'tall' ? K.size(a.v, 'm') + plus(a.words.replace(/^tall ?/, '')) : a.high || a.side?.[1].startsWith('high') ? K.size(a.high || a.side[0], 'm') + '*' : '';
+  const long = a => a.adj !== 'tall' ? K.size(a.v, 'm') + plus(a.words.replace(/^(?:long|wide),? ?/, '')) : a.side ? K.size(a.side[0], 'm') + '*' : '';
   const rows = Object.entries(GROUPS).map(([g, title]) => `<tbody><tr><th colspan="4" scope="rowgroup">${title}</th></tr>` + A.filter(a => a.group === g).sort((a, b) => b.big - a.big).map(a =>
-    `<tr><td>${esc(a.Name)}</td><td><i>${esc(a.kind)}</i></td><td>${K.size(a.v, 'm')} ${esc(a.words)}</td><td>${K.weight(a.kg, 'm')}</td></tr>`).join('') + '</tbody>').join('\n');
+    `<tr><td>${esc(a.Name)}<i>${esc(a.kind)}</i></td><td>${high(a)}</td><td>${long(a)}</td><td>${K.weight(a.kg, 'm')}</td></tr>`).join('') + '</tbody>').join('\n');
   html = between(html, '<!--TABLE-->', '<!--/TABLE-->', '\n' + rows + '\n');
   const by = new Map();
   for (const a of list) if (a.licence.startsWith('CC BY')) by.set(a.by + '|' + a.licence, [...(by.get(a.by + '|' + a.licence) || []), a]);
