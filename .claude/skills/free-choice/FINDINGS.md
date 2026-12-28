@@ -22,16 +22,16 @@ fresh find may well be better than anything here.
 
 ## Open
 
-* **Games for somebody who cannot tell red from green, what is done and what was not looked at.** 127 of 135 games photographed at the first screen and behind a start button as a deuteranope sees them (`probes/redgreen.mjs --shots`), 2026-12-28. Mended in #NEW: Rubik's Cube, Topple, Ludo, Scatter, Mind Meter
+* **Games for somebody who cannot tell red from green, what is done and what was not looked at.** 127 of 135 games photographed at the first screen and behind a start button as a deuteranope sees them (`probes/redgreen.mjs --shots`), 2026-12-28. Mended in #794: Rubik's Cube, Topple, Ludo, Scatter, Mind Meter
   (Stroop, Count) and Lumenwright, held by `test/redgreen.mjs`. Fine, as a shape, letter or badge says the same: Kurve, Mastermind, Water Sort, Bubble Shooter, Moodswing, Color Flood, Wordle, Worms, Shopfloor, Crazy Eights, Peggle, Glyphgate; Liquid War by its shades. Not looked at: later levels and menus, tools,
-  the enemies of Mini Tower Defense (close colours, perhaps not close shapes), Webcraft, Timberbound, Escape the Maze, Mushy Peas, Push Mine, Hummingbird, Lanternwind, Bottom of the Sea, eyes that miss blue, and no colour-blind person has played any of it. New in #NEW.
-* **Rubik's Cube on a phone held sideways**: the cube is some 85 px wide on a screen 350 px high, between a clock that takes a third of the height and the buttons; a sticker is 10 px, too small for a finger. Beside each other they would fit. Screenshot, 2026-12-28; it was so before. New in #NEW.
+  the enemies of Mini Tower Defense (close colours, perhaps not close shapes), Webcraft, Timberbound, Escape the Maze, Mushy Peas, Push Mine, Hummingbird, Lanternwind, Bottom of the Sea, eyes that miss blue, and no colour-blind person has played any of it. New in #794.
+* **Rubik's Cube on a phone held sideways**: the cube is some 85 px wide on a screen 350 px high, between a clock that takes a third of the height and the buttons; a sticker is 10 px, too small for a finger. Beside each other they would fit. Screenshot, 2026-12-28; it was so before. New in #794.
 * **Sound Effect Generator on a phone**: Play, Save and WAV lie some 2,200 px below the presets, on a page 2,776 px high. "Coin" is one gliding tone where a coin is two notes; the WAV rolls its noise anew, so the file is not the sound that was heard; every file is called `sound-effect.wav`; there is no suite.
-  Measured and read in the code, 2026-12-27. A remake. New in #792. Passed over: #NEW.
+  Measured and read in the code, 2026-12-27. A remake. New in #792. Passed over: #794.
 * **What the HTML Table Generator was not tried on**: a real phone (does the cell stay in sight above an iPhone's keyboard?), and real e-mail programs: its inline styles were only compared with its CSS, pixel by pixel in Chromium, never sent. Outlook on Windows draws with Word and knows no rounded corners. A copy from a real Excel or
   Google Sheets was imitated from their known HTML. 2026-12-27. New in #792.
 * **PHP Minifier breaks code where a number stands beside a dot**: `$n + 1 . " left"` becomes `$n+1." left"`, a syntax error, `1 . 2` becomes `1.2`, and `5 . "x"` and `7 . PHP_EOL` no longer parse either. Four of 13 snippets run through PHP before and after, 2026-12-27.
-  A digit beside the dot has to keep its space (`collapseCode` in `tools/php_code_minifier.html`). New in #793. Passed over: #NEW.
+  A digit beside the dot has to keep its space (`collapseCode` in `tools/php_code_minifier.html`). New in #793. Passed over: #794.
 * **Homepage search: "make a table" shows the Interactive Periodic Table first**, then the Markdown and the HTML Table Generator. Typed on a phone, 2026-12-27. New in #793.
 * **What `test/covered.mjs` does not see** (parts of a page lying on each other; 17 pages mended in #793): what is placed absolutely (Memory Match's hint over its Skills button was found by eye), what is drawn on a canvas, screens after the first round, and overlaps under 14 px (Ludo's rings, by eye). Every game was looked at once by eye after its
   start button, upright and sideways, 2026-12-27; menus, end cards and tools only by script. No real phone was tried. New in #793.
@@ -54,7 +54,7 @@ fresh find may well be better than anything here.
 * **Controls on an iPad: nothing to do.** 135 games opened at the size of a tablet with touch: none lacks the buttons it shows on a phone. By script, 2026-12-27, without playing them. New in #790.
 * **Word Search lays other puzzles in Firefox than in Chrome and Safari**, so the daily puzzle is not "the same for everyone" and a shared link opens another grid there. The daily one of 2026-12-26 begins NETTIMSCESCHO in Chromium and WebKitGTK and SLEDSFROSTSTO in Firefox; puzzle 40 of the book
   differs as well. Cause: `order.sort` in `generate()` of `games/word_search.html` draws a random number inside the comparison, and how often a sort compares is the engine's own affair. Mending it takes a sort written out in the page that compares as V8 does, or every puzzle changes for the others. By script in all three, 2026-12-27.
-  Mini Tower Defense, Lanternwind and Bottom of the Sea hand a seeded `r()` to a sort as well (grep, not tried in another engine). New in #787. Passed over: #793, #NEW.
+  Mini Tower Defense, Lanternwind and Bottom of the Sea hand a seeded `r()` to a sort as well (grep, not tried in another engine). New in #787. Passed over: #793, #794.
 * **Puzzles on paper, what is missing or was not tried**: a printer, an iPhone and Safari (WebKitGTK cannot print here; Chromium and Firefox did); the Nonogram has no print button on a phone, where its head is full (the browser's own Print works); Word Search and Nonogram print one puzzle at a time, Sudoku up to ten pages.
   Of 227 tools' first screens printed without backgrounds only the Flashcard Maker came out blank (mended); the other games were not printed. 2026-12-27. New in #787.
 * **Copied links bring back what they promise**: nothing to do. About 185 pages with something in their address, fields changed, link copied and opened in a fresh profile by `probes/share_links.mjs`; what differs is the visitor's own setting, a clock or a text the page says is not in the link. About 8 games not reached. 2026-12-27. New in #787.
@@ -108,7 +108,7 @@ fresh find may well be better than anything here.
   reading for a feature Safari lacks and then trying it. Where to go on: the tools listed here as "not tried on Firefox and Safari" (LaTeX Editor, Regex Tester, Text to Handwriting, Music Player, Passport Photo Maker), recording and video. New in #768.
 * **What `canvasfilter.js` was not tried on**: a real iPhone or Mac. In WebKitGTK its pictures match Chromium's own filter; Apple's Safari draws a canvas shadow, which stands in for the blur of a single colour, with a library of its own, so a soft shadow may be a little softer or
   harder there. A 12-megapixel photo was exported from the Photo Editor in 1.2 s, a slider took a quarter of a second. Older iPhones with little memory were not tried. 2026-12-26. New in #768.
-* **LegalFinder on a phone**: the field to describe the problem starts at 979 px of 664, under a headline, a paragraph and a list of three. Measured, 2026-12-26; seen again, 2026-12-28. New in #768. Passed over: #772, #NEW.
+* **LegalFinder on a phone**: the field to describe the problem starts at 979 px of 664, under a headline, a paragraph and a list of three. Measured, 2026-12-26; seen again, 2026-12-28. New in #768. Passed over: #772, #794.
 * **DOS Player on a desktop**: below the dark page the window is white, because only `body` has the colour. One line of CSS. Screenshot, 2026-12-26. New in #768. Passed over: #772.
 * **What the LaTeX Editor was not tried on**: a real phone (its keyboard covers half the screen, the page is told so by `visualViewport`), Firefox and Safari, and Safari's way to a PDF. Its judge is pdfLaTeX, but 1,535 `.tex` files from TeX Live's documentation and eight papers
   from arXiv were only read for false alarms, not compared line by line. Known gaps stand in `LOOSE` in `test/latex_editor.mjs`. Three critics who use Overleaf missed most: real pages in the preview (footnotes at the foot, page numbers in the contents), simple TikZ pictures (a box now), Beamer themes, find and replace,
@@ -127,7 +127,7 @@ fresh find may well be better than anything here.
   links have to go on working. New in #751. Passed over: #772.
 * **Everything Converter on a phone**: the box for a file starts at about 490 px of 664, under six badges, three counters and a search field, and its button is off the first screen. Seen once, 2026-12-24. New in #751.
 * **Emoji Search knows English only**: "lachen" and "corazon" find nothing. Typed, 2026-12-23; the page promises no other language, and the names would be a large file. New in #724.
-* **Number to Words refuses "$5", "1/2" and Arabic digits** with "Please enter a valid number", and ".5" and "21st" as well; for 1234.50 it says "≈ 10⁵" (it is about 10³) and "6 digits". Typed, 2026-12-23 and 2026-12-28. New in #724. Passed over: #NEW.
+* **Number to Words refuses "$5", "1/2" and Arabic digits** with "Please enter a valid number", and ".5" and "21st" as well; for 1234.50 it says "≈ 10⁵" (it is about 10³) and "6 digits". Typed, 2026-12-23 and 2026-12-28. New in #724. Passed over: #794.
 * **HTML Template Generator: the button in the preview's header** is hard to read, dark on purple. Seen once,
   2026-12-23. Passed over: #689.
 * **Solitaire: the hint never says that a deal is stuck.** With no useful move left it goes on suggesting a draw, then turning the stock
@@ -254,7 +254,7 @@ fresh find may well be better than anything here.
 ## Dropped
 
 * **No countdown to a date.** The homepage search finds nothing for "new year countdown" or "christmas"; Online Timer counts minutes, Date Calculator days. It is a page the site lacks and not a fault of one it has, that anybody looks for it here is a guess, and New Year and Christmas
-  are over before a search engine knows a new page: too much work for what it is known to bring. Comes back with search data, or as somebody's choice of a new tool in autumn. New in #754. #756, #762, #785, #792, #793, dropped in #NEW.
+  are over before a search engine knows a new page: too much work for what it is known to bring. Comes back with search data, or as somebody's choice of a new tool in autumn. New in #754. #756, #762, #785, #792, #793, dropped in #794.
 * **Argumentator and PHP Minifier wait for another host before they show anything** (Vue writes the one, Tailwind from a CDN dresses the other; `LATER` in `test/first_paint.mjs`). Their whole look hangs on the library, so shown earlier they would be bare text, and the cure is a remake of each: too much work for the
   half second it brings. It belongs into the next remake, as with the HTML Table Generator, the third of them, in #792. #769, #779, #782, #785, #789, #793, dropped in #792.
 * **13 pages wider than a phone of 360 px** (from #769). All 13 looked at by eye, 2026-12-27: nothing is out of reach, the page slides sideways by 5 to 27 px. Three have a button cut at the edge that a swipe brings in (Export in the Video Editor, "Print & save" in the Family Tree Builder,
