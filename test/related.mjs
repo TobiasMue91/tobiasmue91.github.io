@@ -302,7 +302,7 @@ const FULL = ['animal_size_comparison', 'opposite_finder', 'paste_to_download', 
 const TOOLS = entries.filter(e => e.url.startsWith('tools/') && readFileSync(join(ROOT, e.url), 'utf8').includes('<related-pages')).map(e => e.url.slice(6, -5));
 const OPEN = {fractal_viewer_3d: async p => {
     await p.evaluate(() => document.getElementById('helpModal').classList.add('show')); await p.locator('#helpModal related-pages').waitFor();
-}};
+}, drawing_for_kids: async p => { await p.locator('#pages [data-page=""]').click(); await p.locator('#do-more').click(); await p.locator('#more summary').click(); }};   // out of a small child's way
 
 const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png'};
 // 3D worlds that draw one or two frames a second without a graphics card: one at a time and with patience
