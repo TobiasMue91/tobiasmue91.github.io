@@ -131,7 +131,7 @@
         pdf_sign: 'e signature, sign document', pdf_splitter: 'extract pdf pages, take one page out of a pdf, separate pdf pages',
         percentage_calculator: 'percent off, discount calculator, percentage increase', photo_filter_editor: 'instagram filters, black and white photo',
         physics_simulator: 'gravity simulator, physics sandbox', pixel_art_animator: 'sprite animation, animated gif maker',
-        pixelate: 'blur face, censor image, blur picture', planet_size_comparison: 'solar system, planets, how big is jupiter compared to earth',
+        pixelate: 'blur face, censor image, blur picture', planet_size_comparison: 'solar system, solar system model, planets, moon, how big is jupiter compared to earth, how many earths fit in the sun',
         pomodoro_timer: 'study timer, focus timer',
         prompt_injection_sanitizer: 'scanner checker jailbreak invisible zero width characters ascii smuggling',
         barcode_generator: 'barcode maker, create barcode, ean, ean-13, upc, isbn barcode, code 128, code 39, gs1, itf-14, label maker, strichcode',
