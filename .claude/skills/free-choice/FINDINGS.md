@@ -20,18 +20,18 @@ fresh find may well be better than anything here.
 ## Due
 
 * **PHP Minifier breaks code where a number stands beside a dot**: `$n + 1 . " left"` becomes `$n+1." left"`, a syntax error, `1 . 2` becomes `1.2`, and `5 . "x"` and `7 . PHP_EOL` no longer parse either. Four of 13 snippets run through PHP before and after, 2026-12-27.
-  A digit beside the dot has to keep its space (`collapseCode` in `tools/php_code_minifier.html`). New in #793. Passed over: #794, #796, #799, #NEW.
+  A digit beside the dot has to keep its space (`collapseCode` in `tools/php_code_minifier.html`). New in #793. Passed over: #794, #796, #799, #801.
 
 ## Open
 
 * **Pages at a larger text size.** With text at 135 %, as Chrome on Android sets it for who asks for larger letters, 39 of 364 pages change on a phone 390 px wide: 30 slide sideways by 10 to 79 px (Font Pixel Preview, Printable Calendar, UUID Generator, LaTeX Editor, Physics Simulator, Sensitive Data Redactor, Clock, Family Tree Builder most),
-  the others have a button cut or past the edge (Connect Four's "2 players", Nine Holes' "NEXT HOLE", Curling). `probes/large_text.mjs [--tools]`, 2026-12-29; an iPhone enlarges in another way. In the pages looked at by eye nothing became impossible. How many visitors enlarge text is not known here. New in #NEW.
-* **Homepage search: "typing" lists Text to Handwriting and CSS Cursor Types first**, the Typing Speed Test only seventh, and "moon phase" finds nothing (there is no such page). Typed on a phone, 2026-12-29. New in #NEW.
+  the others have a button cut or past the edge (Connect Four's "2 players", Nine Holes' "NEXT HOLE", Curling). `probes/large_text.mjs [--tools]`, 2026-12-29; an iPhone enlarges in another way. In the pages looked at by eye nothing became impossible. How many visitors enlarge text is not known here. New in #801.
+* **Homepage search: "typing" lists Text to Handwriting and CSS Cursor Types first**, the Typing Speed Test only seventh, and "moon phase" finds nothing (there is no such page). Typed on a phone, 2026-12-29. New in #801.
 * **What the remade Sound Effect Generator was not tried on**: an ear, and a real phone. Its voice equals jsfxr's to 13 decimals and the original C++ closely, and each pad's promise (a coin steps up, a laser falls) is measured, but whether a "Whoosh" pleases nobody has judged. sfxr.me could not be opened from here: its links were made with its own library.
-  Its Pitch slider does not stop on notes (they can be written under "Notes"), and by Tab it is some 45 stops from the top of the page. Firefox plays the distorted sounds of the page's earlier version 4 ms earlier than Chrome, as before. 2026-12-29. New in #NEW.
+  Its Pitch slider does not stop on notes (they can be written under "Notes"), and by Tab it is some 45 stops from the top of the page. Firefox plays the distorted sounds of the page's earlier version 4 ms earlier than Chrome, as before. 2026-12-29. New in #801.
 * **Some 27 tools are dead on an iPhone older than iOS 16.4** (March 2023): a regular expression with a lookbehind, `(?<=` or `(?<!`, is a syntax error there, and one stops the page's whole script. `grep -lE '\(\?<[=!]' tools/*.html games/*.html` names 29 (in the Regex Tester it is only text), the Tip Calculator, Word Counter, Invoice Generator, Expense Splitter and Printable Calendar among them; no game.
   Checked with a parser set to the older language, 2026-12-28; never run, as Safari's engine here is newer. How many still have such a phone is a guess (one or two in a hundred). Most are one line each: capture the character and put it back, or `split` with a capture.
-  `related.js` itself calls `seen.at(-1)`, which Safari has since 15.4: before that the related pages stay empty on every page (read in the code). New in #799. Passed over: #NEW.
+  `related.js` itself calls `seen.at(-1)`, which Safari has since 15.4: before that the related pages stay empty on every page (read in the code). New in #799. Passed over: #801.
 * **What the Animal Size Comparison was not tried on**: a real phone, a real screen reader, a biologist. Every outline is scaled by one published measurement (`util/animal_size/animals.txt`, read in Wikipedia 2026-12-28), and what follows from the outline was checked against published ranges; the gorilla's height on all fours is worked out from the length of its limbs.
   Patagotitan, Supersaurus and Mamenchisaurus are missing: PhyloPic has no free outline of the first two. New in #799.
 * **What `saves/` was not tried on** (scores and saves taken to another browser, by file, text or QR code; an iPhone's app that asks for them): a real iPhone, the share sheet, a real camera at the QR code. Safari's engine and Firefox ran the whole way here, 2026-12-28; the QR codes of all 40 sizes were read by zxing-cpp (jsQR fails from size 23 on: its gap).
@@ -47,7 +47,7 @@ fresh find may well be better than anything here.
 * **`test/code_minifier.mjs` fails now and then on Hummingbird** ("layout use 73,88 -> use 74,88"): the bird's wing beats by a CSS animation, and the suite compares two pictures of it. The same file loaded 120 times gave 73 in 12 and 74 in 105, 2026-12-28. Nothing is wrong with the page or the
   minifiers; the suite should stop animations before it measures. New in #795.
 * **"Clear" with no way back.** On 23 of 118 text tools one tap empties what was typed. Ctrl+Z brings it back on 17 of them, not on 1337, HTML Entity Converter, JavaScript Obfuscator, PHP Minifier, Cribwork and Sensitive Data Redactor, and a phone has no Ctrl+Z; none asks or offers an undo. The buttons mostly stand beside Copy.
-  Typed and pressed by script, 2026-12-28. That people hit it by mistake is a guess. New in #795. Passed over: #NEW.
+  Typed and pressed by script, 2026-12-28. That people hit it by mistake is a guess. New in #795. Passed over: #801.
 * **Right-to-left text in text tools**: about 90 of 106 tools with a text area have no `dir="auto"`, so Arabic and Hebrew stand on the left with the full stop on the wrong side. By grep, 2026-12-28; not for fields that hold code. New in #795.
 * **File Type Identifier** is a bare box on an empty first screen, with no example and no suite; its answers were right in #715. One screenshot, 2026-12-28. New in #795.
 * **Games for somebody who cannot tell red from green, what is done and what was not looked at.** 127 of 135 games photographed at the first screen and behind a start button as a deuteranope sees them (`probes/redgreen.mjs --shots`), 2026-12-28. Mended in #794: Rubik's Cube, Topple, Ludo, Scatter, Mind Meter
@@ -69,7 +69,7 @@ fresh find may well be better than anything here.
 * **Turning the phone in the middle of a game: nothing to do** in every third game (45 of 135; upright, sideways, back; errors and squashed canvases, by script). **Blurred canvases on a phone with three pixels to the point: nothing to do**: only Worms (on slow devices) and the Fractal Viewer draw coarser, both on purpose. **The Subnet Calculator reads awkward input right**
   (`/33`, a wildcard mask, leading zeros, a pasted address with `http://`, a zone index); two networks at once it does not, see below). Listed so that nobody repeats it. 2026-12-27. New in #789.
 * **Subnet Calculator: two networks at once break it.** `192.168.1.0/24, 192.168.2.0/24` (with or without the space) throws "Cannot convert undefined to a BigInt" (`countText`, called by `renderCidr` in `tools/subnet_calculator.html`), and the page goes on showing the network before.
-  Seen three times by script, 2026-12-27. One message, or a table of both. New in #790. Passed over: #796, #NEW.
+  Seen three times by script, 2026-12-27. One message, or a table of both. New in #790. Passed over: #796, #801.
 * **Focus that cannot be seen.** 27 of 228 tools have a stop that looks the same with the keyboard's focus as without, among the first nine: Drawing for Kids 8, Argumentator 4 (tabs and sliders), Pixelate 3, the others one or two, about ten of them text fields that at least show their cursor. `probes/focus_seen.mjs --tools` names them, 2026-12-27. Games not looked at.
   New in #790.
 * **What the Barcode Generator was not tried on**: a real scanner, a real printer with a sheet of labels, a phone. All files were read by zxing-cpp from the PDF's own picture, 2,000 random codes and seven sheets, also at 203 dpi. The label sizes agree with gLabels' templates to 0.3 mm, but for L7163, whose pitch
@@ -241,7 +241,7 @@ fresh find may well be better than anything here.
 
 ## For Tobias
 
-* **One minute with your ears for the Sound Effect Generator**: tap all 16 pads on a phone, each twice. Does every one sound like its name, and is any unpleasant? The families are lines of numbers in `FAMILY` (`tools/sound_effect_generator.html`) and quickly changed. #NEW.
+* **One minute with your ears for the Sound Effect Generator**: tap all 16 pads on a phone, each twice. Does every one sound like its name, and is any unpleasant? The families are lines of numbers in `FAMILY` (`tools/sound_effect_generator.html`) and quickly changed. #801.
 * **Two minutes with an iPhone for the saves**: play 2048 in Safari, come back the next day (or open the ToDo List, where the offer stands under the tool), tap "Add to your home screen", "Copy my save", add it, open the icon and paste. Is the save there, and does iOS ask before it lets the page paste? Then gptgames.dev/saves on a computer, "Show QR code", and the phone's camera at it. #796.
 * **One minute with an iPhone for the sound that comes back**: open Snake and Breakout, play until you hear something, lock the phone or go to another app, wait ten seconds, return and tap. Sound again, in both? Then let somebody call you in the middle of a game. #795.
 * **One minute with a real phone for the HTML Table Generator**: tap a cell and type; does it stay in sight above the keyboard? Then "Copy for Word or Gmail" and paste into a mail to yourself. #792.
