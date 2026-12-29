@@ -6,12 +6,13 @@
 //
 // Promises, asked of the page's own scripts without a browser: the land is the same every time; hands off the bars the
 // bicycle goes all the way from the pass to the house by the sea, on the road and dry, in 12 to 16 minutes, and in 8 to 12
-// when she pedals; steered wildly it never stands still for long and never rides into water; every month has two things or
+// when she pedals; steered wildly it never stands still for long and never rides into water; the pools of November leave the
+// road dry and the blue boat floats on the last of them; every month has two things or
 // more to take a picture of, each in sight from the road for 60 m or more; one ring of the bell makes the animals look and
 // a second one sends them off; a caption claims no more than the picture shows; dates, weekdays and leap years are right.
 // In Chromium: a picture taken on the road carries its subject, its day and its ring, and is there after a reload together
-// with the place on the road; a month she lets pass has a quiet picture until she takes one; the month changes by itself; the year ends in a calendar that can be saved and begins again
-// only when asked to; a damaged save starts afresh; no errors on the way.
+// with the place on the road; a month she lets pass has a quiet picture until she takes one; the month changes by itself, after its page was shown with
+// its picture and its day ringed; the year ends in a calendar that can be saved, with the dog beside it, and begins again only when asked to; a damaged save starts afresh; no errors on the way.
 // It cannot see whether the land is beautiful. After a change to the shaders or the plants look at a year of stills.
 import {readFileSync, existsSync} from 'fs';
 import {createServer} from 'http';
@@ -45,10 +46,15 @@ const run = (input, T, z = -6) => { R.put(z, 3); let t = 0, side = 0, wet = 0, s
     // off the road and let go: she finds back
     for (let m = 0; m < 12; m++) { const w = run(t => ({turn: t < 3 ? (m & 1 ? .6 : -.6) : 0}), 40, m * ML + 300); ok(!w.wet && Math.abs(b.side) < 2.5, `let go beside the road she is back on it (${m + 1})`, 'side ' + b.side.toFixed(1)); }
 }
+// the pools of November lie beside the road and lower than it, and the boat floats on the last of them
+{
+    const L = Core.W.main; for (const q of Core.POOLS) { let near = 1e9, up = 1e9; for (let s = 0; s < L.n; s++) { const d = Core.poolD(q, L.x[s], L.z[s]); near = Math.min(near, d); if (d < 12) up = Math.min(up, L.y[s] - q.y); } ok(near > 2.5 && up > .4, `the pool at ${q.z} leaves the road dry`, `${near.toFixed(1)} m off, ${up.toFixed(2)} m below`); }
+    const p = Core.props().find(p => p.id === 'boat'), q = Core.POOLS[Core.POOLS.length - 1]; ok(Core.poolD(q, p.x, p.z) < -1.5 && Math.abs(p.y - q.y) < .05, 'the blue boat is afloat');
+}
 // what there is to take a picture of
 {
     const seen = {}; for (const s of R.subjects) if (!s.sky) seen[s.id] = 0;
-    for (let z = 4; z < 5650; z += 6) { const m = R.monthAt(z), near = R.subjects.filter(s => s.m === m && s.pts && !(s.only && (z < s.only[0] || z > s.only[1]))); R.put(z, 4); R.beasts(.001, 0); const e = [b.x, b.gy + 1.55, b.z]; for (const s of near) if (s.pts.some(p => { const q = p(); return q && Math.hypot(q[0] - e[0], q[1] - e[1], q[2] - e[2]) < s.far && R.clear(e, q, Math.max(1.5, s.r)); })) seen[s.id] += 6; }
+    for (let z = 4; z < 5650; z += 6) { const m = R.monthAt(z), near = R.subjects.filter(s => s.m === m && s.pts && !(s.only && (z < s.only[0] || z > s.only[1]))); R.put(z, 4); R.flock(1); R.beasts(.001, 0); const e = [b.x, b.gy + 1.55, b.z]; for (const s of near) if (s.pts.some(p => { const q = p(); return q && Math.hypot(q[0] - e[0], q[1] - e[1], q[2] - e[2]) < s.far && R.clear(e, q, Math.max(1.5, s.r)); })) seen[s.id] += 6; }
     for (const [id, l] of Object.entries(seen)) ok(l >= 60, `${id} is in sight from the road`, l + ' m');
     for (let m = 0; m < 12; m++) ok(R.subjects.filter(s => s.m === m).length >= 2 && R.subjects.some(s => s.m === m && (s.live || s.id === 'balloon')), `month ${m + 1} has something alive (or a balloon) and something else to look at`);
     ok(new Set(R.subjects.map(s => s.id)).size === R.subjects.length && R.subjects.every(s => s.name && s.name.length < 28), 'every subject has a name that fits under a picture');
@@ -92,19 +98,22 @@ async function page() {
     await p.goto(url); await up();
     ok(/^Bicycle Game/.test(await p.title()), 'the title is the page\'s own');
     await tap('go'); await sim(60); ok(await at(() => YR.mode) === 'ride', 'one tap and she rides');
-    await at(() => YR.jump(3980)); await sim(20); await tap('cam'); await sim(30); ok(await at(() => document.getElementById('tag').textContent) === 'Red deer', 'the camera opens on the deer', await at(() => document.getElementById('tag').textContent));
+    await at(() => YR.jump(3980)); await sim(20); await tap('cam'); await sim(30); ok(await at(() => { const b = [...document.querySelectorAll('#zoom button')], k = [1, 2, 4, 8].indexOf(YR.lens.want); return b.length === 4 && k > 1 && b[k].classList.contains('try'); }), 'the camera opens wide and one number of its zoom asks to be tapped', await at(() => String(YR.lens.want)));
+    await at(() => document.querySelector('#zoom .try')?.click()); await sim(30); ok(await at(() => document.getElementById('tag').textContent) === 'Red deer' && await at(() => !document.querySelector('#zoom .try')), 'close up it says what is in the picture, and the number is quiet', await at(() => document.getElementById('tag').textContent));
     await tap('shut'); await sim(60); ok(await at(() => YR.mode + document.getElementById('sname').textContent + document.getElementById('scap').textContent) === 'sheetSeptemberRed deer', 'the picture hangs in September');
-    ok(await at(() => document.querySelectorAll('#days td').length) >= 30 && await at(() => { const s = YR.S.shots[8]; return s.d === YR.R.dayAt(YR.R.bike.z, YR.S.y); }), 'with its day');
+    ok(await at(() => document.querySelectorAll('#days td').length) >= 30 && await at(() => { const s = YR.S.shots[8]; return s.d === YR.R.dayAt(YR.R.bike.z, YR.S.y); }), 'with its day'); ok(await at(() => { const c = YR.pics[8]; return (c.naturalWidth || c.width) > (c.naturalHeight || c.height) * 1.15; }), 'the picture is as wide as the window on the page', JSON.stringify(await at(() => [YR.pics[8].width, YR.pics[8].height])));
     await tap('ride'); await sim(60); ok(await at(() => YR.mode) === 'ride', 'and the ride goes on');
     // a month without a picture of hers gets a quiet one, which her own replaces
     await at(() => { YR.jump(1226); YR.sim(50, .05); for (let i = 0; i < 4; i++) YR.step(1); }); ok(await at(() => YR.S.shots[2]?.auto === 1 && !!YR.pics[2] && document.getElementById('print').hidden), 'March gets a quiet picture, and the page in the corner does not show it as hers', JSON.stringify(await at(() => [YR.S.shots, YR.R.bike.z])));
     await tap('cam'); await sim(30); await tap('shut'); await sim(60); ok(await at(() => YR.S.shots[2] && !YR.S.shots[2].auto && !!YR.S.shots[2].c), 'her own takes its place'); await tap('ride'); await sim(60);
-    await at(() => YR.jump(4312)); ok(await till('card') && await at(() => document.getElementById('mname').textContent) === 'October', 'October begins with its page'); ok(await till('ride'), 'and goes on by itself');
+    await at(() => YR.jump(4312)); ok(await till('close') && await at(() => { YR.sim(24, .05); const o = document.querySelector('#mdays .on'); return document.getElementById('mname').textContent === 'September' && !document.getElementById('was').hidden && +o?.textContent === YR.S.shots[8].d && !o.classList.contains('auto'); }), 'at its end September\'s page shows her picture and its day with a ring'); ok(await till('card') && await at(() => document.getElementById('mname').textContent) === 'October', 'October begins with its page'); ok(await till('ride'), 'and goes on by itself'); ok(await at(() => document.getElementById('was').hidden && document.getElementById('cover').hidden), 'nothing of the page stays behind');
+    await at(() => { YR.jump(4792); }); ok(await till('close') && await at(() => { YR.sim(24, .05); return document.getElementById('mname').textContent === 'October' && !document.querySelector('#mdays .on'); }), 'a month she let pass closes without a ring'); await till('ride');
+    await at(() => { YR.jump(4312); delete YR.pics[8]; }); ok(await till('close') && await till('ride') && await at(() => !!YR.pics[8]), 'a picture that got lost (no storage in a private window) does not stop the month from ending'); await at(() => { YR.jump(3980); }); await sim(20); await tap('cam'); await sim(30); await tap('shut'); await sim(60); await tap('ride'); await sim(60); await at(() => YR.jump(4400)); await sim(60);
     const z = await at(() => { dispatchEvent(new Event('pagehide')); return YR.R.bike.z; }); await p.waitForTimeout(300);
     await p.reload(); await up(); ok(await at(() => document.querySelector('#go span').textContent) === 'Ride on in October', 'after a reload the cover says where she is'); await tap('go'); await sim(60);
     ok(Math.abs(await at(() => YR.R.bike.z) - z) < 60 && await at(() => !!YR.pics[8] && YR.S.shots[8].c === 'Red deer'), 'the place and the picture are still there', JSON.stringify(await at(() => [YR.R.bike.z, Object.keys(YR.pics)])));
     await at(() => YR.jump(5640)); await sim(500); ok(await at(() => YR.mode) === 'home', 'the road ends at the house'); await sim(200); ok(await p.locator('#hang').isVisible(), 'the calendar can be hung up'); await tap('hang'); await sim(200);
-    ok(await at(() => YR.mode) === 'pages' && await at(() => YR.S.done), 'the year ends in the calendar'); const [d] = await Promise.all([p.waitForEvent('download', {timeout: 30000}).catch(() => null), tap('keep')]); ok(d && /^year-round-\d{4}\.jpg$/.test(d.suggestedFilename()), 'which can be kept');
+    ok(await at(() => YR.mode) === 'pages' && await at(() => YR.S.done), 'the year ends in the calendar'); ok(await at(() => { const p = YR.pup(); return p && p.n > 9; }), 'on a phone the dog has followed her in, not under the calendar', JSON.stringify(await at(() => YR.pup() && [YR.pup().n, YR.pup().sit]))); const [d] = await Promise.all([p.waitForEvent('download', {timeout: 30000}).catch(() => null), tap('keep')]); ok(d && /^year-round-\d{4}\.jpg$/.test(d.suggestedFilename()), 'which can be kept');
     await tap('on'); await sim(80); ok(await at(() => !YR.S.done && !Object.keys(YR.S.shots).length && YR.R.bike.z < 200), 'another year starts with empty pages in January', JSON.stringify(await at(() => [YR.S, YR.R.bike.z])));
     await at(() => { localStorage.setItem('bicycle_ride.v1', '{"z":"far","shots":[1,{'); }); await p.addInitScript(() => localStorage.setItem('bicycle_ride.v1', '{"z":"far","shots":{"3":7}}')); await p.reload(); await up(); await tap('go'); await sim(40);
     ok(await at(() => YR.mode === 'ride' && Number.isFinite(YR.R.bike.z)), 'a damaged save starts afresh');
