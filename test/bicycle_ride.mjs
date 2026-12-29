@@ -7,7 +7,7 @@
 // Promises, asked of the page's own scripts without a browser: the land is the same every time; hands off the bars the
 // bicycle goes all the way from the pass to the house by the sea, on the road and dry, in 12 to 16 minutes, and in 8 to 12
 // when she pedals; steered wildly it never stands still for long and never rides into water; the pools of November leave the
-// road dry and the blue boat floats on the last of them; every month has two things or
+// road dry and the blue boat floats on the last of them; no fence lets a wheel through, and none stops one where it is not drawn; every month has two things or
 // more to take a picture of, each in sight from the road for 60 m or more; one ring of the bell makes the animals look and
 // a second one sends them off; a caption claims no more than the picture shows; dates, weekdays and leap years are right.
 // In Chromium: a picture taken on the road carries its subject, its day and its ring, and is there after a reload together
@@ -35,6 +35,13 @@ const Core = makeCore(); Core.bake(); const placed = Core.props(), trees = Core.
 // what the bicycle does
 const wetAt = () => !R.onDeck(b.x, b.z) && Core.at(Core.W.DR, b.x, b.z) < -.6;
 const run = (input, T, z = -6) => { R.put(z, 3); let t = 0, side = 0, wet = 0, still = 0, worst = 0, bad = false; while (t < T && !b.home) { const i = input(t); R.step(1 / 60, i); t += 1 / 60; if (!Number.isFinite(b.x + b.y + b.z + b.yaw + b.v)) { bad = true; break; } side = Math.max(side, Math.abs(b.side)); if (wetAt()) wet++; still = b.v < .4 ? still + 1 / 60 : 0; worst = Math.max(worst, still); } return {t, side, wet, worst, bad, home: b.home, z: b.z}; };
+{   // the fences: ridden at from the road, each holds; and beside the road where none is drawn the way is free
+    const F = Core.FENCES, at = (z, o) => { R.put(z, 4); const n = R.near(Core.W.main, b.x, b.z, b.i), s = Math.sign(o); b.yaw = n.yaw + s * 1.1; let far = 0; for (let t = 0; t < 2.2; t += 1 / 60) { R.step(1 / 60, {push: 1, turn: s * .25}); far = Math.max(far, b.side * s); } return far; };
+    const held = F.map(([a, e, o]) => [.2, .4, .6].map(k => +(Math.abs(o) - at(a + (e - a) * k, o)).toFixed(2)));
+    ok(held.flat().every(d => d > .2), 'no fence lets her through', JSON.stringify(held));
+    ok(html.split('Core.FENCES').length - 1 >= 3, 'the drawing, the wheels and the camera read one list of fences');
+    const past = [1700, 1720, 3600, 3650].map(z => +at(z, z < 2000 ? 4.6 : -4.4).toFixed(1)); ok(past.every(d => d > 5.4), 'and where no fence stands nothing stops her', JSON.stringify(past));
+}
 {
     const a = run(() => ({}), 1300), p = run(() => ({push: 1}), 1300);
     ok(a.home && a.t > 720 && a.t < 960, 'hands off she reaches the house in 12 to 16 minutes', JSON.stringify(a));
