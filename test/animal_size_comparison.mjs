@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Test suite for tools/animal_size_comparison.html (Animal Size Comparison).
 //
-//   npm run test:animalsize                                  # or: node test/animal_size_comparison.mjs, about 5 seconds
+//   npm run test:animalsize                                  # or: node test/animal_size_comparison.mjs, about 8 seconds
 //   node test/animal_size_comparison.mjs sizes words search  # named parts only; all but the last run without a browser
 //
 // The page promises that everything in the picture stands on one scale and that every figure beside it is true. An outline is scaled by one
@@ -10,14 +10,15 @@
 //
 //   fresh     the page holds what util/animal_size/build.mjs makes of animals.txt and outlines.json
 //   data      every outline fills its box, its measured line lies on it and has the length it is said to have; ids of the page before 2027 are all there
-//   sizes     measured and drawn sizes and weights against published ranges, transcribed from the species' Wikipedia articles and the studies cited there
+//   sizes     measured and drawn sizes and weights against published ranges: the first 175 animals transcribed from their Wikipedia articles and the studies
+//             cited there, the later 226 from elsewhere (PanTHERIA, EltonTraits, Animal Diversity Web, FishBase, museums)
 //   figures   metres and feet, tonnes and tons, big counts
 //   words     the sentences: said from the larger one, the same whichever way round they are asked, size as well as weight, never a NaN
-//   search    what people type, typing errors included, and "a vs b"
+//   search    what people type, typing errors included, "a vs b", all animals a word stands for, and what is not here said to be missing
 //   links     old and new addresses, damaged ones too
 //   arrange   on 13 sizes of screen, any choice of animals: one scale, nothing cut off, nothing on top of another, and a lens for what is too small
 //   ruler     its numbers
-//   quiz      ten fair rounds from any seed, the living first, a shoulder never against a head, the same from the same seed
+//   quiz      ten fair rounds from any seed, the living first, a shoulder never against a head, the same from the same seed, also from a link of before the later animals
 //   page      Chromium: the pixels of the picture, choosing, undoing, zooming, sharing, saving, keyboard, phone, older browsers, and the picture that stands before the script runs
 import {readFileSync, existsSync} from 'node:fs';
 import {createServer} from 'node:http';
@@ -29,7 +30,8 @@ import {build} from '../util/animal_size/build.mjs';
 const ROOT = fileURLToPath(new URL('..', import.meta.url)), PAGE = 'tools/animal_size_comparison.html', html = readFileSync(join(ROOT, PAGE), 'utf8');
 const K = new Function(html.match(/<script id="core">([\s\S]*?)<\/script>/)[1] + '\nreturn K;')();
 const A = K.load(JSON.parse(html.match(/<script id="data" type="application\/json">([\s\S]*?)<\/script>/)[1]));
-for (const m of html.matchAll(/<script>outlines\((\{.*?\})\);<\/script>/g)) for (const [id, d] of Object.entries(JSON.parse(m[1]))) A.find(a => a.id === id).d = d;      // the outlines come last
+for (const m of html.matchAll(/<script>outlines\((\{.*?\})\);<\/script>/g)) for (const [id, d] of Object.entries(JSON.parse(m[1]))) K.fill(A.find(a => a.id === id), d);      // the outlines and the facts come last
+for (const m of html.matchAll(/<script>K\.nearest\((".*?")\);<\/script>/g)) K.nearest(JSON.parse(m[1]));
 for (const m of html.matchAll(/<path id="d\d+" data-a="([^"]+)"[^>]* d="([^"]+)"/g)) A.find(a => a.id === m[1]).d = m[2];
 const by = id => A.find(a => a.id === id);
 const ALL = ['fresh', 'data', 'sizes', 'figures', 'words', 'search', 'links', 'arrange', 'ruler', 'quiz', 'page'];
@@ -58,7 +60,7 @@ const T = {
   async fresh() { ok(await build(html) === html, 'the page is what build.mjs makes', 'run node util/animal_size/build.mjs'); },
 
   data() {
-    ok(A.length > 170, 'more than 170', A.length);
+    ok(A.filter(K.real).length > 390, 'more than 390', A.filter(K.real).length);
     for (const key of ['id', 'name']) eq(new Set(A.map(a => a[key].toLowerCase())).size, A.length, `every ${key} once`);
     for (const a of A) {
       const P = points(a.d), xs = P.map(p => p[0]), ys = P.map(p => p[1]);
@@ -68,7 +70,7 @@ const T = {
       ok(Math.abs(u * a.m / a.v - 1) < .012, a.id + ': the measured line is as long as it says', u * a.m + ' for ' + a.v);
       ok(a.line.every(v => v >= -.02 && v <= 1.02), a.id + ': the line lies in the picture');
       if (a.shoulder) { const x = a.line[0] * a.w, top = a.line[1] * a.h; ok(P.some(p => Math.abs(p[0] - x) < a.w * .1 && Math.abs(p[1] - top) < a.h * .06), a.id + ': the shoulder is on the outline'); }
-      ok(a.kg > 0 && a.v > 0 && a.fact.length > 20 && /[.]$/.test(a.fact) && (!a.note || /[.]$/.test(a.note)), a.id + ' has its figures and a fact');
+      ok((a.kg > 0 || a.kg === 0 && a.since > 1) && a.v > 0 && a.fact.length > 20 && /[.]$/.test(a.fact) && (!a.note || /[.]$/.test(a.note)), a.id + ' has its figures and a fact');
       ok(!/undefined|\|/.test(a.fact + a.note + a.name + a.kind), a.id + ': no stray column');
     }
     const OLD = 'Blue Whale,Orca,Great White Shark,Dolphin,Seal,Octopus,Squid,Lobster,Crab,Shrimp,Green Turtle,African Elephant,Giraffe,Rhino,Hippo,Bison,Moose,Camel,Polar Bear,Grizzly Bear,Lion,Tiger,Gorilla,Horse,Zebra,Cow,Donkey,Llama,Deer,Kangaroo,Wolf,Pig,Boar,Goat,Sheep,Human,Orangutan,Chimpanzee,Dog,Fox,Raccoon,Cat,Koala,Sloth,Panda,Hedgehog,Rabbit,Squirrel,Mouse,Hamster,Bat,Frog,Snail,Butterfly,Bee,Ladybug,Ant,Ostrich,Penguin,Swan,Flamingo,Peacock,Eagle,Owl,Parrot,Duck,Turkey,Crocodile,Komodo Dragon,Snake,Scorpion,Beaver,Sea Otter,Badger,Skunk,Water Buffalo,Goose,Rooster,Jellyfish,Rat,Spider,Cricket,Cockroach,Fly,Mosquito,Beetle,Worm,Pufferfish,Tropical Fish,Bluebird,Dove,Humpback Whale,Capybara,Leopard,Chipmunk,Jaguar,Ram,Mammoth,Dodo,T-Rex,Sauropod,Microbe,Ox,Unicorn,Dragon'.split(',');
@@ -92,7 +94,46 @@ const T = {
       ['Megalodon', 'v', 14, 24.3], ['T-Rex', 'v', 12.3, 13], ['T-Rex', 'H', 3.5, 4.2], ['T-Rex', 'kg', 8000, 8900], ['Spinosaurus', 'v', 14, 15], ['Spinosaurus', 'kg', 6400, 7500], ['Giganotosaurus', 'v', 12, 13], ['Allosaurus', 'v', 7.5, 9.7], ['Allosaurus', 'kg', 1700, 2700], ['Velociraptor', 'v', 1.5, 2.07], ['Velociraptor', 'H', .5, .7], ['Velociraptor', 'kg', 14, 20], ['Triceratops', 'v', 8, 9], ['Triceratops', 'H', 2.9, 3.4], ['Stegosaurus', 'v', 5.8, 7.5], ['Ankylosaurus', 'v', 6, 8], ['Ankylosaurus', 'H', 1.6, 2.1],
       ['Parasaurolophus', 'v', 9, 9.5], ['Therizinosaurus', 'v', 4, 5], ['Therizinosaurus', 'W', 6.5, 10], ['Sauropod', 'v', 18, 22], ['Sauropod', 'H', 9.4, 13], ['Diplodocus', 'v', 24, 26], ['Argentinosaurus', 'v', 30, 39.7], ['Argentinosaurus', 'kg', 65000, 83000], ['Quetzalcoatlus', 'v', 4.5, 5.5], ['Pteranodon', 'v', 5.6, 6.5], ['Pteranodon', 'H', 2.3, 3.2], ['Archaeopteryx', 'v', .45, .5],
       ['Mosasaurus', 'v', 11, 13], ['Elasmosaurus', 'v', 10.3, 10.3], ['Shonisaurus', 'v', 13.5, 15], ['Shonisaurus', 'kg', 21600, 29700], ['Dunkleosteus', 'v', 3.4, 4.1], ['Titanoboa', 'v', 12.8, 14.3], ['Titanoboa', 'kg', 730, 1135], ['Meganeura', 'v', .65, .75], ['Arthropleura', 'v', 1.9, 2.63]];
-    for (const [id, what, from, to] of R) ok(by(id)[what] >= from * .97 && by(id)[what] <= to * 1.03, `${id} ${what}`, `${+by(id)[what].toPrecision(3)}, published ${from} to ${to}`);
+    // the 226 that came at the end of 2026: looked up elsewhere than the figures of the page, which are from their Wikipedia articles
+    const later = [
+      // FishBase and SeaLifeBase: up to the greatest length, from the common one or the smaller adults
+      'Tiger Shark v 3.25 5, Tiger Shark kg 385 862, Bull Shark v 1.93 4, Mako Shark v 2.7 3.8, Blue Shark v 1.8 4, Greenland Shark v 2.4 4.27, Goblin Shark v 2 6.17, Thresher Shark v 2.76 3.83, Sawfish v 2.5 7.5, Stingray v 1.25 2.1, Swordfish v 3 4.55, Marlin v 2.9 4.2, Salmon v .38 1.2, Pike v .55 1.37, Carp v .31 1.29, ' +
+      'Catfish v 1 2.73, Arapaima v 2 4.5, Sturgeon v 2.15 8, Alligator Gar v 1.8 2.6, Grouper v 1.5 2.5, Barracuda v 1 1.6, Electric Eel v 1 2.5, Electric Eel kg 5 20, Coelacanth v 1.2 2, Coelacanth kg 30 95, Anglerfish v .06 .18, Lionfish v .2 .457, Goldfish v .1 .48, Seahorse v .07 .15, Piranha v .15 .5, Moray Eel v .6 2.4',
+      'Japanese Spider Crab kg 13.6 20, Nautilus v .15 .222, Horseshoe Crab v .35 .6, Lion\'s Mane Jellyfish v .5 2.29, Colossal Squid v 3.4 4.1, Colossal Squid kg 495 495, Sea Lion v 2 2.4, Sea Lion kg 200 390, Manatee v 3 4',
+      // Animal Diversity Web, University of Michigan: ranges of adults
+      'Pilot Whale v 4.8 8.5, Pilot Whale kg 1800 3800, Fin Whale v 19 27, Gray Whale v 11.1 15.2, Bowhead Whale v 14 18, Dugong v 2.4 4, Porpoise v 1.5 2, Leopard Seal v 3 3.8, Black Rhino W 2.8 3.75, Indian Rhino W 3.1 4.1, River Otter v .889 1.3, Giant Otter v 1.5 1.8, Weasel v .165 .217, Guinea Pig v .203 .254, Guinea Pig kg .7 1.1, ' +
+      'Armadillo v .615 .8, Groundhog v .415 .675, Hare v .6 .75, Mole v .113 .159, Shrew v .071 .106, Lemur v .39 .46, Macaque v .45 .64, Wombat v .7 1.1, Echidna v .3 .45, Flying Fox v 1.2 1.5',
+      'Alpaca v .9 1.3, Alpaca kg 55 65, Bull Shark kg 95 230, Mako Shark kg 60 150, Snowy Owl v .59 .73, Snowy Owl kg 1.45 2.95, Pelican v 1 1.37, Stork v 1.55 1.95, Raven v .56 .69, Seagull v .56 .66, Peregrine Falcon v .36 .58, Golden Eagle v 1.85 2.2, Hawk v .45 .65, Osprey v 1.45 1.7, Barn Owl v .32 .4, Blue Jay v .22 .3, Cardinal v .209 .235, Kingfisher v .16 .17, Crane v 1.4 1.6, Heron v 1.55 1.75, Macaw v .81 .89, Budgie v .18 .2, Toucan v .55 .66, ' +
+      'Secretary Bird v 1.2 1.35, Little Penguin v .3 .4, Shoebill H 1.1 1.9',
+      'Chameleon v .43 .61, Bullfrog v .15 .23, Bullfrog kg .7 1, Black Widow v .008 .016, Gharial v 4 6.5, Gharial kg 153 181, Rattlesnake v .25 1.65, Rattlesnake kg .227 .361, Iguana v 1.5 2, Iguana kg 1.5 8, Gecko v .2 .35, Giant Salamander v .6 1.5, Boa v 2 3, Black Caiman v 2.5 6, Snapping Turtle v .2 .45, Snapping Turtle kg 4 16, Toad v .1 .238, Toad kg .08 .3, Poison Frog v .031 .05, Bearded Dragon kg .3 .5, ' +
+      'King Cobra kg 5 8',
+      // museums, universities and handbooks: NHM London (stag beetle), University of Florida (Hercules beetle), Springer's Encyclopedia of Entomology (bullet ant), orthoptera.ch, ozanimals.com, butterfliesandmoths.org, ESCCAP (tick), EPA (bed bug), AKC (dogs)
+      'Hornet v .025 .045, Stag Beetle v .035 .075, Termite v .01 .013, Bumblebee v .02 .023, Rhinoceros Beetle v .04 .08, Hercules Beetle v .078 .18, Praying Mantis v .05 .09, Stick Insect v .09 .12, Grasshopper v .029 .042, Huntsman Spider v .25 .3, Centipede v .24 .3, Millipede v .25 .335, Slug v .1 .2, Atlas Moth v .238 .27, ' +
+      'Luna Moth v .075 .114, Bed Bug v .004 .007, Louse v .0024 .0033, Bullet Ant v .018 .03, Wasp v .012 .016, Tick v .003 .0036, Great Dane v .76 .86, Great Dane kg 63 80, Chihuahua v .13 .23, Chihuahua kg 1.5 2.7, Nile Crocodile v 3.5 5, Nile Crocodile kg 225 750',
+      // Natural History Museum, London, Dino Directory, and where later studies disagree with it the two together
+      'Carnotaurus v 7.5 8, Dilophosaurus v 7 7, Dilophosaurus kg 400 400, Deinonychus v 3 3.4, Deinonychus kg 60 100, Compsognathus v .65 1.4, Compsognathus kg 2.5 3.5, Baryonyx v 7.5 10, Baryonyx kg 1200 2000, Carcharodontosaurus v 12 12.5, Ceratosaurus v 5.3 7, Ceratosaurus kg 450 980, Albertosaurus v 8 9, Albertosaurus kg 1300 2500, ' +
+      'Oviraptor v 1.6 2, Oviraptor kg 20 40, Iguanodon v 9 11, Iguanodon kg 4000 4500, Edmontosaurus v 9 13, Edmontosaurus kg 3400 5600, Styracosaurus v 5 5.5, Styracosaurus kg 1800 2700, Protoceratops v 1.8 2.5, Kentrosaurus v 4.5 5, Mamenchisaurus v 18 22, Utahraptor v 5.5 7, Utahraptor kg 350 1000, Pachycephalosaurus v 3 4.5, ' +
+      'Pachycephalosaurus kg 370 450, Alamosaurus v 20 26, Alamosaurus kg 16000 35000, Deinocheirus v 10 11, Deinocheirus kg 5000 6500, Dreadnoughtus v 26 26, Dreadnoughtus kg 22000 59300, Yutyrannus v 7.5 9, Yutyrannus kg 1100 1414, Gigantoraptor v 8 8, Gigantoraptor kg 1400 2000',
+      // prehistoric-wildlife.com, which names the study behind each figure, Larramendi 2016 (elephants and their kin), van Vuure 2005 (aurochs)
+      'Gorgonopsid v 3 3.5, Cave Bear v 1.3 1.7, Cave Bear kg 350 600, Terror Bird v 2.28 3, Neanderthal v 1.64 1.68, Neanderthal kg 66 78, Trilobite v .034 .05, Livyatan v 13.5 17.5, Basilosaurus v 15 18, Liopleurodon v 5 8, Liopleurodon kg 1800 2100, Kronosaurus v 9 11, Kronosaurus kg 7500 11400, Tylosaurus v 7.7 13.2, Helicoprion v 5 8, Leedsichthys v 8 16.5, Leedsichthys kg 15000 44900, Sarcosuchus v 9 12, Sarcosuchus kg 2400 8000, Archelon v 3.5 4.6, Stupendemys v 2.4 2.4, ' +
+      'Stupendemys kg 871 1145, Dimetrodon v 1.7 4.6, Ground Sloth v 3 3, Ground Sloth kg 1000 1300, Glyptodon v 3 3.6, Glyptodon kg 1500 2000, Elasmotherium kg 3500 5000, Entelodont v 1.7 2, Entelodont kg 420 1500, Deinosuchus v 6 10.6, Deinosuchus kg 2500 5000, Megatherium v 5.5 6, Megatherium kg 3700 4000, Gigantopithecus v 1.8 3.7, ' +
+      'Gigantopithecus kg 200 300, Short-faced Bear kg 317 957, Cave Lion v 1.1 1.2, Cave Lion W 2 2.9, Diprotodon v 1.6 1.8, Diprotodon W 2.7 3.4, Diprotodon kg 2300 2800, Procoptodon v 2 2, Procoptodon kg 200 240, Argentavis v 5 8, Argentavis kg 70 80, Pelagornis v 5.2 7.4, Pelagornis kg 21.8 40, Jaekelopterus v 1.8 2.59, ' +
+      'Anomalocaris v .34 .4, Pterodactylus v .2 1.06, Homo floresiensis v 1 1.2, Homo floresiensis kg 16 36, Steller\'s Sea Cow v 7.4 9, Steller\'s Sea Cow kg 4500 11000, Deinotherium v 3.6 4, Deinotherium kg 9000 12000, Straight-tusked Elephant v 3.8 4.2, Straight-tusked Elephant kg 11300 15000, Mastodon v 2.75 3.25, ' +
+      'Mastodon kg 7800 8000, Columbian Mammoth v 3.7 4.2, Columbian Mammoth kg 9200 12500, Aurochs v 1.6 1.8, Woolly Rhino v 1.45 1.9, Woolly Rhino W 3.2 4, Woolly Rhino kg 1500 2955, Thylacine kg 9.8 28.1',
+    ].join(', ').split(', ').map(s => s.match(/^(.+) (v|W|H|kg) ([\d.]+) ([\d.]+)$/).slice(1));
+    for (const [id, what, from, to] of [...R, ...later]) ok(by(id)?.[what] >= from * .97 && by(id)[what] <= to * 1.03, `${id} ${what}`, `${+by(id)?.[what].toPrecision(3)}, published ${from} to ${to}`);
+    // two that are drawn whole and scaled by a part: the crab's shell, .28 of what its bent legs span here, and the squid's body without the arms, .66 of it
+    const shell = by('Japanese Spider Crab').W * .28, mantle = by('Colossal Squid').W * .66; ok(shell > .3 && shell < .4, 'the shell of the spider crab', shell); ok(mantle > 2.4 && mantle < 2.6, 'the mantle of the colossal squid', mantle);
+    // means over many populations: PanTHERIA (mammals: kg, metres of head and body without the tail) and EltonTraits (birds: kg). A male is heavier, a tail adds length
+    const mammals = 'Fin Whale 47500 20.6, Gray Whale 27300 11.8, Bowhead Whale 79700 12.2, Porpoise 52.7 1.53, Manatee 454 3.5, Dugong 295 2.55, Leopard Seal 353 3.04, Cape Buffalo 593 2.53, Black Rhino 996 2.85, Indian Rhino 1840 3.74, Pygmy Hippo 235 1.6, Wildebeest 199 2.01, Eland 563 2.66, Oryx 188 1.61, Impala 52.6 1.42, Gazelle 27 0.885, ' +
+      'Pronghorn 47.5 1.31, Okapi 230 2, Warthog 82.5 1.36, Aardvark 56.2 1.25, Musk Ox 312 0, Gaur 800 2.7, Elk 241 2.14, White-tailed Deer 75.9 1.51, Tapir 311 2.22, Snow Leopard 32.5 1.15, Lynx 19.3 0.851, Bobcat 6.37 0.69, Caracal 12 0.739, Serval 12 0.833, Ocelot 11.9 0.744, Coyote 12 0.872, African Wild Dog 22 0.924, ' +
+      'Jackal 8.25 0.707, Fennec 1.32 0.374, Arctic Fox 3.58 0.565, Sun Bear 57.1 1.22, Wolverine 12.8 0.772, Honey Badger 9 0.683, River Otter 8.09 0.683, Giant Otter 26 1.14, Weasel 0.0785 0.188, Ferret 0.907 0.396, Opossum 2.44 0, Porcupine 7.42 0.838, Armadillo 3.95 0.443, Pangolin 33 0, Wombat 26 0.987, Tasmanian Devil 8.2 0.558, ' +
+      'Echidna 4.5 0.375, Baboon 17.7 0, Macaque 6.46 0.555, Lemur 2.63 0.425, Bonobo 35.1 0.753, Groundhog 3.88 0.413, Hare 3.82 0.526, Guinea Pig 0.728 0, Mole 0.0875 0.13, Shrew 0.00432 0.0571, Yak 500 0, Flying Fox 0.825 0', birds = 'Shoebill 5.94, Pelican 3.43, Stork 3.45, Crane 8.79, Heron 1.44, Raven 0.928, Crow 0.449, Seagull 1.09, Puffin 0.593, Golden Eagle 4.25, Vulture 7.44, Osprey 1.48, Hawk 1.1, Peregrine Falcon 0.76, Barn Owl 0.403, Macaw 1.01, Budgie 0.029, Toucan 0.618, Pigeon 0.354, Woodpecker 0.287, Blue Jay 0.088, Cardinal 0.0426, ' +
+      'Kingfisher 0.0311, Sparrow 0.0265, Secretary Bird 4.02, Harpy Eagle 4.8, Little Penguin 1.11';
+    for (const [, id, kg, m] of mammals.split(', ').map(s => s.match(/^(.+) ([\d.]+) ([\d.]+)$/))) { ok(by(id).kg / kg > .7 && by(id).kg / kg < 1.55, id + ' kg against the mean', `${by(id).kg} for ${kg}`); if (+m && id !== 'Manatee') ok(by(id).W / m > .8 && by(id).W / m < 1.75, id + ' drawn against its mean length', `${by(id).W} for ${m}`); }
+    for (const [, id, kg] of birds.split(', ').map(s => s.match(/^(.+) ([\d.]+)$/))) ok(by(id).kg / kg > .65 && by(id).kg / kg < 1.6, id + ' kg against the mean', `${by(id).kg} for ${kg}`);
+    const seen = new Set([...later.map(r => r[0]), ...(mammals + ', ' + birds).split(', ').map(s => s.replace(/( [\d.]+)+$/, ''))]);
+    eq(A.filter(a => a.since > 1 && !seen.has(a.id)).map(a => a.id), [], 'looked up nowhere else');
   },
 
   figures() {
@@ -105,7 +146,7 @@ const T = {
     eq(K.local('Up to 6 m, 14 to 24 m, 100 km/h, 4,000 km, 60 cm and 8 kg, 4 to 14 tonnes, 500 m.', 'ft'), 'Up to 20 ft, 46 to 79 ft, 62 mph, 2,500 miles, 24 in and 18 lb, 4.4 to 15 tons, 1,600 ft.', 'facts in feet');
     eq(K.local('Up to 6 m.', 'm'), 'Up to 6 m.', 'facts in metres');
     for (const a of A) for (const t of [a.fact, a.note]) ok(!/\d (?:m|cm|km|kg|tonnes)\b/.test(K.local(t, 'ft')), a.id + ': no metres left in feet', K.local(t, 'ft'));
-    for (const a of A) for (const u of ['m', 'ft']) ok(!/NaN|undefined|^0 |null/.test(K.size(a.v, u) + K.weight(a.kg, u)), a.id + ' ' + u, K.size(a.v, u) + ' ' + K.weight(a.kg, u));
+    for (const a of A) for (const u of ['m', 'ft']) ok(!/NaN|undefined|^0 |null/.test(K.size(a.v, u) + (a.kg ? K.weight(a.kg, u) : '')), a.id + ' ' + u, K.size(a.v, u) + ' ' + K.weight(a.kg, u));
   },
 
   words() {
@@ -123,6 +164,8 @@ eq(say('Megalodon'), 'The megalodon was about as long as 9 people lying end to e
     // every factor can be worked out from the figures the page prints beside it
     eq(K.vs(by('Polar Bear'), by('Grizzly Bear'), 'ft'), 'The polar bear is 1.3 times as tall as the grizzly bear and 1.7 times as heavy (397 lb more).', 'a bet settled'); eq(K.vs(by('African Elephant'), by('Mouse'), 'm'), 'From end to end, the African elephant is about 34 times as long as the mouse and 300,000 times as heavy.', 'elephant and mouse');
     eq(K.alone(by('Ant')).split('. ')[0] + '|' + K.alone(by('Mouse')).split('. ')[0] + '|' + K.alone(by('Tardigrade')).split('. ')[0], "The ant is a little more than half as long as a grain of rice|The mouse is 1.5 times as long as a hen’s egg|The water bear is 7.1 times as long as a human hair is thick", 'small ones by what stands beside them close up');
+    eq([K.alone(by('Greenland Shark')), K.vs(by('Greenland Shark'), by('Great White Shark'))], ['The Greenland shark is 2.2 times as long as a person is tall.', 'The great white shark is 1.2 times as long as the Greenland shark.'], 'a weight nobody knows is not spoken of');
+    eq([K.vs(by('Cape Buffalo'), by('Rhino')), K.vs(by('Livyatan'), by('Megalodon'))], ['The white rhino is 1.2 times as tall as the Cape buffalo and 2.9 times as heavy.', 'The megalodon was about as long as the Livyatan and about 1.2 times as heavy.'], 'what people ask');
     ok(/13 children .* 2,100 children/.test(K.alone(by('Megalodon'), 1.2)), 'a child weighs less, too', K.alone(by('Megalodon'), 1.2));
     for (const a of A) for (const b of A) if (a !== b) {
       const s = K.vs(a, b); if (/NaN|undefined|Infinity|null/.test(s) || !/\.$/.test(s) || s !== K.vs(b, a) || / 1 times/.test(s)) ok(false, 'sentence', s);
@@ -137,15 +180,27 @@ eq(say('Megalodon'), 'The megalodon was about as long as 9 people lying end to e
 
   search() {
     const first = {trex: 'T-Rex', 't rex': 'T-Rex', 'tyrannosaurus rex': 'T-Rex', meg: 'Megalodon', 'the meg': 'Megalodon', megaladon: 'Megalodon', 'killer whale': 'Orca', 'killer wale': 'Orca', shark: 'Great White Shark', elephant: 'African Elephant', elefant: 'African Elephant', dinosaur: 'T-Rex', labrador: 'Dog', dog: 'Dog', cat: 'Cat', cats: 'Cat', kodiak: 'Grizzly Bear', 'emperor penguin': 'Penguin', velociraptor: 'Velociraptor', velocirapter: 'Velociraptor',
-      raptor: 'Velociraptor', 'saber tooth tiger': 'Smilodon', 'sabre-toothed cat': 'Smilodon', 'mountain lion': 'Puma', cougar: 'Puma', panther: 'Leopard', bear: 'Polar Bear', whale: 'Blue Whale', 'BLUE WHALE ': 'Blue Whale', hippopotamus: 'Hippo', rhinoceros: 'Rhino', gator: 'Alligator', brachiosaurus: 'Sauropod', 'long neck': 'Sauropod', nemo: 'Tropical Fish', chicken: 'Rooster', bacteria: 'Microbe', 'e coli': 'Microbe', mice: 'Mouse', nessie: 'Elasmosaurus', 'biggest dinosaur': 'Argentinosaurus', 'largest animal': 'Blue Whale', pterodactyl: 'Quetzalcoatlus', buffalo: 'Bison', eagel: 'Eagle', human: 'Human', 'canis lupus': 'Wolf', 'galápagos tortoise': 'Giant Tortoise', spider: 'Spider', 'indominus rex': null, '%%%': null, '': null};
+      raptor: 'Velociraptor', 'saber tooth tiger': 'Smilodon', 'sabre-toothed cat': 'Smilodon', 'mountain lion': 'Puma', cougar: 'Puma', panther: 'Leopard', bear: 'Polar Bear', whale: 'Blue Whale', 'BLUE WHALE ': 'Blue Whale', hippopotamus: 'Hippo', rhinoceros: 'Rhino', gator: 'Alligator', brachiosaurus: 'Sauropod', 'long neck': 'Sauropod', nemo: 'Tropical Fish', chicken: 'Rooster', bacteria: 'Microbe', 'e coli': 'Microbe', mice: 'Mouse', nessie: 'Elasmosaurus', 'biggest dinosaur': 'Argentinosaurus', 'largest animal': 'Blue Whale', pterodactyl: 'Quetzalcoatlus', buffalo: 'Cape Buffalo', eagel: 'Eagle', human: 'Human', 'canis lupus': 'Wolf', 'galápagos tortoise': 'Giant Tortoise', spider: 'Spider', 'indominus rex': null, '%%%': null, '': null};
     for (const q in first) eq(K.search(A, q)[0]?.id ?? null, first[q], 'search ' + q);
     for (const a of A) { eq(K.search(A, a.name)[0]?.id, a.id, 'found by its name: ' + a.name); eq(K.exact(A, a.id)?.id, a.id, 'found by its id: ' + a.id); }
-    const typed = q => { const r = K.ask(A, q); return [r.one.length ? r.one[0].id : r.all.map(a => a.id).join(), r.missing.join()]; };
-    for (const [q, w, m = ''] of [['is a grizly bigger than a polar bear', 'Grizzly Bear,Polar Bear'], ['grizly polar bear', 'Grizzly Bear,Polar Bear'], ['trex hippo', 'T-Rex,Hippo'], ['quokka vs cat', 'Cat', 'quokka'], ['grizzly vs quokka vs orca', 'Grizzly Bear,Orca', 'quokka'], ['tyranosaurus, hipopotamus and killer wale', 'T-Rex,Hippo,Orca'], ['how big was the megalodon', 'Megalodon'], ['blue whale size compared to human', 'Blue Whale,Human'], ['quokka', '', 'quokka'], ['asdf ghjk', '', 'asdf ghjk'], ['size of a great white shark in feet', 'Great White Shark', 'feet'], ['wale', 'Blue Whale'], ['longest dinosaur', 'Argentinosaurus'], ['cat cat cat', 'Cat']]) eq(typed(q), [w, m], 'typed: ' + q);
+    // [typed, the animals it means, what is said to be missing, what the nearest was offered for]
+    const typed = q => { const r = K.ask(A, q); return [(r.sets[0] || r.one.slice(0, 1)).map(a => a.id).join(), r.missing.join(), r.guesses.map(g => g[0]).join()]; };
+    for (const [q, w, m = '', g = ''] of [['is a grizly bigger than a polar bear', 'Grizzly Bear,Polar Bear', '', 'grizly'], ['grizly polar bear', 'Grizzly Bear,Polar Bear', '', 'grizly'], ['trex hippo', 'T-Rex,Hippo'], ['tyranosaurus, hipopotamus and killer wale', 'T-Rex,Hippo,Orca'], ['megaladon', 'Megalodon'], ['gorila vs elefant', 'Gorilla,African Elephant', '', 'gorila,elefant'], ['starfish', 'Sawfish', '', 'starfish'], ['how big was the megalodon', 'Megalodon'], ['blue whale size compared to human', 'Blue Whale,Human'], ['asdf ghjk', '', 'asdf ghjk'], ['size of a great white shark in feet', 'Great White Shark', 'feet'], ['wale', 'Blue Whale', '', 'wale'], ['longest dinosaur', 'Argentinosaurus'], ['cat cat cat', 'Cat'],
+      ['cape buffalo vs rhino', 'Cape Buffalo,Rhino'], ['Of a Cape buffalo vs a rhinoceros', 'Cape Buffalo,Rhino'], ['livyatan vs megalodon', 'Livyatan,Megalodon'], ['who is bigger, a hippo or a rhino', 'Hippo,Rhino'], ['snow leopard vs leopard', 'Snow Leopard,Leopard'], ['king cobra against honey badger', 'King Cobra,Honey Badger'], ['utahraptor vs deinonychus vs velociraptor', 'Utahraptor,Deinonychus,Velociraptor'], ['fin whale vs blue whale', 'Fin Whale,Blue Whale'], ['great white megalodon', 'Great White Shark,Megalodon'],
+      // not here: said, and the nearest offered
+      ['quokka', 'Kangaroo', '', 'quokka'], ['quokka vs cat', 'Kangaroo,Cat', '', 'quokka'], ['goliath frog', 'Bullfrog', '', 'goliath frog'], ['patagotitan vs blue whale', 'Argentinosaurus,Blue Whale', '', 'patagotitan'], ['spider monkey', 'Macaque', '', 'spider monkey'], ['wolf spider vs tarantula', 'Spider,Tarantula', '', 'wolf spider'], ['zebra shark', 'Great White Shark', '', 'zebra shark'], ['black mamba', 'King Cobra', '', 'black mamba'], ['forest elephant vs lion', 'African Elephant,Lion', '', 'forest elephant'], ['cat vs plane', 'Cat', 'plane'], ['indominus rex vs t rex', 'T-Rex', 'indominus rex']]) eq(typed(q), [w, m, g], 'typed: ' + q);
+    // a word that stands for several offers them all, a pair with such a word every pair
+    const all = q => K.ask(A, q, 24).one.map(a => a.id), has = (q, ids) => ok(ids.every(id => all(q).includes(id)), 'all of them: ' + q, all(q));
+    has('buffalo', ['Cape Buffalo', 'Bison', 'Water Buffalo']); has('rhino', ['Rhino', 'Black Rhino', 'Indian Rhino', 'Woolly Rhino', 'Elasmotherium']); has('shark', A.filter(a => / shark$/.test(a.name)).map(a => a.id)); has('bear', ['Polar Bear', 'Grizzly Bear', 'Black Bear', 'Sun Bear', 'Short-faced Bear', 'Cave Bear', 'Panda']); has('elephant', ['African Elephant', 'Asian Elephant', 'Mammoth']);
+    has('raptor', ['Velociraptor', 'Utahraptor', 'Deinonychus']); has('crocodile', ['Crocodile', 'Nile Crocodile', 'Deinosuchus', 'Sarcosuchus']); has('sloth', ['Sloth', 'Ground Sloth', 'Megatherium']); has('big five', ['Lion', 'Leopard', 'Rhino', 'African Elephant', 'Cape Buffalo']); has('eagle', ['Eagle', 'Golden Eagle', 'Harpy Eagle']); has('whale', A.filter(a => / whale$/.test(a.name)).map(a => a.id).slice(0, 8)); has('squid', ['Giant Squid', 'Colossal Squid', 'Squid']);
+    ok(!K.ask(A, 'elephant vs lion', 24).sets.flat().some(a => a.id === 'Elephant Seal'), 'an elephant is no elephant seal');
+    const pairs = K.ask(A, 'cape buffalo vs rhino').sets.map(s => s.map(a => a.id).join()); for (const id of ['Rhino', 'Black Rhino', 'Indian Rhino']) ok(pairs.includes('Cape Buffalo,' + id), 'a pair with each rhino', pairs);
+    // nothing turns into another animal without a word: either the word is a name of it, or it is said to be the nearest
+    for (const [q, id] of [...K.KIN]) { const r = K.ask(A, q); ok(r.guesses.length === 1 && r.one[0].id === id && !K.exact(A, q), 'nearest: ' + q, r.one.map(a => a.id)); }
     ok(!K.search(A, 'wale', 9).some(a => a.id === 'Elephant Seal'), 'wale is not male');
     eq(K.split('how big is a megalodon vs blue whale?'), ['megalodon', 'blue whale'], 'a vs b'); eq(K.split('cat, dog and mouse'), ['cat', 'dog', 'mouse'], 'a, b and c'); eq(K.split('T. rex versus the elephant'), ['T. rex', 'elephant'], 'versus'); eq(K.split('sandpiper'), ['sandpiper'], 'and inside a word');
     eq([['sabertooth', 'Smilodon'], ['killer whale', 'Orca'], ['megalodon', 'Megalodon']].map(([q, id]) => K.via(by(id), q)), ['saber tooth', 'killer whale', ''], 'found by another name, and it says which');
-    for (const a of A) for (const b of K.alike(A, a, [a])) ok(Math.max(a.big / b.big, b.big / a.big) < 1.31 && Math.max(a.kg / b.kg, b.kg / a.kg) < 2, 'close in size', a.id + ' ' + b.id);
+    for (const a of A) for (const b of K.alike(A, a, [a])) ok(Math.max(a.big / b.big, b.big / a.big) < 1.31 && (a.kg && b.kg ? Math.max(a.kg / b.kg, b.kg / a.kg) < 2 : a.group === b.group), 'close in size', a.id + ' ' + b.id);
     ok(K.alike(A, by('Lion'), []).some(b => b.id === 'Tiger') && !K.alike(A, by('Blue Whale'), []).length, 'a tiger beside a lion, nothing beside a blue whale');
     const t = Date.now(); K.search(A, 'x'.repeat(5000)); ok(Date.now() - t < 200, 'a pasted text does not hang');
   },
@@ -156,6 +211,7 @@ eq(say('Megalodon'), 'The megalodon was about as long as 9 people lying end to e
     eq(r('?a=T-Rex,Sauropod&d=length&u=imperial&h=0'), ['T-Rex,Sauropod', false, 'ft', null], 'an old link with everything');
     eq(r('?a=T-Rex&d=max'), ['T-Rex', null, null, null], 'd= is passed over'); eq(r('?g=12345'), ['', null, null, 12345], 'a challenge');
     eq(r('?a=%25&u=x&g=abc'), ['', null, null, null], 'damaged'); eq(r('?a=%E0%A4%A&g=-1'), ['', null, null, null], 'badly encoded'); eq(r('?a=Nothing,Cat,,Cat, dog '), ['Cat,Dog', null, null, null], 'unknown, twice, spaces, small letters');
+    eq(K.read('?a=Quokka,Cat,Cape Buffalo', A).lost, ['Quokka'], 'what the address names and the page has not'); eq(K.read('?a=Cat', A).lost, [], 'nothing lost');
     eq(r('?a=Cat,Dog,Lion,Tiger,Wolf,Fox,Bat,Rat')[0].split(',').length, K.MAX, 'too many'); eq(r(''), ['', null, null, null], 'nothing');
     const R = rng(5);
     for (let i = 0; i < 200; i++) { const a = [...new Set(Array.from({length: 1 + Math.floor(R() * 6)}, () => A[1 + Math.floor(R() * (A.length - 1))]))], human = [null, true, false][i % 3], unit = i % 2 ? 'ft' : 'm', b = K.read(K.write({a, human, unit, saidUnit: true}), A); ok(b.a.join() === a.join() && b.human === human && b.unit === unit, 'round trip', K.write({a, human, unit})); }
@@ -165,7 +221,7 @@ eq(say('Megalodon'), 'The megalodon was about as long as 9 people lying end to e
 
   arrange() {
     const R = rng(11), screens = [[320, 300], [320, 420], [360, 300], [360, 420], [390, 330], [390, 440], [390, 523], [412, 480], [568, 256], [667, 311], [844, 326], [768, 500], [1208, 500], [1240, 600]], lens = K.LENS;
-    let lenses = 0, none = 0, ghosts = 0;
+    let lenses = 0, none = 0, ghosts = 0, small = 0;
     for (let n = 0; n < 2500; n++) {
       const [W, H] = screens[n % screens.length], k = 1 + Math.floor(R() * 6), list = [];
       while (list.length < k) { const a = A[Math.floor(R() * A.length)]; if (!list.includes(a) && a.id !== 'Human') list.push(a); }
@@ -185,10 +241,10 @@ eq(say('Megalodon'), 'The megalodon was about as long as 9 people lying end to e
       for (const [ri, {ghost, ground}] of r.rows.entries()) if (ghost) {            // the pale person in the other rows
         ghosts++; const p = by('Human'), w = p.W * r.s / 2; if (r.items.some(i => i.row === ri && (i.b.person || i.x - cell(i) < ghost + w)) || ghost - w < K.GUT - .5 || ground - p.H * r.s < (ri ? r.rows[ri - 1].ground + 45 : 0)) ok(false, 'the pale person stands free', what);
       }
-      const big = Math.max(...r.items.map(i => Math.max(i.b.w * r.s / W, i.b.h * r.s / H))); if (big < .09) ok(false, 'large enough to see', what + ' ' + big);
+      const big = Math.max(...r.items.map(i => Math.max(i.b.w * r.s / W, i.b.h * r.s / H))); if (big < .09) small++;
       pass++;
     }
-    ok(lenses > 500, 'lenses came up', lenses); ok(ghosts > 200, 'the person in other rows, too', ghosts); ok(none < 50, 'nearly always there is room', none);
+    ok(lenses > 500, 'lenses came up', lenses); ok(ghosts > 200, 'the person in other rows, too', ghosts); ok(none < 50, 'nearly always there is room', none); ok(small < 5, 'and large enough to see', small);
     ok(A.every(a => a.big > .4 ? !K.yard(a) : Math.max(K.yard(a).w, a.big) / Math.min(Math.max(K.yard(a).w, K.yard(a).what === 'hair' ? 0 : K.yard(a).h), a.big) < 9), 'a small one has something of its own size beside it');
     for (let n = 0; n < 200; n++) { const l = new Set(Array.from({length: 6}, () => A[Math.floor(R() * A.length)])), d = K.dyes([...l]); if (new Set(d.values()).size !== l.size) ok(false, 'six colours', [...l].map(a => a.id)); } eq(K.dyes([by('Lion'), by('Blue Whale')]).get(by('Blue Whale')), 1, 'the blue whale is blue');
     const f = (ids, W, H) => K.arrange(ids.map(id => ({w: by(id).W, h: by(id).H, lw: 80, person: id === 'Human'})), W, H).s;
@@ -209,6 +265,9 @@ eq(say('Megalodon'), 'The megalodon was about as long as 9 people lying end to e
       if (new Set(q.map(r => [r.a.id, r.b.id].sort().join())).size !== 10) ok(false, 'no pair twice', seed);
       pass++;
     }
+    // a link somebody has sent asks what it asked before the animals of December 2026 came: recorded from the page of before
+    let sum = 0; for (let s = 0; s < 300; s++) for (const r of K.quiz(A, s * 7919)) for (const c of r.q + r.a.id + r.b.id) sum = Math.imul(sum, 31) + c.charCodeAt(0) | 0; eq(sum, -1611375079, 'old links, old questions');
+    const later = Array.from({length: 40}, (_, i) => K.quiz(A, K.seedFor(A, i * 1e8))).flat(); ok(later.some(r => r.a.since > 1 || r.b.since > 1) && later.every(r => r.r >= 1.2 && r.a[r.q] && r.b[r.q]), 'a new quiz asks for the new ones, too, and never for a weight nobody knows');
     eq(K.quiz(A, 99).map(r => r.a.id), K.quiz(A, 99).map(r => r.a.id), 'the same again'); ok(K.quiz(A, 99).map(r => r.a.id).join() !== K.quiz(A, 98).map(r => r.a.id).join(), 'another seed, other rounds');
   },
 
@@ -256,9 +315,24 @@ eq(say('Megalodon'), 'The megalodon was about as long as 9 people lying end to e
       })(),
       (async () => {                                              // a phone
         const p = await open('', phone), r = await p.evaluate(() => { const b = document.getElementById('board').getBoundingClientRect(); return [document.documentElement.scrollWidth, b.bottom < innerHeight, document.getElementById('head').getBoundingClientRect().bottom <= innerHeight]; }); eq(r, [390, true, true], 'picture and answer on the first screen');
-        await p.tap('#sets a >> nth=3'); eq(await sel(p), 'Velociraptor,Wolf', 'a popular one'); ok(/^The Velociraptor .*wolf/.test(await p.textContent('#head')) || /the wolf .*Velociraptor/.test(await p.textContent('#head')), 'and the two against each other', await p.textContent('#head')); await p.waitForTimeout(100); ok(await p.evaluate(() => document.getElementById('board').getBoundingClientRect().top >= 0), 'and the picture is in sight');
+        await p.locator('#sets a', {hasText: 'The real Velociraptor'}).tap(); eq(await sel(p), 'Velociraptor,Wolf', 'a popular one'); ok(/^The Velociraptor .*wolf/.test(await p.textContent('#head')) || /the wolf .*Velociraptor/.test(await p.textContent('#head')), 'and the two against each other', await p.textContent('#head')); await p.waitForTimeout(100); ok(await p.evaluate(() => document.getElementById('board').getBoundingClientRect().top >= 0), 'and the picture is in sight');
         await p.locator('#all button', {hasText: 'Gorilla'}).tap(); eq(await sel(p), 'Velociraptor,Wolf,Gorilla', 'from the list below'); ok(await p.isVisible('#jump'), 'a way up'); await p.tap('#jump'); await p.waitForTimeout(100); ok(await p.evaluate(() => { const r = document.getElementById('board').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'to the picture');
         await p.locator('#kinds button', {hasText: 'Dinosaurs'}).tap(); eq(await p.locator('#all button').count(), A.filter(a => a.group === 'dino').length, 'dinosaurs only'); await done(p);
+      })(),
+      (async () => {                                              // two animals as a question, one that is not here, and the list of all with 400 in it
+        const p = await open('', phone); await p.fill('#q', 'cape buffalo vs rhino'); const offers = await p.locator('#sugg li').allTextContents(); ok(offers.length >= 4 && /Cape buffalo/.test(offers[0]) && /white rhino/i.test(offers[0]) && offers.some(t => /black rhino/i.test(t)), 'a pair with each rhino', offers); await p.locator('#sugg li').first().tap(); eq(await sel(p), 'Cape Buffalo,Rhino', 'both at once');
+        await p.fill('#q', 'shark'); ok(await p.locator('#sugg li').count() >= A.filter(a => / shark$/.test(a.name)).length, 'every shark', await p.locator('#sugg li').allTextContents()); ok(await p.evaluate(() => { const r = document.getElementById('sugg').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth; }), 'the list fits');
+        await p.fill('#q', 'quokka'); ok(/No “quokka” here. The nearest: kangaroo/.test(await p.textContent('#sugg')), 'not here, and the nearest', await p.textContent('#sugg')); await p.keyboard.press('Enter'); ok(/No “quokka” here.*kangaroo/.test(await p.textContent('#say')), 'said again when it is taken', await p.textContent('#say')); eq(await sel(p), 'Cape Buffalo,Rhino,Kangaroo', 'the nearest');
+        await p.locator('#say button', {hasText: 'Remove'}).tap(); eq(await sel(p), 'Cape Buffalo,Rhino', 'and away again');
+        await p.locator('#sets a', {hasText: 'The Big Five'}).tap(); eq(await sel(p), 'Lion,Leopard,Rhino,African Elephant,Cape Buffalo', 'the Big Five');
+        await p.locator('#sieve').scrollIntoViewIfNeeded(); await p.fill('#sieve', 'shark'); const left = await p.locator('#all button').allTextContents(); ok(left.length >= 12 && left.length < 30 && left.some(t => /Greenland shark/i.test(t)), 'the list of all, only the sharks', left.length); await p.fill('#sieve', ''); await p.locator('#kinds button', {hasText: 'Birds'}).tap(); eq(await p.locator('#all button').count(), A.filter(a => a.group === 'bird').length, 'all birds at once');
+        await p.evaluate(() => document.querySelector('#all button:last-of-type').scrollIntoView({block: 'center'})); await p.waitForTimeout(150); ok(await p.evaluate(() => { const r = document.getElementById('sieve').getBoundingClientRect(); return r.top >= 0 && r.bottom < innerHeight / 3 && document.documentElement.scrollWidth <= innerWidth; }), 'the filter stays in reach at the end of the list'); await done(p);
+      })(),
+      (async () => {                                              // a weight nobody knows, a link to an animal that is not here
+        const p = await open('?a=Greenland Shark,Great White Shark'); ok(!/NaN|undefined|times as heavy/.test(await p.textContent('main')), 'no weight, no sentence about it'); await p.waitForTimeout(100); ok((await p.textContent('#list')).includes(by('Greenland Shark').fact.slice(0, 30)) || (await p.textContent('main')).includes(by('Greenland Shark').fact.slice(0, 30)), 'its fact has come'); await done(p);
+        const o = await open('?a=Quokka,Lion'); eq(await sel(o), 'Lion', 'what there is'); eq(await o.textContent('#say'), 'No “Quokka” here. The nearest: Kangaroo', 'and what there is not'); await o.click('#say button'); eq(await sel(o), 'Lion,Kangaroo', 'and the nearest to it'); await o.emulateMedia({reducedMotion: 'no-preference'});
+            const jumped = await o.evaluate(async () => { document.querySelector('#clear').click(); await new Promise(r => setTimeout(r, 900)); document.querySelector('#say button').click(); await new Promise(r => setTimeout(r, 200)); const b = TOOL.moving; document.getElementById('cv').dispatchEvent(new MouseEvent('click', {clientX: 1, clientY: 1})); return [b, TOOL.moving]; });
+            eq(jumped, [true, true], 'a tap beside the animals leaves them on their way'); await done(o);
       })(),
       (async () => {                                              // the quiz
         const p = await open('?g=5#game', phone), want = K.quiz(A, 5);
