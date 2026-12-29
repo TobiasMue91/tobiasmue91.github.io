@@ -42,6 +42,7 @@ const PAGES = {
     'tools/video_frame_extractor': {go: all(p => p.evaluate(() => { document.querySelector('#batchGo').closest('details').open = true; }), enabled('#batchGo'), press('#batchGo'))},
     'tools/video_thumbnail_extractor': {go: all(file('#fileInput', 'clip'), p => p.waitForFunction(() => [...document.querySelectorAll('video')].some(v => v.duration > 0 && isFinite(v.duration))), p => p.evaluate(() => { document.querySelector('#interval').value = .05; }), enabled('#btnAutoExtract'), press('#btnAutoExtract'))},
     'tools/everything_converter': {go: all(file('#fileInput', 'wav'), enabled('#convertBtn'), press('#convertBtn'))},
+    'tools/planet_size_comparison': {go: press('#tour'), end: press('#tour')},
     'tools/music_video_maker': {go: file('#pick', 'wav')},
     'tools/image_to_text_converter': [{go: file('#file', 'png')}, {online: true, go: (p, f) => p.setInputFiles('#file', [f.png, f.png2, f.png3]), end: async p => {
         await p.waitForFunction(() => document.querySelector('#bar').hidden, null, {timeout: 60000}); ok(await held(p) === 1, 'image_to_text_converter: held while the second picture is read');
