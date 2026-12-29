@@ -572,6 +572,19 @@ and 9 checks), a clamp in place of the limiter (25), a ramp that starts from uni
 of the file (11), a make-up loop that chases an unreachable target (1), surrounds weighted like
 fronts (2), and in-between peaks attributed three samples early (1) or late (10).
 
+## SVG Path Editor
+
+```sh
+npm run test:svgpath                                  # or: node test/svg_path_editor.mjs
+node test/svg_path_editor.mjs folder <dir of .svg> 300 # real icons through open, flip, turn and optimize
+```
+
+What `tools/svg_path_editor.html` opens has to look the same when it is exported, flipped or turned. `read` and `write` check
+its `<script id="core">` in Node against SVG's path grammar; `random` compares 220 made-up paths and `shapes` a dozen
+awkward SVGs (nested transforms, `<use>`, style sheets, a file that tries to run and load things) with the browser's own
+drawing, pixel by pixel; `page` uses the page by hand, and opens work kept by its earlier version. `folder` was run
+on 1,300 icons of Lucide, Material Design, Tabler, Bootstrap and Simple Icons (`npm view <package> dist.tarball`).
+
 ## SQL Minifier & Formatter
 
 ```sh
