@@ -5,7 +5,7 @@
 //
 // Each name is a browser of its own, on this checkout under the site's real address (absolute links stay in it, the clipboard works). `app` is an iPhone's app from the home
 // screen. `old=iphone:seed.json` starts with that localStorage ({"key": "value"}). --out=<dir> takes the pictures and saved files (a folder in the system's temp directory otherwise), --port=8123.
-// Commands: shot | open?url= | tap?x=&y= | scroll?dy= | type?text= | key?name=Enter | back | clipboard | sendclipboard?to=<name> (a chat) | pickfile (the newest file saved on any of them, in an open file dialog)
+// Commands: shot | open?url= | tap?x=&y= | drag?path=x,y,x,y,... (a finger that stays down along these points) | scroll?dy= | type?text= | key?name=Enter | back | clipboard | sendclipboard?to=<name> (a chat) | pickfile (the newest file saved on any of them, in an open file dialog)
 // Give the tester these lines and the task, nothing about how the page is meant to work, and ask where they hesitated. In #796 two of them, with two tasks each,
 // took under five minutes apiece and named a dozen things to mend that no script had seen.
 import {createServer} from 'node:http';
@@ -51,6 +51,13 @@ const clip = p => p.evaluate(() => navigator.clipboard.readText()).catch(() => '
 const DO = {
     async open({page}, q) { const u = (q.get('url') || '').replace(/^(https?:\/\/)?(www\.)?/, ''); if (!/^gptgames\.dev(\/|$)/.test(u)) return 'only gptgames.dev'; await page.goto('https://www.' + u, {waitUntil: 'load', timeout: 20000}); },
     async tap({page}, q) { const at = [+q.get('x'), +q.get('y')]; await (page.viewportSize().width < 1000 ? page.touchscreen.tap(...at) : page.mouse.click(...at)); },
+    async drag({page}, q) {
+        const n = (q.get('path') || '').split(',').map(Number), at = n.slice(1).flatMap((y, i) => i % 2 ? [] : [[n[i], y]]), way = [at[0]];
+        for (let i = 1; i < at.length; i++) for (let k = 1; k <= 8; k++) way.push([0, 1].map(j => at[i - 1][j] + (at[i][j] - at[i - 1][j]) * k / 8));
+        if (page.viewportSize().width >= 1000) { await page.mouse.move(...at[0]); await page.mouse.down(); for (const p of way) await page.mouse.move(...p); return page.mouse.up(); }
+        const s = await page.context().newCDPSession(page), send = (type, p) => s.send('Input.dispatchTouchEvent', {type, touchPoints: p ? [{x: p[0], y: p[1]}] : []});
+        await send('touchStart', at[0]); for (const p of way.slice(1)) await send('touchMove', p); await send('touchEnd'); await s.detach();
+    },
     async scroll({page}, q) { const {width, height} = page.viewportSize(); await page.mouse.move(width / 2, height / 2); await page.mouse.wheel(0, +q.get('dy')); },
     async type({page}, q) { await page.keyboard.type(q.get('text') || ''); },
     async key({page}, q) { await page.keyboard.press(q.get('name')); },

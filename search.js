@@ -27,7 +27,7 @@
         'convert converter conversion', 'translate translator translation', 'color colour', 'gray grey', 'edit editor', 'compare comparison',
         'extract extractor', 'rotate rotator', 'split splitter', 'count counter', 'calculate calculator calc', 'viewer reader opener',
         'read reader', 'solve solver', 'check checker', 'record recorder', 'pick picker', 'test tester', 'mp4 video', 'mp3 audio', 'jpg jpeg',
-        'math maths', 'soccer football', 'typing type', 'draw drawing', 'race racing', 'shoot shooter shooting', 'film movie',
+        'math maths', 'soccer football', 'draw drawing', 'race racing', 'shoot shooter shooting', 'film movie',
         'unlock unlocker', 'two 2', 'three 3', 'four 4', 'five 5', 'eight 8']) {
         const group = line.split(' ');
         for (const w of group) SAME.set(w, [...(SAME.get(w) || []), ...group.filter(o => o !== w)]);
@@ -86,7 +86,7 @@
         loan_calculator: 'mortgage calculator, mortgage repayment calculator, home loan, car loan, car payment calculator, auto loan, emi calculator, monthly payment, amortization schedule, how much can i borrow, pay off mortgage early, overpayment calculator, interest calculator, credit, refinance, student loan',
         jpg_to_pdf: 'images to pdf, image to pdf, pictures to pdf, photos to pdf, png to pdf, jpeg to pdf, heic to pdf, screenshot to pdf, screenshots to pdf, combine photos into one pdf, img2pdf, webp to pdf',
         document_scanner: 'adobe scan, camscanner, microsoft lens, office lens, genius scan, photo to pdf, picture to pdf, scan to pdf, receipt scanner, scan paper, make photo look scanned',
-        drawing_for_kids: 'coloring pages, colouring book', emoji_search: 'emoji copy and paste, emojis, smiley, emoji keyboard, emoji list',
+        drawing_for_kids: 'coloring pages, colouring pages, coloring book, colouring book, coloring sheets, printable coloring pages, paint, painting', emoji_search: 'emoji copy and paste, emojis, smiley, emoji keyboard, emoji list',
         epub_reader: 'ebook reader, open epub',
         everything_converter: 'file converter, excel to json, heic mp3 mp4 mov docx jpg png webp, heic to jpg, mp4 to mp3, video to mp3, extract audio from video',
         expense_splitter: 'splitwise tricount settle up debts bill whom roommates travel shared costs, split expenses',
