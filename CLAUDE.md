@@ -62,6 +62,9 @@ then with page names; its header shows how to press buttons there. `--install-ol
 that opens text files loads `<script src="../anytext.js"></script>` (its header says how) after its viewport tag and keeps its code as it is; a CSV to save starts with `'\ufeff'`, or Excel does
 the same to it. `npm run test:anytext` checks every page.
 
+A page that reads another website for the visitor ("fetch a page") loads `<script src="../readpage.js"></script>` (its header says how) after its viewport tag and names no relay itself: free relays die without a word, so it also offers a way that needs none.
+Whoever copies a web page has its links and formatting on the clipboard as `text/html`, and a text area takes only the words: a page that wants more reads that half in its `paste` handler. `npm run test:readpage`; `node .claude/skills/free-choice/probes/outside.mjs` asks relays and libraries whether they still answer.
+
 An iPhone's silent switch mutes Web Audio. A tool that is there for its sound loads `<script src="../loud.js"></script>` (its header says how, and why games and
 mere clicks do not) after its viewport tag; an alarm asks for it only while it rings. `npm run test:loud` checks every tool.
 

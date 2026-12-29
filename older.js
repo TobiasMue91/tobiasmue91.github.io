@@ -13,7 +13,7 @@
    - A worker made from a Blob of JavaScript with a lookbehind in it gets this file's matcher in front, by itself.
    - Import maps: es-module-shims (from jsDelivr, pinned by hash) reads them, and three.js is put into words the browser knows on its way in.
    - A size of 0 told too early while the page opens: asked for again.
-   Not here: colours by color-mix() and sizes by container queries, which make a few pages paler or smaller but break none, and whatever a page asks for itself (WebCodecs, CompressionStream).
+   Not here: colours by color-mix() and sizes by container queries, which leave some pages paler and a few with digits or pictures too small, but usable, and whatever a page asks for itself (WebCodecs, CompressionStream).
    Test: npm run test:older. In the real old engine: .claude/skills/free-choice/probes/engines.mjs --safari15 */
 (() => {
     const matcher = () => {

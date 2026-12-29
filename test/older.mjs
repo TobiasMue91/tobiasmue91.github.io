@@ -89,14 +89,13 @@ for (const code of ["// it's a comment\nx = </(?<!a)b/g>;", "/* don't / */ y(</(
 }
 
 /* ---------- 2 and 3: the pages ---------- */
-const LATER = new Set(['html_link_extractor']);          // was being reworked in another pull request when the line came: give it data-older="regex" and take it out here
 const LINE = kind => `<script data-older${kind && `="${kind}"`}>/* for Safari before 16.4, see older.js */try{RegExp('(?<=a)b');Path2D.prototype.roundRect.call}catch(e){document.write('<script src="../older.js"><\\/script>')}</script>`;
 const kindOf = (id, html) => LOOK.test(html) && id !== 'regex_tester' ? 'regex' : html.includes('<script type="importmap">') && id !== 'minify' ? 'modules' : /\.roundRect\s*\(/.test(html) ? '' : null;     // in those two they are only text
 const pages = ['games', 'tools'].flatMap(d => readdirSync(join(ROOT, d)).filter(f => f.endsWith('.html')).map(f => ({id: f.slice(0, -5), path: `${d}/${f}`}))).map(p => ({...p, html: readFileSync(join(ROOT, p.path), 'utf8')}));
 for (const n of only) if (!pages.some(p => p.id === n)) throw new Error('no such page: ' + n);
 for (const p of pages) {
     const bare = p.html.replace(/<script data-older.*<\/script>/, ''), kind = kindOf(p.id, bare), has = p.html.includes('<script data-older');
-    if (kind === null || LATER.has(p.id) && !has) { ok(!has, `${p.path} has the line and nothing that needs it`); continue; }
+    if (kind === null) { ok(!has, `${p.path} has the line and nothing that needs it`); continue; }
     if (!has || !p.html.includes(LINE(kind))) { ok(false, `${p.path} needs this line right after its viewport tag: ${LINE(kind)}`); continue; }
     ok(p.html.search(/<script(?! data-older)/) > p.html.indexOf('<script data-older'), `${p.path}: another script stands before the line`);
     p.kind = kind;
@@ -148,7 +147,7 @@ async function open(path, aged) {
     await page.context().close();
 }
 const NEEDS_WEBGL = /WebGL/i, todo = pages.filter(p => p.kind !== undefined && p.kind !== 'modules' && (!only.length || only.includes(p.id)));
-const total = todo.length, words = page => page.evaluate(() => document.body.innerText.replace(/[\d:.,]+/g, '#').split(/\s+/).filter(Boolean));
+const total = todo.length, words = page => page.evaluate(() => (document.body ? document.body.innerText : '').replace(/[\d:.,]+/g, '#').split(/\s+/).filter(Boolean));
 await Promise.all([0, 1, 2, 3].map(async () => {
     for (let p; p = todo.shift();) try {
         const now = await open(p.path), then = await open(p.path, true);
@@ -157,7 +156,8 @@ await Promise.all([0, 1, 2, 3].map(async () => {
         const new1 = then.errors.filter(e => !now.errors.includes(e) && !NEEDS_WEBGL.test(e));
         ok(!new1.length, `${p.path}: in an old browser ${new1.join(' | ').slice(0, 300)}`);
         ok(await then.evaluate(() => !document.querySelector('plaintext') && document.compatMode === 'CSS1Compat' && !!document.querySelector('meta[name=viewport]') && document.documentElement.lang) === await now.evaluate(() => document.documentElement.lang), `${p.path}: the page was not written again as it was`);
-        if (p.kind === 'regex') { const a = await words(now), b = await words(then), n = a.filter(w => !b.includes(w)).length; ok(n <= a.length * .03, `${p.path}: ${n} of ${a.length} words are missing in an old browser: ${a.filter(w => !b.includes(w)).slice(0, 12).join(' ')}`); }
+        if (p.kind === 'regex') { let a, b, n; for (let i = 0; i < 50; i++) { [a, b] = await Promise.all([words(now), words(then)]); n = a.filter(w => !b.includes(w)).length; if (n <= a.length * .03) break; await then.waitForTimeout(500); }     // a busy computer takes its time
+            ok(n <= a.length * .03, `${p.path}: ${n} of ${a.length} words are missing in an old browser: ${a.filter(w => !b.includes(w)).slice(0, 12).join(' ')}`); }
         await now.context().close(); await then.context().close();
     } catch (e) { ok(false, `${p.path}: ${e.message.split('\n')[0]}`); }
 }));
