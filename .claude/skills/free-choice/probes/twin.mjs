@@ -3,7 +3,7 @@
 //   node .claude/skills/free-choice/probes/twin.mjs --with=firefox ...              today's WebKit against Firefox
 //   node .claude/skills/free-choice/probes/twin.mjs --play pong suika               games: presses what looks like a start button, then plays blindly for some seconds in the old engine and prints errors
 // Needs engines.mjs --install and --install-old. Prints the lines that only one of the two shows. A clock, a random example or a window of another width differ for no fault: run it twice, then look.
-// In #PR it found what a sweep of clean openings had not: a worker that a page's own security policy stopped, line numbers that had moved, a graph drawn for a stage of no width.
+// In #809 it found what a sweep of clean openings had not: a worker that a page's own security policy stopped, line numbers that had moved, a graph drawn for a stage of no width.
 import {start, serve, sleep, ios15} from './engines.mjs';
 
 const INPUT = {
