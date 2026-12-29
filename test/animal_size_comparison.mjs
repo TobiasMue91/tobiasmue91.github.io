@@ -16,10 +16,11 @@
 //   words     the sentences: said from the larger one, the same whichever way round they are asked, size as well as weight, never a NaN
 //   search    what people type, typing errors included, "a vs b", all animals a word stands for, and what is not here said to be missing
 //   links     old and new addresses, damaged ones too
-//   arrange   on 13 sizes of screen, any choice of animals: one scale, nothing cut off, nothing on top of another, and a lens for what is too small
+//   arrange   on 14 sizes of screen, any choice of animals: one scale, nothing cut off, nothing on top of another, every name under its own animal, and a lens for what is too small
+//   lines     one line wherever that is fair, the number of lines and the breaks a visitor asked for kept to the letter, the order never changed, moving with the arrows, and all of it through a link and back
 //   ruler     its numbers
 //   quiz      ten fair rounds from any seed, the living first, a shoulder never against a head, the same from the same seed, also from a link of before the later animals
-//   page      Chromium: the pixels of the picture, choosing, undoing, zooming, sharing, saving, keyboard, phone, older browsers, and the picture that stands before the script runs
+//   page      Chromium: the pixels of the picture, choosing, undoing, zooming, lines, dragging, sharing, a saved picture that is the board pixel for pixel, keyboard, phone, older browsers, and the picture that stands before the script runs
 import {readFileSync, existsSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {fileURLToPath} from 'node:url';
@@ -34,7 +35,7 @@ for (const m of html.matchAll(/<script>outlines\((\{.*?\})\);<\/script>/g)) for 
 for (const m of html.matchAll(/<script>K\.nearest\((".*?")\);<\/script>/g)) K.nearest(JSON.parse(m[1]));
 for (const m of html.matchAll(/<path id="d\d+" data-a="([^"]+)"[^>]* d="([^"]+)"/g)) A.find(a => a.id === m[1]).d = m[2];
 const by = id => A.find(a => a.id === id);
-const ALL = ['fresh', 'data', 'sizes', 'figures', 'words', 'search', 'links', 'arrange', 'ruler', 'quiz', 'page'];
+const ALL = ['fresh', 'data', 'sizes', 'figures', 'words', 'search', 'links', 'arrange', 'lines', 'ruler', 'quiz', 'page'];
 const want = process.argv.slice(2).filter(a => ALL.includes(a)), parts = want.length ? want : ALL;
 let pass = 0, fail = 0;
 const ok = (c, what, more = '') => { if (c) pass++; else { fail++; console.log('  FAIL ' + what + (more === '' ? '' : ': ' + more)); } };
@@ -221,36 +222,76 @@ eq(say('Megalodon'), 'The megalodon was about as long as 9 people lying end to e
 
   arrange() {
     const R = rng(11), screens = [[320, 300], [320, 420], [360, 300], [360, 420], [390, 330], [390, 440], [390, 523], [412, 480], [568, 256], [667, 311], [844, 326], [768, 500], [1208, 500], [1240, 600]], lens = K.LENS;
-    let lenses = 0, none = 0, ghosts = 0, small = 0;
+    let lenses = 0, less = 0, steps = 0, none = 0, ghosts = 0, small = 0;
     for (let n = 0; n < 2500; n++) {
       const [W, H] = screens[n % screens.length], k = 1 + Math.floor(R() * 6), list = [];
       while (list.length < k) { const a = A[Math.floor(R() * A.length)]; if (!list.includes(a) && a.id !== 'Human') list.push(a); }
       if (W < 800 && k > 3 && H < 380 && H > 260) continue;                            // the page gives five and more a taller board on a phone
       const boxes = [...(n % 3 ? [by('Human')] : []), ...list].map(a => ({w: a.W, h: a.H, lw: Math.min(150, 34 + a.name.length * 6.6), person: a.id === 'Human', a}));
-      const r = K.arrange(boxes, W, H, {gap: W < 600 ? 12 : 26}), what = `${W}x${H} ${boxes.map(b => b.a.id)}`;
+      const r = K.arrange(boxes, W, H, {gap: W < 600 ? 12 : 26, lines: [null, null, 1, 2, 3][n % 5]}), what = `${W}x${H} ${boxes.map(b => b.a.id)}`;
       if (!r.ok) { none++; pass++; continue; }                                          // the page makes the board taller then: see page
       if (r.items.length !== boxes.length || r.items.some(i => !(isFinite(i.x) && isFinite(i.y)))) { ok(false, 'everything is there', what); continue; }
-      const cell = i => Math.max(i.tiny ? lens : i.b.w * r.s, i.b.lw) / 2, high = i => i.tiny ? lens + 28 : i.b.h * r.s;
+      const cell = i => (i.tiny ? i.lens : i.b.w * r.s) / 2, high = i => i.tiny ? i.lens + 28 : i.b.h * r.s, name = i => i.x + i.nx;
+      if (r.items.map(i => i.b.a.id).join() !== boxes.map(b => b.a.id).join() || r.items.some((i, k) => k && i.row < r.items[k - 1].row)) ok(false, 'in the order they were asked for', what);
       for (const i of r.items) {
-        if (i.x - cell(i) < K.GUT - .5 || i.x + cell(i) > W - 7.5) ok(false, 'inside, sideways', what + ' ' + i.b.a.id);
-        if (i.y - high(i) < (i.row ? r.rows[i.row - 1].ground + 45 : 0) || i.y + 45 > H + 1) ok(false, 'inside, up and down', what + ' ' + i.b.a.id);
+        if (i.x - cell(i) < K.GUT - .5 || i.x + cell(i) > W - 11.5) ok(false, 'inside, sideways', what + ' ' + i.b.a.id);
+        if (i.y - high(i) < (i.row ? r.rows[i.row - 1].ground + r.rows[i.row - 1].band - .5 : 0) || i.y + r.rows[i.row].band > H + 1 || r.rows[i.row].band < 46 + i.lev * K.STEP) ok(false, 'inside, up and down', what + ' ' + i.b.a.id);
         if (i.tiny !== Math.max(i.b.w, i.b.h) * r.s < K.TINY) ok(false, 'a lens for the tiny ones only', what);
-        if (i.tiny) { lenses++; const z = Math.max(i.b.w, i.b.h) * r.s * i.zoom; if (z > lens || z < 8.5) ok(false, 'readable in its lens', what + ' ' + i.b.a.id + ' ' + z); }
+        if (i.tiny) { lenses++; if (i.lens < lens) less++; const z = Math.max(i.b.w, i.b.h) * r.s * i.zoom; if (z > i.lens || z < i.lens * .177) ok(false, 'readable in its lens', what + ' ' + i.b.a.id + ' ' + z); }
+        if (name(i) - i.b.lw / 2 < 1.9 || name(i) + i.b.lw / 2 > W - 1.9) ok(false, 'the name inside', what + ' ' + i.b.a.id);
+        if (Math.abs(i.nx) > Math.max(0, i.b.lw / 2 - 5.9)) ok(false, 'the name under its animal', what + ' ' + i.b.a.id);
+        if (i.lev) steps++;
       }
-      for (const i of r.items) for (const j of r.items) if (i !== j && i.row === j.row && i.x < j.x && i.x + cell(i) > j.x - cell(j) + .5) ok(false, 'not on top of each other', what);
+      for (const i of r.items) for (const j of r.items) if (i !== j && i.row === j.row) {
+        if (i.x < j.x && i.x + cell(i) > j.x - cell(j) - 5.5) ok(false, 'not on top of each other', what);
+        if (i.lev === j.lev && i.x < j.x && name(i) + i.b.lw / 2 > name(j) - j.b.lw / 2 - 5.9) ok(false, 'nor the names', what);
+        if (i.lev > j.lev && Math.abs(i.x - name(j)) < j.b.lw / 2 + 5.9) ok(false, 'no thread through a name', what);
+      }
       for (const [ri, {ghost, ground}] of r.rows.entries()) if (ghost) {            // the pale person in the other rows
-        ghosts++; const p = by('Human'), w = p.W * r.s / 2; if (r.items.some(i => i.row === ri && (i.b.person || i.x - cell(i) < ghost + w)) || ghost - w < K.GUT - .5 || ground - p.H * r.s < (ri ? r.rows[ri - 1].ground + 45 : 0)) ok(false, 'the pale person stands free', what);
+        ghosts++; const p = by('Human'), w = p.W * r.s / 2; if (r.items.some(i => i.row === ri && (i.b.person || i.x - cell(i) < ghost + w)) || ghost - w < K.GUT - .5 || ground - p.H * r.s < (ri ? r.rows[ri - 1].ground + r.rows[ri - 1].band - .5 : 0)) ok(false, 'the pale person stands free', what);
       }
       const big = Math.max(...r.items.map(i => Math.max(i.b.w * r.s / W, i.b.h * r.s / H))); if (big < .09) small++;
       pass++;
     }
-    ok(lenses > 500, 'lenses came up', lenses); ok(ghosts > 200, 'the person in other rows, too', ghosts); ok(none < 50, 'nearly always there is room', none); ok(small < 5, 'and large enough to see', small);
+    ok(lenses > 500, 'lenses came up', lenses); ok(ghosts > 200, 'the person in other rows, too', ghosts); ok(none < 50, 'nearly always there is room', none); ok(small < 40, 'and large enough to see', small); ok(less > 20 && steps > 500, 'smaller lenses and names in steps came up', [less, steps]);
     ok(A.every(a => a.big > .4 ? !K.yard(a) : Math.max(K.yard(a).w, a.big) / Math.min(Math.max(K.yard(a).w, K.yard(a).what === 'hair' ? 0 : K.yard(a).h), a.big) < 9), 'a small one has something of its own size beside it');
     for (let n = 0; n < 200; n++) { const l = new Set(Array.from({length: 6}, () => A[Math.floor(R() * A.length)])), d = K.dyes([...l]); if (new Set(d.values()).size !== l.size) ok(false, 'six colours', [...l].map(a => a.id)); } eq(K.dyes([by('Lion'), by('Blue Whale')]).get(by('Blue Whale')), 1, 'the blue whale is blue');
     const f = (ids, W, H) => K.arrange(ids.map(id => ({w: by(id).W, h: by(id).H, lw: 80, person: id === 'Human'})), W, H).s;
     ok(f(['Human', 'Megalodon'], 390, 380) > 14, 'a megalodon and a person fill a phone', f(['Human', 'Megalodon'], 390, 380));
     ok(!K.personFits([by('Ant'), by('Bee')]) && K.personFits([by('Ant'), by('Cat')]) && K.personFits([]), 'no person beside insects alone');
     const t = Date.now(); for (let i = 0; i < 20; i++) K.arrange(A.slice(0, 7).map((a, i) => ({w: a.W, h: a.H, lw: 90, person: !i})), 390, 460); ok(Date.now() - t < 800, 'quick enough', (Date.now() - t) / 20 + ' ms each');
+  },
+
+  lines() {
+    const boxes = (ids, lw) => ids.map(id => ({a: by(id), w: by(id).W, h: by(id).H, lw: lw ?? Math.min(150, 34 + by(id).name.length * 6.6), person: id === 'Human'})), rows = r => r.rows.map((_, i) => r.items.filter(o => o.row === i).length), go = (ids, W, H, o) => K.arrange(boxes(ids), W, H, {gap: W < 600 ? 12 : 26, ...o});
+    const bears = ['Human', 'Polar Bear', 'Grizzly Bear', 'Black Bear', 'Panda'];
+    for (const [W, H] of [[360, 420], [390, 440], [430, 460], [768, 460], [844, 326], [992, 320], [1208, 340], [1208, 500], [1208, 600], [1208, 1000]]) eq(rows(go(bears, W, H)), [5], `four bears and a person in one line on ${W}x${H}`);
+    const sets = [...html.matchAll(/<a href="(\?a=[^"]+)">/g)].map(m => K.read(m[1].replace(/&amp;/g, '&'), A)), ids = u => [...(u.human ?? K.personFits(u.a) ? ['Human'] : []), ...u.a.map(a => a.id)];
+    for (const u of sets) for (const H of [320, 500, 600]) eq(rows(go(ids(u), 1208, H)).length, 1, 'a popular set in one line on a desktop: ' + ids(u));
+    eq(rows(go(ids(sets.find(u => u.a[0].id === 'Lion' && u.a.length === 5)), 390, 440)).length, 2, 'the Big Five on a phone would be too small in one');
+    const R = rng(5); let loose = 0;
+    for (let n = 0; n < 700; n++) {                                  // what was asked for is what there is, on any screen
+      const [W, H] = [[320, 620], [390, 600], [844, 640], [1208, 690]][n % 4], k = 2 + Math.floor(R() * (n % 3 ? 6 : 5)), set = new Set(n % 3 ? ['Human'] : []), get = o => { const r = go(list, W, H, o); if (r.ok) return r; loose++; return go(list, W, H, {...o, loose: true}); }; while (set.size < k) set.add(A[Math.floor(R() * A.length)].id);
+      const want = 1 + Math.floor(R() * Math.min(3, k)), list = [...set], a = get({lines: want}); if (!a.ok || rows(a).length !== want) ok(false, `${want} lines`, `${W} ${list} ${a.ok} ${rows(a)}`);
+      const cut = Array(want).fill(1); for (let i = want; i < k; i++) cut[Math.floor(R() * want)]++;
+      const b = get({rows: cut}); if (!b.ok || String(rows(b)) !== String(cut)) ok(false, 'the breaks asked for', `${W} ${list} ${cut}: ${b.ok} ${rows(b)}`);
+      if (b.s > a.s * 1.3) ok(false, 'the page finds breaks about as good as any', `${list} ${cut} ${b.s} ${rows(a)} ${a.s}`);
+      pass += 3;
+      // through a link and back
+      const an = list.filter(x => x !== 'Human').map(by), num = [...Array(k).keys()].map(x => an.length === k ? x + 1 : x).sort(() => R() - .5); let c = 0; const spots = n % 2 ? cut.map(c1 => num.slice(c, c += c1)) : null;
+      const given = {a: an, human: an.length < k, unit: 'm', lines: want, set: spots}, u = K.read(K.write(given), A); if (JSON.stringify([u.a.map(x => x.id), !!u.human, u.lines, u.set]) !== JSON.stringify([an.map(x => x.id), given.human, want, spots])) ok(false, 'through a link', K.write(given)); pass++;
+      // the arrows: nobody lost, never more than three lines, and back again
+      let L = []; let i = 0; for (const c of cut) L.push(list.slice(i, i += c));
+      for (let s = 0; s < 12; s++) { const x = list[Math.floor(R() * k)], way = ['left', 'right', 'up', 'down'][Math.floor(R() * 4)], to = K.nudge(L, x, way); if (!to) continue; if (to.flat().sort().join() !== [...list].sort().join() || to.length > 3 || to.some(r => !r.length) || JSON.stringify(to) === JSON.stringify(L)) ok(false, 'a step moves one of them', JSON.stringify([L, x, way, to])); L = to; }
+      const x = L[0][0], many = L[0].length; let steps = 0; for (let to; (to = K.nudge(L, x, 'right')); steps++) L = to; if (L[0].at(-1) !== x || steps !== many - 1) ok(false, 'to the right as far as the end of its line', JSON.stringify(L)); pass++;
+    }
+    ok(loose < 40, 'a thread behind a name only where there is no other way', loose);
+    const w = q => { const u = K.read(q, A); return [u.lines, u.set]; };
+    eq(w('?a=Lion,Tiger,Human'), [null, null], 'an old link: as many lines as serve'); eq(w('?a=Lion,Human,Tiger&rows=1'), [1, null], 'one line'); eq(w('?a=Lion,Tiger,Human&rows=02-1'), [2, [[0, 2], [1]]], 'the person and the tiger, and the lion under them'); eq(w('?a=Lion,Tiger&rows=201'), [1, [[2, 0, 1]]], 'one line in another order'); eq(w('?a=Quokka,Tiger&rows=02-1'), [2, null], 'one is not here: two lines, whoever is in them');
+    for (const q of ['0', '-', '2-', '0-1-2-3', 'x', '', '11', '1-1', '%00', '9', '78']) eq(w('?a=Lion,Tiger&rows=' + q), [null, null], 'a damaged one: ' + q);
+    eq(K.nudge([['a', 'b'], ['c']], 'b', 'down'), [['a'], ['c', 'b']], 'over the break'); eq(K.nudge([['a', 'b'], ['c']], 'c', 'up'), [['a', 'b', 'c']], 'an empty line is gone'); eq([K.nudge([['a', 'b'], ['c']], 'b', 'right'), K.nudge([['a', 'b'], ['c']], 'c', 'left')], [null, null], 'left and right keep to the line'); eq(K.nudge([['a', 'b']], 'a', 'down'), [['b'], ['a']], 'a line of its own'); eq(K.nudge([['a', 'b']], 'a', 'up'), [['a'], ['b']], 'above, too'); eq([K.nudge([['a']], 'a', 'down'), K.nudge([['a', 'b']], 'a', 'left'), K.nudge([['a', 'b'], ['c'], ['d']], 'a', 'up')], [null, null, null], 'nowhere to go');
+    { const b = go(bears, 390, 600, {rows: [4, 1]}); ok(b.rows[1].ghost > 0 && by('Human').H * b.s <= b.rows[1].ground - b.rows[0].ground - b.rows[0].band, 'the person beside a lower animal in the second row, too'); const c = go(bears, 390, Math.ceil(b.need) + 14, {rows: [4, 1]}); ok(c.rows[1].ghost > 0 && Math.abs(c.s / b.s - 1) < .01, 'and in a board cut to what that needs'); }
+    const t = Date.now(); for (let i = 0; i < 20; i++) K.arrange(A.slice(20, 27).map((a, i) => ({w: a.W, h: a.H, lw: 120, person: !i})), 390, 460, {gap: 12}); ok(Date.now() - t < 1200, 'quick enough', (Date.now() - t) / 20 + ' ms each');
   },
 
   ruler() {
@@ -311,7 +352,44 @@ eq(say('Megalodon'), 'The megalodon was about as long as 9 people lying end to e
         await p.click('#uf'); ok(/10 ft 6 in at the shoulder · 6.61 tons/.test(await p.textContent('#list')), 'feet and tons'); ok(p.url().includes('u=imperial'), 'in the address'); await p.click('#um');
         await p.selectOption('#person', '1.2'); eq(await p.evaluate(() => TOOL.view.items[0].k.toFixed(3)), (1.2 / 1.7).toFixed(3), 'a child'); ok(/2.7 times as tall as a child/.test(await p.textContent('main')), 'and the sentences follow'); ok(/22.5|23 kg/.test(await p.textContent('#base')), 'and the weight'); ok(p.url().includes('h=1.20'), 'in the address'); await p.selectOption('#person', ''); eq(await p.evaluate(() => TOOL.view.items.length), 2, 'no person'); ok(p.url().includes('h=0'), 'in the address');
         await p.click('#copy'); const link = await p.evaluate(() => navigator.clipboard.readText()); const o = await open(new URL(link).search); eq(await o.evaluate(() => [TOOL.sel.join(), TOOL.view.items.length]), ['African Elephant,Ant', 2], 'the link opens the same'); await done(o);
-        const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#save')]); eq(dl.suggestedFilename(), 'african-elephant-vs-ant-size.png', 'the picture has a name'); const png = readFileSync(await dl.path()); eq(png.readUInt32BE(16), 1920, 'and its size'); ok(png.readUInt32BE(20) >= 700 && png.readUInt32BE(20) <= 1360, 'as high as it needs', png.readUInt32BE(20)); await done(p);
+        const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#save')]); eq(dl.suggestedFilename(), 'african-elephant-vs-ant-size.png', 'the picture has a name'); const png = readFileSync(await dl.path()); eq(png.readUInt32BE(16), 2 * await p.evaluate(() => document.getElementById('board').clientWidth), 'and is as wide as the board, twice as fine'); ok(png.readUInt32BE(20) >= 700 && png.readUInt32BE(20) <= 1360, 'as high as it needs', png.readUInt32BE(20)); await done(p);
+      })(),
+      (async () => {                                              // the saved picture is the board: the same pixels wherever no name stands, on a window of any shape and with any lines
+        for (const [q, w, h] of [['', 1280, 800], ['', 1000, 1100], ['&rows=2', 1280, 800], ['&rows=3', 1280, 1000], ['&rows=2', 700, 900]]) {
+          const p = await open('?a=Polar Bear,Grizzly Bear,Black Bear,Panda&u=metric' + q, {viewport: {width: w, height: h}, deviceScaleFactor: 2});
+          const [diff, seen, rows] = await p.evaluate(() => { const s = document.getElementById('cv'), pic = TOOL.picture(), k = pic.width / s.width, v = TOOL.view, y0 = []; for (const r of v.rows) y0.push([Math.round(Math.max(0, r.top) * 2), Math.round(r.ground * 2)]);
+            const o = document.createElement('canvas'); o.width = s.width; o.height = s.height; const g = o.getContext('2d'); g.drawImage(pic, 0, 0, s.width * k, s.height * k, 0, 0, s.width, s.height); let diff = 0, seen = 0;
+            for (const [a, b] of y0) { const x = s.getContext('2d').getImageData(0, a, s.width, b - a).data, y = g.getImageData(0, a, s.width, b - a).data; for (let i = 0; i < x.length; i += 4) { seen++; if (Math.abs(x[i] - y[i]) + Math.abs(x[i + 1] - y[i + 1]) + Math.abs(x[i + 2] - y[i + 2]) > 90) diff++; } } return [diff, seen, TOOL.rows.length]; });
+          ok(seen > 1e5 && diff / seen < .012, `the file is the board ${w}x${h}${q}`, `${diff} of ${seen}`); eq(rows, q ? +q.at(-1) : 1, 'its lines'); await done(p);
+        }
+        const p = await open('?a=Polar Bear,Grizzly Bear,Black Bear,Panda', phone); eq([await p.evaluate(() => TOOL.picture().width), await p.evaluate(() => TOOL.rows.length)], [1920, 1], 'large from a phone as well, and one line'); await done(p);
+      })(),
+      (async () => {                                              // lines: chosen, moved with mouse and keys, reloaded, undone
+        const p = await open('?a=Polar Bear,Grizzly Bear,Black Bear,Panda'), rows = () => p.evaluate(() => TOOL.rows.map(r => r.map(i => i[0]).join('')).join(' ')), H = 'HPGBP'; eq(await rows(), H, 'one line');
+        const s1 = await p.evaluate(() => TOOL.view.s); await p.click('#lines [data-n="2"]'); ok((await rows()).split(' ').length === 2 && await p.evaluate(() => TOOL.view.s) > s1 * 1.2, 'two lines, and larger', await rows()); ok(p.url().endsWith('&rows=2'), 'in the address', p.url()); eq(await p.getAttribute('#lines [data-n="2"]', 'aria-pressed'), 'true', 'and the button says so'); ok(await p.evaluate(() => document.getElementById('set').getBoundingClientRect().bottom <= innerHeight), 'the buttons stay in sight');
+        await p.click('#lines [data-n="1"]'); eq(await rows(), H, 'and back');
+        const dyes = () => p.evaluate(() => TOOL.view.items.map(i => i.a.id + i.color).sort().join()), said = [await p.textContent('#head'), await dyes()];
+        const spot = id => p.evaluate(id => { const i = TOOL.view.items.find(i => i.a.id === id), r = document.getElementById('cv').getBoundingClientRect(); return [r.left + i.x, r.top + i.y - 25, r.bottom]; }, id);
+        const drag = async (id, x1, y1) => { const [x, y] = await spot(id); await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move((x + x1) / 2, (y + y1) / 2); await p.mouse.move(x1, y1); await p.mouse.up(); await p.waitForTimeout(30); };
+        let [x, y, end] = await spot('Polar Bear'); await drag('Panda', x - 60, y); eq(await p.evaluate(() => TOOL.rows.join()), 'Human,Panda,Polar Bear,Grizzly Bear,Black Bear', 'dragged to the front'); eq([await p.textContent('#head'), await dyes()], said, 'the words and the colours stay'); ok(await p.isHidden('#back'), 'and that was no tap');
+        await drag('Grizzly Bear', 600, end + 30); eq(await rows(), 'HPPB G', 'under the picture: a line of its own'); ok(p.url().endsWith('&rows=0413-2'), 'in the address', p.url());
+        await p.locator('.tag', {hasText: 'Black bear'}).focus(); await p.keyboard.press('ArrowDown'); eq(await rows(), 'HPP GB', 'a key takes one over the break'); ok(/row 2, place 2 of 2/.test(await p.textContent('#told')), 'and it is said');
+        await p.reload(); await p.waitForFunction(() => window.TOOL?.ready); eq(await rows(), 'HPP GB', 'the same after a reload'); eq([await p.textContent('#head'), await dyes()], said, 'in the same colours');
+        await p.click('#lines [data-n="1"]'); eq(await rows(), 'HPPGB', 'evened out'); await p.keyboard.press('Control+z'); eq(await rows(), 'HPP GB', 'and undone'); ok(await p.isHidden('#unmove'), 'nothing more to undo');
+        await p.click('#move'); await p.click('#sort'); eq(await p.evaluate(() => TOOL.rows.flat().map(i => i[0]).join('')), 'PBHGP', 'by size'); await p.click('#sort'); eq(await p.evaluate(() => TOOL.rows.flat().map(i => i[0]).join('')), 'PGHBP', 'the other way round'); await p.click('#unmove'); await p.click('#unmove'); eq(await rows(), 'HPP GB', 'both undone'); await p.click('#move');
+        const s0 = await p.evaluate(() => TOOL.view.s); await p.locator('.tag', {hasText: 'Polar bear'}).click(); ok(await p.evaluate(() => TOOL.view.s) > s0, 'close is never smaller'); await p.keyboard.press('Escape');
+        await p.click('#list .x >> nth=3'); eq(await rows(), 'HP GB', 'one gone, the rest stays'); await p.click('#say button'); eq(await rows(), 'HPP GB', 'and back in its place');
+        await p.fill('#q', 'wolf'); await p.keyboard.press('Enter'); eq(await rows(), 'HPP GBW', 'who comes anew stands at the end'); await p.click('#lines [data-n="1"]'); eq(await rows(), 'HPPGBW', 'the order stays');
+        [x, y] = await spot('Wolf'); await p.mouse.move(x, y); await p.mouse.down(); { const [x2, y2] = await spot('Grizzly Bear'); await p.mouse.move(x2, y2); } await p.keyboard.press('Escape'); await p.waitForTimeout(60); await p.mouse.up(); await p.waitForTimeout(30); eq(await rows(), 'HPPGBW', 'Escape puts it back'); ok(await p.isHidden('#back'), 'and letting go after it is no tap'); await p.waitForTimeout(30); await p.mouse.click(x, y); ok(await p.isVisible('#back'), 'a tap still goes close'); await p.keyboard.press('Escape');
+        await p.locator('#sets a', {hasText: 'Lion, tiger and wolf'}).click(); eq(await rows(), 'HLTW', 'another set, another order'); await done(p);
+      })(),
+      (async () => {                                              // moving on a phone: only once it is asked for, else a finger scrolls the page
+        const p = await open('?a=Lion,Leopard,Rhino', phone), rows = () => p.evaluate(() => TOOL.rows.map(r => r.map(i => i.slice(0, 2)).join('')).join(' ')), s = await p.context().newCDPSession(p), touch = (type, x, y) => s.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y}]});
+        const swipe = async (id, dx, dy) => { const [x, y] = await p.evaluate(id => { const i = TOOL.view.items.find(i => i.a.id === id), r = document.getElementById('cv').getBoundingClientRect(); return [r.left + i.x, r.top + i.y - 8]; }, id); await touch('touchStart', x, y); for (let k = 1; k <= 5; k++) await touch('touchMove', x + dx * k / 5, y + dy * k / 5); await touch('touchEnd'); await p.waitForTimeout(60); await p.touchscreen.tap(5, 5); await p.waitForTimeout(60); };      // Chromium's emulation swallows the first tap after a swipe, on an empty page as well
+        await p.click('#lines [data-n="1"]'); eq(await rows(), 'HuLiLeRh', 'one line'); await swipe('Rhino', -200, 0); eq(await rows(), 'HuLiLeRh', 'a finger moves nothing by accident');
+        await p.tap('#move'); await swipe('Rhino', -200, 0); ok(/^Hu.*Rh.*Le$/.test(await rows()), 'moving', await rows()); eq(await p.evaluate(() => scrollY), 0, 'and the page keeps still');
+        await p.tap('#mover [data-way=down]'); ok(/ Rh$/.test(await rows()), 'a line down', await rows()); ok(/White rhino: row 2, place 1 of 1/.test(await p.textContent('#mover p')), 'and says where'); ok(await p.isDisabled('#mover [data-way=right]'), 'nothing further'); ok(await p.evaluate(() => { const r = document.getElementById('mover').getBoundingClientRect(); return r.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth; }), 'the arrows are in sight');
+        await p.tap('#move'); ok(await p.isHidden('#mover'), 'done'); await done(p);
       })(),
       (async () => {                                              // a phone
         const p = await open('', phone), r = await p.evaluate(() => { const b = document.getElementById('board').getBoundingClientRect(); return [document.documentElement.scrollWidth, b.bottom < innerHeight, document.getElementById('head').getBoundingClientRect().bottom <= innerHeight]; }); eq(r, [390, true, true], 'picture and answer on the first screen');
