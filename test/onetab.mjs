@@ -122,11 +122,12 @@ const PLAY = {
     worms: async p => { await p.click('#startBtn'); await p.waitForFunction(() => S && ui.screen === 'play'); await p.waitForTimeout(500); },
     jigsaw: async p => { await p.click('#go'); await p.waitForFunction(() => { dispatchEvent(new Event('pagehide')); return Object.keys(localStorage).some(k => k.startsWith('lastpiece.save.')); }, null, {polling: 300}); },
     contents_may_vary: async p => { await p.locator('#tGo').click({timeout: 1500}).catch(() => {}); await p.waitForTimeout(2500); },
+    bicycle_ride: p => p.waitForFunction(() => { if (!window.YR?.loaded) return false; if (YR.mode === 'cover') document.getElementById('go').click(); dispatchEvent(new Event('pagehide')); return localStorage.getItem('bicycle_ride.v1'); }, null, {polling: 300, timeout: 45000}),
     timberbound: p => p.waitForFunction(() => { dispatchEvent(new Event('beforeunload')); return localStorage.getItem('timberbound_r1_first_cut'); }, null, {polling: 500, timeout: 45000}),
     bottom_of_the_sea: p => p.waitForTimeout(2500),
     mushy_peas: p => p.waitForFunction(() => { if (!window.PEASVIEW?.ready) return false; if (PEASVIEW.V.mode === 'title') { PEASVIEW.V.noLock = true; document.getElementById('play').click(); } dispatchEvent(new Event('pagehide')); return localStorage.getItem('mushy_peas.v1'); }, null, {polling: 300, timeout: 45000})
 };
-const LIBRARY = ['timberbound', 'bottom_of_the_sea', 'mushy_peas'];    // nothing runs there without three.js, so other hosts are let in
+const LIBRARY = ['timberbound', 'bottom_of_the_sea', 'mushy_peas', 'bicycle_ride'];    // nothing runs in the first three without three.js, so other hosts are let in; none of them draws
 
 async function game(name, keys) {
     const {context, tab} = await profile(name, LIBRARY.includes(name)), a = await tab(`games/${name}.html`);

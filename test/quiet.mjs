@@ -69,7 +69,7 @@ const stage = () => {
 };
 const press = () => {
     const seen = [...document.querySelectorAll('button,[role=button],a.btn,.btn')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.top < innerHeight && getComputedStyle(e).visibility !== 'hidden'; });
-    seen.find(e => /^\W*(play|start|begin|new game|go|drop|launch|enter|let|continue|open|solo|1 player|one player|ready|next|got it|ok)\b/i.test(e.innerText))?.click();
+    seen.find(e => /^\W*(play|start|begin|new game|go|ride|drop|launch|enter|let|continue|open|solo|1 player|one player|ready|next|got it|ok)\b/i.test(e.innerText))?.click();
 };
 
 const browser = await chromium.launch({args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio']});

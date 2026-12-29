@@ -1906,6 +1906,7 @@ npm run test:pdfeditor      # PDF Editor suite (needs Chromium, pdfjs-dist, fabr
 npm run test:cropper        # Image Cropper suite (plain Node, no server or browser)
 npm run test:passport       # Passport Photo Maker suite (core in Node; its page suite needs Playwright's Chromium and brings its own server)
 npm run test:barcode        # Barcode Generator suite (core in Node; its page suite needs Playwright's Chromium and brings its own server)
+npm run test:bicycle        # Year Round, the bicycle game (rules in Node; its page suite needs Playwright's Chromium and brings its own server)
 npm run test:printcal       # Printable Calendar suite (core in Node; its page part needs Playwright's Chromium and brings its own server)
 npm run test:wordexplainer  # Word Explainer suite (plain Node, no server or browser)
 npm run test:names          # Baby Name Generator suite (plain Node, no server or browser)
@@ -5375,6 +5376,17 @@ python util/barcode_generator/judge.py                        # 2,000 random cod
 `barcode_generator.mjs` runs the `<script id="core">` of `tools/barcode_generator.html` in Node and the page in Chromium; its header says what each part promises. The bars are held to
 `barcode_generator.vectors.json`, 330 codes of eleven kinds that zxing-cpp read out of a PDF drawn by the page. After a change to an encoder run `judge.py`, and with `--write` only once it finds nothing.
 The outlines of the digits come from `util/barcode_generator/glyphs.py`, which writes them into the page from CTAN's free OCR-B.
+
+## Bicycle game (Year Round)
+
+```sh
+npm run test:bicycle
+node test/bicycle_ride.mjs rules   # without a browser, about fifteen seconds
+```
+
+`bicycle_ride.mjs` runs the land (`makeCore`) and the ride (`makeRide`) of `games/bicycle_ride.html` in Node and the page in Chromium; its header says what each part promises. Hands off the bars, the bicycle has to go from
+the pass to the house by the sea by itself, dry and on the road, so whoever moves the road, the river or a rock runs `rules` first. A caption may claim no more than the picture shows. It cannot see whether the land is beautiful:
+after a change to shaders, plants or colours, look at stills of all twelve months. `YR` in the console goes anywhere: `YR.jump(3990)` is September (480 m of road are a month), `YR.sim(60)` rides on without waiting.
 
 ## Printable Calendar
 
