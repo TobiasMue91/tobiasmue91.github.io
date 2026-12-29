@@ -116,6 +116,7 @@ const PAGES = {
     php_code_minifier: field('input[type=file]', 'a.php', '<?php echo "Müller Köln";'),
     reading_time_estimator: field('input[type=file]', 'a.txt'),
     sensitive_data_redactor: field('input[type=file]', 'a.txt'),
+    svg_path_editor: field('#open-svg', 'karte.svg', '<svg viewBox="0 0 9 9"><path id="Müller" d="M0 0h9v9z"/><path id="Köln" d="M1 1h2"/></svg>'),
     text_to_speech: field('input[type=file]', 'a.txt', 'Müller aus Köln.'),
 };
 const OWN = {
