@@ -40,6 +40,10 @@ A file let go beside a page's drop box is opened by the browser, in a tab of its
 both anywhere itself loads `<script src="../drop.js" defer></script>` (its header says how) after its viewport tag; the field must be in the document. A paste handler of the page's own calls `preventDefault()` on
 the file it takes, or the file is opened twice. As a missed drop or a paste now opens the file, a page whose file replaces typed or edited work needs a way back (undo, or a question). `npm run test:drop` checks every page.
 
+What one tool saves goes on into the next: `onward.js` (its header says how) sees a page save a picture, an SVG, a PDF, a sound or a video, offers "Open this picture in another tool" and opens the tool picked in a new tab with the file in it.
+A page that opens and saves such files loads `<script src="../onward.js" defer></script>` after its viewport tag and needs no code for it; a tool that others should lead to gets a line in its `TOOLS` and `NAMES`.
+A page that shows an example must not let it push out a file that came first. `npm run test:onward` hands a file to every tool in the lists.
+
 Safari, and so every browser on an iPhone, cannot write WebP: `canvas.toBlob(cb, 'image/webp')` hands back a PNG without a word. A page that
 offers WebP to save loads `<script src="../webp.js"></script>` (its header says how) after its viewport tag, uses `toBlob` and not `toDataURL` for it, and puts
 `self.webpWorker || ''` in front of the source of a worker that calls `convertToBlob`. `npm run test:webp` checks every page.
