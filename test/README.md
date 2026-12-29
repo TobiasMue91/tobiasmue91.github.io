@@ -1906,6 +1906,7 @@ npm run test:pdfeditor      # PDF Editor suite (needs Chromium, pdfjs-dist, fabr
 npm run test:cropper        # Image Cropper suite (plain Node, no server or browser)
 npm run test:passport       # Passport Photo Maker suite (core in Node; its page suite needs Playwright's Chromium and brings its own server)
 npm run test:barcode        # Barcode Generator suite (core in Node; its page suite needs Playwright's Chromium and brings its own server)
+npm run test:dicom          # DICOM Viewer suite (core in Node; its page suite needs Playwright's Chromium and brings its own server)
 npm run test:bicycle        # Year Round, the bicycle game (rules in Node; its page suite needs Playwright's Chromium and brings its own server)
 npm run test:printcal       # Printable Calendar suite (core in Node; its page part needs Playwright's Chromium and brings its own server)
 npm run test:wordexplainer  # Word Explainer suite (plain Node, no server or browser)
@@ -5376,6 +5377,18 @@ python util/barcode_generator/judge.py                        # 2,000 random cod
 `barcode_generator.mjs` runs the `<script id="core">` of `tools/barcode_generator.html` in Node and the page in Chromium; its header says what each part promises. The bars are held to
 `barcode_generator.vectors.json`, 330 codes of eleven kinds that zxing-cpp read out of a PDF drawn by the page. After a change to an encoder run `judge.py`, and with `--write` only once it finds nothing.
 The outlines of the digits come from `util/barcode_generator/glyphs.py`, which writes them into the page from CTAN's free OCR-B.
+
+## DICOM Viewer
+
+```sh
+npm run test:dicom
+node test/dicom_viewer.mjs pictures files sides zip           # without a browser, two seconds
+python util/dicom_viewer/make_fixtures.py --many 9            # 500 random pictures by other encoders; its head says what to install
+DICOM_MANY=/tmp/dicom_many_9 node test/dicom_viewer.mjs pictures
+```
+
+`dicom_viewer.mjs` runs the `<script id="core">` of `tools/dicom_viewer.html` in Node and the page in Chromium; its header says what each part promises. `dicom_viewer.fixtures.json` holds pictures packed by CharLS, libjpeg-turbo and OpenJPEG and files written by
+pydicom, each with the samples it must give; `util/dicom_viewer/make_fixtures.py` makes it. A wrong side or a wrong value looks as good as a right one: after a change to a decoder run it on 500 random pictures too. Node is more forgiving than browsers with deflated data, so that part is tried on the page.
 
 ## Bicycle game (Year Round)
 
