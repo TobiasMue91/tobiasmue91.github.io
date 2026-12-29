@@ -215,7 +215,7 @@ if (wanted('hourly_rate_calculator')) todo.push(['hourly_rate_calculator', hourl
 for (const f of readdirSync(join(ROOT, 'games')).filter(f => f.endsWith('.html'))) {
     const n = f.slice(0, -5), html = readFileSync(join(ROOT, 'games', f), 'utf8'), tag = html.match(/<script src="\.\.\/onetab\.js" data-save="([^"]+)"><\/script>/);
     if (!tag || !wanted(n)) continue;
-    check(n, html.indexOf(tag[0]) < html.search(/<script(?! src="\.\.\/| data-iphone| type="application)/), 'onetab.js comes before the page’s own scripts');
+    check(n, html.indexOf(tag[0]) < html.search(/<script(?! src="\.\.\/| data-iphone| data-older| type="application)/), 'onetab.js comes before the page’s own scripts');
     todo.push([n, () => game(n, tag[1])]);
     if (NAMED[n]) todo.push([n, () => named(n, NAMED[n])]);
 }

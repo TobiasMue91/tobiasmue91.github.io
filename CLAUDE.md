@@ -51,8 +51,12 @@ offers WebP to save loads `<script src="../webp.js"></script>` (its header says 
 Nor does it know the canvas's `ctx.filter`: there the assignment sets a property nobody reads, so the Photo Editor's exposure slider did nothing and soft shadows were hard. A page that sets it
 loads `<script src="../canvasfilter.js"></script>` (its header says how, and what it costs) after its viewport tag. `npm run test:canvasfilter` checks every page.
 
+An iPhone 6s, 7 or SE and an iPad Air 2 stay on Safari 15 for good, and there a regular expression with a lookbehind, `(?<=a)` or `(?<!a)`, is a syntax error that stops its whole script, and `ctx.roundRect` and import maps are missing:
+54 pages broke there as they opened, the Tip Calculator, Pong and Suika among them. A page that uses one of them has the `<script data-older>` line as its first script, right after the viewport tag, `data-older="regex"` for a lookbehind anywhere, `data-older="modules"` for an import map (copy it from `games/pong.html`; the header of `older.js` says how it works);
+only old browsers load anything for it. `npm run test:older` checks every page and prints the line that is missing. Of anything newer than Safari 15.4 a page asks first whether it is there.
+
 All suites run in Chromium. A page that uses something less common, or is about files, sound or pictures, is worth a run in Safari's engine and in Firefox: `node .claude/skills/free-choice/probes/engines.mjs --install`,
-then with page names; its header shows how to press buttons there. What is missing in Safari is mostly missing without an error, so compare what the page shows or saves.
+then with page names; its header shows how to press buttons there. `--install-old` and `--safari15` do the same in the engine of an iPhone 7. What is missing in Safari is mostly missing without an error, so compare what the page shows or saves.
 
 `file.text()` and `readAsText(file)` take every file for UTF-8, but Excel's plain CSV and files of older programs are in the code page of their country and come out as `M�ller`. A page
 that opens text files loads `<script src="../anytext.js"></script>` (its header says how) after its viewport tag and keeps its code as it is; a CSV to save starts with `'\ufeff'`, or Excel does
