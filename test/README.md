@@ -1906,6 +1906,7 @@ npm run test:pdfeditor      # PDF Editor suite (needs Chromium, pdfjs-dist, fabr
 npm run test:cropper        # Image Cropper suite (plain Node, no server or browser)
 npm run test:passport       # Passport Photo Maker suite (core in Node; its page suite needs Playwright's Chromium and brings its own server)
 npm run test:barcode        # Barcode Generator suite (core in Node; its page suite needs Playwright's Chromium and brings its own server)
+npm run test:bicycle        # Year Round, the bicycle game (rules in Node; its page suite needs Playwright's Chromium and brings its own server)
 npm run test:printcal       # Printable Calendar suite (core in Node; its page part needs Playwright's Chromium and brings its own server)
 npm run test:wordexplainer  # Word Explainer suite (plain Node, no server or browser)
 npm run test:names          # Baby Name Generator suite (plain Node, no server or browser)
@@ -3592,6 +3593,28 @@ Goertzel filter, independently of the synth code.
 | `wav` | RIFF header fields byte by byte, 16-bit clipping, volume, an empty WAV |
 | `misc` | file names, durations as text, share links round-tripping and clamping bad values |
 | `page` | in Chromium at phone size: the example on arrival with Play on screen, counts while typing, the error state and its fix, silent characters named and Привет → privet, Download giving a RIFF/WAVE file named after the text, Play and Stop, text and sound over a reload, a share link opened and then not overriding later edits, Copy link, a 560,000-character paste, no console errors and no request leaving the site |
+
+## Sound Effect Generator
+
+```sh
+npm run test:soundeffect                              # or: node test/sound_effect_generator.mjs, about 20 seconds
+node test/sound_effect_generator.mjs voice links      # named parts only; all but `page` run without a browser
+```
+
+`sound_effect_generator.mjs` runs the DOM-free `<script id="core">` of `tools/sound_effect_generator.html` in Node and then the page in Chromium, over a server of its own.
+Nobody who works here hears the page, so everything it promises is held in numbers.
+
+| part | what it checks |
+| --- | --- |
+| `voice` | 24 sounds of jsfxr, 24 samples of each, to five decimals: the synthesis is that of sfxr |
+| `links` | codes, links and JSON of sfxr.me, links of this page, in the middle of a message, damaged, or no sound at all; a sound from its link is the same sample for sample |
+| `families` | what each pad's name promises, measured in 40 rolls of each: a coin steps up, a laser falls, a siren repeats; none silent, too deep for a phone's speaker, or beyond hearing; hardly two alike; "Similar" stays near |
+| `render` | the same samples every time, noise too; one peak level; no click at the end; pitch and notes measured in the wave; every value at both ends of its range |
+| `files` | WAV and ZIP field by field, file names |
+| `page` | a phone's first screen, all buttons and keys, names, undo and redo, locks, the kept list, two tabs, damaged and full storage, and the sounds people kept with the page as it was before December 2026: 12 of them against that page's own WAV files |
+
+The golden values are in `sound_effect_generator.json`. `sfxr`: npm's jsfxr 1.4.1 with `Math.random` replaced by the page's `dice(1)`, `sound_vol` .25 and its gain of e^.25 − 1
+divided out. `old`: the WAV files of the page at commit 12fec762, `Math.random` replaced the same way before each. They are not to be re-recorded from the present page: they are what it is compared with.
 
 ## Temperature Converter
 
@@ -5353,6 +5376,17 @@ python util/barcode_generator/judge.py                        # 2,000 random cod
 `barcode_generator.mjs` runs the `<script id="core">` of `tools/barcode_generator.html` in Node and the page in Chromium; its header says what each part promises. The bars are held to
 `barcode_generator.vectors.json`, 330 codes of eleven kinds that zxing-cpp read out of a PDF drawn by the page. After a change to an encoder run `judge.py`, and with `--write` only once it finds nothing.
 The outlines of the digits come from `util/barcode_generator/glyphs.py`, which writes them into the page from CTAN's free OCR-B.
+
+## Bicycle game (Year Round)
+
+```sh
+npm run test:bicycle
+node test/bicycle_ride.mjs rules   # without a browser, about fifteen seconds
+```
+
+`bicycle_ride.mjs` runs the land (`makeCore`) and the ride (`makeRide`) of `games/bicycle_ride.html` in Node and the page in Chromium; its header says what each part promises. Hands off the bars, the bicycle has to go from
+the pass to the house by the sea by itself, dry and on the road, so whoever moves the road, the river or a rock runs `rules` first. A caption may claim no more than the picture shows. It cannot see whether the land is beautiful:
+after a change to shaders, plants or colours, look at stills of all twelve months. `YR` in the console goes anywhere: `YR.jump(3990)` is September (480 m of road are a month), `YR.sim(60)` rides on without waiting.
 
 ## Printable Calendar
 

@@ -37,7 +37,7 @@
         // games
         '8-ball': 'pool, billiards', alibi: 'couple game, party game', animals: 'cat game, game for cats', artillery: 'tank game, tanks',
         asteroids_3d: 'space shooter', aye_or_nay: 'convince the ai, pirate game', bingo: 'housie', blackjack: '21, twenty one',
-        blind_crest: 'car game, racing game, driving game, car racing, time trial, trackmania, polytrack, racing track builder, race track editor, stunt cars', blobby_volley: 'volleyball', blockdrop: 'tetris, falling blocks',
+        bicycle_ride: 'bike game, cycling game, bike ride, bike riding game, year round, photography game, calendar maker game, four seasons', blind_crest: 'car game, racing game, driving game, car racing, time trial, trackmania, polytrack, racing track builder, race track editor, stunt cars', blobby_volley: 'volleyball', blockdrop: 'tetris, falling blocks',
         bottom_of_the_sea: 'ocean game, idle game', brain_training: 'brain age, dr kawashima, gehirnjogging, mental maths, handwriting game', breakout: 'arkanoid, brick breaker', bubble_break: 'pop it, bubble wrap', catchcircle: 'catch circle',
         chain_reaction: 'chain reaction', checkers: 'draughts', color_guessing_game: 'guess the color',
         connect_four: 'connect 4, 4 in a row, four in a row, 4 wins', contents_may_vary: 'idle game, clicker game, cookie clicker, incremental',
@@ -141,7 +141,7 @@
         regexpress: 'regex generator, text to regex', running_pace_calculator: 'marathon time',
         sensitive_data_redactor: 'black out text in pdf, censor document, anonymize', seo_meta_tag_generator: 'open graph, serp preview',
         sleep_cycle_calculator: 'bedtime calculator, when should i go to bed', pdf_to_image_converter: 'save pdf pages as pictures', sleeve: 'mp3 tag editor, id3',
-        sober_time_tracker: 'days sober, quit drinking, how many days have i been sober', sound_effect_generator: '8 bit sounds, sfxr', speed_reading_trainer: 'read faster',
+        sober_time_tracker: 'days sober, quit drinking, how many days have i been sober', sound_effect_generator: '8 bit sounds, sfxr, explosion noise', speed_reading_trainer: 'read faster',
         sports_plan_generator: 'workout plan, training plan', subtitle_timing_shifter: 'srt sync, subtitle sync, subtitles out of sync, srt to vtt, vtt to srt, ass to srt, garbled subtitles',
         sudoku_solver: 'solve my sudoku', synonym_finder: 'thesaurus, another word for',
         temperature_converter: 'celsius to fahrenheit, fahrenheit to celsius, kelvin',

@@ -18,8 +18,8 @@ export function pages(kind = process.argv.includes('--tools') ? 'tools' : 'games
     return all.filter(e => existsSync(join(ROOT, e.path)) && source.test(readFileSync(join(ROOT, e.path), 'utf8')));
 }
 
-// Runs look(page, id, open) on every page, five at a time, each in a browser profile of its own. Other hosts are blocked.
-export async function each(list, look) {
+// Runs look(page, id, open) on every page, five at a time, each in a browser profile of its own (`as`: its window, a desktop's if left out). Other hosts are blocked.
+export async function each(list, look, as = {viewport: {width: 1280, height: 800}}) {
     const server = createServer((q, r) => {
         const f = join(ROOT, decodeURIComponent(new URL(q.url, 'http://x').pathname));
         if (!f.startsWith(ROOT) || !existsSync(f) || !statSync(f).isFile()) return r.writeHead(404).end();
@@ -29,7 +29,7 @@ export async function each(list, look) {
     const base = `http://127.0.0.1:${server.address().port}/`, browser = await chromium.launch(), todo = [...list], failed = [];
     await Promise.all(Array.from({length: 5}, async () => {
         for (let e; e = todo.shift();) {
-            const context = await browser.newContext({viewport: {width: 1280, height: 800}}), page = await context.newPage();
+            const context = await browser.newContext(as), page = await context.newPage();
             await context.route(u => /^https?:$/.test(u.protocol) && u.hostname !== '127.0.0.1', r => r.abort());
             const open = async () => { await page.goto(base + e.path, {waitUntil: 'domcontentloaded', timeout: 15000}); await page.waitForTimeout(400); };
             try { await open(); await look(page, e.id, open); } catch (x) { failed.push(`${e.id} (${x.message.split('\n')[0].slice(0, 80)})`); }
