@@ -122,6 +122,19 @@ for name, user, owner in (('locked.pdf', 'secret', 'owner1'), ('restricted.pdf',
     await page.mouse.up();
   };
 
+  // ---- a slow line: the example is ready only after somebody has opened a file, and must not push it out
+  {
+    const page = await browser.newPage();
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({status: 200, body: '', contentType: 'text/css'}));
+    await mirrorCdn(page, modules);
+    await page.route(/unpkg\.com\/pdf-lib/, async r => { await new Promise(go => setTimeout(go, 2000)); await r.fallback(); });
+    await page.goto(URL_);
+    await page.setInputFiles('#fileInput', join(TMP, 'Lease agreement.pdf'));
+    await page.waitForTimeout(3500);
+    eq(await page.evaluate(() => window.__pdfSign.doc && window.__pdfSign.doc.name), 'Lease agreement.pdf', 'slow line: the opened file stays, no example over it');
+    await page.close();
+  }
+
   // ---- arrival
   {
     const {ctx, page, errors, requests} = await fresh();

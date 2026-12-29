@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="../onward.js" defer></script>
 <script src="../drop.js" defer></script>
 <script src="../homescreen.js" defer></script>
 <script data-iphone>/* or iPhones zoom in on a small field and stay there; pinching still works */if(/iPhone|iPod/.test(navigator.userAgent))document.querySelector('meta[name=viewport]').content+=',maximum-scale=1'</script>
@@ -1209,9 +1210,12 @@ function fileProblem(name, kind) {
   return `<b>${n} is not a PDF.</b> Choose a file ending in .pdf.`;
 }
 
+// Once somebody has opened a file, neither the example nor the last session may push it out, however late they come
+let chosen = false;
 async function openFile(file) {
   if (!file) return;
   if (doc && !doc.sample && items.length && dirty && !confirm(`Open “${file.name}”? What you added to “${doc.name}” has not been downloaded yet.`)) return;
+  chosen = true;
   clearNotices();
   status(`<span class="nm">Opening <b>${esc(file.name)}</b>…</span>`);
   let bytes;
@@ -1232,6 +1236,7 @@ async function openBytes(name, bytes, restore) {
       cMapUrl: PDFJS + 'cmaps/', cMapPacked: true, standardFontDataUrl: PDFJS + 'standard_fonts/', wasmUrl: PDFJS + 'wasm/'});
     try {
       const pdf = await task.promise;
+      if (restore && chosen) return;
       status(null);
       const encrypted = C.findBytes(bytes, '/Encrypt') >= 0;
       const signedBefore = C.findBytes(bytes, '/ByteRange') >= 0;
@@ -2461,7 +2466,7 @@ async function restoreSession() {
     for (const it of rec.items) if (it.kind === 'image') it.url = URL.createObjectURL(new Blob([it.png], {type: 'image/png'}));
     nextId = rec.nextId || rec.items.length + 1;
     await openBytes(rec.name, rec.bytes, {items: rec.items});
-    return !!doc && !doc.sample;
+    return chosen || !!doc && !doc.sample;
   } catch (e) { return false; }
 }
 
@@ -2540,6 +2545,7 @@ async function showSample() {
   }
   const bytes = await d.save();
   const pdf = await pdfjs.getDocument({data: bytes.slice(), verbosity: 0, isEvalSupported: false}).promise;
+  if (chosen) return;
   items = []; hist = []; fut = []; selId = null;
   await showDoc({name: 'Example', bytes, pdf, sample: true});
   const sigInk = C.inkFromStrokes(sampleStrokes(), 2.6 * PEN_UNITS, false);
