@@ -12,7 +12,10 @@
 //   node test/html_link_extractor.mjs                 # everything (browser suite needs Playwright's Chromium)
 //   node test/html_link_extractor.mjs decode resolve  # named suites only
 //
-// Suites: decode, tokenize, contract, resolve, classify, text, export, big, browser.
+// `copied` holds what becomes of a page copied with Ctrl+A, Ctrl+C: a text box takes only its text, so pages with 200 links gave none
+// until fromCopy() read the marked-up half of the clipboard. `paste` does it with a real clipboard, by key and by button.
+//
+// Suites: decode, tokenize, contract, resolve, classify, text, export, big, copied, paste, browser.
 
 import {readFileSync} from 'fs';
 import {fileURLToPath} from 'url';
@@ -22,7 +25,7 @@ import vm from 'vm';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PAGE = join(HERE, '..', 'tools', 'html_link_extractor.html');
-const ALL = ['decode', 'tokenize', 'contract', 'resolve', 'classify', 'text', 'export', 'big', 'browser'];
+const ALL = ['decode', 'tokenize', 'contract', 'resolve', 'classify', 'text', 'export', 'big', 'copied', 'paste', 'browser'];
 const picked = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const suites = picked.length ? picked : ALL;
 
@@ -193,6 +196,67 @@ if (suites.includes('big')) {
   eq(L.analyze('<a href="' + 'x'.repeat(200000) + '">x</a>').links[0].href.length, 200000, 'very long href');
   eq(L.analyze('<'.repeat(50000) + '<a href=1>x</a>').links.length, 1, 'many stray <');
   eq(L.analyze('&'.repeat(50000)).mode, 'text', 'many & in text');
+}
+
+if (suites.includes('copied')) {
+  section('copied');
+  const got = (h, plain) => L.analyze(L.fromCopy(h, plain)).links.map(l => [l.el, l.url, l.text, l.rel]);
+  const page = '<table style="x"><tr><td><a href="https://a.example/1?x=1&amp;y=2" rel="nofollow" style="c">One &amp; <b>two</b></a></td><td><a href="https://b.example/"><img src="https://b.example/i.png" alt="Logo"></a> see https://c.example/z. and www.d.example</td></tr></table>';
+  eq(got(page, 'One & two see https://c.example/z. and www.d.example'), [['a', 'https://a.example/1?x=1&y=2', 'One & two', 'nofollow'], ['a', 'https://b.example/', 'Logo', ''], ['img', 'https://b.example/i.png', 'Logo', ''],
+    ['a', 'https://c.example/z', 'https://c.example/z', ''], ['a', 'https://www.d.example/', 'www.d.example', '']], 'every link, its text and rel, images, and addresses that are no links');
+  eq(L.fromCopy('<b>bold</b>', 'bold'), '', 'no links: the plain text stays');
+  eq(L.fromCopy('', '<a href="x">y</a>'), '', 'no marked-up half');
+  eq(L.fromCopy('<span style="color:red">&lt;a href=</span><a href="https://x.example/">"https://x.example/"</a>', '<a href="https://x.example/">'), '', 'code from an editor that links addresses stays code');
+  eq(L.fromCopy('<span class="html-tag">&lt;a <span class="html-attribute-name">href</span>="<a class="html-attribute-value html-external-link" href="https://x.example/a">/a</a>"</span><a href="b">b</a>', '<a href="/a">'), '', 'view-source stays source');
+  check(L.fromCopy('<p>Use &lt;a href="x"&gt; for links</p><a href="https://m.example/1">1</a><a href="https://m.example/2">2</a>', 'Use <a href="x"> for links 1 2') !== '', 'a page about HTML is a page');
+  const many = (h, n) => Array.from({length: n}, (_, i) => `<a href="https://${h}/${i}">${i}</a>`).join('');
+  const site = L.analyze(L.fromCopy(many('www.news.example', 5) + many('else.example', 3), ''));
+  eq([site.site, site.copied, site.links.filter(l => l.type === 'internal').length], ['news.example', true, 5], 'the site most links lead to');
+  eq(L.analyze(L.fromCopy(many('a.example', 2) + many('b.example', 2) + many('c.example', 2), '')).site, '', 'no guess without a majority');
+  eq(L.analyze(L.fromCopy(many('news.example', 5), ''), {page: 'https://other.example/'}).site, 'other.example', 'an address typed by hand wins');
+  const nasty = L.fromCopy('<a href="https://x.example/&quot;&gt;&lt;b" title="t&quot;&lt;">&lt;/a&gt;&amp;lt;</a><iframe src="https://f.example/"></iframe><a href="https://y.example/" aria-label="Close"></a>', '');
+  eq(got(nasty.replace(/^<!--.*\n/, ''), '').map(l => l[1] + ' ' + l[2]), ['https://x.example/%22%3E%3Cb </a>&lt;', 'https://f.example/ ', 'https://y.example/ Close'].filter(Boolean), 'quotes and tags in addresses and texts survive, twice');
+  check(!/data:/.test(L.fromCopy('<a href="https://a.example/">a</a><img src="data:image/png;base64,AAAA">', '')), 'pictures written into the page are left out');
+}
+
+if (suites.includes('paste')) {
+  section('paste');
+  let chromium = null;
+  try { ({chromium} = createRequire(import.meta.url)('playwright')); } catch (e) { console.log('  (skipped: Playwright is not installed)'); }
+  if (chromium) {
+    const b = await chromium.launch(), c = await b.newContext({permissions: ['clipboard-read', 'clipboard-write'], serviceWorkers: 'block'}), HOST = 'https://www.gptgames.dev/';
+    const file = f => readFileSync(join(HERE, '..', f), 'utf8');
+    const PAGES = {'news': '<title>N</title><h1>News</h1>' + Array.from({length: 40}, (_, i) => `<p><a href="/story/${i}">Story ${i}</a></p>`).join('') + '<a href="https://else.example/">Else</a>',
+      'shop': '<a href="/cart">Cart</a> <a href="/help">Help</a> <a href="/home">Home</a>'};
+    await c.route('**/*', r => {
+      const u = new URL(r.request().url()), name = u.pathname.slice(1);
+      if (u.origin + '/' === HOST) return name.startsWith('tools/') ? r.fulfill({contentType: 'text/html', body: html}) : /^(readpage|related|logo|drop)\.js$/.test(name) ? r.fulfill({contentType: 'text/javascript', body: file(name)}) : r.fulfill({status: 404, body: ''});
+      if (u.hostname.endsWith('.example') && PAGES[u.hostname.split('.')[0]]) return r.fulfill({contentType: 'text/html', body: PAGES[u.hostname.split('.')[0]]});
+      return r.abort();
+    });
+    const from = await c.newPage(), t = await c.newPage(), errors = []; t.on('pageerror', e => errors.push(e.message));
+    const copyPage = async n => { await from.bringToFront(); await from.goto(`https://${n}.example/`); await from.keyboard.press('Control+a'); await from.keyboard.press('Control+c'); await t.bringToFront(); };
+    const count = async () => { await t.waitForTimeout(350); return (await t.textContent('#count')) + ' ' + await t.evaluate(() => [...document.querySelectorAll('.chip')].filter(x => /Internal|External/.test(x.textContent)).map(x => x.textContent.trim()).join(', ')); };
+    await copyPage('news'); await t.goto(HOST + 'tools/html_link_extractor.html');
+    await t.click('#src'); await t.waitForTimeout(60); await t.keyboard.press('Control+v');
+    eq(await count(), '41 Internal 40, External 1', 'Ctrl+A, Ctrl+C on a page and Ctrl+V here: all its links');
+    await copyPage('shop'); await t.click('#src'); await t.keyboard.press('Control+v');
+    eq(await count(), '3 Internal 3, External 0', 'a second page takes the place of the first');
+    await t.keyboard.press('Control+z');
+    eq(await count(), '41 Internal 40, External 1', 'Ctrl+Z brings the first one back');
+    await t.click('#paste'); eq(await count(), '3 Internal 3, External 0', 'the Paste button does the same');
+    await t.evaluate(() => navigator.clipboard.writeText('see https://one.example/ and www.two.example')); await t.click('#paste');
+    eq((await count()).split(' ')[0], '2', 'plain text by the button');
+    await t.fill('#src', '<a href="https://mine.example/">mine</a>\n'); await copyPage('shop'); await t.press('#src', 'Control+End'); await t.keyboard.press('Control+v');
+    eq((await count()).split(' ')[0], '4', 'a page pasted behind one\'s own HTML is added to it');
+    await t.fill('#page', 'no.example/page'); await t.click('#fetch'); await t.waitForFunction(() => document.querySelector('#fetch').textContent === 'Fetch page');
+    check(/Microlink could not be reached; AllOrigins could not be reached/.test(await t.textContent('#pagehint')) && /Ctrl\+A/.test(await t.textContent('#pagehint')), 'no relay answers: says so, and how to do without', await t.textContent('#pagehint'));
+    eq((await count()).split(' ')[0], '4', 'and what was in the box is still there');
+    check(/still the links from before/.test(await t.textContent('#trust')), 'the old links are not given out as the new page\'s', await t.textContent('#trust'));
+    eq(await t.evaluate(() => [...document.querySelectorAll('.chip')].filter(x => /Internal|External/.test(x.textContent)).map(x => x.textContent.trim())), ['External 4'], 'nor sorted by its address (that gave "Internal 0")');
+    eq(errors, [], 'no script error');
+    await b.close();
+  }
 }
 
 if (suites.includes('browser')) {

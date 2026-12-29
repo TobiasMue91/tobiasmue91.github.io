@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../readpage.js"></script>
 <title>Web Accessibility Checker – WCAG 2.2 HTML &amp; Contrast Check</title>
 <link rel="canonical" href="https://www.gptgames.dev/tools/web_accessibility_checker.html">
 <meta property="og:title" content="Web Accessibility Checker – WCAG 2.2 HTML &amp; Contrast Check">
@@ -201,17 +202,8 @@ a{color:inherit}
         </div>
       </form>
       <p class="fielderr" id="urlerr" role="alert" hidden></p>
-      <p class="note" id="urlnote">Only the address is sent, through a public relay if the site blocks direct reading. The page's HTML is checked here.</p>
-      <details>
-        <summary>Relay settings</summary>
-        <label class="sr" for="proxy">Relay</label>
-        <select id="proxy">
-          <option value="auto">Automatic: direct, then AllOrigins, then corsproxy.io</option>
-          <option value="none">Direct only (no relay)</option>
-          <option value="allorigins">AllOrigins (api.allorigins.win)</option>
-          <option value="corsproxy">corsproxy.io</option>
-        </select>
-      </details>
+      <p class="note" id="urlnote">Most sites don't let your browser read them from here. Then a public service fetches the page (microlink.io, or allorigins.win): it sees the address, nothing else. The check itself runs in your browser.</p>
+      <label class="note"><input type="checkbox" id="direct"> Don't use such a service, ask only the site itself</label>
     </div>
   </section>
 
@@ -1096,12 +1088,12 @@ a{color:inherit}
   const state = Object.assign({html: EXAMPLE, url: '', proxy: 'auto', tab: 'html', fetchedUrl: ''}, store || {});
   src.value = state.html;
   $('url').value = state.url || '';
-  $('proxy').value = ['auto', 'none', 'allorigins', 'corsproxy'].includes(state.proxy) ? state.proxy : 'auto';
+  $('direct').checked = state.proxy === 'none';
   let saveT = 0;
   function save() {
     clearTimeout(saveT);
     saveT = setTimeout(() => {
-      state.html = src.value; state.url = $('url').value; state.proxy = $('proxy').value;
+      state.html = src.value; state.url = $('url').value; state.proxy = $('direct').checked ? 'none' : 'auto';
       const big = state.html.length > 2e6;
       try { localStorage.setItem(KEY, JSON.stringify(big ? Object.assign({}, state, {html: ''}) : state)); $('saved').textContent = big ? 'Too large to keep after reload' : 'Your HTML stays in this browser'; }
       catch (e) { $('saved').textContent = ''; }
@@ -1437,13 +1429,9 @@ a{color:inherit}
   $('example').onclick = () => { selectTab('html'); setText(EXAMPLE); };
   $('clear').onclick = () => { selectTab('html'); setText(''); };
   $('url').addEventListener('input', () => { $('urlerr').hidden = true; save(); });
-  $('proxy').addEventListener('change', save);
+  $('direct').addEventListener('change', save);
 
   // ---------- fetching a URL ----------
-  const RELAYS = {
-    allorigins: {name: 'AllOrigins', url: u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u)},
-    corsproxy: {name: 'corsproxy.io', url: u => 'https://corsproxy.io/?' + encodeURIComponent(u)},
-  };
   let fetchCtl = null;
   $('urlform').addEventListener('submit', ev => { ev.preventDefault(); fetchUrl(); });
   function urlError(html) { const e = $('urlerr'); e.innerHTML = html; e.hidden = !html; }
@@ -1458,26 +1446,15 @@ a{color:inherit}
     const ctl = fetchCtl = new AbortController();
     const btn = $('fetch'); btn.disabled = true; btn.textContent = 'Fetching…';
     urlError('');
-    const mode = $('proxy').value;
-    const routes = mode === 'auto' ? ['none', 'allorigins', 'corsproxy'] : [mode];
-    let html = null; const errs = [];
-    for (const r of routes) {
-      try {
-        const res = await fetch(r === 'none' ? u : RELAYS[r].url(u), {signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer'});
-        if (!res.ok) { errs.push(`${r === 'none' ? 'the site' : RELAYS[r].name} answered with error ${res.status}`); continue; }
-        html = await res.text();
-        break;
-      } catch (e) {
-        if (ctl.signal.aborted) return;
-        errs.push(r === 'none' ? 'the site does not let other pages read it' : RELAYS[r].name + ' could not reach it');
-      }
-    }
+    let html = null, tried = [];
+    try { html = (await readPage(u, {signal: ctl.signal, direct: $('direct').checked})).html; }
+    catch (e) { if (ctl.signal.aborted) return; tried = e.tried || []; }
     btn.disabled = false; btn.textContent = 'Fetch & check';
     if (ctl !== fetchCtl) return;
     if (html == null) {
       showPending('');
       document.querySelector('.sumcard').hidden = true;
-      urlError(`<strong>Couldn't fetch this page</strong>${/answered/.test(errs.join()) ? ' (' + esc(errs.filter(x => /answered/.test(x)).join('; ')) + ')' : ''}. On a computer, open the page, view its source (Ctrl+U), copy all and paste it into the code box.<button class="btn ghost" type="button" id="topaste">Go to the code box</button>`);
+      urlError(`<strong>Couldn't read this page.</strong> Is the address right?${tried.length ? ' (' + esc(tried.join('; ')) + '.)' : ''} On a computer, open the page, view its source (Ctrl+U), copy all and paste it into the code box. For a page built by JavaScript, press F12, right-click the <code>&lt;html&gt;</code> line and choose Copy, then outerHTML.<button class="btn ghost" type="button" id="topaste">Go to the code box</button>`);
       $('topaste').onclick = () => { selectTab('html'); document.querySelector('.sumcard').hidden = false; pending = false; render(lastReal, version); src.focus(); };
       return;
     }

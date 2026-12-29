@@ -3,13 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../readpage.js"></script>
 <script src="../drop.js" defer></script>
 <script src="../anytext.js"></script>
 <title>HTML Link Extractor – Get All Links from HTML or a Web Page</title>
-<meta name="description" content="Paste HTML, drop a file or fetch a page and get every link with its anchor text, internal/external type, rel=nofollow and source line. Copy the URLs or download CSV. Pasted HTML stays in your browser.">
+<meta name="description" content="Paste a copied web page or its HTML, drop a file or fetch an address and get every link with its anchor text, internal/external type, rel=nofollow and source line. Copy the URLs or download CSV. Pasted HTML stays in your browser.">
 <link rel="canonical" href="https://www.gptgames.dev/tools/html_link_extractor.html">
 <meta property="og:title" content="HTML Link Extractor – Get All Links from HTML or a Web Page">
-<meta property="og:description" content="Paste HTML, drop a file or fetch a page and get every link with its anchor text, internal/external type, rel=nofollow and source line. Copy the URLs or download CSV. Pasted HTML stays in your browser.">
+<meta property="og:description" content="Paste a copied web page or its HTML, drop a file or fetch an address and get every link with its anchor text, internal/external type, rel=nofollow and source line. Copy the URLs or download CSV. Pasted HTML stays in your browser.">
 <meta property="og:image" content="https://www.gptgames.dev/screenshots/screenshot_113.webp">
 <meta property="og:url" content="https://www.gptgames.dev/tools/html_link_extractor.html">
 <script>
@@ -204,19 +205,20 @@ ol.list { list-style: none; margin: 0; padding: 0; }
   </header>
   <div class="grid">
     <section class="card in" aria-label="Input">
-      <div class="lab"><label for="src">HTML source or text with links</label>
+      <div class="lab"><label for="src">Web page, HTML or text</label>
         <span class="tools">
+          <button class="btn small" id="paste" type="button" hidden>Paste</button>
           <button class="btn small" id="open" type="button">Open file</button>
           <button class="btn small" id="clear" type="button">Clear</button>
         </span>
       </div>
       <input type="file" id="file" accept=".html,.htm,.xhtml,.xml,.svg,.txt,.md,.csv,.json,text/*" hidden>
-      <textarea id="src" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-describedby="srchint" placeholder="Paste HTML or drop an .html file"></textarea>
+      <textarea id="src" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-describedby="srchint" placeholder="Paste a copied web page, HTML source or text, or drop an .html file"></textarea>
       <div class="filechip" id="chip"><span>📄</span><b id="chipname"></b><span id="chipsize"></span><button class="btn small" id="chipx" type="button" style="margin-left:auto">Remove</button></div>
       <p class="hint" id="srchint" aria-live="polite"></p>
       <div class="row2">
-        <div class="lab"><label for="page">Page address <span class="opt" style="font-weight:400;color:var(--ink3)">— resolves relative links, or fetch the page</span></label></div>
-        <form class="addr" id="fetchform">
+        <div class="lab"><label for="page">Page address <span class="opt" style="font-weight:400;color:var(--ink3)">— to fetch it, or to complete relative links</span></label></div>
+        <form class="addr" id="fetchform" novalidate>
           <input class="field" id="page" type="url" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="https://example.com/page" aria-describedby="pagehint">
           <button class="btn" id="fetch" type="submit">Fetch page</button>
         </form>
@@ -272,7 +274,7 @@ ol.list { list-style: none; margin: 0; padding: 0; }
     </section>
   </div>
   <related-pages style="margin-top:32px"></related-pages>
-  <p class="foot">How it reads: links are <code>&lt;a href&gt;</code> and <code>&lt;area href&gt;</code>, parsed the way browsers parse HTML. Internal means the same host as the page address, with <code>www.</code> ignored. Pasted and opened HTML is read in your browser and kept there until you press Clear; <b>Fetch page</b> sends only the address to the public proxy allorigins.win, because browsers block reading other sites directly. A <a href="https://www.gptgames.dev/">gptgames.dev</a> tool.</p>
+  <p class="foot">How it reads: links are <code>&lt;a href&gt;</code> and <code>&lt;area href&gt;</code>, parsed the way browsers parse HTML. Internal means the same host as the page address, with <code>www.</code> ignored. Pasted and opened HTML is read in your browser and kept there until you press Clear; <b>Fetch page</b> asks the site itself and then sends the address, nothing else, to the public relays microlink.io and allorigins.win, because most sites cannot be read by another page. A page you copy and paste needs neither. A <a href="https://www.gptgames.dev/">gptgames.dev</a> tool.</p>
 </div>
 <div class="toast" id="toast" role="status"></div>
 
@@ -605,8 +607,37 @@ var LinkCore = (function () {
     return {
       mode: mode, links: links, title: collapse(decode(title, false)),
       page: pageURL ? pageURL.href : '', pageSrc: pageSrc, base: baseURL ? baseURL.href : '', baseSrc: baseSrc,
-      baseTag: baseTag, site: site, problems: problems
+      baseTag: baseTag, site: site, problems: problems, copied: src.startsWith(COPIED)
     };
+  }
+
+  // What a browser puts on the clipboard when somebody copies a web page (or a mail, or a document): the visible text, and the marked-up
+  // version with every link in it. A text box takes only the first, so all links were lost. This writes the second as short HTML, one link
+  // or image a line. '' when the plain text is the better source: HTML source copied from an editor or from view-source, which are marked up, too.
+  var COPIED = '<!-- Copied from a page';
+  function fromCopy(html, plain) {
+    html = String(html || ''); plain = String(plain || '');
+    // view-source in Chrome and Firefox, and a whole document from anywhere: the plain text is the page itself
+    if (/class="(?:html-(?:tag|attribute|external|resource|end)|start-tag|end-tag|attribute-)/.test(html) || /^\s*<(?:!doctype|html|\?xml)[\s>]/i.test(plain)) return '';
+    var openA = 0, bare = [];
+    tokenize(html, function (t) { if (t.name === 'a') openA = !t.end && 'href' in t.attrs ? 1 : 0; }, function (raw, at) {
+      if (!openA) textLinks(decode(raw, false)).forEach(function (l) { bare.push({el: 'a', attr: 'href', kind: 'link', href: l.href.replace(/^www\./i, 'https://$&'), text: l.href, textSrc: 'text', offset: at}); });
+    });
+    var refs = analyze(html).links.filter(function (l) { return l.el !== 'meta' && l.el !== 'text' && !/^data:/i.test(cleanHref(l.href)); });
+    var anchors = refs.filter(function (l) { return l.kind === 'link'; });
+    if (!anchors.length || anchors.length + bare.length <= analyze(plain).links.length) return '';
+    var at = function (name, v) { return v ? ' ' + name + '="' + v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') + '"' : ''; };
+    var esc = function (v) { return v.replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
+    var lines = refs.concat(bare).sort(function (a, b) { return a.offset - b.offset; }).map(function (l) {
+      var open = '<' + l.el + ' ' + l.attr + '="' + esc(l.href).replace(/"/g, '&quot;') + '"' + at('rel', l.rel) + at('target', l.target);
+      if (l.kind === 'link') return open + at({'aria-label': 'aria-label', title: 'title', alt: 'alt'}[l.textSrc] || '', /^(aria-label|title|alt)$/.test(l.textSrc) ? l.text : '') + '>' + (l.textSrc === 'image-alt' ? '<img' + at('alt', l.text) + '>' : l.textSrc === 'text' ? esc(l.text) : '') + (l.el === 'a' ? '</a>' : '');
+      return open + (l.el === 'img' ? at('alt', l.text) : l.el === 'input' ? ' type="image"' : '') + '>' + (/^(img|source|link|embed|track|input|frame)$/.test(l.el) ? '' : '</' + l.el + '>');
+    });
+    // Nothing on the clipboard says which page it was. If most links lead to one site, it is that one; an address typed by hand wins over it.
+    var hosts = {}, web = 0, top = '';
+    anchors.forEach(function (l) { if (l.host && /^https?:/.test(l.url)) { web++; var h = siteHost(l.host); (hosts[h] = hosts[h] || {n: 0, url: new URL('/', l.url).href}).n++; if (!top || hosts[h].n > hosts[top].n) top = h; } });
+    var known = top && hosts[top].n >= 3 && hosts[top].n * 2 >= web;
+    return [COPIED + ' -->'].concat(known ? ['<meta property="og:url"' + at('content', hosts[top].url) + '>'] : [], lines).join('\n');
   }
 
   // Unique by URL, keeping the first occurrence and counting the rest.
@@ -683,7 +714,7 @@ var LinkCore = (function () {
     if (m0 && /xn--/i.test(m0[2])) u = m0[1] + unicodeHost(m0[2]) + u.slice(m0[0].length);
     try { return u.replace(/(%[0-9A-F]{2})+/gi, function (m) { try { var d = decodeURIComponent(m); return /[\u0000- \u007f%\/?#&=+;,:@$\[\]"<>\\^`{|}]/.test(d) || /[​-‏‪-‮⁦-⁩﻿]/.test(d) ? m : d; } catch (e) { return m; } }); } catch (e) { return u; }
   }
-  return {decode: decode, tokenize: tokenize, analyze: analyze, unique: unique, srcset: srcset, textLinks: textLinks,
+  return {decode: decode, tokenize: tokenize, analyze: analyze, fromCopy: fromCopy, unique: unique, srcset: srcset, textLinks: textLinks,
     toCSV: toCSV, toTSV: toTSV, toList: toList, toMarkdown: toMarkdown, toJSON: toJSON, pretty: pretty, unicodeHost: unicodeHost, looksLikeHTML: looksLikeHTML};
 })();
 if (typeof module !== 'undefined') module.exports = LinkCore;
@@ -729,8 +760,10 @@ if (typeof module !== 'undefined') module.exports = LinkCore;
   var BIG = 400000, NOEDIT = 600000, PAGE = 300;
   var K_DRAFT = 'htmlLinkExtractor.draft', K_PREFS = 'htmlLinkExtractor.prefs';
 
-  var PAGEHINT = 'Fetching uses the allorigins.win proxy. Pasted HTML stays in this browser.';
-  var fetchErr = '';
+  var PAGEHINT = 'Fetching sends the address to microlink.io or allorigins.win. What you paste stays in this browser.';
+  var TOUCH = matchMedia('(hover: none)').matches;
+  var HOWTO = TOUCH ? 'Open the page, hold a finger on a word, choose Select all (or pull the marks over the part you want), then Copy. Come back and tap Paste.' : 'Open the page, press Ctrl+A and Ctrl+C (⌘ on a Mac), come back and press Ctrl+V in the box.';
+  var fetchErr = '', notFetched = '';     // an address that could not be fetched says nothing about what is in the box
   var st = {view: 'links', filter: 'all', q: '', sort: 'none', dupes: false, limit: PAGE, file: null};
   var res = null, prevKeys = null, worker = null, jobId = 0, fetchCtl = null;
 
@@ -750,7 +783,7 @@ if (typeof module !== 'undefined') module.exports = LinkCore;
     ta.setSelectionRange(0, 0); ta.scrollTop = 0;
   }
   function useFile(name, text, size) {
-    fetchErr = '';
+    fetchErr = notFetched = '';
     if ($('pagehint').classList.contains('err')) hint('pagehint', PAGEHINT, false);
     if (text.length > NOEDIT) {
       st.file = {name: name, text: text, size: size};
@@ -771,7 +804,7 @@ if (typeof module !== 'undefined') module.exports = LinkCore;
   function schedule() { clearTimeout(timer); var n = source().length; timer = setTimeout(run, n > 100000 ? 300 : n > 20000 ? 120 : 30); saveSoon(); }
   function run() {
     clearTimeout(timer);
-    var src = source(), opts = {page: pageIn.value}, id = ++jobId;
+    var src = source(), opts = {page: pageIn.value === notFetched ? '' : pageIn.value}, id = ++jobId;
     if (worker) { worker.terminate(); worker = null; }
     if (src.length > BIG) {
       busy(true, 'Reading ' + fmtSize(src.length) + '…');
@@ -881,7 +914,9 @@ if (typeof module !== 'undefined') module.exports = LinkCore;
   function trust(r) {
     var t = $('trust'); t.textContent = ''; t.classList.remove('long-note');
     var add = function (s, code) { if (code) { var c = document.createElement('code'); c.textContent = s; t.appendChild(c); } else t.appendChild(document.createTextNode(s)); };
-    if (r.mode === 'empty') { if (!fetchErr) add('Paste HTML into the box, or open a file.'); return; }
+    if (r.mode === 'empty') { if (!fetchErr) add(HOWTO); t.classList.add('long-note'); return; }
+    if (r.copied && r.site && r.pageSrc === 'og:url') { add('Taken for a page of '); add(r.site, true); add(', where most of its links lead. If it was another, type its address.'); t.classList.add('long-note'); pageIn.placeholder = 'https://example.com/page'; return; }
+    if (notFetched && pageIn.value === notFetched) { add('These are still the links from before. Nothing came from '); add(new URL(notFetched).hostname, true); return; }
     if (r.mode === 'text') { add('No HTML tags found, so this lists the web addresses written in the text. Addresses starting with www. are given https://.'); return; }
     if (r.base) {
       add('Relative links resolved against '); add(L.pretty(r.base), true);
@@ -999,8 +1034,9 @@ if (typeof module !== 'undefined') module.exports = LinkCore;
   }
   function srcHint(r) {
     var h = '';
-    if (isExample()) h = 'This is an example. Paste your own HTML over it.';
+    if (isExample()) h = TOUCH ? 'An example. For a web page: select it, copy it, then tap Paste here.' : 'This is an example. For the links of a web page: ' + HOWTO.charAt(0).toLowerCase() + HOWTO.slice(1);
     else if (r.mode === 'html' && !r.links.length && source().length > 0) h = 'Read as HTML, but it contains no links.';
+    else if (r.copied) h = 'The links of what you copied, one to a line.';
     else if (r.title) h = 'Page title: ' + r.title;
     hint('srchint', h, false);
   }
@@ -1066,9 +1102,42 @@ if (typeof module !== 'undefined') module.exports = LinkCore;
   $('q').addEventListener('input', function () { st.q = this.value; st.limit = PAGE; show(res); });
   $('sort').onchange = function () { st.sort = this.value; savePrefs(); show(res); };
   $('dupes').onchange = function () { st.dupes = this.checked; savePrefs(); show(res); };
-  ta.addEventListener('input', function () { fetchErr = ''; if ($('pagehint').classList.contains('err')) hint('pagehint', PAGEHINT, false); schedule(); });
+  ta.addEventListener('input', function () { fetchErr = notFetched = ''; if ($('pagehint').classList.contains('err')) hint('pagehint', PAGEHINT, false); schedule(); });
   ta.addEventListener('focus', function () { if (isExample()) setTimeout(function () { ta.select(); }, 0); });
   pageIn.addEventListener('input', function () { hint('pagehint', PAGEHINT, false); schedule(); });
+  // a copied page carries its links beside the text, and a text box would drop them
+  var DOC = /^\s*<(!doctype|html)[\s>]/i;
+  function takeCopy(html, plain, all) {
+    notFetched = '';
+    var t = L.fromCopy(html, plain);
+    if (!t && !all) return false;
+    var again = !isExample() && (ta.value.startsWith('<!-- Copied from a page') || DOC.test(ta.value));     // the page before: the new one takes its place, Ctrl+Z brings it back
+    if (all || again || !ta.value || isExample() || (ta.selectionStart === 0 && ta.selectionEnd === ta.value.length)) {
+      if (!t) t = plain;
+      if (t.length > NOEDIT) useFile('Copied page', t, t.length); else { clearFile(); fetchErr = ''; if ($('pagehint').classList.contains('err')) hint('pagehint', PAGEHINT, false); setSrc(t); run(); }
+      if (again) toast('This page takes the place of the one before');
+    } else {
+      t = t.replace(/^<!--.*\n(<meta .*\n)?/, '');
+      var ok = false; try { ok = document.execCommand('insertText', false, t); } catch (e) {}
+      if (!ok) ta.setRangeText(t, ta.selectionStart, ta.selectionEnd, 'end');
+      schedule();
+    }
+    saveSoon();
+    return true;
+  }
+  ta.addEventListener('paste', function (e) {
+    var d = e.clipboardData; if (!d) return;
+    if (takeCopy(d.getData('text/html'), d.getData('text/plain'), false)) e.preventDefault();
+    else if (DOC.test(d.getData('text/plain'))) ta.select();     // a whole document never belongs into the middle of another
+  });
+  $('paste').hidden = !(navigator.clipboard && navigator.clipboard.read && window.isSecureContext);
+  $('paste').onclick = function () {
+    var get = function (items, type) { for (var i = 0; i < items.length; i++) if (items[i].types.indexOf(type) >= 0) return items[i].getType(type).then(function (b) { return b.text(); }); return ''; };
+    navigator.clipboard.read().then(function (items) { return Promise.all([get(items, 'text/html'), get(items, 'text/plain')]); }).then(function (c) {
+      if (!c[0] && !c[1].trim()) { toast('There is no text on the clipboard'); return; }
+      takeCopy(c[0], c[1], true); if (TOUCH) ta.blur();
+    }, function () { hint('srchint', 'Your browser didn’t hand over the clipboard. ' + (TOUCH ? 'Hold a finger on the box and choose Paste.' : 'Click into the box and press Ctrl+V.'), true); });
+  };
   $('open').onclick = function () { $('file').click(); };
   $('file').onchange = function () { readFile(this.files[0]); this.value = ''; };
   $('clear').onclick = function () { clearFile(); setSrc(''); ta.focus(); run(); saveSoon(); };
@@ -1077,7 +1146,7 @@ if (typeof module !== 'undefined') module.exports = LinkCore;
   ['dragleave', 'drop'].forEach(function (ev) { document.addEventListener(ev, function (e) { if (ev === 'dragleave' && e.relatedTarget) return; ta.classList.remove('drop'); }); });
   document.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); readFile(e.dataTransfer.files[0]); } });
 
-  // fetch a page through the proxy the old page used; only the address leaves the browser
+  // fetch a page (readpage.js); only the address leaves the browser
   $('fetchform').onsubmit = function (e) {
     e.preventDefault();
     if (fetchCtl) { fetchCtl.abort(); return; }
@@ -1089,21 +1158,19 @@ if (typeof module !== 'undefined') module.exports = LinkCore;
     pageIn.value = u.href;
     fetchCtl = new AbortController();
     var btn = $('fetch'); btn.textContent = 'Stop';
-    hint('pagehint', 'Fetching ' + u.hostname + ' via allorigins.win…', false);
-    var to = setTimeout(function () { if (fetchCtl) fetchCtl.abort('timeout'); }, 20000);
-    fetch('https://api.allorigins.win/raw?url=' + encodeURIComponent(u.href), {signal: fetchCtl.signal})
-      .then(function (r) { if (!r.ok) throw new Error('status ' + r.status); return r.text(); })
-      .then(function (t) {
-        if (!t.trim()) throw new Error('empty');
-        hint('pagehint', 'Fetched ' + fmtSize(t.length) + ' from ' + u.hostname + '. Pages built by JavaScript may show fewer links than you see in a browser.', false);
-        useFile(u.hostname + u.pathname, t, t.length);
+    hint('pagehint', 'Fetching ' + u.hostname + '…', false);
+    var mine = fetchCtl;
+    readPage(u.href, {signal: mine.signal})
+      .then(function (r) {
+        hint('pagehint', 'Fetched ' + fmtSize(r.html.length) + ' from ' + u.hostname + (r.by ? ' through ' + r.by : '') + '. If links are missing, copy the page and paste it into the box.', false);
+        useFile(u.hostname + u.pathname, r.html, r.html.length);
       })
       .catch(function (err) {
-        var why = err && err.name === 'AbortError' ? (fetchCtl && fetchCtl.signal.reason === 'timeout' ? 'no answer within 20 seconds' : 'stopped') : (err && /status/.test(err.message) ? 'the allorigins.win proxy answered ' + err.message.replace('status ', '') + ' for that address' : 'the allorigins.win proxy could not be reached');
-        fetchErr = 'Couldn’t fetch the page (' + why + '). Open it in your browser, press Ctrl+U (or view-source:), copy everything and paste it into the box.';
-        hint('pagehint', 'Fetch failed. What to do instead is in the results.', true); show(res);
+        notFetched = u.href;
+        fetchErr = (err.name === 'AbortError' ? 'Stopped.' : 'Couldn’t read ' + u.hostname + '. Is the address right?') + ' This always works: ' + HOWTO.charAt(0).toLowerCase() + HOWTO.slice(1);
+        hint('pagehint', fetchErr + (err.tried ? ' (' + err.tried.join('; ') + ')' : ''), true); run();
       })
-      .then(function () { clearTimeout(to); fetchCtl = null; btn.textContent = 'Fetch page'; });
+      .then(function () { fetchCtl = null; btn.textContent = 'Fetch page'; });
   };
 
   // theme: same key the old page used
