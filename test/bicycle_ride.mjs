@@ -13,6 +13,9 @@
 // In Chromium: a picture taken on the road carries its subject, its day and its ring, and is there after a reload together
 // with the place on the road; a month she lets pass has a quiet picture until she takes one; the month changes by itself, after its page was shown with
 // its picture and its day ringed; she leans into a bend; steering, pedalling and the camera are taught one after the other; the year ends in a calendar that can be saved, with the dog beside it, and whose months open large, and begins again only when asked to; a damaged save starts afresh; no errors on the way.
+// The eye is free: a finger or the mouse drawn anywhere looks round, all the way, and the wheel or two fingers go nearer; it stays where it was
+// put until she is steered on; the bicycle has keys and, on a phone, a stick. Every bridge ends on dry land, and a tree's far shape is made of
+// its near one, so that nothing jumps when one takes the other's place.
 // It cannot see whether the land is beautiful. After a change to the shaders or the plants look at a year of stills.
 import {readFileSync, existsSync} from 'fs';
 import {createServer} from 'http';
@@ -85,6 +88,11 @@ const run = (input, T, z = -6) => { R.put(z, 3); let t = 0, side = 0, wet = 0, s
     R.bell(100); let t = 100; for (let i = 0; i < 60; i++) R.beasts(1 / 30, t += 1 / 30); ok(deer.every(a => a.mode === 'look'), 'one ring: the deer look up', deer.map(a => a.mode).join()); const d0 = far();
     R.bell(t); for (let i = 0; i < 120; i++) R.beasts(1 / 30, t += 1 / 30); const d1 = far(); ok(d1.every((d, i) => d > d0[i] + 6 || deer[i].gone), 'a second one: they are off', d0.map(d => d | 0) + ' -> ' + d1.map(d => d | 0));
 }
+// every bridge begins and ends on the land
+{
+    const gap = []; for (const q of Core.W.bridges) for (const t of [0, 1]) { const x = q.x0 + q.ux * q.len * t, z = q.z0 + q.uz * q.len * t, o = t ? .8 : -.8; if (Core.at(Core.W.DR, x, z) < 1) gap.push(`${Math.round(q.z)}: ends in the water`); const y0 = Core.at(Core.W.H, x + q.ux * o, z + q.uz * o), y1 = Core.at(Core.W.H, x, z); if (Math.abs(y0 - y1) > .4) gap.push(`${Math.round(q.z)}: a step of ${(y0 - y1).toFixed(2)}`); }
+    ok(Core.W.bridges.length > 5 && !gap.length, 'every bridge ends on dry, level land', gap.join('; '));
+}
 // dates
 {
     ok(R.daysIn(2028, 1) === 29 && R.daysIn(2027, 1) === 28 && R.daysIn(2100, 1) === 28 && R.daysIn(2027, 11) === 31, 'months are as long as they are, leap years too');
@@ -122,6 +130,15 @@ async function page() {
     const z = await at(() => { dispatchEvent(new Event('pagehide')); return YR.R.bike.z; }); await p.waitForTimeout(300);
     await p.reload(); await up(); ok(await at(() => document.querySelector('#go span').textContent) === 'Ride on in October', 'after a reload the cover says where she is'); await tap('go'); await sim(60);
     ok(Math.abs(await at(() => YR.R.bike.z) - z) < 60 && await at(() => !!YR.pics[8] && YR.S.shots[8].c === 'Deer in the heather'), 'the place and the picture are still there', JSON.stringify(await at(() => [YR.R.bike.z, Object.keys(YR.pics)])));
+    // the eye is free: a finger anywhere turns it, all the way round, it stays where it was put, and only steering on brings the road back
+    { await at(() => { YR.jump(2560); YR.sim(60); YR.S.knows.push = YR.S.knows.turn = 1; }); const drag = (dx, dy, n = 1) => p.evaluate(([dx, dy, n]) => { const c = document.getElementById('c'), ev = (t, x, y) => c.dispatchEvent(new PointerEvent(t, {pointerId: 7, clientX: x, clientY: y, bubbles: true})); for (let i = 0; i < n; i++) { ev('pointerdown', 200, 300); ev('pointermove', 200 + dx / 2, 300 + dy / 2); ev('pointermove', 200 + dx, 300 + dy); ev('pointerup', 200 + dx, 300 + dy); } YR.sim(25); YR.step(1); }, [dx, dy, n]), eye = () => at(() => { const v = YR.cam.s.v, b = YR.R.bike; return [YR.R.wrap(v.yaw - b.yaw), v.pitch, Math.hypot(v.eye[0] - b.x, v.eye[2] - b.z), YR.inp.turn]; });
+        const e0 = await eye(); await drag(100, 0); const e1 = await eye(); ok(e1[0] < e0[0] - .3 && e1[3] === 0, 'a finger drawn to the right looks to the right, and does not steer', JSON.stringify([e0, e1])); await drag(0, -90); const e2 = await eye(); ok(e2[1] > e1[1] + .15, 'drawn up it looks up', JSON.stringify([e1, e2])); await sim(160); const e3 = await eye(); ok(Math.abs(e3[0] - e2[0]) < .6 && Math.abs(e3[1] - e2[1]) < .2, 'and stays where it was put', JSON.stringify([e2, e3]));
+        await drag(0, 90); let round = 0, was = (await eye())[0]; for (let i = 0; i < 14; i++) { await drag(110, 0); const y = (await eye())[0]; round += Math.abs(Math.atan2(Math.sin(y - was), Math.cos(y - was))); was = y; } ok(round > 6.3, 'it goes all the way round', String(round));
+        await p.evaluate(() => document.getElementById('c').dispatchEvent(new WheelEvent('wheel', {deltaY: 120, bubbles: true, cancelable: true}))); const d0 = (await eye())[2]; await p.evaluate(() => { for (let i = 0; i < 5; i++) document.getElementById('c').dispatchEvent(new WheelEvent('wheel', {deltaY: -120, bubbles: true, cancelable: true})); }); await sim(20); ok((await eye())[2] < d0 - 1, 'the wheel brings it nearer');
+        await sim(70); await p.keyboard.down('ArrowLeft'); await sim(60); await p.keyboard.up('ArrowLeft'); await sim(30); ok(await at(() => !YR.cam.u) && Math.abs((await eye())[0]) < .9, 'steering on brings the road back before the wheel', JSON.stringify(await eye()));
+        const st = await p.locator('#stick').boundingBox(); ok(st && st.width > 90, 'on a phone the bicycle has a stick of its own'); const push = (x, y) => p.evaluate(([x, y]) => { const s = document.getElementById('stick'), r = s.getBoundingClientRect(), o = {pointerId: 9, bubbles: true, cancelable: true, clientX: r.left + r.width * x, clientY: r.top + r.height * y}; s.dispatchEvent(new PointerEvent('pointerdown', o)); YR.sim(2); const v = [YR.inp.turn, YR.inp.push]; s.dispatchEvent(new PointerEvent('pointerup', o)); YR.sim(2); return [...v, YR.inp.turn, YR.inp.push]; }, [x, y]); const L = await push(.1, .5), U = await push(.5, .1); ok(L[0] > .7 && !L[1] && !L[2] && U[1] > .7 && !U[0] && !U[3], 'which steers and pedals, and lets go', JSON.stringify([L, U])); }
+    // a tree is one shape from afar and from near: the far one is the near one with points moved together, so that nothing jumps
+    ok(await at(() => YR.V.G.kinds.every(k => k[1].n < k[0].n && k[1].n > 60)), 'the far shape of every tree is made of the near one');
     // she leans into a bend: steering left tips the bicycle's own upward line to her left (it once leaned outwards, by 34 degrees)
     { await at(() => { YR.jump(2700); YR.sim(40); }); const tip = async key => { await p.keyboard.down(key); const s = await at(() => { YR.sim(24); YR.step(1); const m = YR.tilt, y = YR.R.bike.yaw; return m[4] * Math.cos(y) - m[6] * Math.sin(y); }); await p.keyboard.up(key); await at(() => YR.sim(40)); return s; }, l = await tip('ArrowLeft'), r = await tip('ArrowRight'); ok(l > .05 && r < -.05, 'she leans into the bend, not out of it', JSON.stringify([l, r])); }
     await at(() => YR.jump(5640)); await sim(500); ok(await at(() => YR.mode) === 'home', 'the road ends at the house'); await sim(200); ok(await p.locator('#hang').isVisible(), 'the calendar can be hung up'); await tap('hang'); await sim(60); ok(await at(() => YR.mode === 'end' && !!YR.V.card), 'and it hangs there on its nail, rolled up, when she comes in'); await sim(420);
