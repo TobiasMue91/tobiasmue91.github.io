@@ -19,7 +19,6 @@ fresh find may well be better than anything here.
 
 ## Due
 
-* **File Type Identifier** is a bare box on an empty first screen, with no example and no suite; its answers were right in #715. One screenshot, 2026-12-28. New in #795. Passed over: #804, #807, #809, #811.
 * **Rubik's Cube on a phone held sideways**: the cube is some 85 px wide on a screen 350 px high, between a clock that takes a third of the height and the buttons; a sticker is 10 px, too small for a finger. Beside each other they would fit. Screenshot, 2026-12-28; it was so before. New in #794. Passed over: #796, #809, #811.
 
 ## Open
@@ -52,7 +51,6 @@ fresh find may well be better than anything here.
 * **23 tools show no related pages** because they never got `related.js`, the Image Compressor, Image Cropper, Photo Editor, PDF Editor and Sign PDF among them (mostly pages that fill the window). By grep, 2026-12-29. After a save `onward.js` now leads on from the picture and PDF ones; who saves nothing still finds no way on. New in #807.
 * **An example that loads late and pushes out the visitor's own file**: Sign PDF did it on a slow line (mended in #807, held by `test/pdf_sign_browser.mjs`). Of the 28 tools that take a file through `onward.js`, the eight that load a PDF or text library from elsewhere were tried with it 2.5 s late, 2026-12-29: the only one. New in #807.
 * **What the SVG Path Editor was not tried on**: a real phone, and SVGs straight from Illustrator, Figma or Inkscape. 1,300 icons of five sets came out as they went in; WebKit and Firefox export the same as Chromium (52 files). A tester with simulated touches set the stroke width by swiping over its slider: whether a real phone does that was not seen. It says so and leaves out text, pictures, masks, clip paths and filters; a gradient becomes one colour. "Combine shapes" still traces a raster. 2026-12-29. New in #805.
-* **File Type Identifier says nothing when its engine does not load.** Its one script is a module from cdn.jsdelivr.net; with that host blocked, nine files were opened and the page stayed as it was, without a word. Seen twice by script, 2026-12-29; how often anybody's network blocks that host is a guess. `probes/no_cdn.mjs` does not name it. New in #805. Passed over: #807, #811.
 * **Voice Recorder: the warning that it was too loud stays under a finished recording**, and the microphone stays open after it. Seen with Chromium's pretend microphone, which is loud by itself, 2026-12-29. New in #804.
 * **What the remade DICOM Viewer was not tried on**: a real hospital CD (its files were pydicom's 78 samples and some 1,500 made by the encoders of other people), a real phone (in Chromium here a ZIP of 400 made-up compressed CT pictures showed the first one after a second), a radiologist. It does not read High-Throughput JPEG 2000, video, segmented palettes or
   files with a password, says so for each, and does not draw overlays or saved marks. The three big decoders are slow on films of 8 megapixels (JPEG 2000 5 s in this container, JPEG-LS 1.7 s). 2026-12-29. New in #804.
