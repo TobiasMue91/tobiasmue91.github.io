@@ -17,7 +17,7 @@ Plain HTML, CSS and JS — every page is a single self-contained file, no framew
 - [Push Mine](https://www.gptgames.dev/games/push_mine.html) - a mining game played with real push-ups, counted by your camera.
 - [Under the Lamp](https://www.gptgames.dev/games/mystery_ai.html) - question four suspects, each voiced by an AI.
 - [Afterglow](https://www.gptgames.dev/tools/music_video_maker.html) - turns a song into a music video that hits on the beat.
-- [Everything Converter](https://www.gptgames.dev/tools/everything_converter.html) - converts 85+ file formats without uploading them.
+- [Everything Converter](https://www.gptgames.dev/tools/everything_converter.html) - converts 90+ file formats without uploading them, Word and PowerPoint to PDF among them.
 
 There are also [daily games](https://www.gptgames.dev/daily/) and a list of [games you play with an AI](https://www.gptgames.dev/ai-games/).
 
