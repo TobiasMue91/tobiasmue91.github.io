@@ -88,7 +88,8 @@ input[data-contrast=slider]::-moz-range-thumb { background: Highlight !important
         if (e.innerText?.trim() || e.offsetWidth > 70 || e.offsetHeight > 70 || e.querySelector('img,canvas')) return;
         const bars = pictures.length ? [] : [...e.querySelectorAll('i,span,b')].filter(b => !b.childNodes.length && !b.style.background && b.offsetWidth && (Math.min(b.offsetWidth, b.offsetHeight) < 7 || e.matches('[role=switch]')));
         for (const b of bars) {
-            b.style.forcedColorAdjust = 'none';
+            set(b, 'transition', 'none');
+            set(b, 'forced-color-adjust', 'none');
             const shadow = getComputedStyle(b).boxShadow; // two of three bars of a menu are often its shadows
             set(b, 'background', 'ButtonText');
             if (shadow !== 'none') set(b, 'box-shadow', shadow.replace(/rgba?\([^)]*\)/g, 'ButtonText'));
