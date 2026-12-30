@@ -4341,6 +4341,7 @@ Called Blind Crest until the end of 2026; the file, the save keys and this suite
 ```sh
 npm run test:blindcrest                  # or: node test/blind_crest.mjs [notes|car|hands|clock|sight|start|medals|ghosts|daily]
 npm run test:blindshadows                # or: node test/blind_crest_shadows.mjs [b5|q3|...], Chromium, 40 s: light and shade
+npm run test:blindsound                  # or: node test/blind_crest_sound.mjs [a1|n5|...], Chromium, 10 s: how loud it is
 node test/blind_crest.mjs --times        # prints `const TIMES = ...` for the page, after a change to a road or to the car
 ```
 
@@ -4358,6 +4359,10 @@ Any change to a road or a tyre moves the medals: run `--times` and put its line 
 `blind_crest_shadows.mjs` serves the page with a paint that shows only light and shade, drives along in steps of 3 m and
 follows points on the ground: none may change between light and shade because the car has moved, and what lies behind a hill,
 seen from the sun, must be dark. Run it after a change to `shade`, `beam`, `hills`, `farShadow` or the shadow maps.
+
+`blind_crest_sound.mjs` lets a bot drive while the page plays into an OfflineAudioContext, and measures: how loud the drive is, that
+a turbo pad adds little and is over a second later, that little lies above 2 kHz, and how many sounds start in a second (once
+it was 240, one turbo per step of the physics). Run it after a change to `Snd`. Whether it sounds good it cannot tell.
 
 ## Snake (Serpentine)
 
