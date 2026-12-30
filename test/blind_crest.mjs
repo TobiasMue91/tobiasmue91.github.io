@@ -23,6 +23,8 @@
 //             millisecond; back to the last gate keeps the speed, asked twice it stands; a skipped gate does not count and is
 //             reported at once
 //   sight   - no piece of the world that shows is left undrawn, whatever the shape of the screen
+//   start   - whoever reverses from the start stays on tar, is stopped by the barrier and can drive off again, on every road; the heap
+//             behind it cannot be driven through from the moor either; the road behind the start touches no other stretch
 //   medals  - the baked times are what the bots drive today, on every road; the ladder falls from author to last rival,
 //             and a player with keys that are down or up and eyes 160 ms behind gets round every road: cleanly on the first ones
 //   ghosts  - a tape survives packing, follows the drive to a hand's breadth and ends where the finish is
@@ -123,6 +125,15 @@ async function main() {
             for (const [w, h] of [[390, 844], [844, 390], [1280, 720], [360, 560]]) for (const fov of [1, 1.35, 1.6]) for (const shift of [null, [0, .17]]) { const eye = [3, 5, -4], M = M4.mul(M4.persp(fov, w / h, .25, 2600, shift), M4.look(eye, [6, 3.5, 5], [0, 1, 0])), S = BC.sides(M);
                 for (let n = 0; n < 3000; n++) { const r = 5 + rnd() * 45, o = [eye[0] + (rnd() - .5) * 200, eye[1] + (rnd() - .5) * 60, eye[2] + (rnd() - .5) * 200, r]; let shows = false; for (let k = 0; k < 24 && !shows; k++) { const a = rnd() * 6.283, z = rnd() * 2 - 1, q = Math.sqrt(1 - z * z), x = o[0] + r * q * Math.cos(a), y = o[1] + r * z, e = o[2] + r * q * Math.sin(a), W = M[3] * x + M[7] * y + M[11] * e + M[15]; shows = W > .25 && Math.abs(M[0] * x + M[4] * y + M[8] * e + M[12]) < W && Math.abs(M[1] * x + M[5] * y + M[9] * e + M[13]) < W; } const s = BC.seen(S, o); if (shows && !s) lost++; if (s) kept++; else far++; } }
             check(!lost, 'nothing that shows is left out, upright or sideways', lost); check(far > kept * .5, 'and what is behind is', [kept, far].join(' '));
+        },
+        start() {
+            const BACK = {steer: 0, gas: false, brake: true}, list = [...BC.ROADS, ...Array.from({length: 20}, (_, i) => BC.daily(20800 + i))]; let long = 0;
+            for (const r of list) {
+                const T = roadOf(r), run = BC.newRun(T), c = run.car, S = T.shut; let off = 0; for (let k = 0; k < 14 / BC.DT; k++) { BC.advance(run, BACK); off = Math.max(off, c.off); }
+                const gap = c.z - 1.95 - S.z - S.a1; check(!off && Math.abs(gap) < .5 && c.y > 0 && c.uy > .99, r.id + ': reversing ends at the barrier, on tar', [off, gap, c.y].join(' ')); roll(run, GAS, 3); check(c.speed > 25 && !run.missed, r.id + ': and forward again', c.speed);
+                let near = 1e9; for (let i = 0; i < T.lead; i++) for (let j = T.start + 24; j < T.n; j++) if (T.py[j] < 12) near = Math.min(near, Math.hypot(T.px[j], T.pz[j] - T.pz[i]) - T.hw[j]); check(near >= 17, r.id + ': no other stretch near the road behind the start', near); check(T.s[T.lead] === 0 && T.lead % 6 === 0, r.id + ': metres count from where the notes begin'); if (T.lead) long++;
+            }
+            check(long > list.length * .8, 'most roads have room for it', long); const q = fresh('s300 s300'), w = q.car, S = q.T.shut; BC.place(q.T, w, 0); w.z = S.z - 16; w.y = BC.landY(q.T.land, 0, w.z) + .6; Object.assign(w, {vx: 0, vz: 30}); roll(q, GAS, 1.5); check(w.z < S.z + S.a0, 'no way through the heap from behind', w.z - S.z);
         },
         async medals() {
             const res = await pool([...ids.map(id => ['fit', id]), ...ids.map(id => ['person', id])]), sums = {};

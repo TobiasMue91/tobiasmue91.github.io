@@ -318,9 +318,18 @@ function buildRoad(notes, seed = 1) {
         if (p.k === 'turbo') turbos.push([a + 3, b - 2]);
         spans.push([a, b]);
     });
+    // The road comes from somewhere: up to 58 m of it lie behind the start, as far as no other stretch is in the way. What is given in samples moves up by as many,
+    // the metres still count from where the notes begin, and nothing in front of that changes. A multiple of six, for the drivers look at every third sample and the land at every second.
+    let lead = 0; const taken = d => { for (let j = 24; j < px.length; j++) if (py[j] < 12 && Math.hypot(px[j], pz[j] + d) < hw[j] + 18) return true; return false; };
+    while (lead < 36 && !taken((lead + 6) * 1.6)) lead += 6;
+    if (lead) {
+        const k = [...Array(lead).keys()], add = (a, f) => a.unshift(...k.map(f)), up = a => a.forEach(q => { q[0] += lead; q[1] += lead; });
+        add(pz, i => (i - lead) * 1.6); add(loopN, () => null); add(hw, () => hw[0]); for (const a of [px, py, hd, bk, sf, fl, pc]) add(a, () => 0);
+        up(spans); up(turbos); for (const q of gates) q.i += lead;
+    }
     const n = px.length, F = () => new Float64Array(n);
     const T = {notes, seed, n, pieces, spans, gates, turbos, px: F(), py: F(), pz: F(), tx: F(), ty: F(), tz: F(), nx: F(), ny: F(), nz: F(), rx: F(), ry: F(), rz: F(), s: F(),
-        hw: F(), surf: new Uint8Array(sf), flag: new Uint8Array(fl), piece: new Uint16Array(pc), turbo: new Uint8Array(n), head: new Float64Array(hd), start: 5};
+        hw: F(), surf: new Uint8Array(sf), flag: new Uint8Array(fl), piece: new Uint16Array(pc), turbo: new Uint8Array(n), head: new Float64Array(hd), lead, start: lead + 5};
     for (const [a, b] of turbos) for (let i = a; i <= b; i++) T.turbo[i] = 1;
     for (let i = 0; i < n; i++) { T.px[i] = px[i]; T.py[i] = py[i]; T.pz[i] = pz[i]; }
     // widths change over a few metres, not from one sample to the next
@@ -334,8 +343,10 @@ function buildRoad(notes, seed = 1) {
         let nx = ry * tz - rz * ty, ny = rz * tx - rx * tz, nz = rx * ty - ry * tx;
         if (bk[i]) { const c = Math.cos(bk[i]), s = Math.sin(bk[i]), a1 = rx, a2 = ry, a3 = rz; rx = c * a1 + s * nx; ry = c * a2 + s * ny; rz = c * a3 + s * nz; nx = c * nx - s * a1; ny = c * ny - s * a2; nz = c * nz - s * a3; }
         T.tx[i] = tx; T.ty[i] = ty; T.tz[i] = tz; T.rx[i] = rx; T.ry[i] = ry; T.rz[i] = rz; T.nx[i] = nx; T.ny[i] = ny; T.nz[i] = nz;
-        T.s[i] = i ? T.s[i - 1] + Math.hypot(px[i] - px[i - 1], py[i] - py[i - 1], pz[i] - pz[i - 1]) : 0;
+        T.s[i] = i > lead ? T.s[i - 1] + Math.hypot(px[i] - px[i - 1], py[i] - py[i - 1], pz[i] - pz[i - 1]) : (i - lead) * 1.6;
     }
+    // Behind the start it is closed: a barrier, and a heap of chippings on the end of the tar where there is room for one. a0 to a1: what stands in the way, in metres along the road
+    { const z = T.s[0] + (lead ? 2.5 : 1.2); T.shut = {z, pile: lead > 0, w: T.hw[0], a0: lead ? -4.4 : -.4, a1: lead ? 7.4 : .4}; }
     T.length = T.s[gates[gates.length - 1].i] - T.s[T.start];
     // which samples are near which 16 m square
     T.cells = new Map();
@@ -346,10 +357,17 @@ function buildRoad(notes, seed = 1) {
     return T;
 }
 
+// How high the heap behind the start lies at a point: four loads tipped side by side, each as steep as loose stones will lie. It runs on downwards until it meets the ground.
+function heapY(T, x, z) {
+    const S = T.shut; if (!S.pile || Math.abs(z - S.z) > 14 || Math.abs(x) > S.w + 12) return -1e9; let h = -1e9;
+    for (const [b, a, H] of [[-.86, .3, 2.2], [-.3, -.4, 2.9], [.27, .3, 2.5], [.84, -.2, 2.7]]) h = Math.max(h, H + .5 - .66 * Math.sqrt((x - b * S.w) ** 2 + (z - S.z - a) ** 2 + .6));
+    return h + (noise(x * .9 + 40, z * .9 + 9) - .5) * .34 + (noise(x * 2.6 + 7, z * 2.6 + 40) - .5) * .12;
+}
+
 // A road may cross itself on a bridge but not run into itself. Returns the first piece that does, or -1.
 function clash(T, from = 0) {
     const G = new Map(), C = 24;
-    for (let i = 0; i < T.n; i++) {
+    for (let i = T.lead; i < T.n; i++) {
         const cx = Math.floor(T.px[i] / C), cz = Math.floor(T.pz[i] / C);
         if (i >= from) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const j of G.get((cx + a) * 4096 + cz + b) || []) {
             if (T.s[i] - T.s[j] < 45 || (T.piece[i] === T.piece[j])) continue;
@@ -367,7 +385,7 @@ const CELL = 9;
 function buildLand(T, opt = {}) {
     const margin = opt.margin || 330, hills = opt.hills === undefined ? 1 : opt.hills, sd = T.seed * 17.31;
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, low = 1e9;
-    for (let i = 0; i < T.n; i++) { x0 = Math.min(x0, T.px[i]); x1 = Math.max(x1, T.px[i]); z0 = Math.min(z0, T.pz[i]); z1 = Math.max(z1, T.pz[i]); low = Math.min(low, T.py[i] - T.hw[i] * Math.abs(T.ry[i])); }
+    for (let i = T.lead; i < T.n; i++) { x0 = Math.min(x0, T.px[i]); x1 = Math.max(x1, T.px[i]); z0 = Math.min(z0, T.pz[i]); z1 = Math.max(z1, T.pz[i]); low = Math.min(low, T.py[i] - T.hw[i] * Math.abs(T.ry[i])); }
     x0 = Math.floor((x0 - margin) / CELL) * CELL; z0 = Math.floor((z0 - margin) / CELL) * CELL;
     const w = Math.ceil((x1 + margin - x0) / CELL) + 1, d = Math.ceil((z1 + margin - z0) / CELL) + 1;
     const H = new Float32Array(w * d), near = new Float32Array(w * d).fill(1e9), nh = new Float32Array(w * d), water = low - 7;
@@ -392,7 +410,7 @@ function buildLand(T, opt = {}) {
     }
     // the nearest height jumps where two stretches meet; smooth those seams away from the road
     for (let pass = 0; pass < 5; pass++) { const src = nh.slice(); for (let b = 1; b < d - 1; b++) for (let a = 1; a < w - 1; a++) { const k = b * w + a; if (near[k] > 1e8 || near[k] < 260) continue; let s = 0, c = 0; for (const o of [-1, 1, -w, w, -w - 1, w + 1, 1 - w, w - 1]) if (near[k + o] < 1e8) { s += src[k + o]; c++; } if (c) nh[k] = s / c; } }
-    let mean = 0; for (let i = 0; i < T.n; i++) mean += T.py[i]; mean /= T.n;
+    let mean = 0; for (let i = T.lead; i < T.n; i++) mean += T.py[i]; mean /= T.n - T.lead;
     for (let b = 0; b < d; b++) for (let a = 0; a < w; a++) {
         const X = x0 + a * CELL, Z = z0 + b * CELL, k = b * w + a, dist = Math.sqrt(near[k]), far = near[k] > 1e8 ? R : dist;
         const edge = Math.max(Math.min(a, w - 1 - a), 0), edgeZ = Math.min(b, d - 1 - b), rim = smooth(1 - Math.min(edge, edgeZ) * CELL / margin);
@@ -416,7 +434,7 @@ function fence(T) {
     const W = T.fence = [new Float32Array(T.n), new Float32Array(T.n)], rnd = rng(T.seed * 77 + 5);
     if (T.bare) return;
     for (const s of [0, 1]) {
-        let i = 14;
+        let i = T.lead + 14;
         while (i < T.n - 30) {
             const len = 18 + rnd() * 60 | 0, off = 3.6 + rnd() * 1.8; 
             if (rnd() < .58) for (let j = i; j < Math.min(i + len, T.n - 30); j++) {
@@ -585,6 +603,14 @@ function step(T, c, inp) {
     const belly = seen && !(T.flag[Q.i] & 1) && Math.abs(Q.u) < T.hw[Q.i] && Q.h < .3;
     if (belly) shove(c, .3 - Q.h);
     onLand(T, c.x, c.y, c.z); if (Q.h < .3) shove(c, .3 - Q.h);
+    { // the barrier and the heap behind the start: out by the shortest way
+        const S = T.shut, a = c.z - S.z, ea = Math.abs(c.fz) * 1.95 + Math.abs(c.rz) * .9, eb = Math.abs(c.fx) * 1.95 + Math.abs(c.rx) * .9, W = S.w + (S.pile ? 1.4 : 0);
+        if (a < S.a1 + ea && a > S.a0 - ea && Math.abs(c.x) < W + eb && c.y < 3 && c.y > -3) {
+            const f = S.a1 + ea - a, k = a - S.a0 + ea, d = W + eb - Math.abs(c.x), along = Math.min(f, k) < d, o = along ? f < k ? 1 : -1 : Math.sign(c.x) || 1, by = along ? Math.min(f, k) : d, vn = (along ? c.vz : c.vx) * o;
+            if (along) c.z += o * by; else c.x += o * by;
+            if (vn < 0) { if (along) c.vz -= o * vn * 1.15; else c.vx -= o * vn * 1.15; if (vn < -2.5) c.hit = Math.max(c.hit, -vn); c.drift = 0; }
+        }
+    }
     c.speed = Math.sqrt(c.vx * c.vx + c.vy * c.vy + c.vz * c.vz);
     // lost: in the water, off the map, on its roof or standing in the heather
     const wet = c.y < T.land.water + .4, out = Math.min(c.x - T.land.x0, c.z - T.land.z0, T.land.x0 + (T.land.w - 1) * CELL - c.x, T.land.z0 + (T.land.d - 1) * CELL - c.z) < 25;
@@ -633,13 +659,13 @@ function respawn(run) {
 // ---------------------------------------------------------------- drivers
 // The line: the road pulled straight like a string between its edges, then the speed each point of it allows.
 function plan(T, o = {}) {
-    const lineQ = o.line === undefined ? 1 : o.line, a = (o.grip || 1) * 1, STEP = 3, m = Math.floor((T.n - 1) / STEP) + 1, u = new Float64Array(m), id = i => Math.min(T.n - 1, i * STEP);
+    const lineQ = o.line === undefined ? 1 : o.line, a = (o.grip || 1) * 1, STEP = 3, L0 = T.lead / STEP, m = Math.floor((T.n - 1) / STEP) + 1, u = new Float64Array(m), id = i => Math.min(T.n - 1, i * STEP);
     const X = new Float64Array(m), Y = new Float64Array(m), Z = new Float64Array(m), lim = new Float64Array(m), free = new Uint8Array(m);
     for (let i = 0; i < m; i++) { const k = id(i); lim[i] = Math.max(0, T.hw[k] - 1.9) * lineQ; let f = 1; for (let j = Math.max(0, k - 4); j < Math.min(T.n, k + 8); j++) if (T.flag[j] & 8) f = 0; free[i] = f; }
     const set = i => { const k = id(i); X[i] = T.px[k] + T.rx[k] * u[i]; Y[i] = T.py[k] + T.ry[k] * u[i]; Z[i] = T.pz[k] + T.rz[k] * u[i]; };
     for (let i = 0; i < m; i++) set(i);
-    if (lineQ > 0) for (const span of [8, 4, 2, 1]) for (let it = 0; it < 120; it++) for (let i = 2; i < m - 2; i++) {
-        const p = Math.max(0, i - span), q = Math.min(m - 1, i + span), k = id(i); if (!free[i]) continue;
+    if (lineQ > 0) for (const span of [8, 4, 2, 1]) for (let it = 0; it < 120; it++) for (let i = L0 + 2; i < m - 2; i++) {
+        const p = Math.max(L0, i - span), q = Math.min(m - 1, i + span), k = id(i); if (!free[i]) continue;
         const w = (i - p) / (q - p), ex = X[p] + (X[q] - X[p]) * w - X[i], ey = Y[p] + (Y[q] - Y[p]) * w - Y[i], ez = Z[p] + (Z[q] - Z[p]) * w - Z[i];
         u[i] = clamp(u[i] + .5 * (ex * T.rx[k] + ey * T.ry[k] + ez * T.rz[k]), -lim[i], lim[i]); set(i);
     }
@@ -654,7 +680,7 @@ function plan(T, o = {}) {
     const back = () => { for (let i = m - 2; i >= 0; i--) { const k = id(i), ds = Math.hypot(X[i + 1] - X[i], Y[i + 1] - Y[i], Z[i + 1] - Z[i]), b = T.flag[k] & 1 || T.flag[k] & 8 ? 0 : TYRE[T.surf[k]].stop * .72 * (o.late || 1); v[i] = Math.min(v[i], Math.sqrt(v[i + 1] * v[i + 1] + 2 * b * ds)); } };
     back();
     // a brow taken fast is a jump: where would it land, and is the road still there, straight ahead?
-    for (let i = m - 3; i > 2; i--) {
+    for (let i = m - 3; i > L0 + 2; i--) {
         const k = id(i); if (T.flag[k] & 9) continue;
         const hx = X[i] - X[i - 1], hy = Y[i] - Y[i - 1], hz = Z[i] - Z[i - 1], hl = Math.hypot(hx, hz) || 1, slope = hy / hl, nx = (Y[i + 1] - Y[i]) / (Math.hypot(X[i + 1] - X[i], Z[i + 1] - Z[i]) || 1); if (slope - nx < .004) continue;
         for (let n = 0; n < 14; n++) {
@@ -801,7 +827,7 @@ const FITTERS = [1, 5, 9, 13, 17, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32
 const LADDER = [1, 1.03, 1.06, 1.12, 1.2, 1.33, 1.5];
 
 
-return {TAU, DT, CELL, GRADE, WIDTH, RADIUS, SURF, TYRE, WHEELS, REST, TOP, GRAV, Q, clamp, lerp, smooth, rng, noise, hash2, parse, buildRoad, clash, buildLand, landY, onRoad, onLand, newCar, copyCar, place, step, newRun, advance, respawn,
+return {TAU, DT, CELL, GRADE, WIDTH, RADIUS, SURF, TYRE, WHEELS, REST, TOP, GRAV, Q, clamp, lerp, smooth, rng, noise, hash2, parse, buildRoad, clash, heapY, buildLand, landY, onRoad, onLand, newCar, copyCar, place, step, newRun, advance, respawn,
     sides, seen, plan, newDriver, drive, simulate, newTape, tape, pose, packTape, unpackTape, medalTimes, medalFor, fmt, gap , ROADS, SERIES, RIVALS, DAY_NAMES, daily, SKILLS, LADDER, FITTERS};
 })();
 </script>
@@ -854,7 +880,7 @@ class Leaves {
     plant(x, y, z, w, h, c, cell, rnd, n = 2, acc = 255, sway = 1, g = [0, 1, 0]) { const a0 = rnd() * 3.14; for (let k = 0; k < n; k++) { const a = a0 + k * 3.1416 / n + (rnd() - .5) * .4, X = Math.cos(a) * w / 2, Z = Math.sin(a) * w / 2, lx = (rnd() - .5) * h * .35, lz = (rnd() - .5) * h * .35, N = [g[0] * .8, .95, g[2] * .8], T = [N[0], .8, N[2]]; this.card([[x - X, y - h * .06, z - Z], [x + X, y - h * .06, z + Z], [x + X * 1.08 + lx, y + h, z + Z * 1.08 + lz], [x - X * 1.08 + lx, y + h, z - Z * 1.08 + lz]], [N, N, T, T], [0, 0, sway, sway], c, acc, cell, rnd() < .5); } }
     // a spruce: whorl upon whorl of branches that hang a little, the lower the longer
     spruce(m, x, y, z, h, col, rnd, snow) {
-        m.cone(x, y - .4, z, h * .022 + .05, h * .92, 6, [72, 56, 46], 0, .02); for (let k = 0; k < 3; k++) m.cone(x, y + h * (.14 + k * .25), z, h * (.125 - k * .035), h * (.36 - k * .02), 6, tint(col, .42), k); const W = Math.round(9 + h * .75);
+        m.cone(x, y - .4, z, h * .022 + .05, h * .92, 6, [72, 56, 46], 0, .02); for (let k = 0; k < 3; k++) m.cone(x, y + h * (.14 + k * .25), z, h * (.125 - k * .018), h * (.36 - k * .01), 6, tint(col, .42), k); const W = Math.round(9 + h * .75);
         for (let k = 0; k < W; k++) { const t = k / W, Y = y + h * (.09 + .87 * t), L = h * (.265 * Math.pow(1 - t, .85) + .03) * (.88 + rnd() * .24), n = t > .8 ? 5 : t > .45 ? 6 : 8, a0 = rnd() * 6.28; for (let j = 0; j < n; j++) { const a = a0 + (j + (rnd() - .5) * .35) / n * 6.2832, cx = Math.cos(a), cz = Math.sin(a), l = L * (.85 + rnd() * .3), wd = l * .46 + .12, dr = l * (.52 - t * .75 + rnd() * .16), ro = ((j + k) % 2 ? 1 : -1) * (.55 + rnd() * .4), cr = Math.cos(ro) * wd, sr = Math.sin(ro) * wd, P = (u, s) => [x + cx * u * l - cz * s * cr, Y - dr * u * u + s * sr, z + cz * u * l + cx * s * cr], c = snow && rnd() < .62 ? [214, 224, 238] : tint(col, .72 + rnd() * .38 + t * .30), U = [cx * .35, .85, cz * .35], O = [cx * .75, .55, cz * .75]; const u0 = 1.006 / 4, u1 = 1.994 / 4, v0 = 1.02 / 2, v1 = 1.98 / 2, q = [[0, 1], [1, 1], [1, -1], [0, -1]]; for (const i of [0, 1, 2, 0, 2, 3]) this.v(P(q[i][0], q[i][1]), q[i][0] ? O : U, q[i][0] * .5, c, 160, q[i][0] ? u1 : u0, q[i][1] > 0 ? v0 : v1); } }
     }
 }
@@ -918,7 +944,7 @@ function buildWorld(T, name, look) {
     const sign = (name, p, f, r, w, h, post) => { const N = [-f[0], -f[1], -f[2]], up = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]]; const [a, b, c, d] = CELLS[name], q = (x, y, s, t, k) => signs.push(p[0] + r[0] * x * w + up[0] * y * h - f[0] * k, p[1] + r[1] * x * w + up[1] * y * h - f[1] * k, p[2] + r[2] * x * w + up[2] * y * h - f[2] * k, N[0], N[1], N[2], s, t);
         q(-.5, -.5, a, d, .06); q(.5, -.5, c, d, .06); q(.5, .5, c, b, .06); q(-.5, -.5, a, d, .06); q(.5, .5, c, b, .06); q(-.5, .5, a, b, .06); };
     const flat = i => { const l = Math.hypot(T.tx[i], T.tz[i]) || 1; return {f: [T.tx[i] / l, 0, T.tz[i] / l], r: [-T.tz[i] / l, 0, T.tx[i] / l]}; };
-    const STEP = 48;
+    const STEP = 24;
     for (let S = 0; S < n - 1; S += STEP) {
         open();
         for (let i = S; i < Math.min(S + STEP, n - 1); i++) {
@@ -942,7 +968,7 @@ function buildWorld(T, name, look) {
                 put(.5, 0, l + .04, .6, .62, tint(rock, .5 + hs(1) * .22)); put(q / 2, .62, l * q, .54, .38 + hs(2) * .07, tint(rock, .55 + hs(3) * .4), (hs(4) - .5) * .1); put((1 + q) / 2, .62, l * (1 - q), .54, .38 + hs(5) * .07, tint(rock, .55 + hs(6) * .4), (hs(7) - .5) * .1);
                 for (let e = 0; e < 4; e++) put((e + .5) / 4, .98, l * .252, .44 + hs(20 + e) * .1, .17 + hs(8 + e) * .13, tint(snow ? [232, 238, 246] : rock, snow ? 1 : .62 + hs(12 + e) * .45), (hs(16 + e) - .5) * .08); }
             // snow poles: they give the eye its speed
-            if (i % 8 === 0 && !g && !up) for (const s of [-1, 1]) if (!(T.flag[i] & (s > 0 ? 2 : 4))) { const pc = T.pieces[T.piece[i]]; if (pc && pc.k === 'curve' && pc.g <= 4 && Math.abs(pc.turn) > .7 && pc.turn * s > 0) continue; /* the boards stand here */ const u = (T.hw[i] + 1.1) * s, p = at(i, u, 0), y = Math.min(p[1], BC.landY(L, p[0], p[2])), q = flat(i); if (!free(p[0], p[2], .5)) continue; p[1] = y - .2; for (let k = 0; k < (snow ? 6 : 4); k++) m.box([p[0], p[1] + k * .42, p[2]], q.f, q.r, Y, .15, .15, .42, k % 2 ? red : white); if (night) m.box([p[0], p[1] + 1.5, p[2]], q.f, q.r, Y, .16, .16, .16, s < 0 ? [255, 60, 50] : [255, 250, 235], 0); }
+            if (i % 8 === 0 && !g && !up && T.s[i] > T.shut.z + T.shut.a1 + 1) for (const s of [-1, 1]) if (!(T.flag[i] & (s > 0 ? 2 : 4))) { const pc = T.pieces[T.piece[i]]; if (pc && pc.k === 'curve' && pc.g <= 4 && Math.abs(pc.turn) > .7 && pc.turn * s > 0) continue; /* the boards stand here */ const u = (T.hw[i] + 1.1) * s, p = at(i, u, 0), y = Math.min(p[1], BC.landY(L, p[0], p[2])), q = flat(i); if (!free(p[0], p[2], .5)) continue; p[1] = y - .2; for (let k = 0; k < (snow ? 6 : 4); k++) m.box([p[0], p[1] + k * .42, p[2]], q.f, q.r, Y, .15, .15, .42, k % 2 ? red : white); if (night) m.box([p[0], p[1] + 1.5, p[2]], q.f, q.r, Y, .16, .16, .16, s < 0 ? [255, 60, 50] : [255, 250, 235], 0); }
             // pillars under what stands clear of the ground
             if (up && i % 14 === 0 && !g && !loop && T.ny[i] > .35) for (const s of loop ? [0] : [-.62, .62]) { const p = at(i, T.hw[i] * s, -.7), y = BC.landY(L, p[0], p[2]); if (p[1] - y > 1.2 && (free(p[0], p[2], -1) || underOk(T, i, p))) { const q = flat(i); m.box([p[0], y - 1, p[2]], q.f, q.r, Y, 1.3, 1.5, p[1] - y + 1, tint(concrete, .95)); } }
         }
@@ -953,7 +979,7 @@ function buildWorld(T, name, look) {
         beside(() => { for (let i = S; i < ends; i++) {
             if (T.flag[i] & 8) continue;
             for (let k = 0; k < 6; k++) { const s = rnd() < .5 ? -1 : 1, u = s * (T.hw[i] + .55 + rnd() * 2.6), a = rnd() * 1.6, x = T.px[i] + T.rx[i] * u + T.tx[i] * a, z = T.pz[i] + T.rz[i] * u + T.tz[i] * a; if (!free(x, z, .42)) continue; const y = BC.landY(L, x, z); if (y < L.water + .6 || Math.abs(y - T.py[i]) > 6) continue; const h = .22 + rnd() * .30; leaf.plant(x, y, z, h * 2.1, h, tint(paint(x, y, z), .85 + rnd() * .40), rnd() < .8 ? 1 : 2, rnd, 2); }
-            for (let k = 0; k < (i ? 24 : 700); k++) { const s = rnd() < .5 ? -1 : 1, o = 1.4 + Math.pow(rnd(), 1.7) * 48, u = s * (T.hw[i] + o), bk = i ? 0 : rnd() * 60, x = T.px[i] + T.rx[i] * u - T.tx[i] * bk + (rnd() - .5) * 3, z = T.pz[i] + T.rz[i] * u - T.tz[i] * bk + (rnd() - .5) * 3; if (!free(x, z, 1.0)) continue; const y = BC.landY(L, x, z); if (y < L.water + .5) continue;
+            for (let k = 0; k < (i ? 24 : 420); k++) { const s = rnd() < .5 ? -1 : 1, o = 1.4 + Math.pow(rnd(), 1.7) * 48, u = s * (T.hw[i] + o), bk = i ? 0 : rnd() * 40, x = T.px[i] + T.rx[i] * u - T.tx[i] * bk + (rnd() - .5) * 3, z = T.pz[i] + T.rz[i] * u - T.tz[i] * bk + (rnd() - .5) * 3; if (!free(x, z, 1.0)) continue; const y = BC.landY(L, x, z); if (y < L.water + .5) continue;
                 const h = BC.noise(x / 74 + 3, z / 74) * .68 + BC.noise(x / 27, z / 27 + 8) * .32, far = 1 + o * .014, c = paint(x, y, z), q = (.42 + rnd() * rnd() * 1.05) * far;
                 if (S2((h - .49) / .09) > rnd()) leaf.plant(x, y, z, q * 1.5, q * .72, snow ? tint(heath[4], .5 + rnd() * .5) : tint([92, 104, 70], .65 + rnd() * .5), 3, rnd, 2, 255, .5);
                 else if (BC.noise(x / 19, z / 19 + 55) > .66 && !snow) leaf.plant(x, y, z, q * 1.7, q * .95, tint(name === 'gold' || name === 'dawn' ? [146, 98, 56] : [96, 122, 58], .7 + rnd() * .5), 6, rnd, 2, 128, .7);
@@ -976,6 +1002,19 @@ function buildWorld(T, name, look) {
             legs.forEach(([q, y, i], j) => { if (T.ny[i] > -.2 && T.py[i] - T.py[a] > 26) return; bar([q[0], y - 1, q[2]], q, .42); const nx = legs[j + 1]; if (nx && Math.hypot(nx[0][0] - q[0], nx[0][2] - q[2]) < 16) for (let h = 0; h < 40; h += 9) { const h0 = Math.max(y, nx[1]) + h; if (h0 + 9 > Math.min(q[1], nx[0][1])) break; bar([q[0], h0 + 9, q[2]], [nx[0][0], h0 + 9, nx[0][2]], .22); bar([q[0], h0, q[2]], [nx[0][0], h0 + 9, nx[0][2]], .16); } }); }
         close();
     });
+    // the end behind the start: a heap of chippings over the last of the tar, and a barrier before it, or a barrier alone with a clean cut behind
+    open(); {
+        const S = T.shut, col = snow ? [226, 234, 244] : tint(rock, .92), D = .75, nx = Math.ceil((S.w + 11) / D), nz = Math.ceil(13 / D), h = (a, b) => BC.heapY(T, a * D, S.z + b * D);
+        if (S.pile) for (let b = -nz; b < nz; b++) for (let a = -nx; a < nx; a++) {
+            const q = [[a, b], [a, b + 1], [a + 1, b + 1], [a + 1, b]].map(([i, j]) => { const y = h(i, j), g = [h(i - 1, j) - h(i + 1, j), h(i, j - 1) - h(i, j + 1)].map(v => Math.abs(v) > 9 ? 0 : v), l = Math.hypot(g[0], 2 * D, g[1]); return [i * D, y, S.z + j * D, g[0] / l, 2 * D / l, g[1] / l, tint(col, .86 + .3 * BC.hash2(i, j + 900))]; });
+            if (q.some(v => v[1] < -99) || q.every(v => v[1] < (Math.abs(v[0]) < S.w && v[2] > T.s[0] ? -.1 : BC.landY(L, v[0], v[2]) - .25))) continue;
+            for (const e of [0, 1, 2, 0, 2, 3]) m.v(...q[e], 205);
+        }
+        else m.quad([S.w, -.01, T.s[0]], [S.w, -3.2, T.s[0]], [-S.w, -3.2, T.s[0]], [-S.w, -.01, T.s[0]], tint(concrete, .8));
+        const z = S.z + S.a1 - .4, F = [0, 0, 1], R = [-1, 0, 0], W = S.w - .5, N = Math.round(W * 2 / 1.1), w = W * 2 / N;
+        for (const y of [.42, .92]) for (let k = 0; k < N; k++) m.box([-W + (k + .5) * w, y, z], F, R, Y, .07, w, .3, (k + (y > .5 ? 1 : 0)) % 2 ? red : white);
+        for (let k = 0; k <= 4; k++) { const x = -W + .5 + k * (W * 2 - 1) / 4; m.box([x, 0, z - .09], F, R, Y, .1, .1, 1.26, [92, 94, 100]); m.box([x, 0, z - .05], F, R, Y, 1.1, .2, .1, black); if (k % 2 === 0) m.box([x, 1.26, z - .09], F, R, Y, .16, .16, .2, [255, 150, 30], 0); }
+    } close();
     // gates
     open();
     const arch = (i, name, col, w) => { const {f, r} = flat(i), W = T.hw[i] + 2.6, y = T.py[i]; for (const s of [-1, 1]) { const p = [T.px[i] + r[0] * W * s, y - 1.5, T.pz[i] + r[2] * W * s]; m.box(p, f, r, Y, .5, .5, 8.4, col); m.box([p[0], p[1] + 1.2, p[2]], f, r, Y, 1.1, 1.1, .7, black); } m.box([T.px[i], y + 6.2, T.pz[i]], f, r, Y, .45, W * 2, .3, col); m.box([T.px[i], y + 7.7, T.pz[i]], f, r, Y, .45, W * 2, .3, col); for (let k = -5; k < 5; k++) { const a = k / 5 * W, b = (k + 1) / 5 * W, up = k % 2 ? 1 : 0; const q = (u, h) => [T.px[i] + r[0] * u, y + h, T.pz[i] + r[2] * u]; const A = q(a, up ? 6.4 : 7.8), B = q(b, up ? 7.8 : 6.4); m.quad(A, B, [B[0], B[1] + .14, B[2]], [A[0], A[1] + .14, A[2]], tint(col, .8)); } sign(name, [T.px[i] - f[0] * .32, y + 7.08, T.pz[i] - f[2] * .32], f, r, w, 1.75); };
@@ -983,7 +1022,7 @@ function buildWorld(T, name, look) {
     close(); open();
     // signs the road needs: bends before they come, chevrons round them, blind summits, SLOW on the tar
     const post = (i, s, name, w = 3.7) => { const {f, r} = flat(i), u = (T.hw[i] + 2.7) * s, x = T.px[i] + r[0] * u, z = T.pz[i] + r[2] * u, y = BC.landY(L, x, z); if (!free(x, z, .8) || T.py[i] - y > 4) return; m.box([x, y - .3, z], f, r, Y, .16, .16, 4.0, [150, 152, 158]); sign(name, [x - f[0] * .1, y + 3.4, z - f[2] * .1], f, r, w, w * .9); m.box([x + f[0] * .04, y + 2.8, z + f[2] * .04], f, r, Y, .05, .7, 1.2, [120, 122, 128]); };
-    const back = (i, d) => { let j = i; while (j > 6 && T.s[i] - T.s[j] < d) j--; return j; };
+    const back = (i, d) => { let j = i; while (j > T.lead + 6 && T.s[i] - T.s[j] < d) j--; return j; };
     T.pieces.forEach((p, k) => {
         const [a, b] = T.spans[k];
         if (p.k === 'curve' && p.g <= (T.surf[T.spans[k][0]] === 2 ? 5 : 4) && Math.abs(p.turn) > .7) {
@@ -992,7 +1031,7 @@ function buildWorld(T, name, look) {
             for (let j = a + 5; j < b - 3; j += p.g < 3 ? 7 : 11) { const u = (T.hw[j] + 2.3) * s, P0 = at(j, u, 0), y = BC.landY(L, P0[0], P0[2]); if (!free(P0[0], P0[2], .8) || P0[1] - y > 5 || T.surf[j] === 2 && 0) continue; const q = flat(Math.max(0, j - 7)), c = Math.cos(.35 * s), n = Math.sin(.35 * s), f = [q.f[0] * c + q.r[0] * n, 0, q.f[2] * c + q.r[2] * n], r = [-f[2], 0, f[0]], h = Math.max(y, P0[1] - .6); for (const o of [-1.15, 1.15]) m.box([P0[0] + r[0] * o, y - .4, P0[2] + r[2] * o], f, r, Y, .14, .14, h - y + 1.6, [130, 132, 138]); m.box([P0[0] + f[0] * .05, h + .75, P0[2] + f[2] * .05], f, r, Y, .06, 3.3, 2.5, [92, 94, 100]); sign(p.turn > 0 ? 'chevl' : 'chevr', [P0[0], h + 2.0, P0[2]], f, r, 3.3, 2.5); }
         }
     });
-    for (let i = 30, last = -99; i < n - 12; i++) if (T.ty[i - 10] - T.ty[i + 10] > .17 && !(T.flag[i] & 8) && i - last > 40 && T.ty[i - 10] > .06) { const j = back(i, 34); if (!(T.flag[j] & 9)) for (const e of [-1, 1]) post(j, e, 'summit', 4.2); last = i; }
+    for (let i = T.lead + 30, last = -99; i < n - 12; i++) if (T.ty[i - 10] - T.ty[i + 10] > .17 && !(T.flag[i] & 8) && i - last > 40 && T.ty[i - 10] > .06) { const j = back(i, 34); if (!(T.flag[j] & 9)) for (const e of [-1, 1]) post(j, e, 'summit', 4.2); last = i; }
     close();
     return {land, landChunks, leaf, leafChunks, props: m, chunks, signs, roadA: new Float32Array(R)};
 }
@@ -1207,8 +1246,8 @@ const M4 = {
 const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2DShadow; precision highp samplerCube;
 `, GLSL = `
-uniform mat4 uVP, uSVP, uSVPn; uniform vec3 uEye, uSun, uLight, uSkyA, uGndA, uTop, uMid, uLow, uGlow, uHaze, uR0, uR1, uR2; uniform float uFog, uNight, uCloud, uTime, uLamp, uSnow; uniform vec3 uLP, uLD, uHotC; uniform vec4 uCarSh, uHot, uCarR;
-uniform sampler2DShadow uShadow, uShadowN; uniform sampler2D uNoise;
+uniform mat4 uVP, uSVP, uSVPn, uSVPf; uniform vec3 uEye, uSun, uLight, uSkyA, uGndA, uTop, uMid, uLow, uGlow, uHaze, uR0, uR1, uR2; uniform float uFog, uNight, uCloud, uTime, uLamp, uSnow; uniform vec3 uLP, uLD, uHotC; uniform vec4 uCarSh, uHot, uCarR;
+uniform sampler2DShadow uShadow, uShadowN, uShadowF; uniform sampler2D uNoise;
 float h21(vec2 p){ uvec2 q = uvec2(ivec2(p) + 32768); q = q * uvec2(1597334673u, 3812015801u); uint n = (q.x ^ q.y) * 1597334673u; return float(n >> 8) / 16777216.; }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
 vec3 haze(vec3 d){ float s = max(dot(d,uSun),0.); vec3 c = mix(uHaze, uLow, .35*pow(s,2.)); return c + uGlow*(pow(s,6.)*.22 + pow(s,40.)*.25); }
@@ -1219,13 +1258,15 @@ vec3 tone(vec3 c){ return min(c, vec3(24.)); }
 #else
 vec3 tone(vec3 c){ return film(c); }
 #endif
-// Two maps of the sun's shadow: a fine one round the car, a wide one for the country
+// Three maps of the sun's shadow: a fine one round the car, a wide one before it, and one of the whole country, drawn once when the road is loaded.
+// Each holds everything that stands between its ground and the sun, hills too, and beyond the wide one lies the third: no shadow comes or goes because the car has moved.
 float shade(vec3 wp, vec3 n){
   vec3 cv = wp-uCarSh.xyz; float al=dot(cv,uLD), ac=dot(cv,uCarR.xyz); vec2 cl = max(abs(vec2(al,ac))-vec2(1.55,.55),0.); float ao = 1.-uCarSh.w*pow(1.-smoothstep(0.,.78,length(cl)),1.5)*step(.5,n.y)*smoothstep(1.2,.5,abs(dot(cv,n))); ao*=1.-uCarSh.w*.72*smoothstep(.42,.10,length(vec2(abs(al-.03)-1.35,(abs(ac)-.84)*1.25)))*step(.5,n.y)*smoothstep(1.,.6,abs(dot(cv,n)));
-  float ndl = max(dot(n,uSun),0.); float s; vec4 p = uSVPn*vec4(wp + n*(.012+.03*(1.-ndl)), 1.); vec3 q = p.xyz*.5+.5; vec2 e = abs(p.xy); float edge = smoothstep(.98,.86,max(e.x,e.y)); float nearS = 1., farS = 1.;
-  if (edge>0.) { q.z -= .00035; float t = mix(1.15,3.2,smoothstep(1.2,6.,length(cv)))/2048.; s = 0.; for (int y=-1;y<=1;y++) for (int x=-1;x<=1;x++) s += texture(uShadowN, vec3(q.xy+vec2(float(x),float(y))*t+vec2(float(y),-float(x))*t*.35,q.z)); nearS = s/9.; }
-  if (edge<1.) { p = uSVP*vec4(wp + n*.09, 1.); q = p.xyz*.5+.5; e = abs(p.xy); float edgf = smoothstep(.98,.86,max(e.x,e.y)); if (edgf>0.&&q.z<1.) { float t=1./2048.; q.z -= .0007; s = 0.;
-    s += texture(uShadow, vec3(q.xy+vec2(-.7,-.3)*t,q.z)); s += texture(uShadow, vec3(q.xy+vec2(.3,-.7)*t,q.z)); s += texture(uShadow, vec3(q.xy+vec2(.7,.3)*t,q.z)); s += texture(uShadow, vec3(q.xy+vec2(-.3,.7)*t,q.z)); farS = mix(1., s*.25, edgf); } }
+  float ndl = max(dot(n,uSun),0.); float s; vec4 p = uSVPn*vec4(wp + n*(.012+.03*(1.-ndl)), 1.); vec3 q = p.xyz*.5+.5; vec2 e = abs(p.xy); float edge = smoothstep(.98,.72,max(e.x,e.y))*smoothstep(38.,28.,(p.z-.16667)*600.); float nearS = 1., farS = 1.;
+  if (edge>0.) { q.z -= .000026; float t = mix(1.15,3.2,smoothstep(1.2,6.,length(cv)))/2048.; s = 0.; for (int y=-1;y<=1;y++) for (int x=-1;x<=1;x++) s += texture(uShadowN, vec3(q.xy+vec2(float(x),float(y))*t+vec2(float(y),-float(x))*t*.35,q.z)); nearS = s/9.; }
+  if (edge<1.) { p = uSVP*vec4(wp + n*.09, 1.); q = p.xyz*.5+.5; e = abs(p.xy); float t = 1./2048., wide = smoothstep(.98,.70,max(e.x,e.y))*smoothstep(130.,100.,(p.z-.16667)*600.);
+    if (wide>0.) { q.z -= .00024; s = texture(uShadow, vec3(q.xy+vec2(-.7,-.3)*t,q.z)) + texture(uShadow, vec3(q.xy+vec2(.3,-.7)*t,q.z)) + texture(uShadow, vec3(q.xy+vec2(.7,.3)*t,q.z)) + texture(uShadow, vec3(q.xy+vec2(-.3,.7)*t,q.z)); farS = s*.25; }
+    if (wide<1.) { p = uSVPf*vec4(wp + n*.4, 1.); q = p.xyz*.5+.5; e = abs(p.xy); s = 1.; if (max(e.x,e.y)<1.) s = .25*(texture(uShadowF, vec3(q.xy+vec2(-.7,-.3)*t,q.z)) + texture(uShadowF, vec3(q.xy+vec2(.3,-.7)*t,q.z)) + texture(uShadowF, vec3(q.xy+vec2(.7,.3)*t,q.z)) + texture(uShadowF, vec3(q.xy+vec2(-.3,.7)*t,q.z))); farS = mix(s, farS, wide); } }
   float low=mix(.10,.34,uNight); return ao*mix(low,1.,mix(farS, nearS, edge)); }
 vec3 lamps(vec3 wp, vec3 n){ if (uLamp<=0.) return vec3(0); vec3 v = wp-uLP; float d = length(v); v/=d; float c = dot(v,uLD); vec3 v1=normalize(wp-uLP-uCarR.xyz*.52), v2=normalize(wp-uLP+uCarR.xyz*.52); float k = (smoothstep(.945,.994,dot(v1,normalize(uLD+uCarR.xyz*.075)))+smoothstep(.945,.994,dot(v2,normalize(uLD-uCarR.xyz*.075))))*.52 + smoothstep(.80,.97,c)*.30 + smoothstep(.30,.9,c)*.24; return uLamp*vec3(1.,.90,.70)*k*(.45+.55*max(dot(n,-v),0.))*mix(9.,24.,smoothstep(2.,30.,d))/(1.+d*d*.00055+d*.012)*smoothstep(260.,90.,d); }
 vec3 lit(vec3 col, vec3 n, vec3 wp, float sh){ float d = max(dot(n,uSun),0.); vec3 a = mix(uGndA,uSkyA,n.y*.5+.5)*(.55+.45*min(1.,sh+.35)); vec3 hv=wp-uHot.xyz; return col*(uLight*d*sh + a + lamps(wp,n)*.5 + uHotC*uHot.w/(1.+dot(hv,hv)*.45)); }
@@ -1238,7 +1279,7 @@ const SH = {
     lit: [`layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aC; out vec3 vP; out vec3 vN; out vec4 vC;
 void main(){ vP=aP; vN=aN; vC=aC; gl_Position=uVP*vec4(aP,1.); }`,
     GAP + `in vec3 vP; in vec3 vN; in vec4 vC; out vec4 o;
-void main(){ if(gapAt(vP)) discard; vec3 n=normalize(vN); vec3 c=vC.rgb*vC.rgb; vec3 v=uEye-vP; float d=length(v); v/=d; float thru=0., spark=0.;
+void main(){ if(gapAt(vP)) discard; vec3 n=normalize(vN); float turn=vC.a>.45&&vC.a<.55?smoothstep(-.05,.09,dot(n,uSun)):1.; vec3 c=vC.rgb*vC.rgb; vec3 v=uEye-vP; float d=length(v); v/=d; float thru=0., spark=0.;
  if(vC.a>.35&&vC.a<.65){ // the ground: tussocks, blades between them, bare earth where it is trodden; each finer than the last and gone sooner
   vec2 p=vP.xz; mat2 R=mat2(.8,.6,-.6,.8); vec4 a=texture(uNoise,p*.021), b=texture(uNoise,R*p*.083), f=texture(uNoise,R*p*.31+b.rg*.12), g=texture(uNoise,p*.93+a.rg*.3); float nf=smoothstep(170.,25.,d), nn=smoothstep(46.,8.,d);
   float tuss=b.r-texture(uNoise,R*p*.083+uSun.xz*.022).r; 
@@ -1247,7 +1288,7 @@ void main(){ if(gapAt(vP)) discard; vec3 n=normalize(vN); vec3 c=vC.rgb*vC.rgb; 
   n=normalize(n+vec3(b.a-.5,0.,g.a-.5)*vec3(.20,0.,.20)*nf); }
  else if(vC.a>.65&&vC.a<.9){ vec3 w=abs(n); vec2 p=w.y>.6?vP.xz:w.x>w.z?vP.zy:vP.xy; vec4 a=texture(uNoise,p*.17), b=texture(uNoise,p*.71+.3); c*=.55+.55*a.r+.40*b.r; c=mix(c,c*vec3(.80,.95,.55),smoothstep(.52,.68,a.g*.2+a.r*.8)*step(.1,n.y)*(1.-uSnow)*.8); if(uSnow>.5) c=mix(c,vec3(.82,.88,.96),smoothstep(.35,.75,n.y+(b.r-.5)*.5)); n=normalize(n+(b.rga-.5)*.55); }
  else if(vC.a>.9){ vec2 p=vP.xz+vP.y*vec2(.7,.4); float k=texture(uNoise,p*.6).r; c*=.80+.40*k; }
- float sh=shade(vP,n); vec3 r; if(vC.a<.1) r=c*(1.4+2.4*uNight); else { r=lit(c,n,vP,sh); r+=c*uLight*thru*sh*pow(max(dot(-v,uSun),0.),3.)*.55; r+=uLight*spark*sh*1.6; } o=vec4(tone(air(r,vP)),1.); }`],
+ float sh=min(shade(vP,n),mix(mix(.10,.34,uNight),1.,turn)); vec3 r; if(vC.a<.1) r=c*(1.4+2.4*uNight); else { r=lit(c,n,vP,sh); r+=c*uLight*thru*sh*pow(max(dot(-v,uSun),0.),3.)*.55; r+=uLight*spark*sh*1.6; } o=vec4(tone(air(r,vP)),1.); }`],
     // everything with leaves: cards cut out by a picture. aN.w: how much the wind takes it. The picture: r light and dark, g second colour, b where it is
     leaf: [`layout(location=0) in vec3 aP; layout(location=1) in vec4 aN; layout(location=2) in vec4 aC; layout(location=3) in vec2 aT; out vec3 vP; out vec3 vN; out vec4 vC; out vec2 vT; uniform vec4 uBase; uniform mat4 uUse;
 void main(){ vec3 p=aP; float d=distance(p,uEye), w=aN.w; float g=sin(uTime*1.6+p.x*.21+p.z*.16)+.6*sin(uTime*3.7+p.x*.9+p.z*.6); p.xz+=w*vec2(.075,.045)*(g+.9); vec3 q=p-uCarSh.xyz; float k=exp(-dot(q,q)*.13)*uCarR.w*w; p+=normalize(q+vec3(0,.01,0))*vec3(1.,-.35,1.)*k*.5; vP=p; vN=aN.xyz; vC=aC; vT=aT; gl_Position=uUse*vec4(p,1.); }`,
@@ -1512,11 +1553,11 @@ function Stage(canvas) {
     }
     for (const k in SH) { const p = P[k]; if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(k + ': ' + p.parts.map(o => gl.getShaderInfoLog(o)).join(' ') + gl.getProgramInfoLog(p)); U[k] = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); U[k][a.name] = gl.getUniformLocation(p, a.name); } }
     // where each picture hangs
-    const UNIT = {uShadow: 0, uAtlas: 1, uShadowN: 2, uNoise: 3, uEnv: 4, uLeaf: 5, uForm: 6, uLivery: 7, uPic: 8, uBloom: 9, uAO: 10, uDepth: 11}, hang = (u, t, kind = gl.TEXTURE_2D) => { gl.activeTexture(gl.TEXTURE0 + UNIT[u]); gl.bindTexture(kind, t); };
+    const UNIT = {uShadow: 0, uAtlas: 1, uShadowN: 2, uNoise: 3, uEnv: 4, uLeaf: 5, uForm: 6, uLivery: 7, uPic: 8, uBloom: 9, uAO: 10, uDepth: 11, uShadowF: 12}, hang = (u, t, kind = gl.TEXTURE_2D) => { gl.activeTexture(gl.TEXTURE0 + UNIT[u]); gl.bindTexture(kind, t); };
     for (const k in SH) { gl.useProgram(P[k]); for (const n in UNIT) if (U[k][n]) gl.uniform1i(U[k][n], UNIT[n]); }
     const FREE = 15, texp = (kind, o) => { for (const k in o) gl.texParameteri(kind, gl['TEXTURE_' + k], o[k]); }, still = f => { gl.activeTexture(gl.TEXTURE0 + FREE); const r = f(); gl.bindTexture(gl.TEXTURE_2D, null); return r; };
     const SM = 2048, shadowMap = () => still(() => { const t = gl.createTexture(), f = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SM, SM); texp(gl.TEXTURE_2D, {MIN_FILTER: gl.LINEAR, MAG_FILTER: gl.LINEAR, WRAP_S: gl.CLAMP_TO_EDGE, WRAP_T: gl.CLAMP_TO_EDGE, COMPARE_MODE: gl.COMPARE_REF_TO_TEXTURE, COMPARE_FUNC: gl.LEQUAL}); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return {t, f}; });
-    const wideS = shadowMap(), fineS = shadowMap();
+    const wideS = shadowMap(), fineS = shadowMap(), farS = shadowMap(); let farVP = null;
     const vao = (data, attrs, stride, usage = gl.STATIC_DRAW) => { const v = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, usage); for (const [l, n, t, norm, o, div] of attrs) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, t, norm, stride, o); if (div) gl.vertexAttribDivisor(l, div); } gl.bindVertexArray(null); return {v, b}; };
     const FL = gl.FLOAT, meshVao = m => ({...vao(new Uint8Array(m.b, 0, m.n * 20), [[0, 3, FL, false, 0], [1, 3, gl.BYTE, true, 12], [2, 4, gl.UNSIGNED_BYTE, true, 16]], 20), n: m.n}), fineVao = m => ({...vao(new Uint8Array(m.b, 0, m.n * 24), [[0, 3, FL, false, 0], [1, 4, gl.SHORT, true, 12], [2, 4, gl.UNSIGNED_BYTE, true, 20]], 24), n: m.n}), leafVao = m => ({...vao(new Uint8Array(m.b, 0, m.n * 24), [[0, 3, FL, false, 0], [1, 4, gl.BYTE, true, 12], [2, 4, gl.UNSIGNED_BYTE, true, 16], [3, 2, gl.UNSIGNED_SHORT, true, 20]], 24), n: m.n});
     const quad = vao(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), [[0, 3, FL, false, 0]], 12);
@@ -1557,14 +1598,35 @@ function Stage(canvas) {
             const VP = M4.mul(pr, M4.look([0, 0, 0], to, up)); frame = blank(VP); const u = use('sky'); gl.uniformMatrix4fv(u.uInv, false, M4.inv(VP)); gl.uniform4f(u.uSunS, 0, 0, 0, 1); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, env.t, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); });
         gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE0 + FREE); gl.generateMipmap(gl.TEXTURE_CUBE_MAP); gl.bindTexture(gl.TEXTURE_CUBE_MAP, null); gl.bindVertexArray(null);
     }
-    const blank = VP => ({VP, SVP: ID, SVPn: ID, eye: [0, 0, 0], time: 40, lamp: 0, hot: [0, 0, 0, 0], hotC: [0, 0, 0], lp: [0, 0, 0], ld: [0, 0, 1], lp0: [0, -99, 0], rgt: [1, 0, 0, 0], ao: 0, done: new Set()});
+    const blank = VP => ({VP, SVP: ID, SVPn: ID, SVPf: ID, eye: [0, 0, 0], time: 40, lamp: 0, hot: [0, 0, 0, 0], hotC: [0, 0, 0], lp: [0, 0, 0], ld: [0, 0, 1], lp0: [0, -99, 0], rgt: [1, 0, 0, 0], ao: 0, done: new Set()});
     function load(T, name, built) {
         look = LOOKS[name]; LK = {name}; for (const k of ['top', 'mid', 'low', 'haze']) LK[k] = lin(look[k]); LK.ridge = look.ridge.map(lin); const sl = Math.hypot(...look.sun); LK.sun = look.sun.map(v => v / sl); LK.tar = lin(look.tar); LK.side = lin(look.heath[3]).map((v, i) => (v + lin(look.verge)[i]) / 2);
         if (W) for (const o of [W.land, W.props, W.leaf, W.road, W.signs, W.water]) if (o) { gl.deleteVertexArray(o.v); gl.deleteBuffer(o.b); }
         W = built; W.T = T; W.land = meshVao(W.land); W.props = meshVao(W.props); W.leaf = leafVao(W.leaf); W.signs = signVao(W.signs);
         W.road = {...vao(W.roadA, [[0, 3, FL, false, 0], [1, 3, FL, false, 12], [2, 4, FL, false, 24], [3, 4, FL, false, 40]], 56), n: W.roadA.length / 14}; W.roadA = null;
         const L = T.land, x1 = L.x0 + L.w * BC.CELL, z1 = L.z0 + L.d * BC.CELL, y = L.water; W.water = vao(new Float32Array([L.x0, y, L.z0, L.x0, y, z1, x1, y, z1, L.x0, y, L.z0, x1, y, z1, x1, y, L.z0]), [[0, 3, FL, false, 0]], 12);
-        hang('uNoise', noise); mirrorSky(); clearSkids();
+        hang('uNoise', noise); for (const n of ['uShadow', 'uShadowN', 'uShadowF']) hang(n, null); farShadow(T); mirrorSky(); clearSkids();
+    }
+    // the sun's picture of a square of 2R metres round f, moved in whole dots so that edges do not crawl. It reaches 700 m towards the sun, for a low one throws the shadow of a hill that far
+    const sunView = (f, R) => { const S = LK.sun, e = [f[0] + S[0] * 200, f[1] + S[1] * 200, f[2] + S[2] * 200], sv = M4.look(e, f, [0, 1, 0]), t = 2 * R / SM; sv[12] = Math.round(sv[12] / t) * t; sv[13] = Math.round(sv[13] / t) * t; return M4.mul(M4.ortho(R, -500, 700), sv); };
+    // What may throw a shadow into it: whatever touches the beam that ends in the square, however far up the beam it stands. Down the beam the map serves only `down` metres past f (`shade` knows
+    // the same two numbers), so what stands further down is left out. `up`: for heather and grass, whose shadows are short.
+    const beam = (f, R, down) => (k, up = 1e9) => { const S = LK.sun, x = k[0] - f[0], y = k[1] - f[1], z = k[2] - f[2], a = x * S[0] + y * S[1] + z * S[2]; return a > -down - k[3] && a < up + k[3] && x * x + y * y + z * z - a * a < (R * 1.42 + k[3]) ** 2; };
+    // The far sides of the hills throw their shadows, not the lit ones: so no slope speckles itself. They stand back a little from the light, or their own edges would show.
+    function hills(u, mvp, inside, back) {
+        const S = LK.sun; gl.uniformMatrix4fv(u.uUse, false, M4.mul(mvp, new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -S[0] * back, -S[1] * back, -S[2] * back, 1]))); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT);
+        gl.bindVertexArray(W.land.v); for (const k of W.landChunks) if (inside(k)) gl.drawArrays(gl.TRIANGLES, k[4], k[5]); gl.cullFace(gl.BACK); gl.disable(gl.CULL_FACE); gl.uniformMatrix4fv(u.uUse, false, mvp);
+    }
+    // the third map: the country as it stands, seen by the sun once
+    function farShadow(T) {
+        let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, y = 0; for (let i = 0; i < T.n; i++) { x0 = Math.min(x0, T.px[i]); x1 = Math.max(x1, T.px[i]); z0 = Math.min(z0, T.pz[i]); z1 = Math.max(z1, T.pz[i]); y += T.py[i] / T.n; }
+        const f = [(x0 + x1) / 2, y, (z0 + z1) / 2]; let R = 0; { const v = M4.look(LK.sun, [0, 0, 0], [0, 1, 0]); for (let i = 0; i < T.n; i++) { const x = T.px[i] - f[0], h = T.py[i] - f[1], z = T.pz[i] - f[2]; R = Math.max(R, Math.abs(v[0] * x + v[4] * h + v[8] * z), Math.abs(v[1] * x + v[5] * h + v[9] * z)); } } R += 110;
+        // a road is longer than the beam of the small maps: this one takes in all of it
+        const S = LK.sun, sv = M4.look([f[0] + S[0] * 200, f[1] + S[1] * 200, f[2] + S[2] * 200], f, [0, 1, 0]); farVP = M4.mul(M4.ortho(R, -1800, 2200), sv); frame = blank(ID);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, farS.f); gl.viewport(0, 0, SM, SM); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 3); hang('uLeaf', leaves);
+        let u = use('depth'); gl.uniformMatrix4fv(u.uM, false, ID); hills(u, farVP, () => true, 1); gl.bindVertexArray(W.props.v); gl.drawArrays(gl.TRIANGLES, 0, W.props.n); gl.bindVertexArray(W.road.v); gl.drawArrays(gl.TRIANGLES, 0, W.road.n);
+        u = use('leaf'); gl.uniformMatrix4fv(u.uUse, false, farVP); gl.uniform1f(u.uBare, 1); gl.uniform4f(u.uGap, 0, 0, 0, 0); gl.bindVertexArray(W.leaf.v); for (const k of W.leafChunks) if (k[6]) gl.drawArrays(gl.TRIANGLES, k[4], k[5]);
+        gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
     function clearSkids() { skidAt = skidN = 0; }
     function mark(a, b, c, d, al) { // a quad on the road between two moments of one wheel
@@ -1587,7 +1649,7 @@ function Stage(canvas) {
         const p = P[k], u = U[k], F = frame, c4 = F.lp0; gl.useProgram(p);
         if (F.done.has(k)) return u; F.done.add(k);
         const m = (n, v) => u[n] && gl.uniformMatrix4fv(u[n], false, v), v3 = (n, v) => u[n] && gl.uniform3fv(u[n], v), f1 = (n, v) => u[n] && gl.uniform1f(u[n], v);
-        m('uVP', F.VP); m('uSVP', F.SVP); m('uSVPn', F.SVPn); v3('uEye', F.eye); v3('uSun', LK.sun); v3('uLight', look.light); v3('uSkyA', look.sky); v3('uGndA', look.ground); v3('uTop', LK.top); v3('uMid', LK.mid); v3('uLow', LK.low); v3('uGlow', look.glow); v3('uHaze', LK.haze); v3('uR0', LK.ridge[0]); v3('uR1', LK.ridge[1]); v3('uR2', LK.ridge[2]);
+        m('uVP', F.VP); m('uSVP', F.SVP); m('uSVPn', F.SVPn); m('uSVPf', F.SVPf); v3('uEye', F.eye); v3('uSun', LK.sun); v3('uLight', look.light); v3('uSkyA', look.sky); v3('uGndA', look.ground); v3('uTop', LK.top); v3('uMid', LK.mid); v3('uLow', LK.low); v3('uGlow', look.glow); v3('uHaze', LK.haze); v3('uR0', LK.ridge[0]); v3('uR1', LK.ridge[1]); v3('uR2', LK.ridge[2]);
         f1('uFog', look.fog); f1('uNight', look.night || 0); f1('uSnow', LK.name === 'snow' ? 1 : 0); f1('uCloud', look.cloud); f1('uTime', F.time); f1('uLamp', F.lamp); v3('uHotC', F.hotC); if (u.uHot) gl.uniform4f(u.uHot, F.hot[0], F.hot[1], F.hot[2], k === 'car' ? F.hot[3] * .22 : F.hot[3]); v3('uLP', F.lp); v3('uLD', F.ld); if (u.uCarSh) gl.uniform4f(u.uCarSh, c4[0], c4[1], c4[2], F.ao); if (u.uCarR) gl.uniform4fv(u.uCarR, F.rgt); return u;
     }
     function size() { const r = canvas.getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, Stage.scale || 2), w = Math.max(2, Math.round(r.width * k)), h = Math.max(2, Math.round(r.height * k)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } }
@@ -1598,24 +1660,24 @@ function Stage(canvas) {
     function draw(V) {
         if (!W || !car || gl.isContextLost()) return; size();
         const w = canvas.width, h = canvas.height, tier = Stage.tier === undefined ? 2 : Stage.tier, view = M4.look(V.eye, V.at, V.up), proj = M4.persp(V.fov, w / h, .25, 2600, V.shift), VP = M4.mul(proj, view), me = V.cars[0], c = me.car, T = targets(w, h, tier);
-        // the sun's shadow: wide, a little ahead of the car, and fine round it; both moved in whole texels so that edges do not crawl
-        const S = LK.sun, fl = Math.hypot(V.at[0] - V.eye[0], V.at[2] - V.eye[2]) || 1, sunView = (f, R, n, far) => { const e = [f[0] + S[0] * 200, f[1] + S[1] * 200, f[2] + S[2] * 200], sv = M4.look(e, f, [0, 1, 0]), t = 2 * R / SM; sv[12] = Math.round(sv[12] / t) * t; sv[13] = Math.round(sv[13] / t) * t; return M4.mul(M4.ortho(R, n, far), sv); };
-        const RW = V.reach || 78, RN = 10, dir = [(V.at[0] - V.eye[0]) / fl, (V.at[2] - V.eye[2]) / fl], f = V.focus || [c.x + dir[0] * RW * .55, c.y, c.z + dir[1] * RW * .55], fn = [c.x + dir[0] * 2.5, c.y, c.z + dir[1] * 2.5], SVP = sunView(f, RW, 10, 420), SVPn = sunView(fn, RN, 150, 240), rgt = [c.rx, c.ry, c.rz];
-        frame = {hot: [c.x - c.fx * 3.2 - c.ux * .1, c.y - c.fy * 3.2 - c.uy * .1, c.z - c.fz * 3.2 - c.uz * .1, c.boost > 0 ? .82 + .3 * Math.random() : me.brake ? .12 : look.night ? .17 : 0], hotC: c.boost > 0 ? look.night ? [4.5, 1.8, .4] : [5, 1.9, .4] : me.brake ? [4, .25, .15] : look.night ? [1.5, .10, .07] : [1.0, 1.2, 1.75], VP, SVP, SVPn, eye: V.eye, time: V.time, done: new Set(), lamp: look.night ? 1 : 0, lp0: V.under || [c.x - c.ux * .5, c.y - c.uy * .5, c.z - c.uz * .5], ao: V.under ? .62 : c.wheels ? .86 : 0, rgt: [...rgt, Math.min(1.2, c.speed / 30)], lp: [c.x + c.fx * 1.6 + c.ux * .5, c.y + c.fy * 1.6 + c.uy * .5, c.z + c.fz * 1.6 + c.uz * .5], ld: (() => { const a = [c.fx - c.ux * .045, c.fy - c.uy * .045, c.fz - c.uz * .045], l = Math.hypot(...a); return a.map(v => v / l); })()};
+        // the sun's shadow: wide, a little ahead of the car, and fine round it
+        const S = LK.sun, fl = Math.hypot(V.at[0] - V.eye[0], V.at[2] - V.eye[2]) || 1;
+        const RW = V.reach || 78, RN = 10, dir = [(V.at[0] - V.eye[0]) / fl, (V.at[2] - V.eye[2]) / fl], f = V.focus || [c.x + dir[0] * RW * .55, c.y, c.z + dir[1] * RW * .55], fn = [c.x + dir[0] * 2.5, c.y, c.z + dir[1] * 2.5], SVP = sunView(f, RW), SVPn = sunView(fn, RN), rgt = [c.rx, c.ry, c.rz];
+        frame = {hot: [c.x - c.fx * 3.2 - c.ux * .1, c.y - c.fy * 3.2 - c.uy * .1, c.z - c.fz * 3.2 - c.uz * .1, c.boost > 0 ? .82 + .3 * Math.random() : me.brake ? .12 : look.night ? .17 : 0], hotC: c.boost > 0 ? look.night ? [4.5, 1.8, .4] : [5, 1.9, .4] : me.brake ? [4, .25, .15] : look.night ? [1.5, .10, .07] : [1.0, 1.2, 1.75], VP, SVP, SVPn, SVPf: farVP, eye: V.eye, time: V.time, done: new Set(), lamp: look.night ? 1 : 0, lp0: V.under || [c.x - c.ux * .5, c.y - c.uy * .5, c.z - c.uz * .5], ao: V.under ? .62 : c.wheels ? .86 : 0, rgt: [...rgt, Math.min(1.2, c.speed / 30)], lp: [c.x + c.fx * 1.6 + c.ux * .5, c.y + c.fy * 1.6 + c.uy * .5, c.z + c.fz * 1.6 + c.uz * .5], ld: (() => { const a = [c.fx - c.ux * .045, c.fy - c.uy * .045, c.fz - c.uz * .045], l = Math.hypot(...a); return a.map(v => v / l); })()};
         const solid = V.cars.filter(k => !k.ghost).map(k => { const M = carMat(k.car); return {k, M, B: bodyMat(k.car), w: wheels(k.car, M)}; });
         // the four sides of the picture as planes, each with its true length: a phone held upright sees far less to the side than it does up and down
         const planes = BC.sides(VP), seen = o => BC.seen(planes, o), away = o => Math.hypot(o[0] - V.eye[0], o[2] - V.eye[2]) - o[3], one = m => gl.uniformMatrix4fv(U.car.uM, false, m), all = m => gl.drawArrays(gl.TRIANGLES, 0, m.n);
-        hang('uAtlas', atlas); hang('uNoise', noise); hang('uLeaf', leaves); hang('uForm', form); hang('uShadow', null); hang('uShadowN', null); hang('uPic', null); hang('uDepth', null);
+        hang('uAtlas', atlas); hang('uNoise', noise); hang('uLeaf', leaves); hang('uForm', form); hang('uShadow', null); hang('uShadowN', null); hang('uShadowF', null); hang('uPic', null); hang('uDepth', null);
         gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.enable(gl.POLYGON_OFFSET_FILL);
         // shadows
         for (const [map, mvp, mid, r, near] of [[wideS, SVP, f, RW, false], [fineS, SVPn, fn, RN, true]]) {
-            gl.bindFramebuffer(gl.FRAMEBUFFER, map.f); gl.viewport(0, 0, SM, SM); gl.clear(gl.DEPTH_BUFFER_BIT); gl.polygonOffset(near ? 1.5 : 2, 3); const inside = k => Math.hypot(k[0] - mid[0], k[2] - mid[2]) < r * 1.45 + k[3];
-            let u = use('depth'); gl.uniformMatrix4fv(u.uUse, false, mvp); gl.uniformMatrix4fv(u.uM, false, ID); gl.bindVertexArray(W.props.v); for (const k of W.chunks) if (inside(k)) gl.drawArrays(gl.TRIANGLES, k[4], k[5]);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, map.f); gl.viewport(0, 0, SM, SM); gl.clear(gl.DEPTH_BUFFER_BIT); gl.polygonOffset(near ? 1.5 : 2, 3); const inside = beam(mid, r, near ? 38 : 130);
+            let u = use('depth'); gl.uniformMatrix4fv(u.uM, false, ID); hills(u, mvp, inside, .3); gl.bindVertexArray(W.props.v); for (const k of W.chunks) if (inside(k)) gl.drawArrays(gl.TRIANGLES, k[4], k[5]);
             gl.bindVertexArray(W.road.v); gl.drawArrays(gl.TRIANGLES, 0, W.road.n);
             for (const {B, w} of solid) { gl.uniformMatrix4fv(u.uM, false, B); const b = near ? car.body : car.far; gl.bindVertexArray(b.v); all(b); const q = near ? car.wheel : car.farWheel; gl.bindVertexArray(q.v); for (const m of w) { gl.uniformMatrix4fv(u.uM, false, m[0]); all(q); } }
-            u = use('leaf'); gl.uniformMatrix4fv(u.uUse, false, mvp); gl.uniform1f(u.uBare, 1); gl.uniform4f(u.uGap, 0, 0, 0, 0); gl.bindVertexArray(W.leaf.v); for (const k of W.leafChunks) if (inside(k) && (k[6] || near || tier > 0)) gl.drawArrays(gl.TRIANGLES, k[4], k[5]);
+            u = use('leaf'); gl.uniformMatrix4fv(u.uUse, false, mvp); gl.uniform1f(u.uBare, 1); gl.uniform4f(u.uGap, 0, 0, 0, 0); gl.bindVertexArray(W.leaf.v); for (const k of W.leafChunks) if (k[6] ? inside(k) : tier > 0 && inside(k, near ? 40 : 110)) gl.drawArrays(gl.TRIANGLES, k[4], k[5]);
         }
-        gl.disable(gl.POLYGON_OFFSET_FILL); hang('uShadow', wideS.t); hang('uShadowN', fineS.t); hang('uEnv', env.t, gl.TEXTURE_CUBE_MAP);
+        gl.disable(gl.POLYGON_OFFSET_FILL); hang('uShadow', wideS.t); hang('uShadowN', fineS.t); hang('uShadowF', farS.t); hang('uEnv', env.t, gl.TEXTURE_CUBE_MAP);
         gl.bindFramebuffer(gl.FRAMEBUFFER, T.fb); gl.viewport(0, 0, w, h); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
         // ---- the cars come first: nothing behind them need be painted
         const dress = (u, k) => { const i = ground(k.car), t = W.T, y = V.under && k === me ? V.under[1] : t.py[i]; gl.uniform4f(u.uRd0, t.px[i], y, t.pz[i], t.s[i]); gl.uniform4f(u.uRdR, t.rx[i], 0, t.rz[i], t.hw[i]); gl.uniform4f(u.uRdF, t.tx[i], 0, t.tz[i], t.surf[i]); gl.uniform3fv(u.uTar, t.surf[i] === 1 ? [.30, .19, .105] : t.surf[i] === 2 ? [.42, .60, .78] : LK.tar); gl.uniform3fv(u.uSide, LK.side); gl.uniform3fv(u.uPaint, k.paint); gl.uniform3fv(u.uTrim, k.trim); gl.uniform1f(u.uBrake, k.brake ? 1 : 0); gl.uniform1f(u.uDirt, k.dirt || 0); gl.uniform3fv(u.uDirtC, LK.name === 'snow' ? [.93, .96, 1] : LK.name === 'gold' ? [.62, .47, .34] : [.44, .35, .27]); hang('uLivery', coat(k)); };
@@ -1947,7 +2009,9 @@ function chase(c, dt, o = {}) {
     else {
         const ca = Math.cos(o.turn || 0), sa = Math.sin(o.turn || 0), b = f.map((n, i) => n * ca + r[i] * sa), side = o.turn ? 0 : cam.wide, P = [c.x - r[0] * side, c.y - cam.dip - r[1] * side, c.z - r[2] * side];
         eye = P.map((p, i) => p - b[i] * (back + (o.far || 0)) + u[i] * (high + (o.high || 0))); at = P.map((p, i) => p + b[i] * (o.turn ? 1 : 6) + u[i] * (look + (o.look || 0) - cam.dip * .9) + (r[i] * ca - f[i] * sa) * (o.side || 0));
-        if (u[1] > .8 && T.land) { let g = BC.landY(T.land, eye[0], eye[2]) + .9; if (BC.onRoad(T, eye[0], eye[1], eye[2], 0, 1, 0, -3.5, 3, 0) && Q.h < 1) g = Math.max(g, eye[1] - Q.h + 1); if (eye[1] < g) { cam.y += (g - eye[1] - cam.y) * (1 - Math.exp(-dt * 14)); eye[1] = Math.max(eye[1] + cam.y, g - .5); } else cam.y *= Math.exp(-dt * 6); }
+        // with its tail against the barrier behind the start the car is looked at from above, over the boards and not through them
+        { const S = T.shut, in_ = S.z + S.a1 - .4 - eye[2]; if (!o.turn && in_ > 0 && in_ < 16 && c.z > S.z + S.a1 && Math.abs(eye[0]) < S.w + 2) { const k = Math.min(in_, 9); eye[2] += k * .18; eye[1] += k * .5; at[2] -= k * .95; } }
+        if (u[1] > .8 && T.land) { let g = Math.max(BC.landY(T.land, eye[0], eye[2]), BC.heapY(T, eye[0], eye[2])) + .9; if (BC.onRoad(T, eye[0], eye[1], eye[2], 0, 1, 0, -3.5, 3, 0) && Q.h < 1) g = Math.max(g, eye[1] - Q.h + 1); if (eye[1] < g) { cam.y += (g - eye[1] - cam.y) * (1 - Math.exp(-dt * 14)); eye[1] = Math.max(eye[1] + cam.y, g - .5); } else cam.y *= Math.exp(-dt * 6); }
         if (!still && (cam.shake > .01 || v > 52)) { const s = cam.shake * .12 + (c.wheels ? clamp((v - 52) / 40, 0, 1) * .014 * (c.surf === 1 ? 2.5 : 1) : 0), t = clock.now * 47; eye[0] += r[0] * Math.sin(t) * s; eye[1] += Math.sin(t * 1.3 + 1) * s; eye[2] += r[2] * Math.sin(t) * s; }
         if (!still && !o.turn) { cam.lean = (cam.lean || 0) + (clamp(c.st * v / 90, -1, 1) * .026 - (cam.lean || 0)) * (1 - Math.exp(-dt * 3.5)); const lean = cam.lean; for (let i = 0; i < 3; i++) u[i] += r[i] * lean; }
     }
