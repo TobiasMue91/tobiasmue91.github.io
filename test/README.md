@@ -103,6 +103,12 @@ The daily result is covered by `npm run test:daily`.
 
 ## Everything Converter
 
+`npm run test:converter-batch` tests the multi-output queue, then uses a 390 px Chromium window
+to check WebP and JPEG bytes, copied JSON, merged downloads, duplicate ZIP names, a failed row
+and its repair, Unicode CSV columns, undo, and a large table converted in a worker. It serves
+the page itself and needs Playwright, Chromium and jszip@3.10.1. Use
+`node test/everything_batch.mjs core` for the DOM-free batch logic with Node alone.
+
 ```sh
 npx http-server -p 8099                  # the page needs http, not file://
 npm run test:converter                   # or: node test/everything_converter.mjs
@@ -149,7 +155,9 @@ production loads, with no network:
 npm i --no-save heic2any@0.0.4 json5@2.2.3 pdf-lib@1.17.1 xlsx@0.18.5 js-yaml@4.1.0 \
   jszip@3.10.1 mammoth@1.11.0 marked@15.0.4 msgpack-lite@0.1.26 pdfjs-dist@3.11.174 \
   tesseract.js@5.1.0 turndown@7.2.1 jspdf@2.5.2 @ffmpeg/ffmpeg@0.12.10 \
-  @ffmpeg/util@0.12.1 @ffmpeg/core@0.12.10 @tesseract.js-data/eng
+  @ffmpeg/util@0.12.1 @ffmpeg/core@0.12.10 @tesseract.js-data/eng \
+  @pdf-lib/fontkit@1.1.1 docx-preview@0.3.7 @expo-google-fonts/arimo@0.4.1 \
+  @expo-google-fonts/carlito@0.4.1 @expo-google-fonts/cousine@0.4.2 @expo-google-fonts/tinos@0.4.2
 node test/everything_converter.mjs --mirror
 ```
 
