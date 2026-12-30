@@ -4339,7 +4339,8 @@ about a fifth of a careful bot's shots drop a cluster.
 Called Blind Crest until the end of 2026; the file, the save keys and this suite keep that name.
 
 ```sh
-npm run test:blindcrest                  # or: node test/blind_crest.mjs [notes|car|hands|clock|sight|medals|ghosts|daily]
+npm run test:blindcrest                  # or: node test/blind_crest.mjs [notes|car|hands|clock|sight|start|medals|ghosts|daily]
+npm run test:blindshadows                # or: node test/blind_crest_shadows.mjs [b5|q3|...], Chromium, 40 s: light and shade
 node test/blind_crest.mjs --times        # prints `const TIMES = ...` for the page, after a change to a road or to the car
 ```
 
@@ -4350,8 +4351,13 @@ bend; that a slide turns tighter than grip and costs speed, ice and gravel hold 
 and lets a car that goes in straight come out straight, a long jump set down on the wheels is no crash;
 that the same input gives the same time to the millisecond and a skipped gate does not count and is reported; that nothing in view is left undrawn on any shape of screen; that the medal times
 baked into the page are what its bots drive today, and that somebody with keys and slow eyes gets round every road;
-that a ghost's tape follows the drive to the finish; and that sixty roads of the day never run into themselves.
+that a ghost's tape follows the drive to the finish; that sixty roads of the day never run into themselves;
+and that whoever reverses from the start stays on tar and is stopped by the barrier.
 Any change to a road or a tyre moves the medals: run `--times` and put its line into the page.
+
+`blind_crest_shadows.mjs` serves the page with a paint that shows only light and shade, drives along in steps of 3 m and
+follows points on the ground: none may change between light and shade because the car has moved, and what lies behind a hill,
+seen from the sun, must be dark. Run it after a change to `shade`, `beam`, `hills`, `farShadow` or the shadow maps.
 
 ## Snake (Serpentine)
 
