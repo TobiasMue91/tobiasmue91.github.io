@@ -68,7 +68,8 @@ try {
         const p = await browser.newPage({viewport:{width:390,height:720},isMobile:true,hasTouch:true,permissions:['clipboard-read','clipboard-write']});
         p.setDefaultTimeout(10000);
         p.on('pageerror', e => errors.push(e.message));
-        await p.route('https://**', r => { outside.push(r.request().url()); return r.abort(); });
+        // The page's own web fonts are the one thing it may ask for.
+        await p.route('https://**', r => { if (!r.request().url().startsWith('https://fonts.gstatic.com/')) outside.push(r.request().url()); return r.abort(); });
         await mirrorCdn(p, join(root,'node_modules'));
         await p.goto(origin + '/' + file);
         return p;
@@ -332,6 +333,20 @@ try {
         }), 'Stopped');
         await p.close();
         console.log('Undo without doubles, late microphone and Stop during the engine download passed.');
+    }
+    // Every pair the machine on the first screen shows is a conversion the page really has.
+    {
+        const p = await open();
+        const pairs = await p.evaluate(() => shown.map(() => {
+            machine.querySelector('.in').dispatchEvent(new Event('animationiteration'));
+            const [from, to] = machine.querySelector('.show').textContent.split(' ▸ ').map(x => x.toLowerCase());
+            const mime = ext => Object.keys(FORMAT_REGISTRY).find(m => FORMAT_REGISTRY[m].ext === ext);
+            return [from + ' ' + to, reachableFrom(mime(from)).has(mime(to)), machine.querySelector('.out text').textContent.toLowerCase() === to];
+        }));
+        assert.equal(new Set(pairs.map(x => x[0])).size, pairs.length);
+        assert.ok(pairs.every(x => x[1] && x[2]), JSON.stringify(pairs));
+        await p.close();
+        console.log('The pairs the machine shows passed.');
     }
     assert.deepEqual(errors,[]);
     assert.deepEqual(outside,[]);
