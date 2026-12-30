@@ -86,6 +86,10 @@ Many visitors read a page through Chrome's translator, which takes every text fo
 `1.580,17 €`. Put `translate="no"` (in a script `el.translate = false`) on what must stay as it is: words to type, letters and cards, code, the visitor's own text, output to copy,
 an amount that stands alone. Not on labels, and not on a word or amount inside a sentence, which it tears apart. `npm run test:translated` checks every page.
 
+A Windows contrast theme takes every background, shadow and gradient away: Minesweeper had no field there, Mastermind no pegs, and no tab showed that it was open. `contrast.js` (its header says how) gives buttons an edge and marks
+what is pressed or picked; `related.js` loads it where such a theme is on, a page without `related.js` loads `<script src="../contrast.js" defer></script>` after its viewport tag. A board, pieces, colour samples or a sheet for dark ink, whatever backgrounds
+alone draw, keep their colours with `@media (forced-colors: active) { #board { forced-color-adjust: none } }` at the end of the page's CSS. `npm run test:contrast` checks every page.
+
 Browsers leave backgrounds out when they print, and a background laid over something comes out as white: Sudoku printed an empty box, the Nonogram no grid, the Flashcard Maker a blank page on Ctrl+P. A page people
 put on paper (a puzzle, cards, a plan) draws a sheet of its own on `beforeprint`, with lines and letters and no buttons: copy `paperSVG` and the `@media print` rules of `games/nonogram.html`. Look at the result with
 `page.pdf({printBackground: false})`. `npm run test:paper` checks the pages that do it.

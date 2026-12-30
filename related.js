@@ -45,6 +45,19 @@ if ([...document.scripts].some(s => s.text.includes('AudioContext'))) {
     document.head.append(s);
 }
 
+// Edges for buttons and a mark on what is picked, under a Windows contrast theme, which takes every background away.
+(() => {
+    const forced = matchMedia('(forced-colors: active)'), src = new URL('contrast.js', document.currentScript.src);
+    const go = () => {
+        if (!forced.matches || document.querySelector('script[src$="contrast.js"]')) return;
+        const s = document.createElement('script');
+        s.src = src;
+        document.head.append(s);
+    };
+    go();
+    forced.addEventListener('change', go);
+})();
+
 (() => {
     if (!window.customElements || customElements.get('related-pages')) return;
     const ROOT = new URL('.', document.currentScript.src);
