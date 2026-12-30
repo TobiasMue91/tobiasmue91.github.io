@@ -2,7 +2,7 @@
 // Shadow test for games/blind_crest.html (Loose Chippings), in Chromium.
 //
 // The page once left the hills out of its shadow maps and dropped trees by their distance from the car: trees behind a cliff threw
-// their shadows through it, and whole slopes went dark or light as the car drove on by a metre. The road and the country stand still and so
+// their shadows through it, and the shadows beside the car turned into others within a few metres. The road and the country stand still and so
 // does the sun, so a point of them that lies in the shade must lie in the shade wherever the car is.
 //
 //   node test/blind_crest_shadows.mjs                     # four roads, about half a minute
