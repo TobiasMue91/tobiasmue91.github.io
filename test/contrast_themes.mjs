@@ -55,6 +55,7 @@ const MEANT = {
     mind_meter: [['#homeMeter', 'behind the sheet of the test just begun']],
     procession: [['#crowd', 'the crowd in the dark, which moves and has cards before it']],
     emoji_horde_survival: [['#field', 'a field full of what comes at the player']],
+    emoji_horde: [['#stage', 'the same']],
     drawing_for_kids: [['in #sheet', 'the sheet behind the pictures to choose from']],
     virtual_art_gallery: [['#view', 'the hall before its library has come, which this suite does not let through']],
     image_editor: [['div.lamp', 'the lamp in the name']],
