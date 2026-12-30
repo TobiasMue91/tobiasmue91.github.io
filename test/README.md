@@ -4008,6 +4008,28 @@ from jsDelivr (it fails if the installed version differs from the page's pin), u
 | `decode` | pixels to text and back: non-ASCII, 1500 characters, inverted codes, two codes in one image, a blank image |
 
 
+## Dice Roller
+
+```sh
+npm run test:dice                         # or: node test/dice_roller.mjs
+node test/dice_roller.mjs odds table      # named suites only
+npx http-server -p 8099                   # the page suite needs it, and is skipped without it
+```
+
+`dice_roller.mjs` runs `<script id="core">` (notation, rolling, odds) and `<script id="solids">` (the solids and the throw) of
+`tools/online_dice_roller.html` in Node's `vm`. The page draws the numbers first and then turns each die within its own symmetry, so that a
+simulated throw ends on them: the suite reads every die back off its final pose. It takes about fifteen seconds.
+
+| suite | what it checks |
+| --- | --- |
+| `read` | what people type, `2W6`, `4D6 drop the lowest`, `d20 adv + 5`, `6x 4d6dl1`, and that the canonical text reads back to the same roll; what is refused, and in which words |
+| `roll` | dice given by hand: keep, drop, explode, reroll, successes, precedence, rounding down |
+| `odds` | 45 rolls against every outcome counted one by one; published averages (advantage 13.825, 4d6 drop lowest 12.2446); a thousand dice stay fast |
+| `fair` | bits that would favour low numbers are drawn again; chi-squared over 600,000 dice |
+| `table` | opposite sides add up; 3,000 throws: the side on top is the number drawn, upright and not mirrored, no snap at the end, all dice on the table and apart |
+| `page` | (Chromium) first screen on five window sizes, a tap, advantage, mixing, typing, errors, saved rolls, two tabs, reload, damaged saves, links, a table of no size |
+
+
 ## Decision Wheel
 
 ```sh
