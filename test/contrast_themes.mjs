@@ -53,6 +53,9 @@ const MEANT = {
     online_voice_recorder: [['#trace', 'the ruling of an empty display']],
     learn_piano: [['icon, Step', 'the steps of a lesson, frames now, the present one in the colour of what is picked']],
     mind_meter: [['#homeMeter', 'behind the sheet of the test just begun']],
+    procession: [['#crowd', 'the crowd in the dark, which moves and has cards before it']],
+    emoji_horde_survival: [['#field', 'a field full of what comes at the player']],
+    drawing_for_kids: [['in #sheet', 'the sheet behind the pictures to choose from']],
     virtual_art_gallery: [['#view', 'the hall before its library has come, which this suite does not let through']],
     image_editor: [['div.lamp', 'the lamp in the name']],
 };

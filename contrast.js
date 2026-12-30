@@ -22,7 +22,7 @@
    Test: npm run test:contrast */
 (() => {
     const forced = matchMedia('(forced-colors: active)');
-    const PRESSABLE = 'button,summary,input[type=button],input[type=submit],input[type=reset],[role=button],[role=tab],[role=radio],[role=option],[role=switch],[role=checkbox],[role=menuitemradio],a[class],label:has(input[type=radio],input[type=checkbox])';
+    const PRESSABLE = 'button,summary,input[type=button],input[type=submit],input[type=reset],[role=button],[role=tab],[role=radio],[role=option],[role=switch],[role=checkbox],[role=menuitemradio],a[class],a:has(> svg),label:has(input[type=radio],input[type=checkbox])';
     const PICKED = '[aria-pressed=true],[aria-selected=true],[aria-checked=true],[aria-current]:not([aria-current=false]),.on,.active,.selected,.sel,.current,.is-active,.is-on,.picked,.chosen';
     const CSS = `@media (forced-colors: active) {
 [data-contrast=edge] { outline: 1px solid ButtonBorder; outline-offset: -1px }
@@ -55,8 +55,9 @@ input[data-contrast=slider]::-moz-range-thumb { background: Highlight !important
         }
         const edge = ['Top', 'Bottom', 'Left', 'Right'].filter(k => parseFloat(s[`border${k}Width`]) > 0 && s[`border${k}Style`] !== 'none').length;
         // A link counts only where the page has made a button of it; a word in a sentence has the theme's own colour for links
-        if (e.tagName === 'A' && !/inline-|block|flex|grid/.test(s.display)) return;
-        if (e.tagName === 'A' && !(parseFloat(s.paddingTop) >= 4 && parseFloat(s.paddingLeft) >= 6)) return;
+        const word = e.innerText?.trim(), roomy = parseFloat(s.paddingTop) >= 4 && parseFloat(s.paddingLeft) >= 6;
+        if (e.tagName === 'A' && !word && e.offsetWidth) return icon(e);
+        if (e.tagName === 'A' && !(/inline-|block|flex|grid/.test(s.display) && roomy)) return;
         e.dataset.contrast = edge > 2 || e.tagName === 'SUMMARY' ? 'plain' : tight(e) ? 'word' : 'edge';
         if (!e.offsetWidth) return shown.observe(e); // its room and its icon can only be looked at once it is there
         icon(e);
