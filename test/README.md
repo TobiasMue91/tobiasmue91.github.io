@@ -4310,7 +4310,9 @@ bonus and refills it. `pacing` plays bots: a random shooter has to lose in rough
 regular event without being the rule. Measured when tuned (the default run): random 22, careful 100, exhaustive 130 shots (medians);
 about a fifth of a careful bot's shots drop a cluster.
 
-## Blind Crest
+## Loose Chippings
+
+Called Blind Crest until the end of 2026; the file, the save keys and this suite keep that name.
 
 ```sh
 npm run test:blindcrest                  # or: node test/blind_crest.mjs [notes|car|hands|clock|sight|medals|ghosts|daily]
@@ -4547,6 +4549,12 @@ that the first break, the off-by-one removal and the longest palindrome inside a
 strip of pairs never hides the first break and its hidden counts add up, that a pasted list loses its numbering
 and bullets, and that cutting long text into pieces before `Intl.Segmenter` (which is quadratic on one long
 string in V8) gives the same clusters as segmenting it whole. The `segment` suite walks 196,000 code points.
+
+## File Type Identifier
+
+`npm run test:filetype` runs the detector from `tools/file_type_identifier.html` in Node without a network.
+It checks the renamed example, text and binary signatures, uncertain verdicts, a missing or stalled library,
+a reader that throws and a more specific result from the library. It does not test the CDN or browser UI.
 
 ## Batch File Renamer
 
