@@ -6,10 +6,11 @@
 
    * Buttons, tabs and the like get an edge where they have none; what is pressed, picked or checked (aria-pressed, -selected, -checked, -current, or a
      class such as "on" and "active") gets a thick one in the theme's own colour for that.
+     Where there is no room for an edge the word is underlined, and an icon whose own colour cannot be seen on the theme's ground takes the text's.
      A label around a radio button or a box that the page hides counts as a button, too.
    * Sliders whose look is the page's own get a line and a thumb.
    * An empty element that has its background or its width from a style attribute is a colour sample or the filling of a bar: it keeps its colour.
-   * What is marked in a text (<mark>) gets a frame, and the text's colour: the browser takes it for black on yellow and writes it in black, on black
+   * What is marked in a text (<mark>) gets a dotted frame, and the text's colour: the browser takes it for black on yellow and writes it in black, on black
      where the page has given it another background.
    What it cannot know is a page's own to say: a board, pieces, colour samples, whatever is drawn by backgrounds alone or means something by its colour.
    Such a part keeps its colours with one line of the page's CSS, and this file then leaves everything in it alone:
@@ -28,7 +29,10 @@
 input[data-contrast=hidden] + :is(label, span) { outline: 1px solid ButtonBorder; outline-offset: -1px }
 [data-contrast]:not(html):is(${PICKED}, :has(input:checked)), input[data-contrast=hidden]:checked + :is(label, span) { outline: 3px solid Highlight; outline-offset: -2px }
 [data-contrast]:is(:focus-visible, :has(input:focus-visible)), input[data-contrast=hidden]:focus-visible + :is(label, span) { outline: 4px double CanvasText; outline-offset: 1px }
-mark { background: none !important; color: CanvasText !important; outline: 2px solid Highlight }
+[data-contrast=word] { text-decoration: underline }
+[data-contrast=word]:is(${PICKED}) { outline-offset: 2px }
+:where(${PICKED}):where([data-contrast]:not(html)) { z-index: 1 }
+mark { background: none !important; color: CanvasText !important; outline: 2px dotted CanvasText }
 :is(div, span, i, b, em, button):is([style*="background"], [style*="width:"]):empty { forced-color-adjust: none }
 :is(div, span, i, b):has(> :is(div, span, i, b)[style*="width:"]:empty:only-child) { outline: 1px solid GrayText }
 input[data-contrast=slider] { forced-color-adjust: none; background: linear-gradient(CanvasText, CanvasText) center / 100% 3px no-repeat !important; box-shadow: none !important }
@@ -53,7 +57,29 @@ input[data-contrast=slider]::-moz-range-thumb { background: Highlight !important
         // A link counts only where the page has made a button of it; a word in a sentence has the theme's own colour for links
         if (e.tagName === 'A' && !/inline-|block|flex|grid/.test(s.display)) return;
         if (e.tagName === 'A' && !(parseFloat(s.paddingTop) >= 4 && parseFloat(s.paddingLeft) >= 6)) return;
-        e.dataset.contrast = edge > 2 || e.tagName === 'SUMMARY' ? 'plain' : 'edge';
+        e.dataset.contrast = edge > 2 || e.tagName === 'SUMMARY' ? 'plain' : tight(e) ? 'word' : 'edge';
+        icon(e);
+    };
+    // A frame on a word without room around it would touch its letters: such a button is underlined instead
+    const tight = e => {
+        if (!e.innerText || e.innerText.trim().length < 2) return false;
+        const r = document.createRange(), b = e.getBoundingClientRect();
+        r.selectNodeContents(e);
+        const t = r.getBoundingClientRect();
+        return t.width > 0 && Math.min(t.left - b.left, b.right - t.right) < 3;
+    };
+    // An icon drawn in a colour of the page's own, dark on dark or white on white now, takes the colour of the words on buttons
+    const light = c => { const m = c.match(/[\d.]+/g); return !m || m[3] === '0' ? null : m[0] * .3 + m[1] * .55 + m[2] * .15; };
+    const icon = e => {
+        const ground = light(getComputedStyle(document.documentElement).backgroundColor) ?? light(getComputedStyle(document.body).backgroundColor) ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 0 : 255);
+        for (const svg of e.querySelectorAll('svg')) {
+            const inks = [];
+            for (const part of svg.querySelectorAll('path,rect,circle,ellipse,line,polyline,polygon,use')) {
+                const s = getComputedStyle(part);
+                for (const k of ['fill', 'stroke']) { const v = s[k] === 'none' ? null : light(s[k]); if (v !== null) inks.push([part, k, v]); }
+            }
+            if (inks.length && inks.every(([, , v]) => Math.abs(v - ground) < 70)) inks.forEach(([part, k]) => part.style.setProperty(k, 'ButtonText', 'important'));
+        }
     };
     const all = root => { if (root.matches?.(PRESSABLE + ',input[type=range]')) look(root); root.querySelectorAll?.(PRESSABLE + ',input[type=range]').forEach(look); };
 
@@ -70,7 +96,7 @@ input[data-contrast=slider]::-moz-range-thumb { background: Highlight !important
         let fresh = new Set(), wait = 0;
         new MutationObserver(list => {
             for (const m of list) for (const n of m.addedNodes) if (n.nodeType === 1) fresh.add(n);
-            if (fresh.size && !wait) wait = setTimeout(() => { wait = 0; const now = fresh; fresh = new Set(); now.forEach(n => { if (n.isConnected) all(n); }); }, 60);
+            if (fresh.size && !wait) wait = setTimeout(() => { wait = 0; const now = fresh; fresh = new Set(); now.forEach(n => { if (!n.isConnected) return; all(n); if (n.closest('svg') || n.tagName === 'svg') { const b = n.closest('[data-contrast]:not(html)'); if (b) icon(b); } }); }, 60);
         }).observe(document.body, {childList: true, subtree: true});
     };
     go();

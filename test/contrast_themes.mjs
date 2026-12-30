@@ -9,7 +9,7 @@
 // Until this suite nobody had looked: Minesweeper had no field, the Nonogram no grid, Mastermind no pegs, Yacht no dice, and no tab showed which one was open.
 // Every page is opened once and photographed in both modes, on the first screen and behind a Start or Play button. Promises:
 //   gone    a part without words (a cell, a piece, a colour sample) that stands out from what is around it still does under the theme
-//   words   a word that could be read still can be: the browser sees to nearly all of them, but not to a <mark> with a background of the page's own
+//   words   a word that could be read, and the icon on a button, still can be: the browser sees to nearly all of them, but not to a <mark> with a background of the page's own
 //   faint   a drawing (canvas or SVG) has not lost a fifth of what stood out in it: dark ink on a sheet that the theme has taken away
 //   alike   of buttons, tabs and tiles side by side that differ by their fill (picked, right, wrong) the theme still shows which differs
 // Two cures: contrast.js (loaded by related.js, or by the page) gives buttons an edge and marks what is pressed, picked or checked; a board whose colours
@@ -116,6 +116,7 @@ const collect = again => {
             if (!seen(e)) continue;
             const r = box(e);
             if (window.__words.length < 500 && r.h < 60 && [...e.childNodes].some(n => n.nodeType === 3 && /[\p{L}\p{N}]{2}/u.test(n.data)) && fits(r) && onTop(e, r)) window.__words.push(e);
+            else if (window.__words.length < 500 && e.matches('button,[role=button],a') && !e.innerText?.trim() && r.w > 15 && r.h > 15 && r.w < 90 && fits(r) && onTop(e, r)) window.__words.push(e);
             if (!fits(r) || !onTop(e, r)) continue;
             if (!/^(INPUT|TEXTAREA|SELECT|IMG|CANVAS|VIDEO|IFRAME|SVG|BR|A)$/i.test(e.tagName) && !e.innerText?.trim() && !e.querySelector('svg,img,canvas,video,input,iframe') && e.querySelectorAll('*').length < 6) window.__parts.push(e);
         }
@@ -126,7 +127,7 @@ const collect = again => {
             if (set.length > 1 && (/BUTTON|LABEL/.test(tag) || set.some(k => k.matches('[role],[tabindex],[onclick]')) || /tile|cell|key|tab|chip|opt|letter|seg/i.test(set[0].className))) window.__sets.push(set);
         }
     }
-    return {art: window.__art.map(e => ({name: label(e), of: label(e.parentElement), seen: e.checkVisibility({opacityProperty: true, visibilityProperty: true}), ...box(e)})), words: window.__words.map(e => ({name: label(e), text: e.textContent.trim().slice(0, 24), ...box(e)})), parts: window.__parts.map(e => ({name: label(e), of: label(e.parentElement), ...box(e)})), sets: window.__sets.map(s => ({of: label(s[0].parentElement), each: s.map(e => ({name: label(e), state: picked(e), press: /BUTTON|LABEL|^A$/.test(e.tagName), text: e.innerText.trim().replace(/\s+/g, ' ').slice(0, 18), style: [e, ...e.querySelectorAll(':scope > *')].slice(0, 4).map(style).join(), ...box(e)}))}))};
+    return {art: window.__art.map(e => ({name: label(e), of: label(e.parentElement), seen: e.checkVisibility({opacityProperty: true, visibilityProperty: true}), ...box(e)})), words: window.__words.map(e => ({name: label(e), text: e.textContent.trim().slice(0, 24) || 'icon, ' + (e.getAttribute('aria-label') || e.title), ...box(e)})), parts: window.__parts.map(e => ({name: label(e), of: label(e.parentElement), ...box(e)})), sets: window.__sets.map(s => ({of: label(s[0].parentElement), each: s.map(e => ({name: label(e), state: picked(e), press: /BUTTON|LABEL|^A$/.test(e.tagName), text: e.innerText.trim().replace(/\s+/g, ' ').slice(0, 18), style: [e, ...e.querySelectorAll(':scope > *')].slice(0, 4).map(style).join(), ...box(e)}))}))};
 };
 
 const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg'};
