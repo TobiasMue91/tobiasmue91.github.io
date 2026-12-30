@@ -12,7 +12,12 @@
 //   node test/everything_converter.mjs --url=http://localhost:8099/tools/everything_converter.html
 //   node test/everything_converter.mjs --mirror            # CDN libraries from node_modules
 //
-// Suites: graph, detect, edges, roundtrip, adversarial, codecs, media, ui.
+// Suites: graph, detect, edges, roundtrip, adversarial, codecs, media, documents, ui.
+//
+// `documents` turns Word files, slides, e-books, rich text, spreadsheets and web pages into PDFs and reads those back with
+// pdf.js: the words are there and in order, page numbers are the page's own, headings stand on one page with their text, no
+// source code is printed, nothing is fetched or run. Its files are built in everything_converter_documents.js. A Word file
+// once came out as three pages of HTML source, marked "done". It also checks that a phone shows the file, the button and the result.
 //
 // Needs `npm i -D playwright` and a server on the page's URL (npx http-server -p 8099).
 // Converters that pull a library from a CDN are reported as SKIP when the CDN is
@@ -34,7 +39,7 @@ const URL_ = urlArg ? urlArg.slice(6) : 'http://127.0.0.1:8099/tools/everything_
 const EXE = process.env.CHROMIUM_PATH || undefined;
 const mirrorArg = args.find(a => a === '--mirror' || a.startsWith('--mirror='));
 const MIRROR = mirrorArg ? (mirrorArg.includes('=') ? mirrorArg.split('=')[1] : join(HERE, '..', 'node_modules')) : null;
-const ALL = ['graph', 'detect', 'edges', 'roundtrip', 'adversarial', 'codecs', 'media', 'ui'];
+const ALL = ['graph', 'detect', 'edges', 'roundtrip', 'adversarial', 'codecs', 'media', 'documents', 'ui'];
 const picked = args.filter(a => !a.startsWith('--'));
 const suites = picked.length ? picked : ALL;
 
@@ -866,6 +871,109 @@ if (suites.includes('media')) {
         for (const [label, v] of Object.entries(r)) {
             v.ok && (v.size === undefined || v.size > 0) ? pass(`${label}${v.size ? ` (${v.size} B)` : ''}`) : fail(label, v.err || 'empty output');
         }
+    }
+}
+
+// ===== documents: what people print, as pages with words ================================
+if (suites.includes('documents')) {
+    section('documents');
+    await page.addScriptTag({content: readFileSync(join(HERE, 'everything_converter_documents.js'), 'utf8')});
+    const asked = [];
+    // What the page's own rules stop is reported as a request too, but it never leaves the browser.
+    page.on('requestfinished', q => { if (/evil\.example/.test(q.url())) asked.push(q.url()); });
+    page.on('requestfailed', q => { if (/evil\.example/.test(q.url()) && q.failure()?.errorText !== 'csp') asked.push(q.url()); });
+    let reachable = true;
+    try { await page.evaluate(() => window.__buildDocuments()); } catch (e) {
+        reachable = !isNetworkError(e.message);
+        reachable ? fail('the documents could be built', e.message) : skip('documents', 'CDN unreachable');
+    }
+    if (reachable) {
+        const PDF = 'application/pdf', XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+        const check = (what, ok, detail) => ok ? pass(what) : fail(what, detail);
+        const turn = (name, target, options) => page.evaluate(a => window.__convertDocument(...a), [name, target, options]);
+        const has = (what, r, words, none = /<\/?[a-z]|base64|\{\\|&[a-z]+;/i) => {
+            const flat = (r.text || '').replace(/\s+/g, ' '), missing = words.filter(w => !flat.includes(w));
+            check(what, r.status === 'done' && !missing.length && !none.test(flat), `${r.status} ${r.error || ''} by ${r.path}; missing: ${missing.join(', ') || 'nothing'}; ${none.test(flat) ? 'source code in it: ' + flat.match(none)[0] : ''}\n${flat.slice(0, 300)}`);
+        };
+
+        const word = await turn('report', null);
+        check('a Word file is offered as a PDF', word.first === PDF, word.first);
+        has('Word to PDF has the words', word, ['Quarterly report Grüße', 'bold', 'Привет', 'Zürich', '1,200', 'Line 60 of the body']);
+        const n = word.pages?.length || 0, joined = q => q.words.map(x => x.t).join(' ').replace(/\s+/g, ' ');
+        check('every page says its own number', n >= 3 && word.pages.every((q, i) => joined(q).includes(`Page ${i + 1} of ${n}`)), word.pages?.map(q => joined(q).slice(-40)).join('\n'));
+        check('the head stands on every page, inherited by the next section', n && word.pages.every(q => joined(q).includes('Running head')));
+        const last = word.pages?.[n - 1];
+        check('a section on turned paper begins a new, turned page', last && last.w > last.h && joined(last).includes('Sideways page') && word.pages.slice(0, -1).every(q => q.h > q.w && !joined(q).includes('Sideways')), JSON.stringify(word.pages?.map(q => [q.w, q.h])));
+        const toc = word.pages?.[0].words.filter(x => /^(42|\.{5,}.*|Chapter.*)$/.test(x.t.trim())), num = word.pages?.[0].words.find(x => /42$/.test(x.t.trim()));
+        check('a tab goes to its stop, with dots before the number', num && toc.some(x => /\.{5}/.test(x.t)) && Math.abs(num.x + num.w - (1417 + 9000) / 20) < 4, JSON.stringify([toc, num]));
+        const letter = await turn('letter', PDF);
+        check('the letterhead of the first page is on that page only', letter.pages?.length > 1 && letter.pages.every((q, i) => joined(q).includes('Letterhead') === !i && joined(q).includes('Running head') === !!i), letter.pages?.map(q => joined(q).slice(0, 60)).join('\n'));
+        const heads = await turn('headings', PDF), alone = heads.pages?.filter(q => /^Heading/.test(q.words[q.words.length - 1]?.t || ''));
+        check('no heading stands alone at the foot of a page', heads.pages?.length > 2 && !alone.length, heads.error || `${alone?.length} pages end with one`);
+        const cols = await turn('columns', PDF), order = (cols.text || '').match(/Item\d+/g) || [];
+        check('columns run on over the pages in reading order', cols.pages?.length > 1 && order.length === 120 && order.every((x, i) => x === `Item${i + 1}`), order.slice(0, 40).join(' '));
+        const a4 = await turn('odt', PDF, {paperSize: 'a4'}), us = await turn('odt', PDF, {paperSize: 'letter'});
+        check('the paper is the one chosen', a4.pages?.[0].h === 842 && us.pages?.[0].h === 792, `${a4.pages?.[0].h} ${us.pages?.[0].h}`);
+        has('OpenDocument to PDF', a4, ['Open heading', 'Plain and', 'bold', 'first point', 'Cell A', 'Cell B']);
+        const epub = await turn('epub', null);
+        has('an e-book to PDF, in the order of its spine', epub, ['Chapter the first', 'It began.', 'Chapter the second', 'It ended.']);
+        check('each chapter begins a page', epub.pages?.length === 2 && joined(epub.pages[0]).includes('It began') && joined(epub.pages[1]).includes('It ended'), epub.text);
+        has('rich text to PDF', await turn('rtf', null), ['Rich heading', 'Grüße', 'red', 'Пр', '•', 'Left', 'Right', 'The end'], /Secret|\\|fonttbl/);
+        const talk = await turn('pptx', null);
+        check('slides to PDF: one page each, in the order of the talk', talk.pages?.length === 2 && joined(talk.pages[0]).includes('Shown first') && joined(talk.pages[1]).includes('Shown second'), talk.error || talk.text);
+        const low = talk.pages?.[0].words.find(x => /Low/.test(x.t));
+        check('words stand where they stood on the slide', talk.pages?.[0].w === 960 && low && Math.abs(low.x - (6000000 + 91440) / 12700) < 3, JSON.stringify([talk.pages?.[0].w, low]));
+        has('every sheet of a workbook to PDF, dates as dates', await turn('xlsx', PDF), ['Sales', '2026-03-01', '2.50', '01067', 'Käse', 'Costs', 'sheet too'], /46082|\|/);
+        const sheet = await turn('xlsx', 'text/csv');
+        check('a workbook to CSV says that there are more sheets', /2026-03-01,Tea,2\.50,01067/.test(sheet.text) && sheet.notes.some(t => /2 sheets/.test(t)), sheet.text + sheet.notes);
+        check('dates in JSON are dates', /"2026-03-01"/.test((await turn('xlsx', 'application/json')).text));
+        const xls = await turn('xls', XLSX);
+        check('an old .xls becomes an .xlsx with all its sheets', xls.mime === 'application/vnd.ms-excel' && xls.sheets?.join() === 'Sales,Costs', JSON.stringify(xls));
+        has('a CSV from Excel to PDF is a table', await turn('csv', PDF), ['Name', 'Müller; A', '3,50'], /\||;3/);
+        has('Markdown to PDF', await turn('md', null), ['A heading', 'bold'], /[#*|]/);
+        const mdOut = await turn('report', 'text/markdown');
+        check('Word to Markdown keeps heading, bold and table', /^# Quarterly/m.test(mdOut.text) && /\*\*bold\*\*/.test(mdOut.text) && /\| *Zürich *\|/.test(mdOut.text), mdOut.text?.slice(0, 300));
+        has('plain text to PDF', await turn('txt', PDF), ['A table', 'Привет €']);
+        const web = await turn('html', null), evil = await page.evaluate(() => window.__evil);
+        check('a web page to PDF runs nothing and fetches nothing', web.status === 'done' && evil === undefined && !asked.length, `${web.error} ${evil} ${asked}`);
+        check('its links work, a script behind one does not', web.pages?.[0].links.join() === 'https://example.org/x', web.pages?.[0].links.join());
+        const jpg = await turn('report', 'image/jpeg');
+        check('Word to JPG shows its pages', jpg.size && jpg.size[1] > jpg.size[0] * 3, JSON.stringify(jpg));
+        const old = await turn('oldDoc', null), locked = await turn('locked', null), broken = await turn('damaged', PDF);
+        check('an old .doc is refused with the way out', !old.first && /save it as \.docx/.test(old.unknown) && old.status === 'ready' && !old.error, JSON.stringify(old));
+        check('a locked file is named as such', !locked.first && /password/.test(locked.unknown), JSON.stringify(locked));
+        check('a damaged file is not marked done', broken.status === 'error' && /damaged/.test(broken.error), JSON.stringify(broken));
+
+        // On a phone the file just chosen stood 170 pixels below the screen, and nothing seemed to have happened.
+        const before = page.viewportSize();
+        await page.setViewportSize({width: 390, height: 664});
+        const seen = sel => page.evaluate(q => { const b = document.querySelector(q)?.getBoundingClientRect(); return !!b && b.height > 0 && b.top >= 0 && b.bottom <= innerHeight; }, sel);
+        await page.evaluate(() => { scrollTo(0, 0); return handleFiles([window.__D.odt]); });
+        await page.waitForTimeout(700);
+        const spots = await page.evaluate(() => ['.file-card', '.quick-btn[aria-pressed="true"]', '#convertBtn'].map(q => { const b = document.querySelector(q)?.getBoundingClientRect(); return b && [q, Math.round(b.top), Math.round(b.bottom)]; }));
+        check('on a phone the chosen file and the button are in sight', spots.every(b => b && b[1] >= 0 && b[2] <= 664 && b[2] > b[1]), JSON.stringify(spots));
+        check('the button says what it does', (await page.textContent('#convertBtn')).trim() === 'Convert to PDF', await page.textContent('#convertBtn'));
+        await page.click('#convertBtn');
+        await page.waitForSelector('.output-card .btn-download', {timeout: 20000});
+        await page.waitForTimeout(1200);
+        check('and so is the result', await seen('.output-card .btn-download'));
+        await page.click('.quick-btn:not([aria-pressed="true"])');
+        check('another target leaves the result there until it is made', await page.isVisible('.output-card .btn-download') && (await page.textContent('.output-card .output-name')).endsWith('.pdf'));
+        await page.evaluate(() => handleFiles([window.__D.md]));
+        await page.evaluate(() => executeBatchChain());
+        const first = await page.evaluate(() => { window.__kept = inputFiles[0].convertedBlob; return inputFiles.map(n => n.convertedName).join(); });
+        await page.evaluate(() => handleFiles([window.__D.oldDoc, window.__D.txt]));
+        await page.evaluate(() => executeBatchChain());
+        const later = await page.evaluate(() => ({same: window.__kept === inputFiles[0].convertedBlob, states: inputFiles.map(n => n.status).join(), failed: !!document.querySelector('#outputCards .error-box'), cards: document.querySelectorAll('.output-card').length}));
+        check('files added later do not have the first ones made again, an unreadable one is no failure', first === 'letter.txt,notes.pdf' && later.same && later.states === 'done,done,ready,done' && !later.failed && later.cards === 3, JSON.stringify([first, later]));
+        await page.evaluate(() => resetAll());
+        const ask = q => page.evaluate(v => { document.getElementById('finderInput').value = v; runFormatFinder(); return document.getElementById('finderResult').textContent; }, q);
+        for (const [q, want] of [['epub to pdf', /^✓ Yes.*E-?book.*PDF/i], ['word to pdf', /^✓ Yes.*Word.*PDF/], ['heic to jpg', /^✓ Yes/], ['pdf to docx', /^✗ No/], ['doc', /^✗.*save it as \.docx/], ['doc to pdf', /^✗.*\.docx/], ['epub', /^✓ Yes[^:]*:PDF/], ['zzz', /isn't a recognized/]]) {
+            const got = await ask(q);
+            check(`"${q}" gets its answer`, want.test(got), got.slice(0, 160));
+        }
+        check('starting over shows the first screen again', await page.isVisible('#finderInput') && !(await page.isVisible('#convertBtn')));
+        if (before) await page.setViewportSize(before);
     }
 }
 

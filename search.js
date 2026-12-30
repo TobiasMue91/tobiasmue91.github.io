@@ -88,7 +88,7 @@
         document_scanner: 'adobe scan, camscanner, microsoft lens, office lens, genius scan, photo to pdf, picture to pdf, scan to pdf, receipt scanner, scan paper, make photo look scanned',
         drawing_for_kids: 'coloring pages, colouring pages, coloring book, colouring book, coloring sheets, printable coloring pages, paint, painting', emoji_search: 'emoji copy and paste, emojis, smiley, emoji keyboard, emoji list',
         epub_reader: 'ebook reader, open epub',
-        everything_converter: 'file converter, excel to json, heic mp3 mp4 mov docx jpg png webp, heic to jpg, mp4 to mp3, video to mp3, extract audio from video',
+        everything_converter: 'file converter, word to pdf, docx to pdf, doc to pdf, powerpoint to pdf, pptx to pdf, ppt to pdf, excel to pdf, xlsx to pdf, epub to pdf, odt to pdf, rtf to pdf, excel to json, heic mp3 mp4 mov docx jpg png webp, heic to jpg, mp4 to mp3, video to mp3, extract audio from video',
         expense_splitter: 'splitwise tricount settle up debts bill whom roommates travel shared costs, split expenses',
         family_tree_builder: 'ancestry, genealogy, gedcom viewer, ged file, family tree maker, pedigree chart', favicon_generator: 'ico converter, png to ico', file_renamer: 'bulk rename, batch rename',
         file_size_converter: 'mb to gb, gb to mb, bytes', file_type_identifier: 'unknown file, what kind of file is this',

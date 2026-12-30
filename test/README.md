@@ -113,7 +113,7 @@ Chromium rather than unit-testing extracted copies of its code, because the fail
 matter there are the quiet ones — a conversion that returns the wrong file type, a parser
 that drops half its input, a route through five steps that could never work.
 
-Eight suites:
+Nine suites:
 
 | suite | what it checks |
 | --- | --- |
@@ -124,9 +124,14 @@ Eight suites:
 | `adversarial` | malformed, empty, unicode and otherwise unkind input |
 | `codecs` | the hand-written QR, BMP and TIFF codecs against reference implementations |
 | `media` | the ffmpeg engine under failure — crashes, repeated failures, formats that once failed every time |
+| `documents` | Word, slides, e-books, rich text, spreadsheets, Markdown and web pages turned into PDFs, read back with pdf.js: words, order, page numbers, heads and feet, page breaks, links, no source code printed, nothing fetched or run; locked, old and damaged files say so; on a phone the file, the button and the result are in sight |
 | `ui` | the real page flows with a hostile file name, merging, and the default target a dropped file gets |
 
-Fixtures are generated at runtime — `everything_converter_fixtures.js` is injected into the
+`edges` makes some 170 FFmpeg runs on one page, which the tab only survives because the page replaces the engine every 20 runs.
+One engine used to take the tab down after 50 to 85, and this suite with it.
+
+Fixtures are generated at runtime — the office files in `everything_converter_documents.js`, the rest in
+`everything_converter_fixtures.js`, which is injected into the
 page and builds one sample per format (using the tool's own converters for the formats with
 no convenient literal form), and `tiff_fixtures.mjs` writes TIFFs from the spec in every
 byte order, photometric interpretation, strip layout and compression the decoder claims to
@@ -1945,8 +1950,8 @@ npm run test:tts            # Text to Speech suite (plain Node; its page suite n
 
 `test/everything_converter.mjs` drives
 `tools/everything_converter.html` in headless Chromium and is worth running after any change
-to it. Eight suites — `graph`, `detect`, `edges`, `roundtrip`, `adversarial`, `codecs`, `media`,
-`ui` — run together or by name (`node test/everything_converter.mjs graph edges`). Without
+to it. Nine suites — `graph`, `detect`, `edges`, `roundtrip`, `adversarial`, `codecs`, `media`,
+`documents`, `ui` — run together or by name (`node test/everything_converter.mjs graph edges`). Without
 network, `--mirror` serves the page's CDN libraries from `node_modules`; the README has the
 install line.
 
