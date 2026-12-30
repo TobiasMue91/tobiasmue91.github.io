@@ -21,7 +21,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const QUIET = {
     app_creator: 'a beep when the app is ready', chord_identifier: 'only listens', code_minifier: 'a click beside the work',
     decision_wheel: 'ticks beside a wheel one sees', drawing_for_kids: 'brush sounds beside the drawing', gptranslator: 'wakes the audio device before speech',
-    online_webcam_filters: 'only listens', pomodoro_timer: 'a chime people mix with their own music', sleeve: 'only decodes; plays through <audio>',
+    online_dice_roller: 'knocks beside dice one sees', online_webcam_filters: 'only listens', pomodoro_timer: 'a chime people mix with their own music', sleeve: 'only decodes; plays through <audio>',
     temperature_converter: 'a click beside the work', todo_list: 'clicks and a chime beside the list', workout_rep_counter: 'beeps under the music people train to'
 };
 const names = process.argv.slice(2), SHARED = /<script src="\.\.\/loud\.js"><\/script>/;

@@ -81,7 +81,7 @@ const PAGES = {
     'tools/pocket': {go: all(press('#go'), press('#anyway')), end: press('#stop')},
     'tools/chord_identifier': {go: press('#t-listen'), end: press('#go')},
     'tools/online_qr_code_reader': {go: press('#btnCam'), end: press('#btnCam')},
-    'tools/learn_piano': {reads: 10}, 'tools/epub_reader': {reads: 10}, 'tools/recipe_converter': {reads: 15},
+    'tools/learn_piano': {reads: 10}, 'tools/epub_reader': {reads: 10}, 'tools/recipe_converter': {reads: 15}, 'tools/online_dice_roller': {reads: 10},
     'games/bicycle_ride': {go: all(p => p.waitForFunction(() => window.YR?.mode === 'cover' && YR.loaded, null, {timeout: 60000, polling: 300}), press('#go')), end: p => p.evaluate(() => document.querySelector('#block').click())},
     'games/hummingbird': {go: all(p => p.evaluate(() => { document.querySelector('#voice').click(); }), p => p.waitForTimeout(2000), p => p.evaluate(() => start())), end: press('#pause')},
     'offline/index': {go: press('#all')}

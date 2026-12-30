@@ -19,7 +19,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url)), FILE = join(ROOT, 'd
 export const WORK = `app_creator barcode_generator bloomplan clock cps_test cribwork css_keyframe_editor daily_quote_generator decision_wheel drawing_for_kids expense_splitter
 family_tree_builder flashcard_creator fractal_viewer game_of_life hourly_rate_calculator html_table_generator html_template_generator invoice_generator javascript_snippet_runner
 latex_editor learn_piano legal_finder loan_calculator markdown_converter markdown_table_generator metronome mouse_accuracy_test movie_script_generator name_generator
-online_business_card_maker online_color_palette_generator online_kanban_board online_notepad online_pixel_art_editor paste_table php_code_minifier physics_simulator pixel_art_animator pocket
+online_business_card_maker online_color_palette_generator online_dice_roller online_kanban_board online_notepad online_pixel_art_editor paste_table php_code_minifier physics_simulator pixel_art_animator pocket
 pomodoro_timer printable_calendar quotosaurus reaction_time_trainer recipe_converter regex_tester sober_time_tracker sound_effect_generator speed_reading_trainer sports_plan_generator sudoku_solver
 svg_path_editor text_to_handwriting the_gap todo_list word_explainer workout_rep_counter`.split(/\s+/);
 const EXTRA = {};
