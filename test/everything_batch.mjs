@@ -46,6 +46,8 @@ assert.deepEqual(Batch.targets('🚀', formats, [png,jpg]), []);
 const step = (id,to) => ({converter:{id},to});
 assert.deepEqual(Batch.settings([step('canvas-image',jpg)]), ['quality','resizeMax']);
 assert.deepEqual(Batch.settings([step('csv-to-json',json),step('json-to-csv','text/csv')]), ['indent','keepIntermediates']);
+assert.deepEqual(Batch.settings([step('pdf-to-image',jpg)]), ['quality']);
+assert.deepEqual(Batch.settings([step('pdf-to-image',png)]), []);
 console.log('Batch planning, names, options and sizes passed.');
 if (process.argv.includes('core')) process.exit(0);
 
@@ -118,6 +120,7 @@ try {
         await submit(p);
         assert.match(await p.textContent('.output-card .meta'), /2 rows · 3 columns · semicolon/);
         await p.click('[data-action=copy]');
+        await p.waitForFunction(() => document.getElementById('feedback').textContent === 'Copied to clipboard');
         const actual = await p.evaluate(() => navigator.clipboard.readText());
         assert.deepEqual(JSON.parse(actual), [{City:'Müller; Süd',Amount:'3,50',ID:'001'},{City:'Zürich',Amount:'-2,30',ID:'002'}]);
         await layout(p);
@@ -261,6 +264,74 @@ try {
         assert.ok(await p.isEnabled('#convertBtn'));
         await p.close();
         console.log('Manual steps and Stop retain the previous download and both inputs.');
+    }
+    // Column names keep their spaces and umlauts in JSON. Every format after it has to write them so that they can be read again.
+    {
+        const p = await open();
+        const {files, back} = await p.evaluate(async () => {
+            const run = async (blob, from, to) => runSequentialPipeline(blob, reachableFrom(from).get(to), () => {}, {});
+            const csv = new Blob(['First Name,Größe (cm),a.b,2024,x=y,"q""t",#\nAda,170,1,5,q,z,7\n']);
+            const files = {}, back = {};
+            for (const m of ['application/toml','application/xml','application/ini','application/x-env','application/x-properties']) {
+                const file = await run(csv, 'text/csv', m);
+                files[m] = await file.text();
+                back[m] = JSON.parse(await (await run(file, m, 'application/json')).text());
+            }
+            return {files, back};
+        });
+        const row = {'First Name':'Ada','Größe (cm)':170,'a.b':1,2024:5,'x=y':'q','q"t':'z','#':7};
+        assert.deepEqual(back['application/toml'],[row]);
+        assert.match(files['application/toml'],/^"First Name" = "Ada"$/m);
+        assert.deepEqual(back['application/xml'],[{First_Name:'Ada','Größe__cm_':170,a_b:1,_2024:5,x_y:'q',q_t:'z',_:7}]);
+        assert.deepEqual(back['application/ini'],{0:{'First Name':'Ada','Größe (cm)':170,'a.b':1,2024:5,x_y:'q','q"t':'z',_:7}});
+        assert.match(files['application/x-env'],/^0_FIRST_NAME=Ada$/m);
+        assert.equal(Object.keys(back['application/x-env']).length,7);
+        assert.equal(Object.keys(back['application/x-properties']).length,7);
+        // Pasted text: tables are tables, a Markdown table and code are not.
+        const pasted = {'a;b\n1;2':'csv', 'a;b;\n1;2;':'csv', 'a\tb\n1\t2':'tsv', '| a | b |\n|---|---|\n| 1 | 2 |':'md',
+            'let a = 1;\nlet b = 2;':'txt', 'a { color: red; }\nb { color: blue; }':'txt'};
+        assert.deepEqual(await p.evaluate(texts => texts.map(sniffPastedTextExt), Object.keys(pasted)), Object.values(pasted));
+        await p.close();
+        console.log('Column names in TOML, XML, INI, env and properties and the kinds of pasted text passed.');
+    }
+    {
+        const p = await open();
+        await p.setInputFiles('#fileInput', data('rows.csv','a,b\n1,2'));
+        await p.waitForSelector('#convertBtn:enabled');
+        // An output removed, chosen again and then brought back by Undo is one output, not two.
+        assert.equal(await p.evaluate(() => {
+            const n = inputFiles[0], tsv = 'text/tab-separated-values';
+            addOutput(n, tsv);
+            removeFile(n.more[0].id);
+            addOutput(n, tsv);
+            document.getElementById('undo').click();
+            return allJobs().length;
+        }), 2);
+        // The microphone is allowed only after the batch has begun: no recording that nobody would take.
+        assert.deepEqual(await p.evaluate(async () => {
+            let allow, stopped = false;
+            navigator.mediaDevices.getUserMedia = () => new Promise(resolve => allow = resolve);
+            document.getElementById('recordBtn').click();
+            const batch = executeBatchChain();
+            allow({getTracks:() => [{stop() { stopped = true; }}]});
+            await batch;
+            return [stopped, !!recorder, document.getElementById('recordBtn').disabled];
+        }), [true,false,false]);
+        // Stop while the media engine is still being fetched: the conversion must not start afterwards.
+        assert.equal(await p.evaluate(async () => {
+            let loaded;
+            _ffmpegLoading = new Promise(resolve => loaded = resolve);
+            running = true;
+            const engine = getFFmpeg().catch(e => e.message);
+            stopping = true;
+            loaded({});
+            const result = await engine;
+            running = stopping = false;
+            _ffmpegLoading = null;
+            return result;
+        }), 'Stopped');
+        await p.close();
+        console.log('Undo without doubles, late microphone and Stop during the engine download passed.');
     }
     assert.deepEqual(errors,[]);
     assert.deepEqual(outside,[]);

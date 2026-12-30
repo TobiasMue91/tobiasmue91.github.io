@@ -592,7 +592,7 @@ const Batch = (() => {
         const has = re => mimes.some(m => re.test(m));
         const keys = [];
         const uses = re => path.some(step => re.test(step.converter.id));
-        if (uses(/^canvas-image$/) && has(/^image\/(jpeg|webp)$/)) keys.push('quality');
+        if (uses(/^(canvas-image|heic-to-image|pdf-to-image)$/) && has(/^image\/(jpeg|webp)$/)) keys.push('quality');
         if (uses(/^canvas-image$/)) keys.push('resizeMax');
         if (uses(/^image-to-pdf$/)) keys.push('pdfOrientation');
         if (uses(/^(docx|html|text|docpages)-to-(pdf|image)$/) && !uses(/^text-to-image$/)) keys.push('paperSize');
@@ -1525,7 +1525,8 @@ function objToXml(obj, rTag = 'root', spacing = ' ', depth = 0) {
     if (Array.isArray(obj)) return obj.map(item => objToXml(item, rTag, spacing, depth)).join('\n');
     xml += `${pad}<${rTag}>\n`;
     for (const [k, v] of Object.entries(obj)) {
-        const cleanKey = k.replace(/[^a-zA-Z0-9_-]/g, '_') || 'node';
+        // Letters of every script may stand in a name, but it starts with no digit: <2024> is not XML.
+        const cleanKey = k.replace(/[^\w\-\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02FF\u0370-\u037D\u037F-\u1FFF\u3001-\uD7FF]/g, '_').replace(/^[\d-]/, '_$&') || 'node';
         if (Array.isArray(v)) xml += v.map(el => objToXml(el, cleanKey, spacing, depth + 1)).join('\n') + '\n'; else if (typeof v === 'object' && v !== null) xml += objToXml(v, cleanKey, spacing, depth + 1) + '\n'; else xml += `${inner}<${cleanKey}>${String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</${cleanKey}>\n`;
     }
     return xml + `${pad}</${rTag}>`;
@@ -1569,7 +1570,7 @@ function tomlValue(raw) {
             for (; ;) {
                 ws();
                 if (i >= text.length || text[i] === '}') { i++; break; }
-                const eq = text.indexOf('=', i);
+                const eq = tomlEquals(text, i);
                 if (eq < 0) break;
                 const k = tomlKey(text.slice(i, eq));
                 i = eq + 1;
@@ -1602,8 +1603,26 @@ function tomlValue(raw) {
 
 function tomlKey(raw) {
     const k = String(raw).trim();
-    return (k.length > 1 && ((k[0] === '"' && k.endsWith('"')) || (k[0] === "'" && k.endsWith("'"))))
-        ? k.slice(1, -1) : k;
+    if (k.length > 1 && k[0] === "'" && k.endsWith("'")) return k.slice(1, -1);
+    if (k.length > 1 && k[0] === '"' && k.endsWith('"')) return k.slice(1, -1).replace(/\\(.)/g, (_, e) => ({n: '\n', r: '\r', t: '\t'})[e] || e);
+    return k;
+}
+
+// Column names of a table keep their spaces, umlauts and dots; TOML takes such a key only in quotes.
+const tomlName = k => /^[A-Za-z0-9_-]+$/.test(k) ? k : tomlScalar(k);
+
+// The "=" after a key, not one inside a quoted key.
+function tomlEquals(text, from = 0) {
+    let q = null;
+    for (let i = from; i < text.length; i++) {
+        const ch = text[i];
+        if (q) {
+            if (ch === '\\' && q === '"') i++;
+            else if (ch === q) q = null;
+        } else if (ch === '"' || ch === "'") q = ch;
+        else if (ch === '=') return i;
+    }
+    return -1;
 }
 
 function parseTOML(text) {
@@ -1635,8 +1654,14 @@ function parseTOML(text) {
     const keyParts = key => {
         const parts = [];
         let buf = '', q = null;
-        for (const ch of key) {
-            if (q) { buf += ch; if (ch === q) q = null; continue; }
+        for (let i = 0; i < key.length; i++) {
+            const ch = key[i];
+            if (q) {
+                buf += ch;
+                if (ch === '\\' && q === '"') buf += key[++i] ?? '';
+                else if (ch === q) q = null;
+                continue;
+            }
             if (ch === '"' || ch === "'") { q = ch; buf += ch; continue; }
             if (ch === '.') { parts.push(buf); buf = ''; continue; }
             buf += ch;
@@ -1657,7 +1682,7 @@ function parseTOML(text) {
             cur = descend(out, keyParts(line.slice(1, -1)), false);
             continue;
         }
-        const eq = line.indexOf('=');
+        const eq = tomlEquals(line);
         if (eq === -1) continue;
         const k = line.slice(0, eq);
         let rest = line.slice(eq + 1).trim();
@@ -1682,9 +1707,9 @@ function parseTOML(text) {
 }
 
 function tomlScalar(v) {
-    if (typeof v === 'string') return `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
+    if (typeof v === 'string') return `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '\\r')}"`;
     if (Array.isArray(v)) return '[' + v.map(tomlScalar).join(', ') + ']';
-    if (v !== null && typeof v === 'object') return '{' + Object.entries(v).map(([k, x]) => `${k} = ${tomlScalar(x)}`).join(', ') + '}';
+    if (v !== null && typeof v === 'object') return '{' + Object.entries(v).map(([k, x]) => `${tomlName(k)} = ${tomlScalar(x)}`).join(', ') + '}';
     if (v === null) return '""';
     return String(v);
 }
@@ -1706,7 +1731,7 @@ function tomlToValue(text) {
 function stringifyTOML(obj, prefix = '') {
     let top = '', blocks = '';
     for (const [k, v] of Object.entries(obj)) {
-        const key = prefix ? `${prefix}.${k}` : k;
+        const key = (prefix ? prefix + '.' : '') + tomlName(k);
         // An array of objects is TOML's [[array of tables]]; String(v) used to write
         // "k= [object Object]" here, which is not valid TOML at all.
         if (Array.isArray(v) && v.length > 0 && v.every(x => x !== null && typeof x === 'object' && !Array.isArray(x))) {
@@ -1714,7 +1739,7 @@ function stringifyTOML(obj, prefix = '') {
         } else if (v !== null && typeof v === 'object' && !Array.isArray(v)) {
             blocks += `\n[${key}]\n` + stringifyTOML(v, key);
         } else {
-            top += `${k} = ${tomlScalar(v)}\n`;
+            top += `${tomlName(k)} = ${tomlScalar(v)}\n`;
         }
     }
     return top + blocks;
@@ -1743,13 +1768,15 @@ function parseINI(text) {
 }
 
 function stringifyINI(obj) {
+    // INI cannot quote a key: "=" or a line break would end it, and a leading "#", ";" or "[" makes it something else.
+    const name = k => k.replace(/[=\r\n]+/g, '_').replace(/^\s*[#;[]/, '_');
     let top = '', sections = '';
     for (const [k, v] of Object.entries(obj)) {
         if (v !== null && typeof v === 'object' && !Array.isArray(v)) {
             sections += `\n[${k}]\n`;
-            for (const [sk, sv] of Object.entries(v)) sections += `${sk}= ${sv}\n`;
+            for (const [sk, sv] of Object.entries(v)) sections += `${name(sk)}= ${sv}\n`;
         } else {
-            top += `${k}= ${v}\n`;
+            top += `${name(k)}= ${v}\n`;
         }
     }
     return top + sections;
@@ -2284,8 +2311,7 @@ async function getFFmpeg() {
     if (running && stopping) throw new Error('Stopped');
     if (_ffmpegRuns >= FFMPEG_RUNS) ffmpegReset();
     if (_ffmpegInstance) return _ffmpegInstance;
-    if (_ffmpegLoading) return _ffmpegLoading;
-    _ffmpegLoading = (async () => {
+    _ffmpegLoading ||= (async () => {
         showLoading('Loading FFmpeg engine…');
         // Dynamic import of the ESM builds (works from a non-module script).
         let FFmpegMod, utilMod;
@@ -2350,14 +2376,18 @@ async function getFFmpeg() {
         _ffmpegInstance = ffmpeg;
         return ffmpeg;
     })();
+    let engine;
     try {
-        return await _ffmpegLoading;
+        engine = await _ffmpegLoading;
     } catch (e) {
         _ffmpegLoading = null;   // allow a retry on the next attempt
         hideLoading();
         // Re-throw with the *real* reason preserved (no more "(undefined)").
         throw new Error(describeError(e));
     }
+    // Stop pressed during the download: the engine stays for next time, the conversion does not start.
+    if (running && stopping) throw new Error('Stopped');
+    return engine;
 }
 
 // Map a (source, target) MIME pair to the ffmpeg args + output filename.
@@ -2763,7 +2793,7 @@ function stringifyProperties(obj) {
             const key = prefix ? prefix + '.' + k : k;
             if (v !== null && typeof v === 'object' && !Array.isArray(v)) flatten(v, key);
             // Escape what parseProperties unescapes, or the value comes back changed.
-            else out += key.replace(/([=:\\ ])/g, '\\$1') + '='
+            else out += key.replace(/([=:\\ ])/g, '\\$1').replace(/^[#!]/, '\\$&').replace(/\r/g, '\\r').replace(/\n/g, '\\n') + '='
                 + String(v).replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/\t/g, '\\t') + '\n';
         }
     };
@@ -2799,7 +2829,8 @@ function stringifyEnv(obj) {
             else {
                 const sv = String(v);
                 const needsQ = sv.includes(' ') || sv.includes('"') || sv.includes('\n') || sv.includes('#');
-                out += key.toUpperCase() + '=' + (needsQ ? '"' + sv.replace(/"/g, '\\"') + '"' : sv) + '\n';
+                // A variable name has no spaces, and an "=" would end it.
+                out += key.toUpperCase().replace(/[^\p{L}\p{N}_.-]/gu, '_') + '=' + (needsQ ? '"' + sv.replace(/"/g, '\\"') + '"' : sv) + '\n';
             }
         }
     };
@@ -10234,16 +10265,18 @@ function sniffPastedTextExt(text) {
     }
     const lines = s.split(/\r?\n/).filter(l => l.trim());
     if (lines.length >= 2) {
+        if (lines.every(l => /^\|.*\|\s*$/.test(l))) return 'md';
         const delimiter = csvDelimiter(s.slice(0, 32768));
         const firstRows = parseCSVLines(s.slice(0, 32768), delimiter).slice(0,10);
-        if (firstRows.length >= 2 && firstRows[0].length > 1 && firstRows.every(row => row.length === firstRows[0].length)) {
+        // Lines of code end in ";" as well: one cell and nothing (or a bracket) after it is no table.
+        const code = delimiter === ';' && firstRows.every(row => row.length === 2 && /^[\s})]*$/.test(row[1]));
+        if (!code && firstRows.length >= 2 && firstRows[0].length > 1 && firstRows.every(row => row.length === firstRows[0].length)) {
             return delimiter === '\t' ? 'tsv' : 'csv';
         }
         const counts = lines.slice(0, 10).map(l => (l.match(/,/g) || []).length);
         if (counts[0] > 0 && counts.every(c => c === counts[0])) return 'csv';
         const tabs = lines.slice(0, 10).map(l => (l.match(/\t/g) || []).length);
         if (tabs[0] > 0 && tabs.every(c => c === tabs[0])) return 'tsv';
-        if (lines.every(l => /^\|.*\|\s*$/.test(l))) return 'md';
     }
     if (/^#{1,6}\s|^\*\s|\*\*[^*]+\*\*|^```|\[[^\]]+\]\([^)]+\)/m.test(s)) return 'md';
     return 'txt';
@@ -11021,9 +11054,10 @@ function checkConvertReady() {
     else if (mergeEnabled) btn.textContent = 'Convert and merge';
     else btn.textContent = 'Convert ' + pending.length + (inputFiles.some(n => n.more?.length) ? ' outputs' : ' files') +
         (pending.every(n => n.targetMime === pending[0].targetMime) ? ' to ' + displayName(pending[0].targetMime) : '');
-    btn.closest('.runbar').classList.toggle('idle', !pending.length && !mergePending());
     $('surpriseBtn').hidden = !jobs.some(n => n.targetMime);
     btn.hidden = needsEdit || $('surpriseBtn').hidden;
+    // Without a button to press, the bar has no reason to lie over the files.
+    btn.closest('.runbar').classList.toggle('idle', btn.hidden || !pending.length && !mergePending());
 }
 
 function changeTarget(n, mime) {
@@ -11089,7 +11123,10 @@ function removeFile(uid) {
     const list = file === n ? inputFiles : file.more;
     const index = list.indexOf(n);
     list.splice(index, 1);
-    offerUndo(file === n ? 'File removed' : 'Output removed', () => list.splice(index, 0, n));
+    offerUndo(file === n ? 'File removed' : 'Output removed', () => {
+        // The same format may have been added again meanwhile.
+        if (file === n || Batch.distinct(file, n.targetMime)) list.splice(index, 0, n);
+    });
     refresh();
     if (!inputFiles.length) $('choose').focus();
 }
@@ -11275,7 +11312,7 @@ function setBusy(value) {
 }
 function showLoading(msg) {
     loading++;
-    if (busy) $('progressLabel').textContent = msg;
+    if (busy && !stopping) $('progressLabel').textContent = msg;
 }
 function hideLoading() {
     loading = Math.max(0, loading - 1);
@@ -11726,11 +11763,17 @@ mic.onclick = async () => {
         mic.classList.remove('active');
         mic.setAttribute('aria-label','Record audio');
         recorder = null;
-        $('choose').disabled = $('pasteBtn').disabled = false;
+        $('choose').disabled = $('pasteBtn').disabled = busy;
         checkConvertReady();
     };
     try {
         stream = await navigator.mediaDevices.getUserMedia({audio:true});
+        // A batch can start while the browser still asks for the microphone, and a recording that ends in it had nowhere to go.
+        if (busy) {
+            release();
+            notify('Wait for this batch to finish, then record.');
+            return;
+        }
         const data = [];
         const capture = recorder = new MediaRecorder(stream);
         capture.ondataavailable = e => { if (e.data.size) data.push(e.data); };
@@ -11758,7 +11801,7 @@ mic.onclick = async () => {
     } catch {
         release();
         reportError('Microphone unavailable. Allow microphone access or choose an audio file.');
-    } finally { mic.disabled = false; }
+    } finally { mic.disabled = busy; }
 };
 window.addEventListener('pagehide', () => recorder?.stream.getTracks().forEach(t => t.stop()));
 
@@ -11771,7 +11814,11 @@ $('surpriseBtn').onclick = () => {
         if (choice) { n.viaMimes = []; changeTarget(n, choice[0]); }
     }
     offerUndo('Random routes selected', () => {
-        for (const [n, mime, via] of saved) { n.viaMimes = via; changeTarget(n, mime); }
+        for (const [n, mime, via] of saved) {
+            if (n.targetMime !== mime && !Batch.distinct(n, mime)) continue;
+            n.viaMimes = via;
+            changeTarget(n, mime);
+        }
     });
     refresh();
 };

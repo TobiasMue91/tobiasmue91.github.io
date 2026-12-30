@@ -105,7 +105,8 @@ The daily result is covered by `npm run test:daily`.
 
 `npm run test:converter-batch` tests the multi-output queue, then uses a 390 px Chromium window
 to check WebP and JPEG bytes, copied JSON, merged downloads, duplicate ZIP names, a failed row
-and its repair, Unicode CSV columns, undo, and a large table converted in a worker. It serves
+and its repair, Unicode CSV columns (also on their way to TOML, XML, INI, env and properties), what
+pasted text is taken for, undo, Stop, a late microphone, and a large table converted in a worker. It serves
 the page itself and needs Playwright, Chromium and jszip@3.10.1. Use
 `node test/everything_batch.mjs core` for the DOM-free batch logic with Node alone.
 
