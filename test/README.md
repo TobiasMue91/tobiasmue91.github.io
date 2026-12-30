@@ -4305,7 +4305,9 @@ bonus and refills it. `pacing` plays bots: a random shooter has to lose in rough
 regular event without being the rule. Measured when tuned (the default run): random 22, careful 100, exhaustive 130 shots (medians);
 about a fifth of a careful bot's shots drop a cluster.
 
-## Blind Crest
+## Loose Chippings
+
+Called Blind Crest until the end of 2026; the file, the save keys and this suite keep that name.
 
 ```sh
 npm run test:blindcrest                  # or: node test/blind_crest.mjs [notes|car|hands|clock|sight|medals|ghosts|daily]

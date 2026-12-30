@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Test suite for games/blind_crest.html (Blind Crest, time trials on moorland roads in the manner of Trackmania).
+// Test suite for games/blind_crest.html (Loose Chippings, time trials on moorland roads in the manner of Trackmania).
 //
 // Runs the page's DOM-free <script id="core"> in Node: road notes, the car, the clock, the bots that set the medals and
 // drive the ghosts, the road of the day. A grip number nudged moves every medal on 25 roads; a note read differently
