@@ -71,7 +71,7 @@ input[data-contrast=slider]::-moz-range-thumb { background: Highlight !important
         return t.width > 0 && Math.min(t.left - b.left, b.right - t.right) < 3;
     };
     // An icon drawn in a colour of the page's own, dark on dark or white on white now, takes the colour of the words on buttons; so do bars made of thin
-    // empty elements. The button gets a ground, for it may lie on a picture
+    // empty elements, and the knob of a switch. The button gets a ground, for it may lie on a picture
     const light = c => { const m = c.match(/[\d.]+/g); return !m || m[3] === '0' ? null : m[0] * .3 + m[1] * .55 + m[2] * .15; };
     const set = (e, k, v) => e.style.setProperty(k, v, 'important');
     const icon = e => {
@@ -86,7 +86,7 @@ input[data-contrast=slider]::-moz-range-thumb { background: Highlight !important
             if (inks.length && inks.every(([, , v]) => Math.abs(v - ground) < 70)) inks.forEach(([part, k]) => set(part, k, 'ButtonText'));
         }
         if (e.innerText?.trim() || e.offsetWidth > 70 || e.offsetHeight > 70 || e.querySelector('img,canvas')) return;
-        const bars = pictures.length ? [] : [...e.querySelectorAll('i,span,b')].filter(b => !b.childNodes.length && !b.style.background && Math.min(b.offsetWidth, b.offsetHeight) < 7 && b.offsetWidth);
+        const bars = pictures.length ? [] : [...e.querySelectorAll('i,span,b')].filter(b => !b.childNodes.length && !b.style.background && b.offsetWidth && (Math.min(b.offsetWidth, b.offsetHeight) < 7 || e.matches('[role=switch]')));
         for (const b of bars) {
             b.style.forcedColorAdjust = 'none';
             const shadow = getComputedStyle(b).boxShadow; // two of three bars of a menu are often its shadows
