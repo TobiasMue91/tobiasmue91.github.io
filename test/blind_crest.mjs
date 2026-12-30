@@ -16,7 +16,7 @@
 //   car     - an idle car stays; gas, brake, reverse; a slide turns tighter than grip and costs speed; gravel and ice hold
 //             less than tar; heather slows but never traps; a wall scrubs speed and holds; a loop taken fast is driven, taken
 //             slowly it is not, and with the wheel let go it is left as straight as it was entered; a bank grips more and has its
-//             rail outside; a long jump set down on the wheels is no crash
+//             rail outside; a long jump set down on the wheels is no crash; a turbo pad is reported once
 //   hands   - nobody steers but the player: with the gas held and the wheel let go the car leaves every road at its first bend,
 //             and without gas it does not move
 //   clock   - gates count in order and between two steps; a run repeated with the same input gives the same time to the
@@ -107,6 +107,7 @@ async function main() {
             for (const id of ['b3', 'b4', 'n2', 'a5']) { const T = roadOf(BC.ROADS.find(r => r.id === id)), q = BC.newRun(T), D = BC.newDriver(T, BC.SKILLS[8]); let far = 0, crash = 0; while (!q.done && q.t < 60) { BC.advance(q, BC.drive(D, q.car)); far = Math.max(far, q.car.land); crash = Math.max(crash, q.car.hit); } check(far > 1 && crash < 2.5, id + ': a long jump set down on the wheels is no crash', [far, crash].join(' ')); }
             for (const [notes, v] of [['s60 or s120', 55], ['s60 ol s120', 55], ['s60 or s120', 65]]) { const q = fresh(notes), e = q.T.pieces.findIndex(p => p.k === 'loop'), k = q.T.piece.indexOf(e) - 4, w = q.car; BC.place(q.T, w, k); Object.assign(w, {vx: w.fx * v, vy: w.fy * v, vz: w.fz * v}); let wall = 0; while (q.T.piece[w.i] <= e && q.t < 6) { BC.advance(q, GAS); wall = Math.max(wall, w.hit); } check(q.T.piece[w.i] > e && !wall && Math.abs(w.u) < 6, `${notes} at ${v}: straight in, straight out, the wheel let go`, [w.u, wall].join(' ')); }
             for (const [notes, out] of [['s60 r5.120b s60', -1], ['s60 l5.120b s60', 1]]) { const T = make(notes), i = T.piece.indexOf(2) + 20; check(!!(T.flag[i] & (out > 0 ? 2 : 4)) && !(T.flag[i] & (out > 0 ? 4 : 2)) && T.ry[i] * out > .1, notes + ': bank and rail are on the outside'); }
+            { const q = fresh('s80 t s300'); let n = 0, pushed = 0; for (let k = 0; k < 8 / BC.DT; k++) { BC.advance(q, GAS); n += q.car.over; if (q.car.boost > 0) pushed++; } check(n === 1 && pushed > 0, 'a turbo pad is reported once, not in every step after it', n); }
         },
         hands() {
             for (const r of BC.ROADS) { const T = roadOf(r), run = BC.newRun(T), first = T.pieces.findIndex(p => p.k === 'curve'), end = T.spans.length && T.piece.lastIndexOf(first); let side = 0, left = false; const c = run.car, h0 = Math.atan2(c.fx, c.fz); let turned = 0; while (run.t < 14 && c.i <= end + 5 && !left) { BC.advance(run, GAS); if (!c.hit && !left && T.piece[c.i] < first) turned = Math.max(turned, Math.abs(Math.atan2(c.fx, c.fz) - h0)); side = Math.abs(c.u); if (side > T.hw[c.i] - 1.2) left = true; } check(left && T.piece[c.i] <= first, r.id + ': wheel let go, the car runs straight off at the first bend', `piece ${T.piece[c.i]} of ${first}, u ${c.u.toFixed(1)}`); check(turned < .02 || T.pieces.slice(0, first).some(p => p.k === 'loop'), r.id + ': and does not turn a hair before it', turned); }
