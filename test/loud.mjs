@@ -86,7 +86,7 @@ const byEar = area => async (p, id) => {
 const own = {
     focus_noise: plays('#play'), metronome: plays('#play'),
     overtone: mic('#mic', '#mic'), radial_spectrum_visualizer: mic('#micBtn'), audio_pitch_shifter: mic('#micbtn', '#micbtn'),
-    everything_converter: mic('#recordBtn', '#recordBtn'), pocket: mic('#go'), online_voice_recorder: mic('#recBtn'),
+    everything_converter: mic('#recordBtn', '#recordBtn'), pocket: mic('#go'), online_voice_recorder: mic('#recBtn', '#stopBtn'),
     async timer(p, id) {
         await p.fill('#len', '2s'); await click(p, '#start'); await p.waitForTimeout(400);
         check(await type(p) === 'auto', `${id}: 'playback' before the alarm rings`);
