@@ -306,7 +306,10 @@
         }
 
         button.chip {
-            cursor: pointer
+            cursor: pointer;
+            color: var(--ink);
+            border-color: var(--ink-3);
+            min-height: 30px
         }
 
         button.chip:hover {
@@ -468,7 +471,7 @@
         .take-label {
             font: 500 12px/1.2 var(--mono);
             letter-spacing: .04em;
-            color: var(--trace-dim);
+            color: var(--trace);
             max-width: 60%;
             overflow: hidden;
             text-overflow: ellipsis;
@@ -498,7 +501,7 @@
         .screen-msg p {
             margin: 0;
             font: 400 13px/1.5 var(--sans);
-            color: var(--trace-dim);
+            color: var(--trace);
             max-width: 34ch
         }
 
@@ -1398,6 +1401,42 @@
             }
         }
 
+        /* Keep the transport in place when the live controls appear. */
+        @media (max-width: 560px) {
+            .rail {
+                flex-wrap: nowrap;
+                gap: 8px
+            }
+
+            .rail-status { flex: none; gap: 4px; white-space: nowrap }
+            .rail:has(.chip-mic:not([hidden])) .model { display: none }
+            .chip { gap: 4px; letter-spacing: .06em; padding-inline: 5px }
+            h1 {
+                letter-spacing: .1em;
+                white-space: normal;
+                line-height: 1.25
+            }
+
+            .counter {
+                flex: none;
+                font-size: clamp(22px, 6.8vw, 32px)
+            }
+
+            .counter small {
+                display: block;
+                margin: 5px 0 0;
+                font-size: 12px;
+                color: var(--trace)
+            }
+        }
+
+        @media (max-width: 359px) {
+            .rail { gap: 5px }
+            .transport { gap: 6px }
+            #backBtn, #fwdBtn { padding-inline: 5px; gap: 4px }
+            h1 { font-size: 10px; letter-spacing: 0 }
+        }
+
         @media (max-width: 420px) {
             .tbtn span { /* out of sight, still the button's name for a screen reader */
                 position: absolute;
@@ -1555,9 +1594,8 @@
         </div>
         <div class="rail-status">
             <span class="chip chip-rec" id="chipRec" hidden><i class="led"></i>Rec</span>
-            <button type="button" class="chip chip-mic" id="chipMic" hidden title="Release the microphone"><i
-                    class="led"></i>Mic on
-            </button>
+            <button type="button" class="chip chip-mic" id="chipMic" hidden title="Turn off the microphone"><i
+                    class="led"></i><span id="micAction">Cancel</span></button>
         </div>
         <div class="rail-actions">
             <button type="button" class="icon-btn" id="themeBtn" title="Switch finish (T)" aria-label="Switch finish">
@@ -1799,7 +1837,7 @@
         <div>
             <h3>Nothing is uploaded</h3>
             <p>Recording, editing and export all happen inside this tab. Takes live in your browser's own database on
-                this device, so clearing site data removes them.</p>
+                this device, so clearing site data removes them. Pause keeps the microphone on. Stop turns it off.</p>
         </div>
         <div>
             <h3>Formats</h3>
@@ -1852,7 +1890,7 @@
             <div><span>Download as WAV</span><kbd>S</kbd></div>
             <div><span>Undo the last edit</span><kbd>Z</kbd></div>
             <div><span>Switch finish</span><kbd>T</kbd></div>
-            <div><span>Clear selection</span><kbd>Esc</kbd></div>
+            <div><span>Cancel the countdown or clear selection</span><kbd>Esc</kbd></div>
         </div>
     </div>
 </dialog>
@@ -1872,7 +1910,7 @@
             "playIcon", "backBtn", "fwdBtn", "loopBtn", "rateSel", "viewWave", "viewSpec", "fitBtn", "trimBtn", "normBtn", "fadeBtn",
             "hushBtn", "revBtn", "undoBtn", "wavBtn", "origBtn", "origLabel", "shareBtn", "deviceSel", "chanSel", "brSel", "gainSlider",
             "gainRead", "swNoise", "swEcho", "swAgc", "swMonitor", "swCount", "shelfMeta", "importBtn", "clearBtn", "fileInput",
-            "takeList", "shelfEmpty", "chipRec", "chipMic", "themeBtn", "themeIcon", "helpBtn", "helpDlg", "helpClose", "toasts",
+            "takeList", "shelfEmpty", "chipRec", "chipMic", "micAction", "themeBtn", "themeIcon", "helpBtn", "helpDlg", "helpClose", "toasts",
             "live", "engineNote"].forEach(k => el[k] = $(k));
 
         const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -2006,7 +2044,8 @@
 
         const record = (t) => ({
             id: t.id, name: t.name, createdAt: t.createdAt, duration: t.duration, mime: t.mime, ext: t.ext,
-            size: t.size, blob: t.blob, peaks: t.peaks, sampleRate: t.sampleRate, channels: t.channels
+            size: t.size, blob: t.blob, peaks: t.peaks, sampleRate: t.sampleRate, channels: t.channels,
+            inputClipped: t.inputClipped
         });
         const dbPut = (t) => dbTx("readwrite", (s) => s.put(record(t)));
         const dbDel = (id) => dbTx("readwrite", (s) => s.delete(id));
@@ -2111,7 +2150,7 @@
 
         /* ---------- state ---------- */
         const S = {
-            mode: "idle",            // idle | countdown | recording | paused
+            mode: "idle",            // idle | opening | countdown | recording | paused
             takes: [],
             active: null,
             view: {t0: 0, t1: 1},
@@ -2129,9 +2168,7 @@
            The gain node sits before the recorder, so the fader really does
            change what gets written to the file.
            =================================================================== */
-        const mic = {stream: null, source: null, gain: null, analyser: null, monitor: null, dest: null, label: ""};
-        let idleTimer = 0;
-        const IDLE_RELEASE = 120000;
+        const mic = {stream: null, source: null, gain: null, analyser: null, monitor: null, dest: null};
 
         function micConstraints() {
             const a = {
@@ -2144,26 +2181,9 @@
             return {audio: a, video: false};
         }
 
-        async function openMic() {
-            if (mic.stream) return true;
-            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                screenMessage("No microphone API", "This browser does not expose getUserMedia. Try a recent Chrome, Edge, Firefox or Safari over https.");
-                return false;
-            }
-            let stream;
-            try {
-                stream = await navigator.mediaDevices.getUserMedia(micConstraints());
-            } catch (err) {
-                try {
-                    stream = await navigator.mediaDevices.getUserMedia({audio: true});
-                } catch (err2) {
-                    micError(err2);
-                    return false;
-                }
-            }
-            const C = ac();
+        function connectMic(stream) {
             mic.stream = stream;
-            mic.label = (stream.getAudioTracks()[0] || {}).label || "Microphone";
+            const C = ac();
             mic.source = C.createMediaStreamSource(stream);
             mic.gain = C.createGain();
             mic.gain.gain.value = parseInt(el.gainSlider.value, 10) / 100;
@@ -2184,18 +2204,16 @@
             mic.gain.connect(mic.monitor).connect(C.destination);
             stream.getAudioTracks().forEach((tr) => {
                 tr.addEventListener("ended", () => {
-                    if (S.mode === "recording" || S.mode === "paused") stopRecording();
-                    releaseMic();
-                    toast("The microphone disappeared. Check the connection and press record again.", "bad");
+                    if (mic.stream !== stream) return;
+                    stopRecording();
+                    toast("The microphone disconnected. Check the connection and press record again.", "bad");
                 });
             });
-            await listDevices();
+            listDevices();
+            el.micAction.textContent = "Cancel";
             el.chipMic.hidden = false;
-            el.chipMic.innerHTML = '<i class="led"></i>Mic on';
             hideScreenMessage();
-            touchIdle();
             pump();
-            return true;
         }
 
         function micError(err) {
@@ -2212,32 +2230,15 @@
         }
 
         function releaseMic() {
-            if (!mic.stream) return;
-            mic.stream.getTracks().forEach((t) => t.stop());
-            try {
-                mic.source.disconnect();
-                mic.gain.disconnect();
-                mic.monitor.disconnect();
-            } catch (e) {
-            }
+            if (mic.stream) mic.stream.getTracks().forEach(t => t.stop());
+            for (const node of [mic.source, mic.gain, mic.monitor]) node?.disconnect();
             mic.stream = mic.source = mic.gain = mic.analyser = mic.monitor = mic.dest = null;
             el.chipMic.hidden = true;
+            clearClip();
+            recentPeak = 0;
+            specPeaks.length = 0;
             setMeter(-Infinity, -Infinity);
-            setHint("Microphone released. Press record whenever you are ready.", "");
-            clearTimeout(idleTimer);
-        }
-
-        function touchIdle() {
-            clearTimeout(idleTimer);
-            idleTimer = setTimeout(() => {
-                if (S.mode === "idle") releaseMic();
-            }, IDLE_RELEASE);
-        }
-
-        async function reopenMic() {
-            if (!mic.stream || S.mode !== "idle") return;
-            releaseMic();
-            await openMic();
+            setHint("Microphone off.", "good");
         }
 
         async function listDevices() {
@@ -2284,8 +2285,8 @@
         }
 
         /* ---------- recording ---------- */
-        let rec = null, chunks = [], recFmt = null, recStart = 0, pausedFor = 0, pauseMark = 0;
-        const live = {t: [], mn: [], mx: []};
+        let rec = null, recFmt = null, recStart = 0, pausedFor = 0, pauseMark = 0;
+        let attempt = 0, live;
 
         function elapsed() {
             if (S.mode === "recording") return AC.currentTime - recStart - pausedFor;
@@ -2295,35 +2296,64 @@
 
         async function startRecording() {
             if (S.mode !== "idle") return;
-            if (!await openMic()) return;
-            recFmt = pickMime();
-            if (!recFmt) {
-                screenMessage("Recording unsupported", "This browser has no MediaRecorder. Everything else still works if you import a file.");
+            const fmt = pickMime();
+            if (!fmt) {
+                screenMessage("Recording unsupported", "This browser has no MediaRecorder. You can still import a file and edit it.");
                 return;
             }
-            if (el.swCount.checked && !await countdown()) return;
-            if (!mic.stream) return;
+            if (!navigator.mediaDevices?.getUserMedia) {
+                screenMessage("No microphone API", "Try a recent Chrome, Edge, Firefox or Safari over https.");
+                return;
+            }
 
+            // The browser can answer a permission prompt after Stop or even after another Record.
+            const id = ++attempt;
+            S.mode = "opening";
             stopPlayback();
-            chunks = [];
-            live.t.length = live.mn.length = live.mx.length = 0;
-            const opts = {mimeType: recFmt.mime, audioBitsPerSecond: parseInt(el.brSel.value, 10)};
+            setHint("Waiting for microphone access…", "good");
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia(micConstraints());
+                if (id !== attempt || S.mode !== "opening") {
+                    stream.getTracks().forEach(t => t.stop());
+                    return;
+                }
+                connectMic(stream);
+                if (el.swCount.checked && !await countdown(id)) return;
+                beginTake(id, fmt);
+            } catch (err) {
+                if (id !== attempt || S.mode === "idle") return;
+                const connected = !!mic.stream;
+                stopRecording();
+                if (connected) toast("Recording could not start. " + err.message, "bad");
+                else micError(err);
+            }
+        }
+
+        function beginTake(id, fmt) {
+            const opts = {mimeType: fmt.mime, audioBitsPerSecond: parseInt(el.brSel.value, 10)};
             try {
                 rec = new MediaRecorder(mic.dest.stream, opts);
             } catch (e) {
-                try {
-                    rec = new MediaRecorder(mic.dest.stream);
-                } catch (e2) {
-                    toast("Recording could not start: " + e2.message, "bad");
-                    return;
-                }
+                rec = new MediaRecorder(mic.dest.stream);
             }
 
+            // The last data and stop events are asynchronous. A new take must have its own buffers.
+            const chunks = [], peaks = {t: [], mn: [], mx: []};
             rec.addEventListener("dataavailable", (e) => {
                 if (e.data && e.data.size) chunks.push(e.data);
             });
-            rec.addEventListener("stop", finishRecording);
+            rec.addEventListener("error", () => {
+                if (id !== attempt) return;
+                stopRecording();
+                toast("Recording interrupted. Check the take before continuing.", "bad");
+            });
+            rec.addEventListener("stop", () => {
+                if (id === attempt) stopRecording();
+                finishRecording(id, chunks, fmt, peaks);
+            });
             rec.start(250);
+            recFmt = fmt;
+            live = peaks;
             recStart = AC.currentTime;
             pausedFor = 0;
             pauseMark = 0;
@@ -2333,6 +2363,7 @@
             clearClip();
             renderTakes();
             el.chipRec.hidden = false;
+            el.micAction.textContent = "Stop & save";
             el.takeLabel.textContent = "Recording\u2026";
             hideScreenMessage();
             syncUI();
@@ -2345,17 +2376,23 @@
                 try {
                     rec.pause();
                 } catch (e) {
+                    toast("Could not pause the recording.", "bad");
+                    return;
                 }
                 pauseMark = AC.currentTime;
                 S.mode = "paused";
-                announce("Recording paused");
+                el.takeLabel.textContent = "Paused";
+                announce("Recording paused. Microphone still on.");
             } else if (S.mode === "paused") {
                 try {
                     rec.resume();
                 } catch (e) {
+                    toast("Could not resume the recording.", "bad");
+                    return;
                 }
                 pausedFor += AC.currentTime - pauseMark;
                 S.mode = "recording";
+                el.takeLabel.textContent = "Recording…";
                 announce("Recording resumed");
                 pump();
             } else return;
@@ -2363,37 +2400,44 @@
         }
 
         function stopRecording() {
-            if (S.mode !== "recording" && S.mode !== "paused") return;
+            if (S.mode === "idle") return;
+            const started = S.mode === "recording" || S.mode === "paused";
             const dur = elapsed();
             S.mode = "idle";
             el.chipRec.hidden = true;
+            el.countdown.hidden = true;
             try {
-                rec.stop();
-            } catch (e) {
+                if (rec && rec.state !== "inactive") rec.stop();
+            } catch (err) {
+                toast("Could not finish the take. " + err.message, "bad");
             }
             rec = null;
-            touchIdle();
+            releaseMic();
+            if (!S.active) el.takeLabel.textContent = "No take loaded";
             syncUI();
-            announce("Recording stopped, " + Math.round(dur) + " seconds");
+            draw();
+            announce(started ? "Recording stopped, " + Math.round(dur) + " seconds. Microphone off." : "Recording cancelled.");
         }
 
-        async function finishRecording() {
-            const blob = new Blob(chunks, {type: recFmt.mime || "audio/webm"});
-            chunks = [];
+        async function finishRecording(id, chunks, fmt, peaks) {
+            const blob = new Blob(chunks, {type: fmt.mime || "audio/webm"});
             if (blob.size < 400) {
-                el.takeLabel.textContent = "No take loaded";
                 toast("That take was too short to keep.", "bad");
                 return;
             }
-            const n = S.takes.length + 1;
-            const name = "Take " + String(n).padStart(2, "0");
-            const take = await buildTake(blob, name, recFmt.ext, {duration: live.t.length ? live.t[live.t.length - 1] : 0});
-            if (!take) return;
+            const duration = peaks.t[peaks.t.length - 1] || 0;
+            const take = await buildTake(blob, "", fmt.ext, {duration, peaks});
+            take.name = "Take " + String(S.takes.length + 1).padStart(2, "0");
+            take.inputClipped = !!peaks.clipped;
             S.takes.unshift(take);
-            await dbPut(take);
+            const saved = await dbPut(take);
             renderTakes();
-            await selectTake(take, {rewind: true});
-            toast("Saved " + take.name + " \u00b7 " + fmtTime(take.duration, true));
+            if (id === attempt && !S.active) {
+                await selectTake(take, {rewind: true});
+                if (saved && take._buf) setHint("Microphone off. Take saved." + (take.inputClipped ? " Input clipped." : ""), "good");
+            } else if (saved) {
+                toast("Saved " + take.name);
+            }
         }
 
         async function buildTake(blob, name, ext, fallback) {
@@ -2410,12 +2454,12 @@
                 duration: buf ? buf.duration : (fallback ? fallback.duration : 0),
                 sampleRate: buf ? buf.sampleRate : (AC ? AC.sampleRate : 48000),
                 channels: buf ? buf.numberOfChannels : 1,
-                peaks: buf ? computePeaks(buf) : (fallback ? livePeaks() : new Float32Array(2000 * 2)),
+                peaks: buf ? computePeaks(buf) : (fallback ? livePeaks(fallback.peaks) : new Float32Array(2000 * 2)),
                 _buf: buf, _mono: buf ? monoOf(buf) : null, _undo: [], _rev: 0
             };
         }
 
-        function livePeaks() {
+        function livePeaks(live) {
             const n = live.mn.length || 1, out = new Float32Array(2000 * 2);
             for (let i = 0; i < 2000; i++) {
                 const j = Math.min(n - 1, Math.floor(i / 2000 * n));
@@ -2425,29 +2469,16 @@
             return out;
         }
 
-        function countdown() {
-            return new Promise((res) => {
-                S.mode = "countdown";
-                syncUI();
-                let n = 3;
-                el.countdown.hidden = false;
-                hideScreenMessage();
-                const tick = () => {
-                    if (S.mode !== "countdown") {
-                        el.countdown.hidden = true;
-                        return res(false);
-                    }
-                    if (n === 0) {
-                        el.countdown.hidden = true;
-                        S.mode = "idle";
-                        return res(true);
-                    }
-                    el.countdown.innerHTML = "<span>" + n + "</span>";
-                    n--;
-                    setTimeout(tick, REDUCED ? 400 : 850);
-                };
-                tick();
-            });
+        async function countdown(id) {
+            S.mode = "countdown";
+            el.countdown.hidden = false;
+            for (let n = 3; n > 0; n--) {
+                el.countdown.innerHTML = "<span>" + n + "</span>";
+                await new Promise(resolve => setTimeout(resolve, REDUCED ? 400 : 850));
+                if (id !== attempt || S.mode !== "countdown") return false;
+            }
+            el.countdown.hidden = true;
+            return true;
         }
 
         /* ---------- playback: straight from the decoded buffer, so the
@@ -2951,16 +2982,19 @@
             setMeter(rdb, pdb);
             if (peak >= 0.995 && mic.analyser) {
                 S.clip = true;
+                if (S.mode === "recording") live.clipped = true;
                 el.clipBtn.dataset.on = "true";
             }
-            recentPeak = Math.max(peak, recentPeak * 0.99);
             if (mic.analyser) {
+                recentPeak = Math.max(peak, recentPeak * 0.99);
                 const rp = 20 * Math.log10(recentPeak || 1e-7);
-                if (S.clip) setHint("Clipping. Pull the gain down \u2014 clipped audio cannot be repaired later.", "warn");
+                if (S.mode === "paused") setHint("Paused. Microphone still on.", "good");
+                else if (S.mode === "countdown") setHint("Microphone on. Press Stop to cancel.", "good");
+                else if (S.clip) setHint("Clipping detected. Lower the gain.", "warn");
                 else if (rp > -3) setHint("Very hot. Ease the gain down a touch.", "warn");
                 else if (rp < -45) setHint("Almost no signal. Move closer or raise the gain.", "");
                 else if (rp < -24) setHint("A little quiet. A few more decibels would help.", "");
-                else setHint("Levels look good.", "good");
+                else setHint("Recent peaks look good.", "good");
             }
         }
 
@@ -3174,6 +3208,7 @@
             el.takeLabel.textContent = t.name;
             hideScreenMessage();
             if (!t._buf) setHint("This file cannot be decoded here, so playing and editing are off. The original still exports.", "warn");
+            else if (!mic.stream) setHint(t.inputClipped ? "Microphone off. Input clipped during recording." : "Microphone off.", "good");
             colCache.key = "";
             if (opts && opts.rewind && wasLive > 0) rewindTo(0, t.duration || 1);
             else {
@@ -3525,17 +3560,22 @@
            =================================================================== */
         function syncUI() {
             const recording = S.mode === "recording", paused = S.mode === "paused";
-            const busy = recording || paused || S.mode === "countdown";
+            const busy = S.mode !== "idle";
             const t = S.active, ready = !!(t && t._buf) && !busy;
 
             el.recBtn.disabled = busy;
             el.pauseBtn.disabled = !(recording || paused);
-            el.stopBtn.disabled = !(recording || paused);
+            el.stopBtn.disabled = !busy;
+            el.meter.setAttribute("aria-label", P.playing ? "Playback level" : "Input level");
             el.pauseLabel.textContent = paused ? "Resume" : "Pause";
+            el.pauseBtn.setAttribute("aria-label", paused ? "Resume recording" : "Pause recording");
             el.pauseIcon.setAttribute("href", paused ? "#i-play" : "#i-pause");
 
+            if (!busy && !t && hintText) setHint("Microphone off.", "good");
+            if (ready) el.takeLabel.textContent = P.playing ? "Playing · " + t.name : t.name;
             el.playBtn.disabled = !ready;
             el.playLabel.textContent = P.playing ? "Pause" : "Play";
+            el.playBtn.setAttribute("aria-label", P.playing ? "Pause playback" : "Play");
             el.playIcon.setAttribute("href", P.playing ? "#i-pause" : "#i-play");
             el.backBtn.disabled = el.fwdBtn.disabled = !ready;
             el.loopBtn.disabled = !ready || !S.sel;
@@ -3605,10 +3645,7 @@
             clearClip();
             recentPeak = 0;
         });
-        el.chipMic.addEventListener("click", () => {
-            releaseMic();
-            toast("Microphone released.");
-        });
+        el.chipMic.addEventListener("click", stopRecording);
 
         el.gainSlider.addEventListener("input", () => {
             const v = parseInt(el.gainSlider.value, 10);
@@ -3628,18 +3665,15 @@
             el[id].addEventListener("change", () => {
                 prefs[key] = el[id].checked;
                 savePrefs();
-                if (key !== "count") reopenMic();
             });
         });
         el.deviceSel.addEventListener("change", () => {
             prefs.device = el.deviceSel.value;
             savePrefs();
-            reopenMic();
         });
         el.chanSel.addEventListener("change", () => {
             prefs.chan = el.chanSel.value;
             savePrefs();
-            reopenMic();
         });
         el.brSel.addEventListener("change", () => {
             prefs.br = el.brSel.value;
@@ -3731,7 +3765,9 @@
             switch (k) {
                 case "r":
                     e.preventDefault();
-                    (S.mode === "recording" || S.mode === "paused") ? stopRecording() : startRecording();
+                    if (e.repeat) break;
+                    if (S.mode === "idle") startRecording();
+                    else stopRecording();
                     break;
                 case "p":
                     if (S.mode === "recording" || S.mode === "paused") {
@@ -3785,9 +3821,8 @@
                     break;
                 case "escape":
                     if (el.helpDlg.open) return;
-                    if (S.mode === "countdown") {
-                        S.mode = "idle";
-                        syncUI();
+                    if (S.mode === "opening" || S.mode === "countdown") {
+                        stopRecording();
                     } else if (S.sel) {
                         S.sel = null;
                         S.loop = false;
@@ -3798,6 +3833,7 @@
             }
         });
 
+        window.addEventListener("pagehide", stopRecording);
         window.addEventListener("beforeunload", (e) => {
             if (S.mode === "recording" || S.mode === "paused") {
                 e.preventDefault();
