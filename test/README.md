@@ -4545,6 +4545,12 @@ strip of pairs never hides the first break and its hidden counts add up, that a 
 and bullets, and that cutting long text into pieces before `Intl.Segmenter` (which is quadratic on one long
 string in V8) gives the same clusters as segmenting it whole. The `segment` suite walks 196,000 code points.
 
+## File Type Identifier
+
+`npm run test:filetype` runs the detector from `tools/file_type_identifier.html` in Node without a network.
+It checks the renamed example, text and binary signatures, uncertain verdicts, a missing or stalled library,
+a reader that throws and a more specific result from the library. It does not test the CDN or browser UI.
+
 ## Batch File Renamer
 
 ```sh
