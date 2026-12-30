@@ -58,8 +58,10 @@ input[data-contrast=slider]::-moz-range-thumb { background: Highlight !important
         if (e.tagName === 'A' && !/inline-|block|flex|grid/.test(s.display)) return;
         if (e.tagName === 'A' && !(parseFloat(s.paddingTop) >= 4 && parseFloat(s.paddingLeft) >= 6)) return;
         e.dataset.contrast = edge > 2 || e.tagName === 'SUMMARY' ? 'plain' : tight(e) ? 'word' : 'edge';
+        if (!e.offsetWidth) return shown.observe(e); // its room and its icon can only be looked at once it is there
         icon(e);
     };
+    const shown = new IntersectionObserver(list => list.forEach(x => { if (x.target.offsetWidth) { shown.unobserve(x.target); look(x.target); } }));
     // A frame on a word without room around it would touch its letters: such a button is underlined instead
     const tight = e => {
         if (!e.innerText || e.innerText.trim().length < 2) return false;
@@ -68,21 +70,30 @@ input[data-contrast=slider]::-moz-range-thumb { background: Highlight !important
         const t = r.getBoundingClientRect();
         return t.width > 0 && Math.min(t.left - b.left, b.right - t.right) < 3;
     };
-    // An icon drawn in a colour of the page's own, dark on dark or white on white now, takes the colour of the words on buttons
+    // An icon drawn in a colour of the page's own, dark on dark or white on white now, takes the colour of the words on buttons; so do bars made of thin
+    // empty elements. The button gets a ground, for it may lie on a picture
     const light = c => { const m = c.match(/[\d.]+/g); return !m || m[3] === '0' ? null : m[0] * .3 + m[1] * .55 + m[2] * .15; };
+    const set = (e, k, v) => e.style.setProperty(k, v, 'important');
     const icon = e => {
         const ground = light(getComputedStyle(document.documentElement).backgroundColor) ?? light(getComputedStyle(document.body).backgroundColor) ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 0 : 255);
-        for (const svg of e.querySelectorAll('svg')) {
+        const pictures = [...e.querySelectorAll('svg')];
+        for (const svg of pictures) {
             const inks = [];
             for (const part of svg.querySelectorAll('path,rect,circle,ellipse,line,polyline,polygon,use')) {
                 const s = getComputedStyle(part);
                 for (const k of ['fill', 'stroke']) { const v = s[k] === 'none' ? null : light(s[k]); if (v !== null) inks.push([part, k, v]); }
             }
-            if (inks.length && inks.every(([, , v]) => Math.abs(v - ground) < 70)) {
-                inks.forEach(([part, k]) => part.style.setProperty(k, 'ButtonText', 'important'));
-                e.style.setProperty('background-color', 'ButtonFace', 'important'); // the button may lie on a picture
-            }
+            if (inks.length && inks.every(([, , v]) => Math.abs(v - ground) < 70)) inks.forEach(([part, k]) => set(part, k, 'ButtonText'));
         }
+        if (e.innerText?.trim() || e.offsetWidth > 70 || e.offsetHeight > 70 || e.querySelector('img,canvas')) return;
+        const bars = pictures.length ? [] : [...e.querySelectorAll('i,span,b')].filter(b => !b.childNodes.length && !b.style.background && Math.min(b.offsetWidth, b.offsetHeight) < 7 && b.offsetWidth);
+        for (const b of bars) {
+            b.style.forcedColorAdjust = 'none';
+            const shadow = getComputedStyle(b).boxShadow; // two of three bars of a menu are often its shadows
+            set(b, 'background', 'ButtonText');
+            if (shadow !== 'none') set(b, 'box-shadow', shadow.replace(/rgba?\([^)]*\)/g, 'ButtonText'));
+        }
+        if (pictures.length || bars.length) set(e, 'background-color', 'ButtonFace');
     };
     const all = root => { if (root.matches?.(PRESSABLE + ',input[type=range]')) look(root); root.querySelectorAll?.(PRESSABLE + ',input[type=range]').forEach(look); };
 
