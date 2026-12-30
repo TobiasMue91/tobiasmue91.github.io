@@ -79,6 +79,9 @@ const GAMES = {
         await p.evaluate(() => { PEASVIEW.V.noLock = true; document.getElementById('play').click(); }); await p.waitForTimeout(800);
         await p.evaluate(() => document.getElementById('menuB').click());
     },
+    gulp: async p => {
+        await until(p, () => document.getElementById('say').textContent); await p.evaluate(() => document.getElementById('menu').click());
+    },
     contents_may_vary: async p => {
         await until(p, () => !document.getElementById('title').hidden);
         await p.evaluate(() => document.getElementById('tGo').click());
