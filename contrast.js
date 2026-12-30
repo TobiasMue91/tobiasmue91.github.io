@@ -78,7 +78,10 @@ input[data-contrast=slider]::-moz-range-thumb { background: Highlight !important
                 const s = getComputedStyle(part);
                 for (const k of ['fill', 'stroke']) { const v = s[k] === 'none' ? null : light(s[k]); if (v !== null) inks.push([part, k, v]); }
             }
-            if (inks.length && inks.every(([, , v]) => Math.abs(v - ground) < 70)) inks.forEach(([part, k]) => part.style.setProperty(k, 'ButtonText', 'important'));
+            if (inks.length && inks.every(([, , v]) => Math.abs(v - ground) < 70)) {
+                inks.forEach(([part, k]) => part.style.setProperty(k, 'ButtonText', 'important'));
+                e.style.setProperty('background-color', 'ButtonFace', 'important'); // the button may lie on a picture
+            }
         }
     };
     const all = root => { if (root.matches?.(PRESSABLE + ',input[type=range]')) look(root); root.querySelectorAll?.(PRESSABLE + ',input[type=range]').forEach(look); };

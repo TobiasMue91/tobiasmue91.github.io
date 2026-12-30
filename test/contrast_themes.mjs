@@ -51,6 +51,8 @@ const MEANT = {
     doodling: [['i.corner', 'the leather corners of the desk pad'], ['in #sheet', 'the binding of the pad is plain, and the dots appear one by one']],
     '8-ball': [['span.pips', 'stars still to earn, pale in both']],
     online_voice_recorder: [['#trace', 'the ruling of an empty display']],
+    learn_piano: [['icon, Step', 'the steps of a lesson, frames now, the present one in the colour of what is picked']],
+    mind_meter: [['#homeMeter', 'behind the sheet of the test just begun']],
     virtual_art_gallery: [['#view', 'the hall before its library has come, which this suite does not let through']],
     image_editor: [['div.lamp', 'the lamp in the name']],
 };
@@ -87,6 +89,8 @@ const fill = (pic, r) => { const d = Math.min(5, r.w / 6, r.h / 6), p = [pic.at(
 
 // The same for words: only inside the box, for a frame around them is no word
 const legible = (pic, r) => { let lo = 999, hi = -1; for (let y = r.y + 4; y <= r.y + r.h - 4; y++) for (let x = r.x + 4; x <= r.x + r.w - 4; x++) { const c = pic.at(x, y), v = c[0] * .3 + c[1] * .55 + c[2] * .15; lo = Math.min(lo, v); hi = Math.max(hi, v); } return hi - lo; };
+// Of a button without words only the middle: its round corners show what lies behind it
+const core = r => r.text?.startsWith('icon, ') ? {x: r.x + r.w * .2, y: r.y + r.h * .2, w: r.w * .6, h: r.h * .6} : r;
 // In how many squares of a drawing something stands out from something else
 const marks = (pic, r) => {
     let n = 0;
@@ -166,7 +170,7 @@ await Promise.all(Array.from({length: Math.min(6, pages.length)}, async () => {
                 for (const [key, n] of gone) lines.add(`gone: ${key}${n > 1 ? ` (${n})` : ''}${when}`);
                 was.words.forEach((a, k) => {
                     const b = now.words[k];
-                    if (Math.abs(a.x - b.x) < 6 && Math.abs(a.y - b.y) < 6 && legible(before, a) > 60 && legible(after, b) < 30) lines.add(`words: "${a.text}", ${a.name}${when}`);
+                    if (Math.abs(a.x - b.x) < 6 && Math.abs(a.y - b.y) < 6 && legible(before, core(a)) > 60 && legible(after, core(b)) < 30) lines.add(`words: "${a.text}", ${a.name}${when}`);
                 });
                 was.art.forEach((a, k) => {
                     const b = now.art[k], n = marks(before, a), m = marks(after, b);
