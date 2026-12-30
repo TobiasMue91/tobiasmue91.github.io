@@ -159,24 +159,26 @@ const PAGES = {
     },
     drawing_for_kids: {
         async make(p) {
-            if (await p.locator('#onboard-go').isVisible()) { await p.click('#onboard-go'); await p.waitForTimeout(400); }
-            await stroke(p, 200, 200); await stroke(p, 300, 420);
+            if (await p.locator('#book').isVisible()) { await p.click('#pages [data-page=""]'); await p.waitForTimeout(300); }
+            await inkStroke(p, .2, .2); await inkStroke(p, .4, .6);
         },
         see: () => inkBox(),
         has: s => s && s[2] > 100,
-        silent: true,   // full screen for a child: no line of text, the bin starts afresh
-        async fresh(p) { await p.evaluate(() => { handleClear(); handleClear(); }); await p.keyboard.press('Shift'); },
+        silent: true,   // full screen for a child: no line of text, a blank sheet starts afresh
+        async fresh(p) { await p.click('#do-pages'); await p.click('#pages [data-page=""]'); },
         damaged: 'data:text/html,x'
     }
 };
+// The same on the child's sheet, begun at a fraction of its width and height.
+async function inkStroke(p, x, y) { const b = await p.locator('#sheet').boundingBox(); await stroke(p, b.x + b.width * x, b.y + b.height * y); }
 async function stroke(p, x, y) {
     await p.mouse.move(x, y); await p.mouse.down();
     for (let i = 1; i <= 8; i++) await p.mouse.move(x + i * 18, y + (i % 2) * 24);
     await p.mouse.up(); await p.waitForTimeout(150);
 }
-// Where there is ink on the child's sheet, in screen pixels: left, top, width, height.
-const INK = `window.inkBox = () => { const c = document.querySelector('#canvas-container canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let a = 1e9, b = 1e9, e = -1, f = -1;
-    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) { const i = (y * c.width + x) * 4; if (d[i] + d[i + 1] + d[i + 2] < 700) { a = Math.min(a, x); b = Math.min(b, y); e = Math.max(e, x); f = Math.max(f, y); } }
+// Where there is ink on the child's sheet, in its own pixels: left, top, width, height.
+const INK = `window.inkBox = () => { const c = document.getElementById('paint'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let a = 1e9, b = 1e9, e = -1, f = -1;
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) { const i = (y * c.width + x) * 4; if (d[i + 3] > 40) { a = Math.min(a, x); b = Math.min(b, y); e = Math.max(e, x); f = Math.max(f, y); } }
     return e < 0 ? null : [a, b, e - a, f - b]; }`;
 
 const listed = readdirSync(join(ROOT, 'tools')).filter(f => f.endsWith('.html') && /src="[^"]*keep\.js"/.test(readFileSync(join(ROOT, 'tools', f), 'utf8'))).map(f => f.slice(0, -5));
@@ -253,9 +255,7 @@ async function run(name) {
             for (const [what, o] of [['a full storage', {init: no + 'Storage.prototype.setItem = no;'}], ['without keep.js', {noKeep: true}]]) {
                 const v = await visit(name, o);
                 await v.open(); await P.make(v.p); await v.p.waitForTimeout(600);
-                // Drawing for Kids stores that its welcome was seen, which is not what is asked here.
-                const thrown = v.errors.filter(e => !(name === 'drawing_for_kids' && e === 'no'));
-                ok(P.has(await v.see()) && !thrown.length, `works with ${what}`, thrown[0] || short(await v.see()));
+                ok(P.has(await v.see()) && !v.errors.length, `works with ${what}`, v.errors[0] || short(await v.see()));
                 await v.c.close();
             }
         }
@@ -320,14 +320,12 @@ const EXTRA = {
         const back = await u.see();
         await u.p.evaluate(() => doUndo()); await u.p.waitForTimeout(200);
         ok(same(await u.see(), back), 'undo does not wipe the picture that came back');
-        await stroke(u.p, 700, 200); await u.p.click('#btn-undo'); await u.p.waitForTimeout(300);
+        await inkStroke(u.p, .6, .1); await u.p.click('#do-undo'); await u.p.waitForTimeout(300);
         ok(same(await u.see(), back), 'but takes back what was added to it');
-        const bin = u.p.locator('#btn-clear');
-        await u.p.click('#btn-actions');
-        await u.p.waitForTimeout(400);
-        const b = await bin.boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
-        await u.p.mouse.click(x, y); await u.p.waitForTimeout(400); await u.p.mouse.click(x, y); await u.p.waitForTimeout(700); await u.reload();
-        ok(await u.see() === null, 'two taps on the bin throw it away for good');
+        await PAGES.drawing_for_kids.fresh(u.p); await u.p.waitForTimeout(700); await u.reload();
+        ok(await u.see() === null, 'a blank sheet stays blank');
+        await u.p.click('#pages [data-page=""]'); await u.p.click('#do-more'); await u.p.click('#mine button'); await u.p.waitForTimeout(500);
+        ok(same(await u.see(), back), 'and what was on the table is in "My pictures"');
         await u.c.close();
         const f = await visit('drawing_for_kids', {init: 'const put = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k.startsWith("kept.")) throw new DOMException("no", "QuotaExceededError"); put.call(this, k, v); };'});
         await f.open(); await PAGES.drawing_for_kids.make(f.p); await f.p.waitForTimeout(700); await f.p.reload();

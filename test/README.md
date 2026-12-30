@@ -5432,3 +5432,14 @@ python util/printable_calendar/make_vectors.py                                # 
 `printable_calendar.mjs` runs the `<script id="core">` of `tools/printable_calendar.html` in Node and the page in Chromium; its header says what each part promises. The holidays of 29 countries and their regions are held to
 `printable_calendar.vectors.json`, written by the `holidays` package for 2026 to 2036; where the page is right to differ, `EXPLAINED` in the suite says why, and a reason that is no longer needed fails too. When a country changes its law, or a new
 year's official list (gov.uk, opm.gov) differs, change the rule in the core first, then the vectors. The clock changes are checked against the time zones of the Node that runs the suite, so an old Node may be the one that is wrong.
+
+## Drawing for Kids
+
+```sh
+npm run test:drawingforkids
+node test/drawing_for_kids.mjs core pages hands sheet keep sticker paper     # any of them, half a minute together
+```
+
+`core` runs the `<script id="core">` of `tools/drawing_for_kids.html` in Node: the bucket on lines with gaps, soft edges, crayon grain and a colouring page's areas. The rest is in Chromium, `hands` with real touches: two fingers, the side of a hand,
+staying inside the lines, the mirror, every tool and the eraser after it. `sheet` turns the phone, undoes and redoes across a change of page; `keep` holds the page to what a child made: a reload, "My pictures", a link to a page, a save of the older version, a damaged one. `sticker` lifts and
+moves stickers over paint and lines, and does what lost a picture in a tester's hands: the bin tapped twice, a page changed after Undo had emptied it. `pages` draws all colouring pages and counts their areas; whether they look right is for the eye.

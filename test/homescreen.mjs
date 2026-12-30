@@ -63,7 +63,7 @@ const OPEN = {
     'tools/online_kanban_board': click('#status'),
     'tools/pixel_art_animator': click('#fileBtn, [aria-controls="fileMenu"]'),
     'tools/virtual_art_gallery': p => p.evaluate(() => document.getElementById('worksPanel').classList.add('on')),   // its room needs three.js
-    'tools/drawing_for_kids': async p => { await p.locator('button:has-text("Start Drawing")').click(); await p.waitForTimeout(500); await p.evaluate(() => openPanel('actions')); await p.waitForTimeout(500); }
+    'tools/drawing_for_kids': click('#pages [data-page=\"\"]', '#do-more', '#more summary')
 };
 
 if (part('offer') || part('places')) {
