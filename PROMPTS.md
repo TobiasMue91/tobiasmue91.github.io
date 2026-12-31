@@ -210,17 +210,22 @@ Now start providing improvements until I stop responding with `continue`.
 ## An incremental with impact, resistance, freedom and a tree (for `/new-game`)
 Written after playing Gulp, whose brief asked for one thing only (every upgrade must be huge) and got exactly that: the hunt
 offered no resistance, the screen never changed, there was no tree and it was over in 17 minutes. An upgrade is only
-as strong as the thing it overcomes, so this brief asks for the obstacles first.
+as strong as the thing it overcomes, so this brief asks for the obstacles first. What the ten boxes of Contents May Vary taught
+about the same kind of game (playtests, dropped drafts, bots) is woven in; the reasons are in `CONTENTS_MAY_VARY.md`.
 ```
 /new-game Gale: a top-down incremental in which you are a small wind that wants to become a storm.
+
+Read "What the owner plays" and "Lessons from the boxes so far" in CONTENTS_MAY_VARY.md before you design anything.
 
 THE FANTASY
 You are a breath of air over a big, hand-made landscape seen from above. At first you can just about roll a dandelion seed.
 On the horizon, from the first second, stands a giant windmill that has not turned for a hundred years. At the end you turn it.
 You ARE the cursor: you fly where you like, the wind follows your finger with weight and a wake, and everything light
 enough goes with you. (If you find a stronger fantasy that meets every rule below, take it and say why.)
+Weak does not mean dull: flying is a pleasure in second one with nothing bought, everything it touches answers in the same
+frame, and the first node is bought within the first minute.
 
-THE FIVE RULES. Each one is a promise the finished game has to prove, not a mood.
+THE SIX RULES. Each one is a promise the finished game has to prove, not a mood.
 
 1. RESISTANCE FIRST, UPGRADES SECOND.
    Everything in the world has a weight and a way of resisting: washing holds on with pegs, hedges break the wind, dogs
@@ -228,45 +233,69 @@ THE FIVE RULES. Each one is a promise the finished game has to prove, not a mood
    list of obstacles before the list of upgrades. Every upgrade is the answer to something the player has already
    failed at: they have pushed at the barn roof and only made it rattle. Show the failed attempt (rattle, creak, bend), never
    a lock or a "level 5 required". Moving things well is a skill: speed, approach angle, circling to build a whirl, letting
-   go at the right moment. A good player must earn at least twice as much as a careless one with the same upgrades.
+   go at the right moment. A good player must earn at least twice as much as a careless one with the same upgrades. Reward
+   what sweeping to and fro cannot do: several different things at once, a whole washing line in one go. A bonus per hit pays the spammer.
+   Weights are fixed. Nothing grows heavier because the player grew stronger, or the upgrades cancel themselves out. What does give
+   way for good is its hold (pegs, nails, moorings), a little with every try, so that a weak player meets a slope and never a cliff.
 
 2. EVERY UPGRADE CHANGES WHAT THE PLAYER DOES.
    No "+10 %". An upgrade adds a verb (gust, whirl, lift, updraught, split in two, carry fire, carry frost, carry rain),
    changes a rule, or makes a whole class of obstacle trivial. Put old obstacles on the way back, so that what took
    a minute an hour ago now flies off in passing. A bot suite measures every node in several builds: at least x1.5 in income or
    a place that could not be reached before. A node that does neither is cut, not tuned.
+   The player also has to SEE it: every effect shows what it did, where it did it, and coins count when they arrive. Never as "-500"
+   over a target, which reads as the player's own loss. Power grows inside the picture: a storm that makes the camera
+   zoom out shrinks the world and feels weaker.
+   Helpers take the tedious part and are aimed or set by the player. When the hand's own share of the takings falls below two
+   fifths, the game has begun to play itself.
 
 3. REAL FREEDOM.
    One continuous world, many screens wide, with a camera that follows; no level select, no fixed screen. From the start at least three
    directions are open, and after the first ten minutes there are always two or more worthwhile places to go that need different
-   builds. Regions differ in what is in them and how the wind behaves there, not only in colour: village on washing day, orchard,
-   harbour with sails and gulls, pine forest that swallows wind, desert that gives sand to carry, ice, a city of canyons.
-   Hidden things reward curiosity. Never more than about eight seconds of flying through nothing.
+   builds. Four or five regions that differ in what is in them and how the wind behaves there, not only in colour. For example: a village on
+   washing day, a harbour with sails and gulls, a pine forest that swallows wind, a desert that gives sand to carry, a city of canyons.
+   No run timer: the limit is what the wind can lift, carry and keep up, always in sight and pushed back by upgrades.
+   Hidden things reward curiosity. Never more than about eight seconds of flying through nothing,
+   and ways back get shorter with every upgrade: long later walks are what players of such games complain about most.
 
 4. THE WORLD SHOWS WHERE YOU ARE AND WHY IT CHANGED.
    Progress is written into the landscape and stays: roofs gone, sails full, mills turning, a flag on every tower that was
    conquered. When something large changes, the player caused it, sees it happen, and can name the reason in one
    sentence. Each region has one great obstacle in plain sight (the bell, the grain ship, the dam of clouds) that is a real
-   contest of one to three minutes with a rule of its own, and moving it changes the region for good.
+   contest of one to three minutes with a rule of its own, and moving it changes the region for good. Its bar moves visibly in every
+   attempt and keeps what was won. It is not left standing alone at the end for minutes with nothing else to decide.
 
 5. A SKILL TREE WORTH LOOKING AT.
    40 to 60 nodes, on a weather chart: isobars, fronts and pressure lines that draw themselves as nodes are bought. Only the
    neighbours of what is known are visible, further ones as faint pencil marks. Fully uncovered, the chart is the picture of a cyclone
-   seen from above, with its eye in the middle; nobody is told so beforehand. Buying a node is an event of its own: the line
+   seen from above, with its eye in the middle; nobody is told so beforehand. Design that figure first, by hand, and hang the
+   nodes on it: a tree laid out by an algorithm looked thrown together. Buying a node is an event of its own: the line
    grows, the front moves, the sound joins in, and closing the chart puts the player straight where the new power can be used.
    Real branches: at least three builds that play differently, mutually exclusive choices at the forks, free re-planning.
-   It works with a thumb on a phone (pan, pinch, big targets) and shows price, effect and what it helps against.
+   The side not taken is drawn too, as a dashed line, so that the picture closes in every build.
+   It works with a thumb on a phone (pan, pinch, big targets; one tap reads, the next buys) and with a mouse (hover reads, click
+   buys), and stays where the player left it. What can be bought now shouts, and an arrow at the edge points to what is out of sight.
+   Each node shows price, effect and what it helps against.
+
+6. A NEW DECISION, NOT A BIGGER NUMBER.
+   Write down what the player decides in minute 60 that they did not decide in minute 2. "The same, only stronger" is the answer
+   that made late games dull again and again. New things in the world ask for a different answer: something that only gives way from
+   behind, something worth protecting, something that must be stopped before it calls the others.
+   Few systems that are round beat many that are interesting. Fix a ceiling before building (regions, verbs, kinds of obstacle, helpers) and
+   keep to it. Every later round takes something away before it adds anything.
 
 LENGTH AND RHYTHM
 60 to 90 minutes for a first run by a person, saved as it goes. Something new (a verb, a region, a creature, a contest) at least every three
 minutes until the end; never two minutes without a purchase within reach or a place worth trying. No waiting: standing still
-earns next to nothing. Length comes from places and contests, never from a price that is ten times higher. Afterwards one
+earns next to nothing. Length comes from places and contests, never from a price that is ten times higher.
+The last gate is the verb and not the bank: the mill turns because the player blows, not because enough has been saved up. Afterwards one
 reason to go again that changes the rules, not the numbers.
 
-LEARNED FROM GULP, SO THAT IT IS NOT LEARNED TWICE
+LEARNED FROM GULP AND CONTENTS MAY VARY, SO THAT IT IS NOT LEARNED TWICE
 * Performance is a feature: 60 fps in the busiest late state on a mid-range phone. Measure frame time at every stage of
   progress, not only at the start, and switch parts off one by one to find what costs. Large transparent
-  pictures and reading a canvas back were the culprits there, not the game's rules. Bake what stands still; count what is alive.
+  pictures and reading a canvas back were the culprits there, not the game's rules. Bake what stands still; count what is alive, and count the draw
+  calls, for which Firefox on Android pays one by one. If the resolution gives way in a slow moment, it has to come back afterwards.
 * The player's own thing is always the brightest and the topmost on the screen, and must be found at a glance in the fullest state. On a desktop that includes
   the cursor.
 * One loud voice at a time: helpers, effects and scenery step back in colour and contrast as their number grows. Show the critic the latest
@@ -275,8 +304,17 @@ LEARNED FROM GULP, SO THAT IT IS NOT LEARNED TWICE
 * Render every sound offline and look at its peaks and at the energy below 150 Hz; layered bursts rattle on small speakers.
 * Put a bot on the core early: days of random choices for pacing, every upgrade before and after, every contest with its time.
   A contest is a fight for a weak build and never a wall: whoever tries long enough gets through.
+* Bots earn faster than people and hide a steep start: add a newcomer bot and set the first prices by what it earns. Compare skill and
+  spam with the same number of movements a second. Count what each verb and helper achieves, by cause; one that is never used, or
+  does everything, is a fault. After mending a bug, run the pacing again, because the balance may have rested on it.
+* The camera follows with a zone of rest and stops when the wind rests; a camera that corrects itself by fractions trembles.
+* Play on past every great moment, reload in the middle of it, and look at a large desktop screen as closely as at a phone.
 
-BEFORE BUILDING, show in the scratchpad: the list of obstacles with what overcomes each, the map with its regions and
+FIRST THE HAND, THEN THE LOOK. Build the bare verb with grey shapes and ten obstacles, with nothing to buy, and put it to the critic and to bots:
+is five minutes of only this good? A salt mine with a beautiful wall was dropped because striking it was tedious. If the answer is no,
+change the verb and not the art.
+
+BEFORE BUILDING THE REST, show in the scratchpad: the list of obstacles with what overcomes each, the map with its regions and
 the order in which three different players would travel through it, and the tree with its three builds. If two builds visit the same
 places in the same order, the freedom is decoration: change the map until they do not.
 ```
