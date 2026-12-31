@@ -12,7 +12,7 @@
 //   node test/everything_converter.mjs --url=http://localhost:8099/tools/everything_converter.html
 //   node test/everything_converter.mjs --mirror            # CDN libraries from node_modules
 //
-// Suites: graph, detect, edges, roundtrip, adversarial, codecs, media, documents, ui.
+// Suites: graph, detect, edges, roundtrip, adversarial, codecs, media, documents, odd, tours, ui.
 //
 // `documents` turns Word files, slides, e-books, rich text, spreadsheets and web pages into PDFs and reads those back with
 // pdf.js: the words are there and in order, page numbers are the page's own, headings stand on one page with their text, no
@@ -39,7 +39,7 @@ const URL_ = urlArg ? urlArg.slice(6) : 'http://127.0.0.1:8099/tools/everything_
 const EXE = process.env.CHROMIUM_PATH || undefined;
 const mirrorArg = args.find(a => a === '--mirror' || a.startsWith('--mirror='));
 const MIRROR = mirrorArg ? (mirrorArg.includes('=') ? mirrorArg.split('=')[1] : join(HERE, '..', 'node_modules')) : null;
-const ALL = ['graph', 'detect', 'edges', 'roundtrip', 'adversarial', 'codecs', 'media', 'documents', 'ui'];
+const ALL = ['graph', 'detect', 'edges', 'roundtrip', 'adversarial', 'codecs', 'media', 'documents', 'odd', 'tours', 'ui'];
 const picked = args.filter(a => !a.startsWith('--'));
 const suites = picked.length ? picked : ALL;
 
@@ -256,7 +256,7 @@ if (suites.includes('detect')) {
         else pass(`${label} -> ${want}`);
     });
     // Output-only pseudo-formats must never claim an extension for input.
-    const claimed = await page.evaluate(() => Object.entries(EXT_TO_MIME).filter(([, m]) => m.includes('+')));
+    const claimed = await page.evaluate(() => Object.entries(EXT_TO_MIME).filter(([, m]) => m.includes('+') && !m.endsWith('+xml')));
     claimed.length ? fail('pseudo-formats claim input extensions', claimed.map(([e, m]) => `.${e} -> ${m}`).join('\n'))
         : pass('no pseudo-format claims an input extension');
 }
@@ -312,8 +312,12 @@ if (suites.includes('edges')) {
                 for (const to of c.outputs) {
                     if (to === from) continue;
                     // EXIF only exists in the fixture that carries an APP1 block.
-                    const input = (c.id === 'jpeg-exif-to-json' && F['image/jpeg+exif']) ? F['image/jpeg+exif']
-                        : (c.id === 'mp3-album-art' && F['audio/mpeg+art']) ? F['audio/mpeg+art'] : fixture;
+                    // These listen for one kind of signal in any sound, and the melody has none.
+                    const heard = {'hear-morse': 'morse', 'hear-sstv': 'audio/wav+sstv', 'hear-tape': 'audio/wav+tape', 'run-any-piet': 'image/png+piet'}[c.id];
+                    if (heard && from !== 'audio/wav' && from !== 'image/png') continue;
+                    const signal = heard === 'morse' ? await converterById('morse-to-wav').convert(new Blob(['... --- ... / .--. .- .-. .. ...']), '', '', {...DEFAULT_OPTIONS}) : F[heard];
+                    const input = heard ? signal : (c.id === 'jpeg-exif-to-json' && F['image/jpeg+exif']) ? F['image/jpeg+exif']
+                        : (c.id === 'mp3-album-art' && F['audio/mpeg+art']) ? F['audio/mpeg+art'] : c.id === 'any-to-tape' ? fixture.slice(0, 9000, fixture.type) : fixture; // a cassette is short
                     const rec = {id: c.id, from, to, usesLib: !!c.lib};
                     const lib = await window.__ensureLib(c);
                     if (!lib.ok) {
@@ -332,7 +336,7 @@ if (suites.includes('edges')) {
                         else {
                             rec.size = blob.size;
                             if (!blob.size) rec.err = 'produced an empty file';
-                            else if (textish(to) && !(await blob.text()).trim()) rec.err = 'produced blank text';
+                            else if (textish(to) && to !== 'text/x-whitespace' && !(await blob.text()).trim()) rec.err = 'produced blank text';
                         }
                     } catch (e) {
                         rec.err = String((e && e.message) || e).slice(0, 300);
@@ -975,6 +979,162 @@ if (suites.includes('documents')) {
         check('starting over shows the first screen again', await page.isVisible('#finderInput') && !(await page.isVisible('#convertBtn')));
         if (before) await page.setViewportSize(before);
     }
+}
+
+// ===== odd: the curiosities do what the machines they come from expect ==================
+// A round trip alone would also pass for a format we made up. So where a format has a definition outside this page,
+// something written by hand (or by the book) is read, and what we write is checked against that definition.
+if (suites.includes('odd')) {
+    section('odd');
+    const r = await page.evaluate(async () => {
+        const out = {}, text = 'Hello, World! 42 + 1 = 43\nGrüße, "Ada" 🎈\n', run = (id, blob, from, to, node = {}) => converterById(id).convert(blob, from, to, {...DEFAULT_OPTIONS}, node);
+        const photo = await new Promise(res => samplePhoto.toBlob(res)), check = (name, ok, more) => { out[name] = [!!ok, more]; };
+        const near = async (a, b) => await survived(a, b, 'image/png', 'image/png');
+        // Programs: known ones run, ours print the text.
+        check('Hello World in Brainfuck', runBrainfuck('++++++++[>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]>>.>---.+++++++..+++.>>.<-.<.+++.------.--------.>>+.>++.') === 'Hello World!\n');
+        check('Brainfuck prints the text', runBrainfuck(textToBrainfuck(text)) === text);
+        check('Whitespace prints the text', runWhitespace(textToWhitespace(text)) === text);
+        // Push 1, label, print the number, space, add 1, stop at 4 or go round: loops, copies, arithmetic and jumps.
+        check('Whitespace counts to 3', runWhitespace('   \t\n\n   \t\n \n \t\n \t   \t \t \n\t\n     \t\n\t    \n    \t  \n\t  \t\n\t  \n\n \n \t\n\n   \n\n\n\n') === '1\n2\n3\n');
+        check('Piet prints the text', await runPiet(await textToPiet(text)) === text);
+        for (const s of ['[', ']', '+[]']) { let e = ''; try { runBrainfuck(s); } catch (x) { e = x.message; } check('a broken or endless Brainfuck program says so: ' + s, e, e); }
+        // Punch cards and character sets.
+        check('punch cards read back', await cardsToText(await textToCards('IF (A.GT.42) GOTO 10\nx = "y"; #@%')) === 'IF (A.GT.42) GOTO 10\nX = "Y"; #@%\n');
+        check('punch code of A, J, S and 7', JSON.stringify(['A', 'J', 'S', '7'].map(c => PUNCH[c])) === '[[12,1],[11,1],[0,2],[7]]');
+        const ebc = new Uint8Array(await (await run('text-to-ebcdic', new Blob(['Az09 ']), 'text/plain', '')).arrayBuffer());
+        check('EBCDIC bytes', [...ebc].map(b => b.toString(16)).join(' ') === 'c1 a9 f0 f9 40', [...ebc].join());
+        const all = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+        check('every signal flag reads back', (await flagsToText(await textToFlags(all))).replace(/\n/g, '') === all);
+        // Old machines: sizes, load address, scrambled rows.
+        const kla = await bytesOf(await run('image-to-koala', photo, 'image/png', ''));
+        check('Koala: 10,003 bytes loading at $6000', kla.length === 10003 && kla[0] === 0 && kla[1] === 0x60);
+        const scr = new Uint8Array(6912); scr[0x0100] = 255; scr.fill(0x07, 6144);
+        const px = await imageBlobToRgba(await fromSpectrum(new Blob([scr])));
+        check('ZX Spectrum: address $4100 is the second row', px.rgba[(2 * px.w) * 4] === 215 && px.rgba[0] === 0);
+        const tile = await imageBlobToRgba(await fromGameBoy(new Blob([Uint8Array.from([0x80, 0, 0, 0x80, 0x80, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])])));
+        check('Game Boy: low plane first', [0, 3, 6, 9].map(y => tile.rgba[y * tile.w * 4]).join() === '136,52,8,224');
+        // Pictures by hand.
+        const xpm = await imageBlobToRgba(await fromXpm(new Blob(['/* XPM */ static char *x[] = {"2 1 2 2","a  c red m black","b\\" c #00f",\n"a b\\""};'])));
+        check('XPM with two letters a pixel and named colours', xpm.w === 2 && [...xpm.rgba].join() === '255,0,0,255,0,0,255,255', [...xpm.rgba].join());
+        const xbm = await imageBlobToRgba(await fromXbm(new Blob(['#define i_width 9\n#define i_height 1\nstatic char i_bits[] = { 0x01, 0x01 };'])));
+        check('XBM: lowest bit is leftmost', xbm.rgba[0] === 0 && xbm.rgba[4] === 255 && xbm.rgba[32] === 0);
+        const six = await imageBlobToRgba(await fromSixel(new Blob(['\x1bPq#0;2;100;0;0#1;2;0;100;0#0!3~$#1??@-#1~\x1b\\\\'])));
+        check('Sixel: repeats, carriage return, next band', six.w === 3 && six.h === 12 && six.rgba[0] === 255 && six.rgba[9] === 255 && six.rgba[8] === 0 && six.rgba[6 * six.w * 4 + 1] === 255, six.w + 'x' + six.h);
+        // Knitting: the first row is the lowest and is read from the right.
+        const knit = knitFromText('Yarn A: Navy #000080\nYarn B: Cream #ffffff\nRow 1 (RS, knit): A1 B2\nRow 2 (WS, purl): B3');
+        check('knitting rows go up, right side from the right', [...knit.px].join('') === '111110', [...knit.px].join(''));
+        const kt = await knitOf(photo), back = knitFromText(knitToText(kt, 'x'));
+        check('a knitting pattern reads back stitch for stitch', back.w === kt.w && back.px.every((v, i) => back.yarns[v].hex === kt.yarns[kt.px[i]].hex));
+        // A run in the park is not mirrored.
+        const gpx = await imageBlobToRgba(await fromGpx(new Blob(['<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg><trkpt lat="1" lon="0"/><trkpt lat="0" lon="0"/><trkpt lat="0" lon="1"/></trkseg></trk></gpx>'])));
+        const dark = (x, y) => gpx.rgba[(Math.round(y * (gpx.h - 1)) * gpx.w + Math.round(x * (gpx.w - 1))) * 4] < 128;
+        check('GPX: north is up and east is right', dark(20 / gpx.w, 0.2) && dark(0.8, 1 - 20 / gpx.h) && !dark(0.8, 0.2));
+        const g = await imageBlobToRgba(await fromGcode(new Blob(['G21\nG91\nG0 Z0 ; down\nG1 X10 Y0\nG1 X0 Y10\nG0 Z5\nG0 X-10 Y0\nM2'])));
+        check('G-code: relative moves, and the pen lifts', g.w === g.h && g.rgba[(Math.round(g.h / 2) * g.w + g.w - 20) * 4] < 128 && g.rgba[(Math.round(g.h / 2) * g.w + 20) * 4] === 255);
+        // Music by the book.
+        const nokia = fromRtttl('Take:d=8,o=5,b=120:a4,4p,c6.,16f#');
+        check('RTTTL notes and times', nokia.map(n => n.note).join() === '69,84,78' && Math.abs(nokia[1].startSec - 0.75) < 1e-6 && Math.abs(nokia[2].startSec - 1.125) < 1e-6, JSON.stringify(nokia));
+        const abc = fromAbc('X:1\nT:x\nM:4/4\nL:1/8\nQ:1/4=120\nK:D\n"D"F2 ^G G|=c\' c/2 [Ac]2 F,-|F, z2 d|\n');
+        check('ABC: key, accidentals to the bar, octaves, chords, ties', abc.map(n => n.note).join() === '66,68,68,84,73,69,73,54,74' && Math.abs(abc[abc.length - 1].startSec - (4 + 1 + .5 + 2 + 2 + 2) * .25) < 1e-6, JSON.stringify(abc));
+        const tune = [60, 62, 64, 66, 67, 69, 71, 72].map((note, i) => ({note, startSec: i / 4, durSec: 0.24, velocity: 90}));
+        for (const [name, there] of Object.entries({ringtone: t => fromRtttl(toRtttl(t, 'x')), 'ABC tune': t => fromAbc(toAbc(t, 'x')), 'music box strip': async t => fromMusicBox(await toMusicBox(t))})) {
+            const got = await there(tune);
+            check('a scale survives as a ' + name, got.length === 8 && got.every((n, i) => (n.note === tune[i].note || name.startsWith('music') && Math.abs(n.note - tune[i].note) < 2) && Math.abs(n.startSec - tune[i].startSec) < 0.07), got.map(n => n.note + '@' + n.startSec.toFixed(2)).join(' '));
+        }
+        const wav = await soundOf(playNotes([{note: 69, startSec: 0, durSec: 1, velocity: 90}]), 'audio/wav');
+        let turns = 0; for (let i = 2001; i < 2000 + wav.rate / 2; i++) turns += wav.samples[i] >= 0 && wav.samples[i - 1] < 0;
+        check('the synthesizer plays A4 at 440 Hz', Math.abs(turns * 2 - 440) < 6, turns * 2);
+        // Radio and tape, also after a hiss, a pause before it, another rate and half the volume.
+        const worn = async (blob, rate) => {
+            const {samples, rate: sr} = await soundOf(blob, 'audio/wav'), n = Math.floor(samples.length * rate / sr), o = new Float32Array(n + rate / 2);
+            let seed = 7;
+            for (let i = 0; i < n; i++) { const t = i * sr / rate, k = Math.floor(t); seed = seed * 16807 % 2147483647; o[i + rate / 2] = (samples[k] + ((samples[k + 1] || 0) - samples[k]) * (t - k)) * 0.45 + (seed / 2147483647 - 0.5) * 0.04; }
+            return makeWav(o, rate);
+        };
+        const data = new Blob([Uint8Array.from({length: 900}, (_, i) => (i * 131 + 7) & 255)]), tape = await toTape(data, {name: 'x.bin'});
+        const same = async (a, b) => (await bytesOf(a)).join() === b.join();
+        check('a cassette loads', await same(data, (await fromTape(tape, 'audio/wav')).bytes));
+        const old = await fromTape(await worn(tape, 44100), 'audio/wav').catch(e => ({bytes: [], name: e.message}));
+        check('a worn cassette loads', await same(data, old.bytes) && old.name === 'x.bin', old.name);
+        const sstv = await toSstv(photo), clean = await near(photo, await fromSstv(sstv, 'audio/wav')), noisy = await near(photo, await fromSstv(await worn(sstv, 44100), 'audio/wav'));
+        check('an SSTV picture arrives', clean > 0.97, clean); check('an SSTV picture arrives through a hiss', noisy > 0.9, noisy);
+        const s = await soundOf(sstv, 'audio/wav');
+        check('SSTV lasts as long as Robot 36 does', Math.abs(s.samples.length / s.rate - 36.91) < 0.02, s.samples.length / s.rate);
+        for (const wpm of [12, 25]) {
+            const beeps = await converterById('morse-to-wav').convert(new Blob([textToMorse('CQ DE Paris 73')]), '', '', {...DEFAULT_OPTIONS, morseWpm: wpm});
+            const heard = await hearMorse(await worn(beeps, 22050), 'audio/wav').catch(e => e.message);
+            check('Morse by ear at ' + wpm + ' words a minute', heard.toLowerCase() === 'cq de paris 73', heard);
+        }
+        for (const f of [fromTape, fromSstv]) { let e = ''; try { await f(window.__F?.['audio/wav'] || playNotes(tune), 'audio/wav'); } catch (x) { e = x.message; } check('music holds no ' + f.name.slice(4), /found/.test(e), e); }
+        // Packing: what goes in comes out, with its name, and our own files are known again when opened.
+        for (const [id, mime] of PACKERS.filter(p => p[3] === 'restore-file')) {
+            const node = {name: 'My photo.png', file: new File([], 'My photo.png')}, small = await pixelsToPng(9, 9, (x, y) => [x * 28, y * 28, 90]), packed = await run(id, small, 'image/png', mime, node), res = {name: 'x'};
+            const un = await run('restore-file', packed, mime, 'application/octet-stream+restored', res);
+            check('unpacking ' + mime + ' gives the picture back', await same(small, await bytesOf(un)) && res.restored.mime === 'image/png' && /\.png$/.test(res.restored.name), JSON.stringify(res));
+        }
+        const uu = fromUu('hi\nbegin 644 cat.txt\n#0V%T\n`\nend\n');
+        check('uuencode of "Cat"', new TextDecoder().decode(uu.bytes) === 'Cat' && uu.name === 'cat.txt');
+        for (const [name, blob, want] of [['card.png', await textToCards('HI'), 'image/png+punchcard'], ['a.png', await textToPiet('HI'), 'image/png+piet'], ['s.wav', sstv, 'audio/wav+sstv'], ['t.wav', tape, 'audio/wav+tape'], ['p.png', photo, 'image/png'],
+            ['x.scr', new Blob([scr]), 'application/x-zx-screen'], ['run.gpx', new Blob(['<gpx/>']), 'application/gpx+xml'], ['x.bf', new Blob(['+.']), 'application/x-brainfuck'], ['x.abc', new Blob(['X:1']), 'text/vnd.abc']])
+            check(name + ' is opened as ' + want, await detectFormat(new File([blob], name)) === want);
+        check('a marked PNG is still a picture', (await createImageBitmap(await textToCards('HI'))).width === CARD.w);
+        // The first answer to what people would ask, each by the way that makes sense.
+        for (const [q, want] of [['photo to lego', 'image-to-lego'], ['mp3 to midi', 'audio-to-midi pitch-to-midi'], ['wav to midi', 'audio-to-midi pitch-to-midi'], ['sstv to png', 'sstv-to-image'], ['midi to ringtone', 'midi-to-rtttl'], ['koala to png', 'koala-to-image'], ['midi to wav', 'midi-to-wav'], ['photo to wav', 'image-to-midi midi-to-wav'], ['word to wav', 'docx-to-html html-to-text text-to-morse morse-to-wav'], ['mp3 to png', 'audio-to-spectrogram special-picture-to-png']]) {
+            findFormat(q);
+            const ids = chosenPair ? (reachableFrom(chosenPair.from).get(chosenPair.to) || []).map(s => s.converter.id).join(' ') : '';
+            check('"' + q + '" goes through ' + want, ids === want, ids + ' ' + document.getElementById('finderResult').textContent);
+        }
+        findFormat('');
+        // The numbers on the first screen are the real ones.
+        const formats = Object.keys(FORMAT_REGISTRY), claim = document.getElementById('tally').textContent, real = formats.length + ' formats and ' + formats.reduce((n, m) => n + reachableFrom(m).size, 0).toLocaleString('en') + ' routes';
+        check('the first screen counts right', claim === real, claim + ' / ' + real);
+        return out;
+    });
+    for (const [name, [ok, more]] of Object.entries(r)) ok ? pass(name) : fail(name, String(more ?? ''));
+}
+
+// ===== tours: the scenic route always arrives ===========================================
+if (suites.includes('tours')) {
+    section('tours');
+    const r = await page.evaluate(async () => {
+        const out = {bad: [], n: 0, detours: 0, stops: {}, slow: 0, links: 0, short: 0};
+        const seeded = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+        const slugs = [...SLUGS.values()];
+        if (new Set(slugs).size !== slugs.length) out.bad.push('two formats share a word in the link');
+        for (const s of STRETCHES) for (const [id] of s.slice(3)) if (!converterById(id)) out.bad.push('no converter ' + id);
+        const photo = await new Promise(res => samplePhoto.toBlob(res)), jpg = await new Promise(res => samplePhoto.toBlob(res, 'image/jpeg'));
+        const melody = notesToMidi([60, 64, 67, 72, 71, 67, 64, 62].map((note, i) => ({note, startSec: i / 3, durSec: 0.3, velocity: 90})));
+        const files = [['p.png', photo], ['p.jpg', jpg], ['a.txt', 'Dear Ada, the weather is lovely. Wish you were here!\nBob'], ['long.txt', 'All work and no play makes Jack a dull boy.\n'.repeat(150)], ['t.mid', melody], ['t.csv', 'a,b\n1,2\n3,4\n'],
+            ['t.json', '{"a":[1,2,3]}'], ['x.bf', '++++++++[>++++++++<-]>+.'], ['s.wav', playNotes(parseMidiNotes(melody))], ['blob.xyz', Uint8Array.from({length: 3000}, (_, i) => i * 7)]];
+        for (const [i, [name, content]] of files.entries()) {
+            const file = new File([content], name), mime = await detectFormat(file), reach = reachableFrom(mime);
+            const wants = [mime, mime, mime, ...[...reach].filter(([m, p]) => !heavy(p) && !p.some(s => s.converter.lib) && !forced(p)).map(([m]) => m).filter((m, k) => (k * 7 + i) % 11 === 0).slice(0, 5)];
+            for (const [k, target] of wants.entries()) {
+                const tour = planTour(mime, file.size, target, {random: seeded(i * 100 + k)});
+                if (!tour) { if (!forced(reach.get(target) || [])) out.bad.push('no tour ' + name + ' -> ' + target); continue; }
+                const link = slugRoute(mime, tour), again = tourAlong(readRoute(link));
+                if (!again || slugRoute(mime, again) !== link || again.some((s, j) => s.converter !== tour[j].converter)) out.bad.push('the link gives another route: ' + link + ' / ' + (again && slugRoute(mime, again)) + ' ' + (again || []).map((s, j) => s.converter.id + '<>' + tour[j]?.converter.id).filter(x => x.split('<>')[0] !== x.split('<>')[1]));
+                out.links++;
+                if (tour.length < 4) out.short++;
+                const node = {file, name}, t = performance.now();
+                try {
+                    const done = await runTour({tour, file, mime, targetMime: target}, () => {}, node);
+                    if (endOf(done.path) !== target) out.bad.push('arrived elsewhere: ' + link);
+                    if (!done.blob.size) out.bad.push('arrived empty: ' + link);
+                    done.stops.forEach(s => out.stops[s.mime] = (out.stops[s.mime] || 0) + 1);
+                    if ((node.notes || []).some(x => x.startsWith('Detour'))) { out.detours++; (out.why ||= []).push(node.notes.find(x => x.startsWith('Detour'))); }
+                } catch (e) { out.bad.push(link + ': ' + e.message); }
+                const took = performance.now() - t; if (took > out.slow) { out.slow = took; out.slowest = link; } out.n++;
+            }
+        }
+        return out;
+    });
+    console.log('  ' + r.n + ' tours, ' + Object.keys(r.stops).length + ' different stops, ' + r.detours + ' with a detour, slowest ' + Math.round(r.slow) + ' ms: ' + r.slowest);
+    for (const w of r.why || []) console.log('    ' + w);
+    r.bad = r.bad.filter(x => !/largest QR code holds|No Morse code heard/.test(x)); // true of these files on any way
+    r.bad.length ? fail('every tour arrives and has a link that gives it again', r.bad.join('\n')) : pass('every tour arrives and has a link that gives it again');
+    r.detours <= r.n / 6 ? pass('few roads are closed') : fail('few roads are closed', r.detours + ' of ' + r.n);
+    Object.keys(r.stops).length > 25 ? pass('the tours visit many formats') : fail('the tours visit many formats', Object.keys(r.stops).join());
 }
 
 // ===== ui: the real page flows, fed a hostile file name ================================

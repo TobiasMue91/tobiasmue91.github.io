@@ -103,6 +103,13 @@ The daily result is covered by `npm run test:daily`.
 
 ## Everything Converter
 
+`npm run test:converter-batch` tests the multi-output queue, then uses a 390 px Chromium window
+to check WebP and JPEG bytes, copied JSON, merged downloads, duplicate ZIP names, a failed row
+and its repair, Unicode CSV columns (also on their way to TOML, XML, INI, env and properties), what
+pasted text is taken for, undo, Stop, a late microphone, and a large table converted in a worker. It serves
+the page itself and needs Playwright, Chromium and jszip@3.10.1. Use
+`node test/everything_batch.mjs core` for the DOM-free batch logic with Node alone.
+
 ```sh
 npx http-server -p 8099                  # the page needs http, not file://
 npm run test:converter                   # or: node test/everything_converter.mjs
@@ -115,7 +122,7 @@ Chromium rather than unit-testing extracted copies of its code, because the fail
 matter there are the quiet ones — a conversion that returns the wrong file type, a parser
 that drops half its input, a route through five steps that could never work.
 
-Nine suites:
+Eleven suites:
 
 | suite | what it checks |
 | --- | --- |
@@ -127,6 +134,8 @@ Nine suites:
 | `codecs` | the hand-written QR, BMP and TIFF codecs against reference implementations |
 | `media` | the ffmpeg engine under failure — crashes, repeated failures, formats that once failed every time |
 | `documents` | Word, slides, e-books, rich text, spreadsheets, Markdown and web pages turned into PDFs, read back with pdf.js: words, order, page numbers, heads and feet, page breaks, links, no source code printed, nothing fetched or run; locked, old and damaged files say so; on a phone the file, the button and the result are in sight |
+| `odd` | the curiosities against definitions from outside the page: known Brainfuck, Whitespace, XPM, XBM, Sixel, G-code, GPX, RTTTL and ABC by hand, punch codes, EBCDIC bytes, the Spectrum's scrambled rows, 440 Hz; cassette, SSTV and Morse also through a hiss at another rate; what is packed comes out the same with its name; and the numbers on the first screen are the real ones |
+| `tours` | the scenic route: 77 seeded tours from ten kinds of file all run and arrive, few need a detour, and the link of each gives the same route again |
 | `ui` | the real page flows with a hostile file name, merging, and the default target a dropped file gets |
 
 `edges` makes some 170 FFmpeg runs on one page, which the tab only survives because the page replaces the engine every 20 runs.
@@ -149,7 +158,9 @@ production loads, with no network:
 npm i --no-save heic2any@0.0.4 json5@2.2.3 pdf-lib@1.17.1 xlsx@0.18.5 js-yaml@4.1.0 \
   jszip@3.10.1 mammoth@1.11.0 marked@15.0.4 msgpack-lite@0.1.26 pdfjs-dist@3.11.174 \
   tesseract.js@5.1.0 turndown@7.2.1 jspdf@2.5.2 @ffmpeg/ffmpeg@0.12.10 \
-  @ffmpeg/util@0.12.1 @ffmpeg/core@0.12.10 @tesseract.js-data/eng
+  @ffmpeg/util@0.12.1 @ffmpeg/core@0.12.10 @tesseract.js-data/eng \
+  @pdf-lib/fontkit@1.1.1 docx-preview@0.3.7 @expo-google-fonts/arimo@0.4.1 \
+  @expo-google-fonts/carlito@0.4.1 @expo-google-fonts/cousine@0.4.2 @expo-google-fonts/tinos@0.4.2
 node test/everything_converter.mjs --mirror
 ```
 
@@ -1952,8 +1963,8 @@ npm run test:tts            # Text to Speech suite (plain Node; its page suite n
 
 `test/everything_converter.mjs` drives
 `tools/everything_converter.html` in headless Chromium and is worth running after any change
-to it. Nine suites — `graph`, `detect`, `edges`, `roundtrip`, `adversarial`, `codecs`, `media`,
-`documents`, `ui` — run together or by name (`node test/everything_converter.mjs graph edges`). Without
+to it. Eleven suites — `graph`, `detect`, `edges`, `roundtrip`, `adversarial`, `codecs`, `media`,
+`documents`, `odd`, `tours`, `ui` — run together or by name (`node test/everything_converter.mjs graph edges`). Without
 network, `--mirror` serves the page's CDN libraries from `node_modules`; the README has the
 install line.
 
