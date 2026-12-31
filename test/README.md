@@ -1990,7 +1990,7 @@ lands. Run it after touching any number in that block; `--record` re-records its
 With Chromium at hand it also plays the page: scores of the first version are carried over, a run left half played waits on return, and the page works without WebGL.
 `test/gulp.mjs` runs the DOM-free `<script id="core">` block of `games/gulp.html` (flies, tongues, eighteen techniques, prices) with a bot
 that has a person's hands: each technique must raise the catch at least 1.2 times in every pond in which it can be on offer and double it as
-a rule, and a day must neither drag nor run away. Run it after touching any number in that block (about a minute; `worth --table` prints the factors).
+a rule, and a day must neither drag nor run away, the four big insects between the places must be a fight and never a wall, and an older save must wake up in the right place. Run it after touching any number in that block (about a minute; `worth --table` prints the factors).
 `test/bubble_break.mjs` runs the DOM-free `<script id="core">` block of `games/bubble_break.html`
 (sheets, verbs, trees, economy, orders, stickers, special deliveries, lightning): the sheet and lasso geometry
 against brute force, every special rule and material, that a machine alone never replaces the player, that chain reactions die out, that

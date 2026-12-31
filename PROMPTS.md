@@ -207,6 +207,80 @@ Here is the minified code:
 Now start providing improvements until I stop responding with `continue`.
 ````
 
+## An incremental with impact, resistance, freedom and a tree (for `/new-game`)
+Written after playing Gulp, whose brief asked for one thing only (every upgrade must be huge) and got exactly that: the hunt
+offered no resistance, the screen never changed, there was no tree and it was over in 17 minutes. An upgrade is only
+as strong as the thing it overcomes, so this brief asks for the obstacles first.
+```
+/new-game Gale: a top-down incremental in which you are a small wind that wants to become a storm.
+
+THE FANTASY
+You are a breath of air over a big, hand-made landscape seen from above. At first you can just about roll a dandelion seed.
+On the horizon, from the first second, stands a giant windmill that has not turned for a hundred years. At the end you turn it.
+You ARE the cursor: you fly where you like, the wind follows your finger with weight and a wake, and everything light
+enough goes with you. (If you find a stronger fantasy that meets every rule below, take it and say why.)
+
+THE FIVE RULES. Each one is a promise the finished game has to prove, not a mood.
+
+1. RESISTANCE FIRST, UPGRADES SECOND.
+   Everything in the world has a weight and a way of resisting: washing holds on with pegs, hedges break the wind, dogs
+   lean into it, smoke is easy, a haystack needs a run-up, a church bell needs rhythm, rain clouds push back. Design the
+   list of obstacles before the list of upgrades. Every upgrade is the answer to something the player has already
+   failed at: they have pushed at the barn roof and only made it rattle. Show the failed attempt (rattle, creak, bend), never
+   a lock or a "level 5 required". Moving things well is a skill: speed, approach angle, circling to build a whirl, letting
+   go at the right moment. A good player must earn at least twice as much as a careless one with the same upgrades.
+
+2. EVERY UPGRADE CHANGES WHAT THE PLAYER DOES.
+   No "+10 %". An upgrade adds a verb (gust, whirl, lift, updraught, split in two, carry fire, carry frost, carry rain),
+   changes a rule, or makes a whole class of obstacle trivial. Put old obstacles on the way back, so that what took
+   a minute an hour ago now flies off in passing. A bot suite measures every node in several builds: at least x1.5 in income or
+   a place that could not be reached before. A node that does neither is cut, not tuned.
+
+3. REAL FREEDOM.
+   One continuous world, many screens wide, with a camera that follows; no level select, no fixed screen. From the start at least three
+   directions are open, and after the first ten minutes there are always two or more worthwhile places to go that need different
+   builds. Regions differ in what is in them and how the wind behaves there, not only in colour: village on washing day, orchard,
+   harbour with sails and gulls, pine forest that swallows wind, desert that gives sand to carry, ice, a city of canyons.
+   Hidden things reward curiosity. Never more than about eight seconds of flying through nothing.
+
+4. THE WORLD SHOWS WHERE YOU ARE AND WHY IT CHANGED.
+   Progress is written into the landscape and stays: roofs gone, sails full, mills turning, a flag on every tower that was
+   conquered. When something large changes, the player caused it, sees it happen, and can name the reason in one
+   sentence. Each region has one great obstacle in plain sight (the bell, the grain ship, the dam of clouds) that is a real
+   contest of one to three minutes with a rule of its own, and moving it changes the region for good.
+
+5. A SKILL TREE WORTH LOOKING AT.
+   40 to 60 nodes, on a weather chart: isobars, fronts and pressure lines that draw themselves as nodes are bought. Only the
+   neighbours of what is known are visible, further ones as faint pencil marks. Fully uncovered, the chart is the picture of a cyclone
+   seen from above, with its eye in the middle; nobody is told so beforehand. Buying a node is an event of its own: the line
+   grows, the front moves, the sound joins in, and closing the chart puts the player straight where the new power can be used.
+   Real branches: at least three builds that play differently, mutually exclusive choices at the forks, free re-planning.
+   It works with a thumb on a phone (pan, pinch, big targets) and shows price, effect and what it helps against.
+
+LENGTH AND RHYTHM
+60 to 90 minutes for a first run by a person, saved as it goes. Something new (a verb, a region, a creature, a contest) at least every three
+minutes until the end; never two minutes without a purchase within reach or a place worth trying. No waiting: standing still
+earns next to nothing. Length comes from places and contests, never from a price that is ten times higher. Afterwards one
+reason to go again that changes the rules, not the numbers.
+
+LEARNED FROM GULP, SO THAT IT IS NOT LEARNED TWICE
+* Performance is a feature: 60 fps in the busiest late state on a mid-range phone. Measure frame time at every stage of
+  progress, not only at the start, and switch parts off one by one to find what costs. Large transparent
+  pictures and reading a canvas back were the culprits there, not the game's rules. Bake what stands still; count what is alive.
+* The player's own thing is always the brightest and the topmost on the screen, and must be found at a glance in the fullest state. On a desktop that includes
+  the cursor.
+* One loud voice at a time: helpers, effects and scenery step back in colour and contrast as their number grows. Show the critic the latest
+  state first.
+* Charm needs detail where the eye rests: spend it on the thing the player looks at all the time.
+* Render every sound offline and look at its peaks and at the energy below 150 Hz; layered bursts rattle on small speakers.
+* Put a bot on the core early: days of random choices for pacing, every upgrade before and after, every contest with its time.
+  A contest is a fight for a weak build and never a wall: whoever tries long enough gets through.
+
+BEFORE BUILDING, show in the scratchpad: the list of obstacles with what overcomes each, the map with its regions and
+the order in which three different players would travel through it, and the tree with its three builds. If two builds visit the same
+places in the same order, the freedom is decoration: change the map until they do not.
+```
+
 ## Claude 3.7 Creating new tools/games
 ```
 <goal>
