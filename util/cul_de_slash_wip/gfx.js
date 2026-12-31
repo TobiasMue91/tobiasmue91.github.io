@@ -129,7 +129,7 @@ void main(){
 	vec3 o = a * mix(L, Lc, m) ; vec3 E = normalize(cameraPosition - vW); if (shine > 0.) { vec3 h = normalize(uSun + E); float sp = pow(max(dot(N, h), 0.), 60.) * q; o += (sp * .8 * uSunC + uSky * pow(1. - max(dot(N, E), 0.), 4.) * .5) * shine * (1. - .6 * m); }
 	if (em > .5) o = a * 1.15;
 	o = mix(o, vec3(1., .97, .86), vI.y * .75 * smoothstep(.35, .7, g.g + .1)); /* the front itself is a line of bare paper */
-	o = mix(o, uHit.rgb, uHit.a); if (uWarn.x > 0.) { float rim = pow(1. - max(dot(N, E), 0.), 1.4), sc = smoothstep(.44, .6, texture2D(uGrain, su * 1.6 + floor(uTime * 9.) * .37).g); o = mix(o, vec3(1., .2, .07), clamp(uWarn.x * (.12 + rim * .95 + sc * .42), 0., .92)); }
+	o = mix(o, uHit.rgb, uHit.a); if (uWarn.x > 0.) { float rim = pow(1. - max(dot(N, E), 0.), 1.4), sc = smoothstep(.44, .6, texture2D(uGrain, su * 1.6 + floor(uTime * 9.) * .37).g); o = mix(o, mix(vec3(1., .2, .07), vec3(1., .95, .5), uWarn.y), clamp(uWarn.x * (.12 + rim * .95 + sc * .42), 0., .92)); }
 	if (uVM < .5) { float d = length(vW - cameraPosition), f = 1. - exp(-pow(d / uFar, 2.)); o = mix(o, mix(uFog, uFogI, im), f * (.85 - .45 * im)); }
 	gl_FragColor = vec4(o, 1.);
 	#include <colorspace_fragment>
