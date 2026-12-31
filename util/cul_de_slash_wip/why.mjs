@@ -1,0 +1,1 @@
+import {fight} from './arena.mjs';const [,,who,grp,n=12]=process.argv;const c={};for(let k=1;k<=n;k++){const r=fight(who,grp.split('+'),k,JSON.parse(process.argv[5]||'{}'));for(const q in r.c)c[q]=(c[q]||0)+r.c[q]}console.log(who,grp,Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+(v/n).toFixed(1)).join(' | '));

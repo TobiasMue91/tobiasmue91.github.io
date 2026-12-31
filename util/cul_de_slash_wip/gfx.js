@@ -157,6 +157,7 @@ function mitten() { const cap = (x, y, z, a, b, r, r2 = r) => { const px = x - a
 const EDGE12 = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
 let MITT = null;
 /* mitten, ribbed cuff and the sleeve of a striped jumper, going back along the arm */
-function arm(b, y = 0, left = false) { MITT ||= mitten(); const s = left ? -1 : 1; b.at(0, y, 0, 0, 0, 0, [s, 1, 1]); b.pen(0xb8392f, 0xe0402c, 'knit'); if (left) { const I = []; for (let k = 0; k < MITT.I.length; k += 3) I.push(MITT.I[k], MITT.I[k + 2], MITT.I[k + 1]); b.soup(MITT.P, MITT.N, I, MITT.uv); } else b.soup(MITT.P, MITT.N, MITT.I, MITT.uv); b.end();
-	b.at(s * .041, y - .024, .082, s * .1, Math.PI / 2 + .3); b.e = 0; b.pen(0xe9dfc8, 0xfff0c9, 'knit', { edge: 0 }); b.lathe([[.030, -.012], [.043, -.006], [.045, .006], [.043, .018], [.044, .03], [.040, .036], [.03, .036]], 20);
-	const st = [[0x3f5f86, 0x2f6fd0], [0xe9dfc8, 0xfff3d6]]; for (let k = 0; k < 11; k++) { const y0 = .03 + k * .042, r = k => .041 + Math.min(k, 11) * .0032; b.pen(...st[k % 2], 'knit', { edge: 0 }); b.lathe([[r(k), y0], [r(k) + .003, y0 + .021], [r(k + 1), y0 + .042]], 18); } b.end(); return b; }
+function arm(b, y = 0, left = false) { MITT ||= mitten(); const s = left ? -1 : 1; b.at(0, y, 0, 0, 0, 0, [s, 1, 1]); b.pen(0xb8392f, 0xe0402c, 'knit'); if (left) { const I = []; for (let k = 0; k < MITT.I.length; k += 3) I.push(MITT.I[k], MITT.I[k + 2], MITT.I[k + 1]); b.soup(MITT.P, MITT.N, I, MITT.uv); } else b.soup(MITT.P, MITT.N, MITT.I, MITT.uv); b.end(); return b; }
+/* along +y from the wrist; it is a mesh of its own and always points at the elbow, however the weapon turns */
+function sleeve(b) { b.e = 0; b.pen(0xe9dfc8, 0xfff0c9, 'knit', { edge: 0 }); b.lathe([[.030, -.012], [.043, -.006], [.045, .006], [.043, .018], [.044, .03], [.040, .036], [.03, .036]], 20);
+	const st = [[0x3f5f86, 0x2f6fd0], [0xe9dfc8, 0xfff3d6]]; for (let k = 0; k < 20; k++) { const y0 = .03 + k * .042, r = k => .041 + Math.min(k, 11) * .0032; b.pen(...st[k % 2], 'knit', { edge: 0 }); b.lathe([[r(k), y0], [r(k) + .003, y0 + .021], [r(k + 1), y0 + .042]], 18); } return b; }
