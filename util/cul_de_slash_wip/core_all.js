@@ -316,7 +316,7 @@ class Game {
 	hurt(n, f, shot, water) { const p = this.p, src = f || shot, a = wrap(yawTo(src.x - p.x, src.z - p.z) - p.yaw); if (p.hp <= 0) return false; const has = k => this.has(k);
 		if (this.t < p.inv) { if (this.t - p.step < .32 && p.dodge !== this.t) { const fresh = !(p.dodge > this.t - .4); p.dodge = this.t; if (fresh) { this.crit(has('past') ? 4 : 1.4, 1.5, 'past'); this.tally('dodge'); this.say('dodge', { f }); } } return false; }
 		if (has('glove') && p.held && p.held.t > this.t && f !== p.held.f) { this.harm(p.held.f, 2, 'glove', {}); this.say('clank', { f: p.held.f, h: {} }); return false; }
-		if (has('whistle')) n *= 1.5; const wide = has('umb') ? 1.9 : 1, win = PARRY * (has('lid') && !p.lidOut ? 2 : 1) * (has('edge') ? .7 : 1) * wide, free = p.auto > this.t;
+		if (has('whistle')) n *= 1.5; if (f && f.stand === 's1' && this.S.im === 1) n *= .5; /* the first one only pushes */ const wide = has('umb') ? 1.9 : 1, win = PARRY * (has('lid') && !p.lidOut ? 2 : 1) * (has('edge') ? .7 : 1) * wide, free = p.auto > this.t;
 		if ((this.t - p.par < win || free) && (Math.abs(a) < 1.35 || free)) { this.parried(f, shot, src); return 'parry'; }
 		if (has('wall') && p.guarding && Math.abs(a) < 1.3) { n *= .25; this.say('block', { f, a }); this.tally('wall'); }
 		if (water && has('rain')) return false; if (has('colander') && p.shell > 0) { p.shell--; this.tally('colander'); this.say('tonk', { f }); if (has('colander.b') && f) this.stun(f, 1.5, 'fork'); p.inv = this.t + .5; return false; }
