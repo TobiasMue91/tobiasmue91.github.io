@@ -1079,7 +1079,7 @@ if (suites.includes('odd')) {
             check(name + ' is opened as ' + want, await detectFormat(new File([blob], name)) === want);
         check('a marked PNG is still a picture', (await createImageBitmap(await textToCards('HI'))).width === CARD.w);
         // The first answer to what people would ask, each by the way that makes sense.
-        for (const [q, want] of [['photo to lego', 'image-to-lego'], ['mp3 to midi', 'audio-to-midi pitch-to-midi'], ['wav to midi', 'audio-to-midi pitch-to-midi'], ['sstv to png', 'sstv-to-image'], ['midi to ringtone', 'midi-to-rtttl'], ['koala to png', 'koala-to-image'], ['midi to wav', 'midi-to-wav']]) {
+        for (const [q, want] of [['photo to lego', 'image-to-lego'], ['mp3 to midi', 'audio-to-midi pitch-to-midi'], ['wav to midi', 'audio-to-midi pitch-to-midi'], ['sstv to png', 'sstv-to-image'], ['midi to ringtone', 'midi-to-rtttl'], ['koala to png', 'koala-to-image'], ['midi to wav', 'midi-to-wav'], ['photo to wav', 'image-to-midi midi-to-wav'], ['word to wav', 'docx-to-html html-to-text text-to-morse morse-to-wav'], ['mp3 to png', 'audio-to-spectrogram special-picture-to-png']]) {
             findFormat(q);
             const ids = chosenPair ? (reachableFrom(chosenPair.from).get(chosenPair.to) || []).map(s => s.converter.id).join(' ') : '';
             check('"' + q + '" goes through ' + want, ids === want, ids + ' ' + document.getElementById('finderResult').textContent);

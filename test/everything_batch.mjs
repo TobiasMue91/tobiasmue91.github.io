@@ -366,6 +366,23 @@ try {
         assert.equal(await p.locator('.trip .play use[href="#i-stop"]').count(), 1);
         const [saved] = await Promise.all([p.waitForEvent('download'), p.locator('.trip [data-action=stop]').nth(6).click()]);
         assert.equal(saved.suggestedFilename(), 'mountain-lake.stop-7.knit');
+        // Stop on the next journey: no error, and the first one is still there with its stops and its own link.
+        await p.evaluate(() => { const run = runSequentialPipeline; window.asked = 0; runSequentialPipeline = async (...x) => { asked++; await new Promise(r => setTimeout(r, 150)); return run(...x); }; });
+        await p.click('.verdict [data-action=again]');
+        await p.waitForFunction(() => asked > 1);
+        assert.ok(await p.evaluate(() => [...document.querySelectorAll('#moving .doc')].some(x => x.textContent !== 'BIN')), 'the belt shows the formats of this step');
+        await p.click('#stopBtn, #progress button');
+        await p.waitForFunction(() => !busy);
+        assert.equal(await p.locator('.trip li').count(), stops.split('.').length);
+        assert.equal(await p.evaluate(() => slugRoute(inputFiles[0].mime, inputFiles[0].trip.path)), stops);
+        // Several files: the stops wait until someone unfolds them.
+        await p.setInputFiles('#fileInput', data('note.txt', 'Hello there'));
+        await p.click('#convertBtn');
+        await p.waitForFunction(() => !busy && allJobs().every(n => n.trip));
+        assert.equal(await p.locator('.stations').count(), 2);
+        assert.equal(await p.locator('.stations .art > *').count(), 0);
+        await p.locator('.stations summary').nth(1).click();
+        await p.waitForFunction(() => document.querySelectorAll('.stations[open] .art > *').length > 3);
         // Changing how the result arrives keeps the mode and makes a new route that ends there.
         await p.evaluate(() => updateFileTarget(inputFiles[0].id, 'image/webp'));
         assert.equal(await p.evaluate(() => endOf(inputFiles[0].tour)), 'image/webp');

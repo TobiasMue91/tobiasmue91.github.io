@@ -166,6 +166,7 @@ header h1{font-size:19px}
 .trip img{width:100%;height:100%;object-fit:cover}
 .trip pre{width:100%;height:100%;margin:0;padding:8px 10px;overflow:hidden;font-size:9px;line-height:1.35;word-break:break-all}
 .trip li:not(:first-child) pre{padding-top:34px}
+.stations summary{margin-top:14px;padding:10px 0;font-weight:600;cursor:pointer}
 .trip .play{position:absolute;right:6px;bottom:6px;width:44px;min-height:44px;background:var(--paper)}
 @media(max-width:720px){#examples .far{position:relative;flex-direction:column;align-items:flex-start;gap:14px}.road i{width:42px;height:48px;font-size:10px}.trip{grid-template-columns:1fr 1fr}.stops{gap:6px 18px;font-size:12px}#mode .switchbar{flex:1}#mode .switchbar button{flex:1;padding:8px 10px}.verdict img{height:118px}}
 @media(max-width:720px){.doc{width:39px;height:47px;font-size:10px;padding-top:9px}}
@@ -11144,7 +11145,7 @@ odd('image-to-pixelsheet', 'Picture as Spreadsheet', PICTURES, ['application/vnd
 odd('image-to-sstv', 'Picture to SSTV', PICTURES, ['audio/wav+sstv'], 9, b => toSstv(b), lossy);
 odd('sstv-to-image', 'SSTV to Picture', ['audio/wav+sstv'], ['image/png'], 3, (b, from) => fromSstv(b, from));
 odd('image-to-soundpicture', 'Picture painted in Sound', PICTURES, ['audio/wav+soundpicture'], 9, b => toSoundPicture(b), lossy);
-odd('special-sound-to-wav', 'Recording as plain WAV', ['audio/wav+sstv', 'audio/wav+soundpicture', 'audio/wav+tape'], ['audio/wav'], 1, async b => { const {samples, rate} = await soundOf(b, 'audio/wav'); return makeWav(samples, rate); });
+odd('special-sound-to-wav', 'Recording as plain WAV', ['audio/wav+sstv', 'audio/wav+soundpicture', 'audio/wav+tape'], ['audio/wav'], 10, async b => { const {samples, rate} = await soundOf(b, 'audio/wav'); return makeWav(samples, rate); });
 // Without it the way from a song to MIDI went through a picture of its spectrum.
 odd('pitch-to-midi', 'Melody as MIDI', ['audio/midi+pitch'], ['audio/midi'], 0.1, async b => new Blob([b], {type: 'audio/midi'}));
 odd('special-picture-to-png', 'Picture as plain PNG', ['image/png+punchcard', 'image/png+flags', 'image/png+piet', 'image/png+musicbox', 'image/png+spectrogram'], ['image/png'], 1, async b => {
@@ -11176,7 +11177,8 @@ odd('text-to-ebcdic', 'Text to EBCDIC', ['text/plain'], ['application/x-ebcdic']
 });
 odd('ebcdic-to-text', 'EBCDIC to Text', ['application/x-ebcdic'], ['text/plain'], 2, async b => asText(Array.from(await bytesOf(b), v => FROM_CODE(CP037[v])).join('')));
 
-odd('midi-to-wav', 'Play MIDI', midiInputs, ['audio/wav'], 3, async b => playNotes(await midiOf(b)));
+// Dear enough that a document is still read out in Morse rather than played as a picture of its page.
+odd('midi-to-wav', 'Play MIDI', midiInputs, ['audio/wav'], 8, async b => playNotes(await midiOf(b)));
 for (const [mime, key, name, write, read] of [['audio/x-rtttl', 'rtttl', 'Ringtone', toRtttl, fromRtttl], ['text/vnd.abc', 'abc', 'ABC Notation', toAbc, fromAbc]]) {
     odd('midi-to-' + key, 'MIDI to ' + name, midiInputs, [mime], 5, async (b, f, t, o, node) => asText(write(await midiOf(b), nameTitle(node))));
     odd(key + '-to-midi', name + ' to MIDI', [mime], ['audio/midi'], 2, async b => new Blob([notesToMidi(read(await b.text()))], {type: 'audio/midi'}));
@@ -12462,30 +12464,32 @@ const endOf = tour => tour[tour.length - 1].at || tour[tour.length - 1].to;
 // Drive it. Where a road turns out to be closed (too big, nothing to hear), turn round at the last good place and take another.
 async function runTour(n, report, node) {
     let path = n.tour.slice(), blob = n.file, last = {i: 0, blob, mime: n.mime};
-    const closed = new Set(), stops = [];
-    let turns = 0;
+    const closed = new Set(), stops = [], detours = [];
     for (let i = 0; i < path.length;) {
         const step = path[i];
         try {
             if (step.max && blob.size > step.max) throw new Error(formatBytes(blob.size) + ' is too much for it');
-            const next = await runSequentialPipeline(blob, [step], s => report({...s, step: i + 1, total: path.length}), node);
+            const next = await runSequentialPipeline(blob, [step], s => report({...s, step: i + 1, total: path.length, from: step.from, to: step.to}), node);
             blob = step.at && next.type !== step.at ? new Blob([next], {type: step.at}) : next;
             stops.push({mime: step.to, blob});
             i++;
             await nextPaint();
             if (step.at) last = {i, blob, mime: step.at};
         } catch (e) {
-            if (stopping || ++turns > 6) throw e;
+            if (stopping || detours.length > 5) throw e;
             closed.add(step.converter.id);
             // The way back out of a packing is as good as the packing itself; for the rest close the way in, too.
             for (const s of STRETCHES) if (s.slice(3).some(x => x[0] === step.converter.id)) closed.add(s[3][0]);
-            addNote(node, 'Detour: “' + step.converter.name + '” was closed (' + cleanError(e).replace(/^Step 1 \(.*?\) failed: /, '') + ').');
+            detours.push([step.converter.name, cleanError(e).replace(/^Step 1 \(.*?\) failed: /, '').replace(/\.$/, '')]);
             const rest = planTour(last.mime, last.blob.size, n.targetMime, {closed, length: Math.max(3, path.length - last.i)}) || plainPath(last.mime, n.targetMime);
             if (!rest) throw e;
             path = [...path.slice(0, last.i), ...rest];
             i = last.i; blob = last.blob; stops.length = i;
         }
     }
+    const names = [...new Set(detours.map(d => '“' + d[0] + '”'))];
+    if (detours.length === 1) addNote(node, 'Detour: ' + names[0] + ' was closed (' + detours[0][1] + ').');
+    else if (names.length) addNote(node, 'Detours: ' + (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] + ' were' : names[0] + ' was') + ' closed to this file.');
     return {blob, path, stops};
 }
 
@@ -12510,7 +12514,7 @@ async function survived(before, after, from, to) {
         };
         return Math.max(0, Math.min(0.99, Math.max(like(p, r), like(q, r))));
     }
-    const tune = from === 'audio/midi' && to === from, words = from.startsWith('text/') && to.startsWith('text/');
+    const tune = from === 'audio/midi' && to === from, words = textFormat(from) && textFormat(to);
     if (tune || words) {
         // Letter by letter, or note by note.
         const read = async blob => tune ? parseMidiNotes(await bytesOf(blob)).sort((x, y) => x.startSec - y.startSec || x.note - y.note).map(n => n.note) : [...(await blob.text()).trim()];
@@ -13061,7 +13065,7 @@ async function executeBatchChain() {
                 };
                 let blob, tour = null;
                 if (n.tour) {
-                    tour = await runTour(n, async step => { report(step); $('moving').innerHTML = stamp(step.from) + '<i></i>' + stamp(step.to); }, working);
+                    tour = await runTour(n, step => { report(step); $('moving').innerHTML = stamp(step.from) + '<i></i>' + stamp(step.to); }, working);
                     blob = tour.blob;
                 } else blob = await runSequentialPipeline(n.file, path, report, working);
                 if (stopping) break;
@@ -13070,7 +13074,7 @@ async function executeBatchChain() {
                 if (tour) n.tour = tour.path;
                 const kept = !tour && working.restored;
                 Object.assign(n, {
-                    status:'done', wish:tour ? wishFor(n) : wish, stops:tour?.stops, errorMsg:'', issue:null, tableStats:working.tableStats, notes:working.notes, intermediates:working.intermediates,
+                    status:'done', wish:tour ? wishFor(n) : wish, trip:tour && {file:n.file, mime:n.mime, path:tour.path, stops:tour.stops}, errorMsg:'', issue:null, tableStats:working.tableStats, notes:working.notes, intermediates:working.intermediates,
                     convertedBlob:blob, convertedName:kept ? kept.name : Batch.resultName(n.name, (tour ? 'scenic.' : '') + extOf(n.targetMime)), convertedMime:kept ? kept.mime : n.targetMime
                 });
             } catch (e) {
@@ -13158,7 +13162,7 @@ function renderOutputView() {
         const m = n.convertedMime, old = isPrevious(n);
         const mergedInfo = n === merged ? (Number.isInteger(n.rows) ? n.rows + (n.rows === 1 ? ' row' : ' rows') + ' from ' : 'Merged from ') + n.sources.length + ' files' : '';
         const info = [old ? 'Previous result' : mergedInfo || (inputFiles.length > 1 ? 'File ' + fileNumbers.get(n.file) : ''), describeTable(n) || labelOf(m), formatBytes(n.convertedBlob.size),
-            n.stops ? n.stops.length + ' stops' : Batch.reduction(n.size, n.convertedBlob.size, n.mime, m)].filter(Boolean);
+            n.trip ? n.trip.stops.length + ' stops' : Batch.reduction(n.size, n.convertedBlob.size, n.mime, m)].filter(Boolean);
         const copy = textFormat(m) || canCopyPicture(m);
         const buttons = action(n.id, 'preview', 'Preview', 'eye', 'btn', 'aria-expanded="false"') +
             (copy ? action(n.id, 'copy', 'Copy', 'copy', 'btn', 'title="Copy ' + (textFormat(m) ? 'text' : 'image') + '"') : '') +
@@ -13172,11 +13176,12 @@ function renderOutputView() {
             (!old && n !== merged && hintFor(pathFor(n)) ? '<p class="meta">' + escHtml(hintFor(pathFor(n))) + '</p>' : '') +
             (n.notes || []).map(t => '<p class="meta">' + escHtml(t) + '</p>').join('') +
             (steps ? '<details><summary>Save intermediate files</summary><div class="row wrap">' + steps + '</div></details>' : '') +
-            (!old && n.stops ? '<div class="verdict" data-trip="' + n.id + '"></div><ol class="trip"></ol>' : '') +
+            (n.trip ? '<div class="verdict" data-trip="' + n.id + '"></div>' +
+                (results.length > 1 ? '<details class="stations"><summary>See all ' + n.trip.stops.length + ' stops</summary><ol class="trip"></ol></details>' : '<ol class="trip"></ol>') : '') +
             '<div class="preview" hidden></div></article>';
     }).join('');
     for (const box of $('outputCards').querySelectorAll('.verdict')) showTrip(box, box.nextElementSibling, byId(box.dataset.trip)).catch(() => {});
-    if (results.length === 1 && !results[0].stops && !isPrevious(results[0]) && results[0].convertedBlob.size <= 6000000 &&
+    if (results.length === 1 && !results[0].trip && !isPrevious(results[0]) && results[0].convertedBlob.size <= 6000000 &&
         (textFormat(results[0].convertedMime) || SHOWN_AS_PICTURE.has(results[0].convertedMime) || canCopyPicture(results[0].convertedMime) ||
             /^(application\/pdf|video\/|audio\/)/.test(results[0].convertedMime))) {
         showPreview($('outputCards').querySelector('[data-action=preview]'), results[0]);
@@ -13185,7 +13190,7 @@ function renderOutputView() {
 // The journey: what the file was at each stop, and how much of it came home.
 let playing = null;
 const VERDICTS = [[1, 'Every byte came home. The file did not even notice.'], [0.9, 'Nearly unharmed. It could use a shower.'], [0.7, 'You would still know it anywhere.'], [0.45, 'It has seen things.'],
-    [0.2, 'If you squint.'], [0, 'Nothing of it is left, but it saw the world.']];
+    [0.2, 'If you squint.'], [0.05, 'A faint memory of it came home.'], [0, 'Nothing of it is left, but it saw the world.']];
 function stopSound() { playing?.audio.pause(); if (playing) playing.btn.innerHTML = icon('play'); playing = null; }
 async function soundFor(mime, blob) {
     if (/^audio\/(?!midi|x-)/.test(mime)) return blob;
@@ -13228,8 +13233,8 @@ async function stopArt(el, mime, blob) {
         el.append(btn);
     }
 }
-async function showTrip(verdict, list, n) {
-    const all = [{mime:n.mime, blob:n.file}, ...n.stops];
+async function showTrip(verdict, below, n) {
+    const {trip} = n, all = [{mime:trip.mime, blob:trip.file}, ...trip.stops], list = below.matches('ol') ? below : below.lastChild;
     const arts = all.map((stop, i) => {
         const li = document.createElement('li');
         li.dataset.kind = FORMAT_REGISTRY[stop.mime].category;
@@ -13240,23 +13245,25 @@ async function showTrip(verdict, list, n) {
     });
     // One after the other: eight pictures at once would hold up a phone.
     const fill = async () => { for (const [i, stop] of all.entries()) { if (!list.isConnected) return; try { await stopArt(arts[i], stop.mime, stop.blob); } catch { arts[i].innerHTML = stamp(stop.mime); } await nextPaint(); } };
-    const share = await survived(n.file, n.convertedBlob, n.mime, n.convertedMime).catch(() => null);
-    const pictures = PICTURES.includes(n.mime) && PICTURES.includes(n.convertedMime);
-    if (pictures) for (const [blob, name] of [[n.file, 'Before'], [n.convertedBlob, 'After']]) {
+    const share = trip.share = trip.share ?? await survived(trip.file, n.convertedBlob, trip.mime, n.convertedMime).catch(() => null);
+    const pictures = PICTURES.includes(trip.mime) && PICTURES.includes(n.convertedMime);
+    if (pictures) for (const [blob, name] of [[trip.file, 'Before'], [n.convertedBlob, 'After']]) {
         const fig = document.createElement('figure');
         fig.innerHTML = '<img alt="' + name + '" src="' + previewURL(blob) + '"><figcaption>' + name + '</figcaption>';
         verdict.append(fig);
     }
     const p = document.createElement('div');
     const percent = share === 1 ? 100 : Math.floor(share * 100);
-    p.innerHTML = share === null ? '<strong>' + n.stops.length + ' stops later</strong><p>It left as ' + escHtml(displayName(n.mime)) + ' and arrived as ' + escHtml(stopName(n.targetMime)) + '. There is no fair way to compare the two.</p>' :
+    p.innerHTML = share === null ? '<strong>' + trip.stops.length + ' stops later</strong><p>It left as ' + escHtml(displayName(trip.mime)) + ' and arrived as ' + escHtml(stopName(n.convertedMime)) + '. There is no fair way to compare the two.</p>' :
         '<strong><b>' + percent + '%</b> survived</strong><p>' + VERDICTS.find(v => share >= v[0])[1] + '</p>';
     p.insertAdjacentHTML('beforeend', '<div class="row wrap">' + action(n.id, 'again', 'Another route', 'route', 'btn') + action(n.id, 'share', 'Copy route link', 'link') + '</div>');
     verdict.append(p);
-    await fill();
+    // With several files the stops wait folded up: eight files made a page twenty screens long.
+    if (below === list) await fill();
+    else below.addEventListener('toggle', fill, {once:true});
 }
-async function shareRoute(n) {
-    const link = location.origin + location.pathname + '#route=' + slugRoute(n.mime, n.tour);
+async function shareRoute(n, path = n.tour) {
+    const link = location.origin + location.pathname + '#route=' + slugRoute(n.mime, path);
     try { await navigator.clipboard.writeText(link); notify('Route link copied. It holds the stops, not your file.'); }
     catch { reportError('Copy this link to share the route: ' + link); }
 }
@@ -13343,8 +13350,8 @@ $('outputCards').onclick = e => {
     const {action, id, index} = btn.dataset, n = id === 'merged' ? merged : byId(id);
     if (action === 'download') saveBlob(n.convertedBlob, n.saveName);
     if (action === 'preview') showPreview(btn, n);
-    if (action === 'share') shareRoute(n);
-    if (action === 'stop') { const stop = n.stops[index]; saveBlob(stop.blob, Batch.resultName(n.name, 'stop-' + (Number(index) + 1) + '.' + extOf(stop.mime))); }
+    if (action === 'share') shareRoute(n, n.trip.path);
+    if (action === 'stop') { const stop = n.trip.stops[index]; saveBlob(stop.blob, Batch.resultName(n.name, 'stop-' + (Number(index) + 1) + '.' + extOf(stop.mime))); }
     if (action === 'again' && !busy) { sharedRoute = null; n.tour = null; planTours(); executeBatchChain(); }
     if (action === 'copy') copyResult(n).catch(() => notify('Clipboard unavailable. Use Download instead.'));
     if (action === 'step') {
