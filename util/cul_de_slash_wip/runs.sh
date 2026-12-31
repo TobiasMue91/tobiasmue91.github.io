@@ -1,0 +1,1 @@
+(timeout 60 node run.mjs normal fencer 1 v > r1.txt & timeout 60 node run.mjs newcomer bruiser 2 v > r2.txt & timeout 60 node run.mjs good wall 3 v> r3.txt& timeout 60 node run.mjs normal acrobat 4 v> r4.txt& wait) 2>&1 | head -20; tail -qn1 r?.txt

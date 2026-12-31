@@ -1,0 +1,3 @@
+import {createRequire} from 'module';const {chromium}=createRequire('/')('playwright');
+export const S='/tmp/claude-0/s/838674362925/scratchpad';
+export async function open(url,o={}){const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const c=await b.newContext(Object.assign({viewport:{width:1000,height:562}},o));const p=await c.newPage();p.on('pageerror',e=>{console.log('PAGEERR',e.message.slice(0,400),(e.stack||'').split('\n').slice(1,4).join('|'));if(!globalThis.KEEP)process.exit(1)});p.on('console',m=>{if(['error','warning'].includes(m.type()))console.log(m.type(),m.text().slice(0,900))});await p.goto(url);return{b,p}}

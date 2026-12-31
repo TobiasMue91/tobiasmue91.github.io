@@ -1,0 +1,71 @@
+/* ═════ THE PLAN. Every piece, form, node and artefact: what the child does differently with it (`say`), whom it answers, what it goes with.
+   test/cul_de_slash.mjs refuses a row with an empty cell and measures each one in fights. ═════ */
+/* dmg, seconds, moment of the blow (0..1), reach, arc, how many at once, push */
+const WEAPONS = {
+	sword: { dmg: 1, t: .40, at: .42, reach: 2.2, arc: 1.7, max: 2, push: 1.2, name: 'Cardboard sword', say: 'Quick, and good for everything a bit.', foe: 'gnome', wth: 'flow', a: ['Folded twice', 'A strike after a parry or a step goes through any guard, and hard.', 'hose', 'counter'], b: ['Cut in two', 'Two short swords. Nearly twice as many strikes, but you must stand close.', 'mixer', 'band'] },
+	pin: { dmg: 2.1, t: .72, at: .46, reach: 1.9, arc: 1.4, max: 1, push: 2, brk: 1, name: 'Rolling pin', say: 'Short and slow. No guard stops it, and it opens what cardboard cannot.', foe: 'bin', wth: 'key', a: ['On a rope', 'It flies round on a rope: far, wide, and rather late.', 'gnome', 'whirl'], b: ['With pegs in', 'From above it shakes the ground: everything near you staggers.', 'bin', 'split'] },
+	umb: { dmg: 1.2, t: .43, at: .4, reach: 3.3, arc: .8, max: 1, push: .8, thrust: 1, name: 'Umbrella', say: 'Every strike is a long thrust. As a shield it opens, so parrying is easy, and water runs off.', foe: 'sprinkler', wth: 'counter', a: ['Spring in the handle', 'When it stops a blow it bursts open: everything near is blown back and hurt.', 'mower', 'wall'], b: ['Crook handle', 'It hooks: a thrust pulls the foe to you and pulls a piece off.', 'vending', 'key'] },
+	broom: { dmg: .95, t: .64, at: .45, reach: 3.0, arc: 2.9, max: 9, push: 3, name: 'Broom', say: 'One long sweep hits everyone in front of you.', foe: 'gnome', wth: 'chalk', a: ['Bristles on both ends', 'Every sweep comes back: it hits twice.', 'gnome', 'storm'], b: ['Sharpened to a lance', 'Run, then strike: the faster you are, the harder, right through a whole row.', 'mixer', 'lunge'] },
+	beater: { dmg: .9, t: .46, at: .4, reach: 2.3, arc: 1.9, max: 2, push: 3.5, name: 'Carpet beater', say: 'Sends everything back: cans, parcels, and foes that stagger, into each other.', foe: 'vending', wth: 'wallf', a: ['Strung like a racket', 'It serves: strike beside a pot or a cone and it flies at a foe. Cans go back as three.', 'vending', 'back'], b: ['On springs', 'A staggering foe flies across the garden and flattens who it meets.', 'bin', 'lid'] },
+	sign: { dmg: 3.4, t: .98, at: .5, reach: 3.1, arc: 2.4, max: 5, push: 3, brk: 1, heavy: 1, name: 'No Through Road', say: 'The sign from the end of your street. Slow. Nothing stands in its way.', foe: 'hoover', wth: 'firm', a: ['Give Way', 'Blows cannot stop you while you swing, and make the swing harder.', 'mower', 'rain'], b: ['Roundabout', 'Swing the same way again and again: each turn is faster and harder.', 'bin', 'whirl'] },
+};
+const GEAR = {
+	lid: { slot: 'off', name: 'Pan lid', say: 'It rings: you may parry earlier, and whoever you stop gets a knock and staggers longer.', foe: 'bin', wth: 'counter', a: ['Gong', 'A parry rings: everyone close by staggers too.', 'gnome', 'anvil'], b: ['Discus', 'Parry with nobody attacking and the lid flies, off three foes, and back.', 'vending', 'marble'] },
+	torch: { slot: 'off', name: 'Torch', say: 'It lights the open side of a foe. Strike there: half as hard again.', foe: 'hoover', wth: 'flow', a: ['Flicker switch', 'The parry button dazzles everyone in front of you, every seven seconds.', 'gnome', 'last'], b: ['Lighthouse', 'Whoever you look at moves as if in treacle.', 'mower', 'past'] },
+	glove: { slot: 'off', name: 'Oven glove', say: 'A parried foe is held for a moment. The others hit it instead of you. Cans are caught and thrown.', foe: 'vending', wth: 'provoke', a: ['Sticky with jam', 'Whatever you parry leaves a piece in your hand.', 'mower', 'key'], b: ['Straight from the oven', 'Whatever you parry goes on burning for a while.', 'mixer', 'glass'] },
+	colander: { slot: 'head', name: 'Colander', say: 'The first blow of every fight goes “tonk” and does nothing.', foe: 'mower', wth: 'crown', a: ['Riveted twice', 'It stops three blows, not one.', 'hose', 'crown'], b: ['Forks outward', 'Whoever hits you staggers.', 'gnome', 'rain'] },
+	helmet: { slot: 'head', name: 'Bicycle helmet', say: 'Step INTO a foe and you butt it: it staggers.', foe: 'hose', wth: 'anvil', a: ['Ram', 'Whoever you butt flies into the others.', 'bin', 'wallf'], b: ['Lamp on top', 'The strike after a butt is a hard one.', 'mixer', 'ghost'] },
+	shade: { slot: 'head', name: 'Lampshade', say: 'Stand quite still and they forget you. The strike out of it is a hard one.', foe: 'gnome', wth: 'whistle', a: ['With a fringe', 'Step aside and they lose you too, and the next strike is a hard one.', 'vending', 'past'], b: ['With the bulb in', 'The strike out of stillness dazzles everyone round you.', 'bin', 'leap'] },
+	towel: { slot: 'cloak', name: 'Bath towel', say: 'Step aside and they strike at the towel, and look silly for a while.', foe: 'mower', wth: 'past', a: ['The red one', 'Whoever strikes at the towel charges on into its nearest friend.', 'mower', 'quarrel'], b: ['Wet', 'After a step the next strike cracks like a whip, far.', 'hose', 'past'] },
+	cloth: { slot: 'cloak', name: 'Tablecloth', say: 'You step half as far again, straight through them.', foe: 'mixer', wth: 'kick', a: ['With tassels', 'Whoever you step through trips.', 'gnome', 'anvil'], b: ['Laid for tea', 'Stepping through a foe gives heart.', 'hose', 'crown'] },
+	rain: { slot: 'cloak', name: 'Raincoat', say: 'Nothing pushes you, wets you or stops your swing.', foe: 'sprinkler', wth: 'sign', a: ['Buttered', 'Blows from the side and from behind slide off.', 'gnome', 'whirl'], b: ['Thunder in the hood', 'Every blow you take makes your next strike harder.', 'bin', 'firm'] },
+};
+/* The drawing: thirty strokes. p: which part, c: price in courage, x: the other tine of a fork, after: what must be drawn first */
+const NODES = {
+	flow: { p: 0, c: 2, name: 'Left, right, boom', say: 'Change sides with every strike: the third is a hard one.', foe: 'hose', wth: 'storm' },
+	lunge: { p: 0, c: 2, after: 'flow', name: 'Long legs', say: 'A thrust carries you three metres, sword first, and nothing touches you on the way.', foe: 'vending', wth: 'sword' },
+	split: { p: 0, c: 4, after: 'flow', name: 'Out of the sky', say: 'A strike from above also hits whoever stands next to it, and takes their guard.', foe: 'bin', wth: 'pin' },
+	whirl: { p: 0, c: 4, after: 'split', x: 'leap', name: 'Whirl', say: 'Hold, and let go: you spin, and hit everything round you.', foe: 'gnome', wth: 'broom' },
+	leap: { p: 0, c: 4, after: 'split', x: 'whirl', name: 'Leap', say: 'Hold, and let go: you jump on a foe four metres away.', foe: 'vending', wth: 'shade' },
+	change: { p: 0, c: 4, after: 'lunge', name: 'Change hands', say: 'Change weapons in a fight: the first strike is a hard one.', foe: 'mixer', wth: 'sock' },
+	storm: { p: 0, c: 6, after: 'lunge', x: 'clap', name: 'Storm', say: 'Every clean strike makes the next quicker, until something hits you.', foe: 'sprinkler', wth: 'sword' },
+	clap: { p: 0, c: 6, after: 'lunge', x: 'storm', name: 'Thunderclap', say: 'Every hard strike shakes everyone near it.', foe: 'bin', wth: 'flow' },
+	last: { p: 0, c: 6, after: 'change', name: 'And down', say: 'A foe that staggers and is nearly done falls at one touch.', foe: 'mower', wth: 'counter' },
+	counter: { p: 1, c: 2, name: 'And back', say: 'The strike after a parry is more than twice as hard as it was.', foe: 'hose', wth: 'lid' },
+	firm: { p: 1, c: 2, after: 'counter', name: 'Feet like tree roots', say: 'While you stand still, blows cost half and cannot move you.', foe: 'sprinkler', wth: 'sign' },
+	back: { p: 1, c: 4, after: 'counter', name: 'Return to sender', say: 'What you parry out of the air flies back to who threw it.', foe: 'vending', wth: 'beater' },
+	wall: { p: 1, c: 4, after: 'firm', x: 'edge', name: 'Wall', say: 'Hold the parry: the shield stays up and swallows most of everything.', foe: 'sprinkler', wth: 'umb' },
+	edge: { p: 1, c: 4, after: 'firm', x: 'wall', name: 'Edge', say: 'You must parry later, but then the shield bites, and they stagger for ages.', foe: 'mower', wth: 'lid' },
+	turn: { p: 1, c: 4, after: 'back', name: 'After you', say: 'A parried foe stumbles on into the next one.', foe: 'mower', wth: 'bell' },
+	provoke: { p: 1, c: 6, after: 'turn', x: 'patience', name: 'Is that all?', say: 'They attack you more often. Every parry makes your next strike harder.', foe: 'bin', wth: 'bell' },
+	patience: { p: 1, c: 6, after: 'turn', x: 'provoke', name: 'All the time there is', say: 'After a parry everything else moves slowly for a while.', foe: 'mixer', wth: 'glass' },
+	anvil: { p: 1, c: 6, after: 'back', name: 'Anvil', say: 'Whoever staggers staggers longer, and feels every strike more.', foe: 'hoover', wth: 'helmet' },
+	past: { p: 2, c: 2, name: 'Where did I go?', say: 'Step out of a blow at the last moment: your next strike is a very hard one.', foe: 'mower', wth: 'towel' },
+	throw: { p: 2, c: 2, name: 'Catch!', say: 'Thrust at someone out of reach and the sword flies there, and comes back.', foe: 'vending', wth: 'marble' },
+	boom: { p: 2, c: 4, after: 'throw', x: 'nail', name: 'Boomerang', say: 'The thrown sword goes through everyone, there and back.', foe: 'gnome', wth: 'marble' },
+	nail: { p: 2, c: 4, after: 'throw', x: 'boom', name: 'Pinned', say: 'The thrown sword nails a foe to the ground.', foe: 'mixer', wth: 'last' },
+	kick: { p: 2, c: 4, after: 'past', name: 'Football', say: 'Step into small things and they fly at your foes.', foe: 'hoover', wth: 'cloth' },
+	quarrel: { p: 2, c: 4, after: 'throw', name: 'It was him', say: 'When one foe hits another they start on each other.', foe: 'mower', wth: 'towel' },
+	ghost: { p: 2, c: 6, after: 'kick', x: 'gust', name: 'Ghost', say: 'A step needs no breath: the strike after it comes at once.', foe: 'hose', wth: 'helmet' },
+	gust: { p: 2, c: 6, after: 'kick', x: 'ghost', name: 'West wind', say: 'Your step is a gust: it throws foes back, and cans.', foe: 'vending', wth: 'wallf' },
+	wallf: { p: 2, c: 6, after: 'quarrel', name: 'Everything is a wall', say: 'You push twice as hard, and whoever is pushed into something feels it.', foe: 'bin', wth: 'beater' },
+};
+const ARTS = {
+	key: { name: 'Key without a door', story: 'The garage had swallowed it in 1998.', say: 'Foes come with their first piece already loose.', price: 'They leave no scrap.', foe: 'bin', wth: 'pin', from: 'great:garage' },
+	marble: { name: 'The green marble', story: 'It was in the sand under the climbing frame. Everybody knew. Nobody could get it.', say: 'Every third strike rolls on to the next three foes.', price: 'The two before it are weaker.', foe: 'gnome', wth: 'broom', from: 'great:frame' },
+	whistle: { name: 'Referee’s whistle', story: 'Found in the last trolley, with a pound still in it.', say: 'Foes wait their turn, much longer.', price: 'When it is their turn it hurts more.', foe: 'gnome', wth: 'shade', from: 'great:train' },
+	timer: { name: 'Egg timer', story: 'The digger driver used it for his lunch.', say: 'After ten seconds of a fight every strike counts double.', price: 'Before that, a quarter less.', foe: 'hoover', wth: 'storm', from: 'great:digger' },
+	crown: { name: 'Crown from a cracker', story: 'Mrs Pell wore it at eleven Christmases.', say: 'While your heart is full, every strike is half as hard again.', price: 'You have two hearts fewer.', foe: 'mower', wth: 'colander', from: 'errand:pell' },
+	bell: { name: 'Bicycle bell', story: 'From the first bike Jo ever delivered on.', say: 'Everyone looks at you. A parry hits everyone who looked.', price: 'And everyone comes.', foe: 'bin', wth: 'counter', from: 'errand:jo' },
+	glass: { name: 'Magnifying glass', story: 'Mr Vane read very small numbers with it, once, very high up.', say: 'A foe that staggers feels every strike more than double.', price: 'One that does not feels half.', foe: 'mixer', wth: 'anvil', from: 'errand:vane' },
+	sock: { name: 'Odd sock', story: 'The other one is still out there.', say: 'Changing weapons strikes by itself, and takes no time.', price: 'After three strikes with the same one your arm gets tired.', foe: 'mixer', wth: 'change', from: 'secret:line' },
+	chalk: { name: 'Stump of chalk', story: 'From the very first hopscotch on this playground.', say: 'A parry or a hard strike draws a circle. In it you are twice as hard to hurt and strike harder.', price: 'Outside it, you are easier to hurt.', foe: 'sprinkler', wth: 'firm', from: 'secret:hop' },
+	band: { name: 'Rubber band', story: 'It was round the newspapers. All of them, since you were born.', say: 'Every strike snaps back and hits a second time.', price: 'You must stand closer.', foe: 'hose', wth: 'sword', from: 'secret:site' },
+};
+/* four children who played it differently: gear, drawing, pockets, the fight they like, the foe they fear */
+const BUILDS = {
+	fencer: { w: ['sword', 'umb'], f: { sword: 'b', umb: 'b', torch: 'b', helmet: 'b', towel: 'b' }, off: 'torch', head: 'helmet', cloak: 'towel', nodes: ['flow', 'lunge', 'split', 'leap', 'storm', 'change', 'last', 'counter', 'past', 'kick', 'ghost', 'back', 'turn', 'patience'], arts: ['band', 'timer', 'crown'], likes: 'mixer', fears: 'bin' },
+	wall: { w: ['umb', 'sign'], f: { umb: 'a', sign: 'a', lid: 'a', colander: 'a', rain: 'b' }, off: 'lid', head: 'colander', cloak: 'rain', nodes: ['counter', 'firm', 'back', 'wall', 'turn', 'provoke', 'anvil'], arts: ['bell', 'glass', 'chalk'], likes: 'bin', fears: 'sprinkler' },
+	acrobat: { w: ['broom', 'sword'], f: { broom: 'b', sword: 'a', glove: 'b', helmet: 'a', cloth: 'a' }, off: 'glove', head: 'helmet', cloak: 'cloth', nodes: ['past', 'throw', 'nail', 'kick', 'quarrel', 'gust', 'wallf', 'flow', 'lunge'], arts: ['marble', 'whistle', 'crown'], likes: 'mower', fears: 'hose' },
+	bruiser: { w: ['pin', 'beater'], f: { pin: 'b', beater: 'b', lid: 'b', shade: 'b', rain: 'a' }, off: 'lid', head: 'shade', cloak: 'rain', nodes: ['flow', 'split', 'whirl', 'lunge', 'clap', 'counter', 'firm', 'edge', 'throw', 'boom', 'quarrel', 'wallf'], arts: ['key', 'sock', 'marble'], likes: 'vending', fears: 'gnome' },
+};
