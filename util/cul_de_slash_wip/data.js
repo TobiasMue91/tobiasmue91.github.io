@@ -5,7 +5,7 @@ const WEAPONS = {
 	sword: { dmg: 1, t: .40, at: .42, reach: 2.2, arc: 1.7, max: 2, push: 1.2, name: 'Cardboard sword', say: 'Quick, and good for everything a bit.', foe: 'gnome', wth: 'flow', a: ['Folded twice', 'A strike after a parry or a step goes through any guard, and hard.', 'hose', 'counter'], b: ['Cut in two', 'Two short swords. Nearly twice as many strikes, but you must stand close.', 'mixer', 'band'] },
 	pin: { dmg: 2.1, t: .72, at: .46, reach: 1.9, arc: 1.4, max: 1, push: 2, brk: 1, name: 'Rolling pin', say: 'Short and slow. No guard stops it, and it opens what cardboard cannot.', foe: 'bin', wth: 'key', a: ['On a rope', 'It flies round on a rope: far, wide, and rather late.', 'gnome', 'whirl'], b: ['With pegs in', 'From above it shakes the ground: everything near you staggers.', 'bin', 'split'] },
 	umb: { dmg: 1.2, t: .43, at: .4, reach: 3.3, arc: .8, max: 1, push: .8, thrust: 1, name: 'Umbrella', say: 'Every strike is a long thrust. As a shield it opens, so parrying is easy, and water runs off.', foe: 'sprinkler', wth: 'counter', a: ['Spring in the handle', 'When it stops a blow it bursts open: everything near is blown back and hurt.', 'mower', 'wall'], b: ['Crook handle', 'It hooks: a thrust pulls the foe to you and pulls a piece off.', 'vending', 'key'] },
-	broom: { dmg: .95, t: .64, at: .45, reach: 3.0, arc: 2.9, max: 9, push: 3, name: 'Broom', say: 'One long sweep hits everyone in front of you.', foe: 'gnome', wth: 'chalk', a: ['Bristles on both ends', 'Every sweep comes back: it hits twice.', 'gnome', 'storm'], b: ['Sharpened to a lance', 'Run, then strike: the faster you are, the harder, right through a whole row.', 'mixer', 'lunge'] },
+	broom: { dmg: 1.25, t: .58, at: .45, reach: 3.0, arc: 2.9, max: 9, push: 3, name: 'Broom', say: 'One long sweep hits everyone in front of you.', foe: 'gnome', wth: 'chalk', a: ['Bristles on both ends', 'Every sweep comes back: it hits twice.', 'gnome', 'storm'], b: ['Sharpened to a lance', 'Run, then strike: the faster you are, the harder, right through a whole row.', 'mixer', 'lunge'] },
 	beater: { dmg: .9, t: .46, at: .4, reach: 2.3, arc: 1.9, max: 2, push: 3.5, name: 'Carpet beater', say: 'Sends everything back: cans, parcels, and foes that stagger, into each other.', foe: 'vending', wth: 'wallf', a: ['Strung like a racket', 'It serves: strike beside a pot or a cone and it flies at a foe. Cans go back as three.', 'vending', 'back'], b: ['On springs', 'A staggering foe flies across the garden and flattens who it meets.', 'bin', 'lid'] },
 	sign: { dmg: 3.4, t: .98, at: .5, reach: 3.1, arc: 2.4, max: 5, push: 3, brk: 1, heavy: 1, name: 'No Through Road', say: 'The sign from the end of your street. Slow. Nothing stands in its way.', foe: 'hoover', wth: 'firm', a: ['Give Way', 'Blows cannot stop you while you swing, and make the swing harder.', 'mower', 'rain'], b: ['Roundabout', 'Swing the same way again and again: each turn is faster and harder.', 'bin', 'whirl'] },
 };
@@ -31,7 +31,7 @@ const NODES = {
 	storm: { p: 0, c: 6, after: 'lunge', x: 'clap', name: 'Storm', say: 'Every clean strike makes the next quicker, until something hits you.', foe: 'sprinkler', wth: 'sword' },
 	clap: { p: 0, c: 6, after: 'lunge', x: 'storm', name: 'Thunderclap', say: 'Every hard strike shakes everyone near it.', foe: 'bin', wth: 'flow' },
 	last: { p: 0, c: 6, after: 'change', name: 'And down', say: 'A foe that staggers and is nearly done falls at one touch.', foe: 'mower', wth: 'counter' },
-	counter: { p: 1, c: 2, name: 'And back', say: 'The strike after a parry is more than twice as hard as it was.', foe: 'hose', wth: 'lid' },
+	counter: { p: 1, c: 2, name: 'And back', say: 'The strike after a parry is three times as hard.', foe: 'hose', wth: 'lid' },
 	firm: { p: 1, c: 2, after: 'counter', name: 'Feet like tree roots', say: 'While you stand still, blows cost half and cannot move you.', foe: 'sprinkler', wth: 'sign' },
 	back: { p: 1, c: 4, after: 'counter', name: 'Return to sender', say: 'What you parry out of the air flies back to who threw it.', foe: 'vending', wth: 'beater' },
 	wall: { p: 1, c: 4, after: 'firm', x: 'edge', name: 'Wall', say: 'Hold the parry: the shield stays up and swallows most of everything.', foe: 'sprinkler', wth: 'umb' },
@@ -47,7 +47,7 @@ const NODES = {
 	kick: { p: 2, c: 4, after: 'past', name: 'Football', say: 'Step into small things and they fly at your foes.', foe: 'hoover', wth: 'cloth' },
 	quarrel: { p: 2, c: 4, after: 'throw', name: 'It was him', say: 'When one foe hits another they start on each other.', foe: 'mower', wth: 'towel' },
 	ghost: { p: 2, c: 6, after: 'kick', x: 'gust', name: 'Ghost', say: 'A step needs no breath: the strike after it comes at once.', foe: 'hose', wth: 'helmet' },
-	gust: { p: 2, c: 6, after: 'kick', x: 'ghost', name: 'West wind', say: 'Your step is a gust: it throws foes back, and cans.', foe: 'vending', wth: 'wallf' },
+	gust: { p: 2, c: 6, after: 'kick', x: 'ghost', name: 'West wind', say: 'Your step is a gust: it throws foes back, and cans, and lands with you.', foe: 'vending', wth: 'wallf' },
 	wallf: { p: 2, c: 6, after: 'quarrel', name: 'Everything is a wall', say: 'You push twice as hard, and whoever is pushed into something feels it.', foe: 'bin', wth: 'beater' },
 };
 const ARTS = {

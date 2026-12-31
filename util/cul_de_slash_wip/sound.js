@@ -5,7 +5,7 @@ Snd.noise = c => { if (Snd.nb && Snd.nb.sampleRate === c.sampleRate) return Snd.
 const nz = (c, o, t, len, v, f, q = 1, type = 'bandpass', f1 = f, at = .002) => { const s = c.createBufferSource(), g = c.createGain(), b = c.createBiquadFilter(); s.buffer = Snd.noise(c); s.loop = true; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + len); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + at); g.gain.exponentialRampToValueAtTime(.0005, t + len); s.connect(b).connect(g).connect(o); s.start(t, (f * 7.13) % 1.2); s.stop(t + len + .02); };
 const tn = (c, o, t, len, v, f, f1 = f, type = 'sine', at = .002) => { const s = c.createOscillator(), g = c.createGain(); s.type = type; s.frequency.setValueAtTime(f, t); s.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + len); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + at); g.gain.exponentialRampToValueAtTime(.0005, t + len); s.connect(g).connect(o); s.start(t); s.stop(t + len + .02); };
 const SFX = {
-	swing: (c, o, t, p) => { nz(c, o, t, .2, .3, 500 * p, 1.1, 'bandpass', 1900 * p, .07); nz(c, o, t + .02, .12, .1, 3200, .8, 'highpass'); },
+	swing: (c, o, t, p) => { nz(c, o, t, .2, .6, 500 * p, 1.1, 'bandpass', 1900 * p, .07); nz(c, o, t + .02, .12, .1, 3200, .8, 'highpass'); },
 	card: (c, o, t, p) => { tn(c, o, t, .1, .55, 210 * p, 90); nz(c, o, t, .07, .6, 900 * p, .9); nz(c, o, t + .012, .05, .3, 2600, 1.2); },
 	plastic: (c, o, t, p) => { tn(c, o, t, .19, .55, 170 * p, 74, 'triangle'); tn(c, o, t, .12, .28, 420 * p, 300, 'triangle'); nz(c, o, t, .06, .5, 1300, 1); },
 	rubber: (c, o, t, p) => { tn(c, o, t, .2, .6, 120 * p, 260 * p); nz(c, o, t, .05, .45, 700, 1.4); },
@@ -14,10 +14,10 @@ const SFX = {
 	glass: (c, o, t, p) => { for (let k = 0; k < 6; k++) tn(c, o, t + k * .021, .2, .12, (2100 + k * 517 % 1900) * p, (2000 + k * 517 % 1900) * p); nz(c, o, t, .16, .32, 5200, .6, 'highpass'); },
 	stone: (c, o, t, p) => { tn(c, o, t, .07, .4, 240 * p, 150, 'triangle'); nz(c, o, t, .06, .5, 1500, .7); },
 	leaf: (c, o, t, p) => { nz(c, o, t, .16, .4, 3000 * p, .6, 'bandpass', 1500); nz(c, o, t + .05, .1, .2, 4200, .8); },
-	cloth: (c, o, t, p) => { nz(c, o, t, .1, .45, 500 * p, .7, 'bandpass', 260); },
+	cloth: (c, o, t, p) => { nz(c, o, t, .1, 1.1, 500 * p, .7, 'bandpass', 260); },
 	clank: (c, o, t, p) => { for (const f of [311, 466, 830, 1250]) tn(c, o, t, .16, .16, f * p, f * p * .96, 'square'); nz(c, o, t, .05, .5, 2600, 1.5); tn(c, o, t, .09, .4, 130, 90); },
 	parry: (c, o, t) => { for (const [f, v] of [[880, .24], [1318, .2], [1760, .15], [2637, .09]]) tn(c, o, t, .75, v, f, f, 'triangle'); nz(c, o, t, .05, .5, 3500, 1); tn(c, o, t, .14, .45, 200, 100); },
-	step: (c, o, t) => { nz(c, o, t, .2, .32, 420, .8, 'bandpass', 1300, .04); },
+	step: (c, o, t) => { nz(c, o, t, .2, .75, 420, .8, 'bandpass', 1300, .04); },
 	walk: (c, o, t, p) => { nz(c, o, t, .05, .1, 420 * p, 1.2); },
 	hurt: (c, o, t) => { tn(c, o, t, .26, .5, 300, 105, 'triangle'); nz(c, o, t, .1, .5, 500, .8); tn(c, o, t + .05, .22, .2, 460, 220, 'sine'); },
 	fell: (c, o, t, p) => { [523, 659, 784].forEach((f, k) => tn(c, o, t + k * .055, .24, .2, f * p, f * p, 'triangle')); nz(c, o, t, .25, .4, 700, .7, 'bandpass', 200); },
@@ -26,7 +26,7 @@ const SFX = {
 	w_bin: (c, o, t) => { for (let k = 0; k < 7; k++) nz(c, o, t + k * .075, .06, .16 + k * .03, 850 + k * 90, 3); tn(c, o, t, .55, .2, 95, 190, 'sawtooth', .3); },
 	w_hose: (c, o, t) => { nz(c, o, t, .6, .34, 2400, 2, 'bandpass', 6800, .4); tn(c, o, t, .55, .12, 330, 880, 'triangle', .3); },
 	w_mower: (c, o, t) => { for (let k = 0; k < 16; k++) tn(c, o, t + k * .05, .06, .26, 72 + k * 5.5, 60, 'sawtooth'); },
-	a_bin: (c, o, t) => { nz(c, o, t, .22, .35, 380, .8, 'bandpass', 150); }, a_hose: (c, o, t) => { nz(c, o, t, .2, .5, 1200, .8, 'bandpass', 4200); }, a_mower: (c, o, t) => { for (let k = 0; k < 26; k++) tn(c, o, t + k * .035, .045, .28, 150, 95, 'sawtooth'); },
+	a_bin: (c, o, t) => { nz(c, o, t, .22, .9, 380, .8, 'bandpass', 150); }, a_hose: (c, o, t) => { nz(c, o, t, .2, .5, 1200, .8, 'bandpass', 4200); }, a_mower: (c, o, t) => { for (let k = 0; k < 26; k++) tn(c, o, t + k * .035, .045, .28, 150, 95, 'sawtooth'); },
 };
 Snd.open = () => { if (Snd.ctx) return Snd.ctx.resume(); const C = window.AudioContext || window.webkitAudioContext; if (!C) return; const c = Snd.ctx = new C(), l = c.createDynamicsCompressor(); l.threshold.value = -10; l.ratio.value = 6; l.attack.value = .003; l.release.value = .12; Snd.out = c.createGain(); Snd.out.gain.value = Snd.on ? .8 : 0; Snd.out.connect(l).connect(c.destination); Snd.mus = c.createGain(); Snd.mus.gain.value = .5; Snd.mus.connect(Snd.out); };
 Snd.play = (k, v = 1, p = 1, pan = 0) => { const c = Snd.ctx; if (!c || !Snd.on || !SFX[k] || c.state !== 'running' || v < .02) return; const g = c.createGain(); g.gain.value = v; if (pan && c.createStereoPanner) { const s = c.createStereoPanner(); s.pan.value = clamp(pan, -1, 1); g.connect(s).connect(Snd.out); } else g.connect(Snd.out); SFX[k](c, g, c.currentTime + .001, p); setTimeout(() => g.disconnect(), 2500); };
