@@ -15,7 +15,7 @@
 //   fight   - skill pays: with the same sword a good player is at least twice as fast as one who only swings, against most foes, and nobody
 //             fails for ever: whoever only swings gets rid of each group in the end as well.
 //   rules   - each foe has its one rule: a bin is open from above and shut in front, a parried hose is stunned, a mower is soft behind,
-//             a can struck in time flies back, the alarm wakes the street.
+//             a can struck in time flies back, the alarm calls others.
 //   pieces  - every piece beats some group of foes clearly faster than the same player without it (those within a hair are listed), and
 //             none is that much better against everything.
 //   save    - a summer packed in the middle of a fight comes back equal; junk and other versions are refused.
@@ -87,12 +87,12 @@ if (!isMainThread) {
         const mf = hit('mower', 'L'), mb = hit('mower', 'L', 0); ok(mb > mf * 1.5, 'a mower is soft behind', `front ${mf.toFixed(1)}, behind ${mb.toFixed(1)}`);
         const parry = k => { const {g, f} = put_(k, 0, -.6); f.awake = true; f.cool = 0; let was = false; for (let i = 0; i < 1500; i++) { const wind = f.st === 'wind' && f.t > f.dur - .1; g.step(1 / 60, {yaw: X.yawTo(f.x - g.p.x, f.z - g.p.z), parry: wind && !was}); was = wind; if (g.count.parry && f.st === 'stun') return true; } return false; };
         ok(parry('hose'), 'a hose parried is a hose stunned');
-        const {g, f} = put_('alarm', 0, 0); const b = g.add('bin', 9, -9) || g.foes[1]; b.awake = false; f.awake = true; for (let i = 0; i < 1200 && !b.awake; i++) g.step(1 / 60, {yaw: 0}); ok(b.awake, 'the alarm wakes who sleeps near by');
+        const {g, f} = put_('alarm', 0, 0); f.awake = true; for (let i = 0; i < 1500; i++) g.step(1 / 60, {yaw: 0}); ok(g.foes.length > 1 && g.foes.length <= 4, 'the alarm calls others until somebody stops it, three at most', (g.foes.length - 1) + ' came');
     }
     if (run('save')) {
         const g = new Game(5); g.S.courage = 7; g.S.im = 3; g.S.own.pin = 1; const s = g.foes.find(f => f.k === 'garage'); g.p.x = s.x + 5; g.p.z = s.z; for (let i = 0; i < 300; i++) g.step(1 / 60, {yaw: 1}); s.hp = 111; s.awake = true;
         const d = JSON.parse(JSON.stringify(g.pack())), h = new Game(5), r = h.unpack(d), t = h.foes.find(f => f.k === 'garage');
-        ok(r !== false && h.S.courage === 7 && h.S.im === 3 && h.S.own.pin && Math.abs(t.hp - 111) < .1 && Math.abs(h.p.x - g.p.x) < .1, 'a summer saved in a fight goes on there'); let threw = 0, took = 0; for (const j of [null, 1, 'x', {}, {v: 0}, {v: 1}, {v: 1, S: {}}, {v: 1, S: {own: {}}, foes: 3}]) try { if (new Game(1).unpack(j)) took++; } catch (e) { threw++; } ok(!threw && !took, 'junk is refused');
+        ok(r !== false && h.S.courage === g.S.courage && h.S.im === 3 && h.S.own.pin && Math.abs(t.hp - 111) < .1 && Math.abs(h.p.x - g.p.x) < .1, 'a summer saved in a fight goes on there'); let threw = 0, took = 0; for (const j of [null, 1, 'x', {}, {v: 0}, {v: 1}, {v: 1, S: {}}, {v: 1, S: {own: {}}, foes: 3}]) try { if (new Game(1).unpack(j)) took++; } catch (e) { threw++; } ok(!threw && !took, 'junk is refused');
     }
     if (run('pieces')) {
         const T = Date.now(), list = only ? only.split(',') : all, R = await pool(list.map(piece => ({piece}))); R.sort((a, b) => b.best - a.best);

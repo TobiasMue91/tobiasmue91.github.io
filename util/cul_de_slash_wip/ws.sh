@@ -1,1 +1,0 @@
-cd "$(dirname "$0")"; l="$1"; shift; rm -f ../w_${l}_*.jpg; timeout 100 node w1.mjs $l "$@" 2>&1 | grep -v Driver; cd ..; n=$#; ffmpeg -loglevel error -y -i w_${l}_%d.jpg -vf "tile=2x$(((n+1)/2))" -frames:v 1 ws_$l.jpg

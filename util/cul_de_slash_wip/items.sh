@@ -1,1 +1,0 @@
-W="$1";N=${2:-7};rm -f iw_*.txt;i=0;for part in $(echo $W | tr ',' '\n' | awk '{a[NR%4]=a[NR%4]","$1}END{for(k in a)print substr(a[k],2)}');do timeout 100 node items.mjs 0 1 $N $part > iw_$i.txt 2>&1 & i=$((i+1));done 2>/dev/null;wait;cat iw_?.txt|sort|head -90

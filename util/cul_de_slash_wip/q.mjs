@@ -1,1 +1,0 @@
-import {X} from './load.mjs';const {Game,KIND}=X;const g=new Game(5);g.S.courage=7;const s=g.foes.find(f=>f.k==='garage');g.p.x=s.x+5;g.p.z=s.z;for(let i=0;i<300;i++)g.step(1/60,{yaw:1});s.hp=111;const d=JSON.parse(JSON.stringify(g.pack()));const h=new Game(5);console.log(h.unpack(d),h.S.courage,h.S.im,h.p.x,g.p.x,h.foes.find(f=>f.k==='garage')?.hp,g.p.hp);

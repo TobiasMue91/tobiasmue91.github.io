@@ -1,3 +1,0 @@
-import {open,S} from './shot.mjs';import fs from 'fs';const [,,l,ph]=process.argv;const {b,p}=await open('http://localhost:8098/bare_out.html?l='+l,ph?{viewport:{width:390,height:780},hasTouch:true}:{});await p.waitForFunction('window.K',{timeout:20000});
-const d=await p.evaluate(()=>{window.HOLD=1;const {G,V,frame}=K;G.foes.length=0;G.add('bin',-1.3,2.9,{yaw:3});const h=G.add('hose',1.2,1.6,{yaw:3});G.add('mower',-.2,-1,{yaw:2.7});G.foes.forEach(f=>f.cool=9);h.st='wind';h.dur=.62;h.t=.3;for(let i=0;i<8;i++)frame(1/60);K.draw();return document.querySelector('#gl').toDataURL('image/jpeg',.88)});
-fs.writeFileSync(`${S}/lv_${l}${ph||''}.jpg`,Buffer.from(d.split(',')[1],'base64'));await b.close();
