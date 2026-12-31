@@ -211,6 +211,18 @@ function rules() {
         for (let i = 0; i < 60; i++) FJ.step(G, N, {x: b.x, y: b.y}, DT);
         check(Math.abs(N.earned - N.P.cap * 1.5) < 1e-9, `a brimming jar of ${N.P.cap} counts ×1.5`, `earned ${N.earned}`);
     }
+    // A catch at the lantern is separate from the load a player brought.
+    {
+        const {G, N} = fresh(), b = N.lay.bank;
+        Object.assign(N.jar, {x:b.x, y:b.y, n:6, val:6, items:Array.from({length:6}, () => ({k:'n', v:1}))});
+        N.flies = [N.flies[0]]; at(N, N.flies[0], true);
+        for (let i=0; i<20; i++) FJ.step(G, N, b, DT);
+        const drops = N.events.filter(q => q.e === 'bank');
+        check(N.events.filter(q => q.e === 'catch' && q.pouring).length === 1 && N.st.caught === 1,
+            'the extra light picked up during a pour is identified as a new catch');
+        check(drops.length === 7 && drops.reduce((sum, d) => sum + d.v, 0) === N.earned && !N.jar.n,
+            'all seven lights count once, including the extra catch');
+    }
     // every page of the field journal makes all light 4% brighter
     {
         const G = FJ.newGame(1), v0 = FJ.params(G).value;
@@ -297,6 +309,32 @@ function rules() {
         const grow = N.P.budGrow; let bloom = 0;
         for (let k = 0; k < 3; k++) { N.over = true; bloom = FJ.endNight(G, N).buds; N = FJ.newNight(G, W, H, 2 + k); }
         check(Math.abs(bloom - 100 * Math.pow(1 + grow, 3)) < 1e-6, `after three nights it blooms: 100 → ${bloom.toFixed(1)}`);
+    }
+    // A discarded tab must not reroll the night, duplicate a discovery or sever a bud from the tree.
+    {
+        const {G, N} = fresh(), aim = {x: 400, y: 430};
+        at(N, N.flies[0], true);
+        for (let i = 0; i < 51; i++) FJ.step(G, N, aim, DT);
+        const saved = JSON.stringify(FJ.snapshot(G, N)), Y = FJ.load(JSON.parse(saved)), M = FJ.restore(Y);
+        check(M && M.t === N.t && M.jar.n === N.jar.n && M.jar.n > 0 && !Y.meadow, 'a paused jar and clock survive a round trip');
+        for (let i = 0; i < 150; i++) for (const [g, n] of [[G, N], [Y, M]]) FJ.step(g, n, aim, DT);
+        check(JSON.stringify(FJ.snapshot(G, N)) === JSON.stringify(FJ.snapshot(Y, M)), 'random flight and catches continue on the exact same timeline');
+        check(!FJ.restore(FJ.load({...G, meadow: {jar: {}}})), 'a broken night can be discarded');
+        check(!FJ.snapshot(Y, null).meadow && !FJ.restore(FJ.load(G)), 'no round appears in a legacy or completed save');
+    }
+    {
+        const G = FJ.newGame(81);
+        G.season = 3; G.lv.bud = 1; G.buds = [{fx:.3, fy:.79, stored:50, nights:1}];
+        G.paths = [[[.8,.4],[.4,.6]]];
+        const N = FJ.newNight(G, W, H, 5);
+        N.paths[0].items.push({s:N.paths[0].len/2, v:3, m:0});
+        const Y = FJ.load(JSON.parse(JSON.stringify(FJ.snapshot(G, N)))), M = FJ.restore(Y);
+        FJ.reframe(M, PHONE.W, PHONE.H);
+        const path = M.paths[0], end = path.pts.at(-1), bank = M.lay.bank;
+        check(M.buds[0].b === Y.buds[0] && M.jar.x === PHONE.W/2, 'rotation preserves the spring bud and centres the jar');
+        check(end.x === bank.x && end.y === bank.y && Math.abs(path.items[0].s/path.len-.5)<1e-8, 'a light stays halfway home on the rotated path');
+        FJ.reframe(M, W, H);
+        check(Math.abs(M.P.R-N.P.R)<1e-8 && M.t === N.t, 'turning back recovers the original radius without taking time');
     }
 }
 

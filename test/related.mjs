@@ -271,7 +271,7 @@ const ENDS = {
     deep_miner: ['', '', '__wick.relics()'],
     doodling: ['openBook', '', 'openBook()'],
     emoji_horde: ['openSheet', '#vgo', "openSheet('settings')"],
-    firefly_jar: ['show', '', "show('sPause')"],
+    firefly_jar: ['pause', '#begin', 'pause()'],
     fishing: ['', '', "document.getElementById('mbtn').click()"],
     five_rungs: ['renderResult', "VIEW.page = 'puzzle'; VIEW.id = PUZZLES[0].id; render()", "renderResult(PUZZLES[0], document.querySelector('.stage'), {st: 'won', marks: ['g', 'g', 'r', 'g']})"],
     fling: ['showResult', 'startLevel(0)', 'showResult(true)'],
