@@ -122,7 +122,7 @@ Chromium rather than unit-testing extracted copies of its code, because the fail
 matter there are the quiet ones — a conversion that returns the wrong file type, a parser
 that drops half its input, a route through five steps that could never work.
 
-Nine suites:
+Eleven suites:
 
 | suite | what it checks |
 | --- | --- |
@@ -134,6 +134,8 @@ Nine suites:
 | `codecs` | the hand-written QR, BMP and TIFF codecs against reference implementations |
 | `media` | the ffmpeg engine under failure — crashes, repeated failures, formats that once failed every time |
 | `documents` | Word, slides, e-books, rich text, spreadsheets, Markdown and web pages turned into PDFs, read back with pdf.js: words, order, page numbers, heads and feet, page breaks, links, no source code printed, nothing fetched or run; locked, old and damaged files say so; on a phone the file, the button and the result are in sight |
+| `odd` | the curiosities against definitions from outside the page: known Brainfuck, Whitespace, XPM, XBM, Sixel, G-code, GPX, RTTTL and ABC by hand, punch codes, EBCDIC bytes, the Spectrum's scrambled rows, 440 Hz; cassette, SSTV and Morse also through a hiss at another rate; what is packed comes out the same with its name; and the numbers on the first screen are the real ones |
+| `tours` | the scenic route: 77 seeded tours from ten kinds of file all run and arrive, few need a detour, and the link of each gives the same route again |
 | `ui` | the real page flows with a hostile file name, merging, and the default target a dropped file gets |
 
 `edges` makes some 170 FFmpeg runs on one page, which the tab only survives because the page replaces the engine every 20 runs.
@@ -1961,8 +1963,8 @@ npm run test:tts            # Text to Speech suite (plain Node; its page suite n
 
 `test/everything_converter.mjs` drives
 `tools/everything_converter.html` in headless Chromium and is worth running after any change
-to it. Nine suites — `graph`, `detect`, `edges`, `roundtrip`, `adversarial`, `codecs`, `media`,
-`documents`, `ui` — run together or by name (`node test/everything_converter.mjs graph edges`). Without
+to it. Eleven suites — `graph`, `detect`, `edges`, `roundtrip`, `adversarial`, `codecs`, `media`,
+`documents`, `odd`, `tours`, `ui` — run together or by name (`node test/everything_converter.mjs graph edges`). Without
 network, `--mirror` serves the page's CDN libraries from `node_modules`; the README has the
 install line.
 

@@ -348,6 +348,51 @@ try {
         await p.close();
         console.log('The pairs the machine shows passed.');
     }
+    // The scenic route: the sample, the stops, the link that gives the same route again, a reload, and back to the direct way.
+    {
+        const p = await open();
+        await p.click('[data-example=scenic]');
+        await p.waitForSelector('.verdict b');
+        const stops = await p.evaluate(() => slugRoute(inputFiles[0].mime, inputFiles[0].tour));
+        assert.equal(stops, await p.evaluate(() => SAMPLE_ROUTE));
+        assert.equal(await p.locator('.trip li').count(), stops.split('.').length);
+        const share = parseInt(await p.textContent('.verdict b'));
+        assert.ok(share > 40 && share < 100, 'survived: ' + share);
+        await p.waitForFunction(() => document.querySelectorAll('.trip img').length === 7);
+        assert.match(await p.textContent('#outputCards h4, #outputCards .name, #outputCards'), /mountain-lake\.scenic\.png/);
+        // One sound at a time.
+        await p.locator('.trip .play').nth(0).click();
+        await p.locator('.trip .play').nth(1).click();
+        assert.equal(await p.locator('.trip .play use[href="#i-stop"]').count(), 1);
+        const [saved] = await Promise.all([p.waitForEvent('download'), p.locator('.trip [data-action=stop]').nth(6).click()]);
+        assert.equal(saved.suggestedFilename(), 'mountain-lake.stop-7.knit');
+        // Changing how the result arrives keeps the mode and makes a new route that ends there.
+        await p.evaluate(() => updateFileTarget(inputFiles[0].id, 'image/webp'));
+        assert.equal(await p.evaluate(() => endOf(inputFiles[0].tour)), 'image/webp');
+        const planned = await p.evaluate(() => slugRoute(inputFiles[0].mime, inputFiles[0].tour));
+        await p.click('#fileCards [data-action=reroute]');
+        assert.notEqual(await p.evaluate(() => slugRoute(inputFiles[0].mime, inputFiles[0].tour)), planned);
+        await p.click('#mode [data-mode=direct]');
+        assert.deepEqual(await p.evaluate(() => [inputFiles[0].tour, pathFor(inputFiles[0]).length]), [null, 1]);
+        await p.close();
+
+        const q = await browser.newPage();
+        q.on('pageerror', e => errors.push(e.message));
+        await q.goto(p.url().split('#')[0] + '#route=txt.bf.txt.tape.txt');
+        assert.equal(await q.locator('#shared').isVisible(), true);
+        await q.setInputFiles('#fileInput', data('note.txt', 'Hello there'));
+        await q.waitForSelector('#convertBtn:enabled');
+        assert.equal(await q.textContent('#convertBtn'), 'Take the scenic route');
+        await q.click('#convertBtn');
+        await q.waitForSelector('.verdict b');
+        assert.equal(await q.textContent('.verdict b'), '100%');
+        // A link that is no route says nothing and changes nothing.
+        await q.goto('about:blank');
+        await q.goto(p.url().split('#')[0] + '#route=txt.nonsense.exe');
+        assert.deepEqual([await q.locator('#shared').isVisible(), await q.evaluate(() => scenic())], [false, false]);
+        await q.close();
+        console.log('The scenic route, its stops, its link and the way back passed.');
+    }
     assert.deepEqual(errors,[]);
     assert.deepEqual(outside,[]);
 } finally {
