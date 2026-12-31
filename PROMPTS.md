@@ -207,116 +207,135 @@ Here is the minified code:
 Now start providing improvements until I stop responding with `continue`.
 ````
 
-## An incremental with impact, resistance, freedom and a tree (for `/new-game`)
+## A first-person sword RPG in the suburbs (for `/new-game`)
 Written after playing Gulp, whose brief asked for one thing only (every upgrade must be huge) and got exactly that: the hunt
-offered no resistance, the screen never changed, there was no tree and it was over in 17 minutes. An upgrade is only
-as strong as the thing it overcomes, so this brief asks for the obstacles first. What the ten boxes of Contents May Vary taught
-about the same kind of game (playtests, dropped drafts, bots) is woven in; the reasons are in `CONTENTS_MAY_VARY.md`.
+offered no resistance, the screen never changed, there was no tree and it was over in 17 minutes. So this one starts with things that
+fight back, and gives equipment, skill tree, artefacts and level a job each. What Contents May Vary taught about such games is
+woven in; the reasons are in `CONTENTS_MAY_VARY.md`. An earlier version had a small wind growing into a storm; the idea did not excite.
 ```
-/new-game Gale: a top-down incremental in which you are a small wind that wants to become a storm.
+/new-game Cul-de-Slash (working title): a first-person sword-fighting RPG in an ordinary suburb, where everyday objects are the monsters.
 
-Read "What the owner plays" and "Lessons from the boxes so far" in CONTENTS_MAY_VARY.md before you design anything.
+Read "What the owner plays" and "Lessons from the boxes so far" in CONTENTS_MAY_VARY.md, and play Mushy Peas, Timberbound and
+Bottom of the Sea on this site before you design anything. Smashing everything in first person exists already. This game is about
+FIGHTING things that fight back, and about the knight you become.
 
 THE FANTASY
-You are a breath of air over a big, hand-made landscape seen from above. At first you can just about roll a dandelion seed.
-On the horizon, from the first second, stands a giant windmill that has not turned for a hundred years. At the end you turn it.
-You ARE the cursor: you fly where you like, the wind follows your finger with weight and a wake, and everything light
-enough goes with you. (If you find a stronger fantasy that meets every rule below, take it and say why.)
-Weak does not mean dull: flying is a pleasure in second one with nothing bought, everything it touches answers in the same
-frame, and the first node is bought within the first minute.
+You are a child with a cardboard sword, Don Quixote of a quiet street, and only you can see what things really are. The garden hose is
+a serpent, the bins are a shield wall, the garage door is a mouth. The stronger your imagination, the more of the street turns into the
+land you see: hedges into wild forest, garages into caves. On the hill, in sight from the first second, stands the giant: a wind turbine.
+At the end you face it. The neighbours only see a child hitting a bin, and say so.
+Objects only. No person and no animal is ever hurt, and the child does not bleed: whoever is beaten loses heart and trudges home.
 
-THE SIX RULES. Each one is a promise the finished game has to prove, not a mood.
+THE FIGHT COMES FIRST
+* A swing has a direction, a weight and a consequence: foes open up on one side, guard the other and answer. Three things to do from
+  the first minute: strike, parry, step aside. Hitting is a pleasure in second one with nothing owned.
+* Every foe announces its attack with a pose and a sound, and has ONE rule that a player can discover without text. At most ten kinds:
+  - bins: a shield wall, open only from above or behind
+  - garden hose: a serpent that strikes in a line and is stunned when parried
+  - lawnmower: charges like a bull, cannot turn, its back is soft
+  - sprinkler: sweeps in a circle, asks for rhythm
+  - vending machine: fires cans that can be knocked back at it
+  - car alarm: harmless, but calls everything near. Stop it first
+  - parcel: sometimes only a parcel
+  - three more of your own, each asking for an answer that none of these asks for
+* They meet you in groups that change the question: a car alarm behind bins, a hose while the mower charges.
+* Foes never grow stronger because the player did. New areas bring new questions, and old foes become easy, visibly so.
+* Destruction in three steps: small things (pots, gnomes, letterboxes) burst at once; foes come apart piece by piece, and what they lose they
+  can no longer use; everything else at least wobbles, rings or keeps the scratch. Nothing ignores a sword.
+* Skill pays: with the same gear a good player is at least twice as fast as one who only swings, and nobody who keeps trying is stuck.
 
-1. RESISTANCE FIRST, UPGRADES SECOND.
-   Everything in the world has a weight and a way of resisting: washing holds on with pegs, hedges break the wind, dogs
-   lean into it, smoke is easy, a haystack needs a run-up, a church bell needs rhythm, rain clouds push back. Design the
-   list of obstacles before the list of upgrades. Every upgrade is the answer to something the player has already
-   failed at: they have pushed at the barn roof and only made it rattle. Show the failed attempt (rattle, creak, bend), never
-   a lock or a "level 5 required". Moving things well is a skill: speed, approach angle, circling to build a whirl, letting
-   go at the right moment. A good player must earn at least twice as much as a careless one with the same upgrades. Reward
-   what sweeping to and fro cannot do: several different things at once, a whole washing line in one go. A bonus per hit pays the spammer.
-   Weights are fixed. Nothing grows heavier because the player grew stronger, or the upgrades cancel themselves out. What does give
-   way for good is its hold (pegs, nails, moorings), a little with every try, so that a weak player meets a slope and never a cliff.
+THE ROLE-PLAYING GAME. Four systems, each with a job of its own. If two do the same job, one goes.
 
-2. EVERY UPGRADE CHANGES WHAT THE PLAYER DOES.
-   No "+10 %". An upgrade adds a verb (gust, whirl, lift, updraught, split in two, carry fire, carry frost, carry rain),
-   changes a rule, or makes a whole class of obstacle trivial. Put old obstacles on the way back, so that what took
-   a minute an hour ago now flies off in passing. A bot suite measures every node in several builds: at least x1.5 in income or
-   a place that could not be reached before. A node that does neither is cut, not tuned.
-   The player also has to SEE it: every effect shows what it did, where it did it, and coins count when they arrive. Never as "-500"
-   over a target, which reads as the player's own loss. Power grows inside the picture: a storm that makes the camera
-   zoom out shrinks the world and feels weaker.
-   Helpers take the tedious part and are aimed or set by the player. When the hand's own share of the takings falls below two
-   fifths, the game has begun to play itself.
+1. EQUIPMENT IS HOW YOU FIGHT. Four slots: weapon, other hand, head, cloak. All of it comes from a household.
+   * Six weapons, each with its own swings, reach, tempo and best foe. For example: cardboard sword (quick, all-round), umbrella (thrusts, opens
+     as a shield), rolling pin (short, heavy, breaks guards), broom (long sweeps against groups), carpet beater (sends things back),
+     and one great sword earned late.
+   * Four things for the other hand (pan lid: parry; torch: reveals weak spots; ...), four for the head, three cloaks. Seventeen pieces in all, no more.
+   * No random loot, no rarities, no "+4 %" and no heap to sort. Every piece is found in a place or won from someone one remembers, and is
+     seen in the hand, in shadows and in reflections.
+   * Each piece can be rebuilt once in the workshop of a neighbour, into one of two forms that play differently (broom: a double-ended
+     staff, or a lance for running at things). It costs scrap: the screws, springs and lids that beaten foes leave behind.
+   * Weapons change in the middle of a fight with one key or one tap, two carried at a time.
 
-3. REAL FREEDOM.
-   One continuous world, many screens wide, with a camera that follows; no level select, no fixed screen. From the start at least three
-   directions are open, and after the first ten minutes there are always two or more worthwhile places to go that need different
-   builds. Four or five regions that differ in what is in them and how the wind behaves there, not only in colour. For example: a village on
-   washing day, a harbour with sails and gulls, a pine forest that swallows wind, a desert that gives sand to carry, a city of canyons.
-   No run timer: the limit is what the wind can lift, carry and keep up, always in sight and pushed back by upgrades.
-   Hidden things reward curiosity. Never more than about eight seconds of flying through nothing,
-   and ways back get shorter with every upgrade: long later walks are what players of such games complain about most.
+2. THE SKILL TREE IS WHAT YOU CAN DO. Paid with courage, which only fights and brave deeds give.
+   * Forty nodes on one large sheet: a child's wax crayon drawing that draws itself. Unknown parts are faint pencil lines. Design the picture first, by
+     hand, and hang the nodes on it. Complete, it shows the player as a knight before the dragon on the hill, and nobody is told beforehand.
+   * Three parts of the picture are three ways to fight. The sword arm: flow, combos, whirl, leap. The shield: parry, counter, stand
+     firm, turn a foe's force on the next one. The cloak: dodge, throw and call back the sword, use the surroundings, set foes against each other.
+   * Nodes add a move, link two moves or change a rule. Each part has two forks that exclude each other, and the choice changes the drawing itself (the
+     dragon gets wings or horns), so the picture is whole in every build and looks like nobody else's. Re-planning is free.
+   * Buying is an event: the crayon draws, the sound joins in, the paper turns to colour, and a straw dummy in the garden is there to try it at once.
+   * Thumb: pan, pinch, one tap reads, the next buys. Mouse: hover reads, click buys. It stays where the player left it, and
+     what can be bought now shouts.
 
-4. THE WORLD SHOWS WHERE YOU ARE AND WHY IT CHANGED.
-   Progress is written into the landscape and stays: roofs gone, sails full, mills turning, a flag on every tower that was
-   conquered. When something large changes, the player caused it, sees it happen, and can name the reason in one
-   sentence. Each region has one great obstacle in plain sight (the bell, the grain ship, the dam of clouds) that is a real
-   contest of one to three minutes with a rule of its own, and moving it changes the region for good. Its bar moves visibly in every
-   attempt and keeps what was won. It is not left standing alone at the end for minutes with nothing else to decide.
+3. ARTEFACTS BEND THE RULES. Twelve, of which three fit in your pockets.
+   * Each is a small thing with a big story: a marble, a bicycle bell, a key without a door, a crown from a cracker.
+   * Each changes a rule and has a price. For example: the bell makes everything look at you, and a parry then hits everyone who looked. The marble
+     makes every third strike roll on to the next foe, but the first two are weaker. The key opens foes at the cost of what they would have dropped.
+   * They come from the four great foes, from errands and from real secrets, never from chance.
+   * They are where builds are made. Write down at least eight combinations of weapon, skill and artefact that make something new, and hint
+     at them in the world.
 
-5. A SKILL TREE WORTH LOOKING AT.
-   40 to 60 nodes, on a weather chart: isobars, fronts and pressure lines that draw themselves as nodes are bought. Only the
-   neighbours of what is known are visible, further ones as faint pencil marks. Fully uncovered, the chart is the picture of a cyclone
-   seen from above, with its eye in the middle; nobody is told so beforehand. Design that figure first, by hand, and hang the
-   nodes on it: a tree laid out by an algorithm looked thrown together. Buying a node is an event of its own: the line
-   grows, the front moves, the sound joins in, and closing the chart puts the player straight where the new power can be used.
-   Real branches: at least three builds that play differently, mutually exclusive choices at the forks, free re-planning.
-   The side not taken is drawn too, as a dashed line, so that the picture closes in every build.
-   It works with a thumb on a phone (pan, pinch, big targets; one tap reads, the next buys) and with a mouse (hover reads, click
-   buys), and stays where the player left it. What can be bought now shouts, and an arrow at the edge points to what is out of sight.
-   Each node shows price, effect and what it helps against.
+4. IMAGINATION IS YOUR LEVEL. Five steps, and it is the only number of its kind.
+   * It grows only through great deeds, never through repeating small ones. With every step the street visibly turns further into the other
+     world: colours, plants, sky, music, the shape of the foes. The player caused it, sees it spread from where they stand, and can say why.
+   * Each step lets you see something that was always there: a hidden path, a door in a hedge, what the old neighbour really is.
+   * One button shows the plain street for a moment. That is the joke, and also a tool: some secrets are only seen with plain eyes.
 
-6. A NEW DECISION, NOT A BIGGER NUMBER.
-   Write down what the player decides in minute 60 that they did not decide in minute 2. "The same, only stronger" is the answer
-   that made late games dull again and again. New things in the world ask for a different answer: something that only gives way from
-   behind, something worth protecting, something that must be stopped before it calls the others.
-   Few systems that are round beat many that are interesting. Fix a ceiling before building (regions, verbs, kinds of obstacle, helpers) and
-   keep to it. Every later round takes something away before it adds anything.
+BEFORE THE FIRST LINE OF CODE, plan the whole role-playing game in the scratchpad and check it on paper:
+* a table of every piece, its rebuilt forms, every node and every artefact: what the player DOES differently, where it comes from, when, which foe it answers,
+  what it combines with. Whatever has an empty cell goes.
+* four complete builds from minute 1 to the end, each with its gear, path through the tree, artefacts and favourite fight, and each with a foe it fears.
+* the economy: courage and scrap by the minute for a newcomer, a normal player and a good one, and what each can afford when. No third currency.
+* no dominant choice: no weapon, node or artefact is in every good build, and none is in no build.
 
-LENGTH AND RHYTHM
-60 to 90 minutes for a first run by a person, saved as it goes. Something new (a verb, a region, a creature, a contest) at least every three
-minutes until the end; never two minutes without a purchase within reach or a place worth trying. No waiting: standing still
-earns next to nothing. Length comes from places and contests, never from a price that is ten times higher.
-The last gate is the verb and not the bank: the mill turns because the player blows, not because enough has been saved up. Afterwards one
-reason to go again that changes the rules, not the numbers.
+THE WORLD
+* One connected neighbourhood walked freely: your own street in the middle, and four areas round it, for example the back gardens, the playground,
+  the supermarket car park, the building site. Then the hill. Small and dense beats large and empty: never more than eight seconds without something to do.
+* After ten minutes at least two areas are always open. The way in is something that resists (a fence too tough for cardboard, a
+  dog flap, a hole in a hedge), never a "level 5 required". Shortcuts are cut by the player and stay open.
+* Each area has one great foe in plain sight with a rule of its own (the garage door that swallows, the excavator, the trolley
+  train, the climbing frame). One to three minutes, and every try leaves a mark that stays. Beating it changes the area for good.
+* About eight errands from neighbours, two spoken sentences each, with a joke and a reward that matters. Adults talk about what
+  they see, the child about what it sees. Every errand can be solved in two ways.
+* Home is the rest: the bedroom shows gear and artefacts on the shelf, the drawing on the wall. Losing means walking home, with everything kept.
 
-LEARNED FROM GULP AND CONTENTS MAY VARY, SO THAT IT IS NOT LEARNED TWICE
-* Performance is a feature: 60 fps in the busiest late state on a mid-range phone. Measure frame time at every stage of
-  progress, not only at the start, and switch parts off one by one to find what costs. Large transparent
-  pictures and reading a canvas back were the culprits there, not the game's rules. Bake what stands still; count what is alive, and count the draw
-  calls, for which Firefox on Android pays one by one. If the resolution gives way in a slow moment, it has to come back afterwards.
-* The player's own thing is always the brightest and the topmost on the screen, and must be found at a glance in the fullest state. On a desktop that includes
-  the cursor.
-* One loud voice at a time: helpers, effects and scenery step back in colour and contrast as their number grows. Show the critic the latest
-  state first.
-* Charm needs detail where the eye rests: spend it on the thing the player looks at all the time.
-* Render every sound offline and look at its peaks and at the energy below 150 Hz; layered bursts rattle on small speakers.
-* Put a bot on the core early: days of random choices for pacing, every upgrade before and after, every contest with its time.
-  A contest is a fight for a weak build and never a wall: whoever tries long enough gets through.
-* Bots earn faster than people and hide a steep start: add a newcomer bot and set the first prices by what it earns. Compare skill and
-  spam with the same number of movements a second. Count what each verb and helper achieves, by cause; one that is never used, or
-  does everything, is a fault. After mending a bug, run the pacing again, because the balance may have rested on it.
-* The camera follows with a zone of rest and stops when the wind rests; a camera that corrects itself by fractions trembles.
-* Play on past every great moment, reload in the middle of it, and look at a large desktop screen as closely as at a phone.
+THE LAST FIGHT is the verb and not the bank: the turbine is reached by climbing and beaten with what was learned, and it asks for all three ways to
+fight a little. The ending is earned, warm and short. Then a second run that changes the rules, not the numbers.
 
-FIRST THE HAND, THEN THE LOOK. Build the bare verb with grey shapes and ten obstacles, with nothing to buy, and put it to the critic and to bots:
-is five minutes of only this good? A salt mine with a beautiful wall was dropped because striking it was tedious. If the answer is no,
-change the verb and not the art.
+LENGTH: 90 to 120 minutes for a first run by a person, saved as it goes, also in the middle of a fight. Something new at least every three
+minutes. Nobody ever has to fight the same foes again to afford something.
+Write down what the player decides in minute 90 that they did not decide in minute 2. "The same, only stronger" is a failed answer.
 
-BEFORE BUILDING THE REST, show in the scratchpad: the list of obstacles with what overcomes each, the map with its regions and
-the order in which three different players would travel through it, and the tree with its three builds. If two builds visit the same
-places in the same order, the freedom is decoration: change the map until they do not.
+LOOK AND SOUND
+* The real street is calm, plain and a little pale. Imagination lies over it like wax crayon and coloured paper, and grows. Both must be beautiful alone.
+* The sword and the hand are in view all the time: the best-made things in the game. Hands are not improvised from primitives; use a freely
+  licensed one, or a glove or sleeve. The weapon never cuts into walls and is always in front.
+* Hits are felt: a short hold on what was hit only, a bend, a splinter, a sound of its own for each material (tin, plastic, wood, glass). Never a frozen picture.
+* Render every sound offline and look at its peaks and at the energy below 150 Hz. The music gains instruments with imagination.
+* One loud voice at a time: the foe about to strike is the most conspicuous thing on the screen, in the fullest fight too.
+
+ON A PHONE it is played with two thumbs: left walks, right looks with a slow drag and strikes with a quick flick in the direction of the
+flick. A gentle aid turns towards the nearest foe. Parry and step aside are large buttons. On a desktop: mouse and WASD. Reduced motion takes away
+shake and sway. The camera never sways by itself.
+
+PERFORMANCE: 60 fps in the fullest late fight on a mid-range phone. Measure at every step of imagination, switch parts off one by one to find what costs,
+count draw calls, bake what stands still. If the resolution gives way in a slow moment, it comes back afterwards.
+
+PROVE IT
+* The rules live in a DOM-free core with bots: a newcomer, a normal player, a good one and one that only swings. First prices are set by the newcomer.
+* Every piece, node and artefact is measured in several builds: it changes what the best play is, or it beats some kind of foe at least a third faster.
+  Otherwise it is cut, not tuned.
+* Count what each move, piece and artefact achieves, by cause. One that is never used, or does everything, is a fault. After mending a bug, run the pacing again.
+* Play on past every great moment and reload in the middle of it. Film the fights. Show the critic the latest state first.
+
+THE ORDER OF WORK
+1. The bare fight: grey boxes, one street, three foes, cardboard sword, on a phone and on a desktop. Are five minutes of only this good? If not, change
+   the fight and not the art. Nothing else is built before that.
+2. The role-playing plan above, on paper.
+3. One area complete, with its great foe, gear, artefact and one step of imagination, at final quality.
+4. Only then the rest. The numbers above are ceilings: if time runs short, fewer areas and foes, never weaker ones. Every later round takes something
+   away before it adds anything.
 ```
 
 ## Claude 3.7 Creating new tools/games
