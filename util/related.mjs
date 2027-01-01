@@ -71,7 +71,7 @@ deep_miner push_mine shopfloor bubble_break
 shopfloor menagerie timberbound contents_may_vary bubble_break
 gulp firefly_jar bubble_break bottom_of_the_sea contents_may_vary frogger
 strata game_of_life physics_simulator interactive_buddy living_rps
-mushy_peas contents_may_vary timberbound bottom_of_the_sea interactive_buddy physics_simulator
+mushy_peas cul_de_slash contents_may_vary timberbound bottom_of_the_sea interactive_buddy physics_simulator
 firefly_jar lanternwind bicycle_ride bottom_of_the_sea fishing menagerie bubble_break
 push_mine workout_rep_counter hummingbird
 hummingbird pulseforge air_synth overtone
