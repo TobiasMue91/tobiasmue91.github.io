@@ -233,11 +233,38 @@ dialog p{text-align:left;font-size:18px}
 #rulesForm .link{min-height:32px;font-size:16px}
 #rulesForm #apply{min-height:51px;font-size:20px}
 @media(max-width:420px){#optionsDialog{padding:16px}#rulesForm{gap:12px}#options small{font-size:15px}#topics span{padding:6px 9px}}
+.buttons.tools{grid-template-columns:1fr 1fr 1.24fr;gap:9px}
+.tools button{padding-inline:6px;gap:5px;font-size:18px;white-space:nowrap}
+.tools .ico{width:1em;height:1em;stroke-width:2.5}
+.ballot #paper,.over #paper{touch-action:manipulation}
+.ballot #paper path,.over #paper path{pointer-events:stroke;cursor:pointer}
+.review{display:grid;grid-template-columns:1fr 1.18fr;width:min(100%,256px);align-items:center;margin:27px auto 0;gap:10px}
+.review button{min-height:42px;font-size:17px;padding:7px 14px;white-space:nowrap}
+.review .ico{width:1.05em;height:1.05em}
+#artist{display:flex;gap:6px;align-items:center;min-width:0;font-size:17px}
+#artist .avatar{width:32px;height:32px}
+#artist span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.table.over{row-gap:24px}
+@media(max-width:760px){.table.over{gap:18px}.tools button{font-size:17px}}
+@media(max-width:360px),(max-height:520px) and (min-width:560px){
+ .tools button,.review button{font-size:16px;padding-inline:8px;gap:4px}
+ .tools button{padding-inline:3px}
+ .review{gap:7px;max-width:234px}
+}
+@media(max-height:520px) and (min-width:560px){
+ .over .book{width:100%}
+ .over #paper{width:min(100%,calc((100dvh - 156px)*1.15));margin:auto}
+ .review{margin-top:22px}
+}
 </style>
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
 <defs>
+<symbol id="undoIcon" viewBox="0 0 24 24"><path d="M9 4 3 10l6 6M4 10h10a7 7 0 0 1 7 7v3"/></symbol>
+<symbol id="redoIcon" viewBox="0 0 24 24"><path d="m15 4 6 6-6 6m5-6H10a7 7 0 0 0-7 7v3"/></symbol>
+<symbol id="replayIcon" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7"/></symbol>
+<symbol id="downloadIcon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
 <symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20v-1a7 6 0 0 1 14 0v1M16 4q6 3 0 8m2 2q4 1 4 6"/></symbol>
 <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9c0-4 7-4 6 .3-.6 2-3 1.7-3 4m0 3.5v.1"/></symbol>
 <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q3 4 0 8m3-11q6 7 0 14"/></symbol>
@@ -792,6 +819,8 @@ function paint(v,animate=false) {
   v.marks.forEach(({i,lines},index)=>lines.forEach(p=>line(i,p,animate&&index===v.marks.length-1)));
   if(!paper.classList.contains('active')) return;
   draft.forEach(p=>line(v.me,p));
+  // Undo history belongs only to this turn. Never pop a previous artist's path.
+  const undone=[];
   let active=null, points, stroke;
   function meter(used) {
     $('count').textContent=used===0 ? (v.limit===1?'Draw one stroke':'Use up to '+strokeLabel(v.limit))
@@ -799,6 +828,7 @@ function paint(v,animate=false) {
     $('swatches').querySelectorAll('path').forEach((el,i)=>el.style.opacity = i < v.limit-used ? 1 : .16);
   }
   function refresh() {
+    $('redo').disabled=!undone.length;
     $('undo').disabled=$('commit').disabled=!draft.length;
     meter(draft.length);
     if(!room) save('fakeArtist.round',{state,draft});
@@ -825,7 +855,7 @@ function paint(v,animate=false) {
     if(draft.length>=v.limit) return notice('No strokes left. Undo or finish your turn.');
     active=e.pointerId;paper.setPointerCapture(active);points=[];point(e);stroke=line(v.me,points);
     meter(draft.length+1);
-    $('undo').disabled=$('commit').disabled=true;tick(true);
+    $('redo').disabled=$('undo').disabled=$('commit').disabled=true;tick(true);
   };
   paper.onpointermove=e=>{
     if(active!==e.pointerId) return;
@@ -833,14 +863,35 @@ function paint(v,animate=false) {
   };
   paper.onpointerup=e=>{
     if(active!==e.pointerId) return;
-    point(e);stroke.setAttribute('d',svgLine(points));draft.push(points);active=null;refresh();
+    point(e);stroke.setAttribute('d',svgLine(points));draft.push(points);undone.length=0;active=null;refresh();
   };
   paper.onlostpointercapture=paper.onpointercancel=e=>{
     if(active===e.pointerId){active=null;stroke.remove();refresh();}
   };
-  $('undo').onclick=()=>{draft.pop();paper.lastChild?.remove();refresh();};
+  $('undo').onclick=()=>{undone.push(draft.pop());paper.lastChild.remove();refresh();};
+  $('redo').onclick=()=>{
+    const restored=undone.pop();
+    draft.push(restored);line(v.me,restored);refresh();
+  };
   $('commit').onclick=()=>send({type:'draw',lines:draft});
 }
+document.addEventListener('keydown',e=>{
+  if(!(e.ctrlKey || e.metaKey) || e.altKey || e.isComposing || e.repeat || !$('paper')?.classList.contains('active') ||
+     $('modal').open || $('optionsDialog').open || e.target.closest?.('input,textarea,select,[contenteditable]')) return;
+  const key=e.key.toLowerCase();
+  if(key!=='z' && key!=='y') return;
+  e.preventDefault();
+  $(key==='y' || e.shiftKey?'redo':'undo').click();
+});
+// Hide private information when switching apps on a shared device.
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden) return;
+  if($('modal').open && $('modal').querySelector('.word')) $('modal').close();
+  if(mode==='local' && ($('hideClue') || $('vote'))) {
+    selected=-1;
+    publish();
+  }
+});
 const named=(v,i)=>'<span translate="no">'+esc(v.names[i])+'</span>';
 function table(v,content,style='',active=false,animate=false) {
   display(`<section class="table ${style}"><div class="book">
@@ -872,11 +923,94 @@ function showGame(v) {
     <h2>${own?'Add one detail':'Drawing now…'}</h2>
     ${own?`<div class="row"><svg id="swatches" width="${22*v.limit}" height="27" viewBox="0 0 ${22*v.limit} 27" aria-hidden="true" fill="none" stroke="${ink[v.me]}" stroke-linecap="round" stroke-width="7">
       ${Array.from({length:v.limit},(_,i)=>'<path transform="translate('+22*i+' 0)" d="M5 22Q14 15 18 5"/>').join('')}</svg><p id="count" aria-live="polite"></p></div>
-    <div class="buttons"><button id="undo">↶ Undo</button><button id="commit" class="primary">Done ✓</button></div>`
+    <div class="buttons tools"><button id="undo">${icon('undoIcon')}Undo</button><button id="redo">${icon('redoIcon')}Redo</button><button id="commit" class="primary">Done ✓</button></div>`
     :'<p class="next">'+upNext+'</p>'}
     <button id="peek" class="${room && changed?'primary':'link'}">See my clue</button>`,'',own,animate);
   $('peek').onclick=()=>reveal(v);
-  if(room && changed) reveal(v);
+  if(room && changed && !document.hidden) reveal(v);
+}
+// Look at the actual curves. Prefer a direct hit on the topmost stroke, then
+// allow a little extra room for a fingertip on small screens.
+function pickByLine(v) {
+  const paper=$('paper');
+  const ctx=document.createElement('canvas').getContext('2d');
+  ctx.lineCap=ctx.lineJoin='round';
+  const lines=[...paper.querySelectorAll('path')].reverse().map(p=>({
+    path:p,artist:Number(p.dataset.artist),curve:new Path2D(p.getAttribute('d'))
+  }));
+  paper.onclick=e=>{
+    const transform=paper.getScreenCTM();
+    const point=new DOMPoint(e.clientX,e.clientY).matrixTransform(transform.inverse());
+    for(const width of [8,8+8/transform.a,8+18/transform.a]) {
+      ctx.lineWidth=width;
+      const hit=lines.find(l=>l.path.style.visibility!=='hidden' && ctx.isPointInStroke(l.curve,point.x,point.y));
+      if(!hit) continue;
+      const choice=stage.querySelector('.pick[data-id="'+hit.artist+'"]');
+      if(choice) choice.click();
+      else if(hit.artist===v.me) notice('That’s your own line.');
+      return;
+    }
+  };
+}
+function saveDrawing(marks) {
+  // Render the complete drawing independently of highlights or replay progress.
+  const canvas=document.createElement('canvas');
+  canvas.width=1800;canvas.height=1560;
+  const ctx=canvas.getContext('2d');
+  ctx.scale(3,3);
+  ctx.fillStyle='#fffefa';ctx.fillRect(0,0,600,520);
+  ctx.lineWidth=8;ctx.lineJoin=ctx.lineCap='round';
+  for(const {i,lines} of marks) {
+    ctx.strokeStyle=ink[i];
+    for(const points of lines) ctx.stroke(new Path2D(svgLine(points)));
+  }
+  canvas.toBlob(blob=>{
+    if(!blob) return notice('Image unavailable. Try again.');
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);a.download='fake-artist.png';
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  },'image/png');
+}
+function reviewDrawing(v,paths,buttons,highlight) {
+  const paper=$('paper');
+  paper.insertAdjacentHTML('afterend',`<div class="review">
+    <button class="small" id="replay">${icon('replayIcon')}Replay</button>
+    <div id="artist" aria-live="polite" hidden></div>
+    <button class="small" id="download">${icon('downloadIcon')}Save PNG</button></div>`);
+  const replay=$('replay'),artist=$('artist'),download=$('download');
+  const label=replay.innerHTML;
+  let timer;
+  function stop() {
+    clearTimeout(timer);
+    timer=null;
+    paths.forEach(p=>{p.style.visibility='';p.classList.remove('trace');});
+    replay.innerHTML=label;
+    artist.hidden=true;download.hidden=false;
+  }
+  buttons.forEach(b=>b.onclick=()=>{stop();highlight(Number(b.dataset.id));});
+  pickByLine(v);
+  download.onclick=()=>saveDrawing(v.marks);
+  replay.onclick=()=>{
+    if(timer) return stop();
+    highlight(-1);
+    paths.forEach(p=>p.style.visibility='hidden');
+    replay.textContent='Stop';
+    artist.hidden=false;download.hidden=true;
+    let index=0;
+    function next() {
+      if(!paper.isConnected) return;
+      if(index===paths.length) return stop();
+      const p=paths[index++], i=Number(p.dataset.artist);
+      p.style.visibility='';
+      p.setAttribute('pathLength','1');
+      p.classList.add('trace');
+      artist.innerHTML=face(i)+named(v,i);
+      const sameArtist=paths[index]?.dataset.artist===p.dataset.artist;
+      timer=setTimeout(next,sameArtist?470:900);
+    }
+    next();
+  };
 }
 function vote(v,animate) {
   const total=v.voted.filter(Boolean).length;
@@ -887,16 +1021,18 @@ function vote(v,animate) {
   }
   const picks=v.names.map((n,i)=>i===v.me?'':`<button class="pick" data-id="${i}" aria-pressed="false">${face(i)}${named(v,i)}</button>`).join('');
   table(v,`<div class="tag">${face(v.me)}${named(v,v.me)} · Your vote</div>
-    <h2>Who’s the fake?</h2><p>Tap a name to see what they drew.</p>
+    <h2>Who’s the fake?</h2><p id="picked" aria-live="polite"></p>
     <div class="picks">${picks}</div><button id="vote" class="primary" disabled>Lock in vote</button>`,'ballot',false,animate);
   const buttons=stage.querySelectorAll('.pick');
   function highlight() {
     buttons.forEach(b=>b.setAttribute('aria-pressed', Number(b.dataset.id)===selected));
     $('paper').querySelectorAll('path').forEach(p=>p.style.opacity=selected<0 || Number(p.dataset.artist)===selected?1:.19);
+    $('picked').innerHTML=selected<0?'Tap a line or a name to inspect it.':'Drawn by <b>'+named(v,selected)+'</b>';
     $('vote').disabled=selected<0;
     $('vote').innerHTML=selected<0?'Lock in vote':'<span>Vote for '+named(v,selected)+'</span>';
   }
   buttons.forEach(b=>b.onclick=()=>{const i=Number(b.dataset.id);selected=selected===i?-1:i;highlight();});
+  pickByLine(v);
   highlight();
   $('vote').onclick=()=>send({type:'vote',target:selected});
 }
@@ -910,7 +1046,9 @@ function guess(v) {
 }
 function verdict(v) {
   const win=!v.guess?'The fake escaped!':v.guess===v.word?'The fake stole it!':'The artists win!';
-  const reason=v.guess?'The guess was <b translate="no">'+esc(v.guess)+'</b>.':v.top.length>1?'The vote was tied.':'The group picked '+named(v,v.top[0])+'.';
+  let reason='';
+  if(!v.guess) reason=v.top.length>1?'The vote was tied.':'The group picked '+named(v,v.top[0])+'.';
+  else if(v.guess!==v.word) reason='The guess was <b translate="no">'+esc(v.guess)+'</b>.';
   const votes=v.names.map((_,i)=>`<button class="pick ${i===v.fake?'fake':''}" aria-pressed="false" data-id="${i}">${face(i)}${named(v,i)}<b>${esc(v.counts[i])}</b></button>`).join('');
   // Keep the original result visible while the next game's roster changes.
   let again='<button id="again" class="primary">Play again</button>';
@@ -927,15 +1065,15 @@ function verdict(v) {
   paths.forEach(p=>p.classList.add(Number(p.dataset.artist)===v.fake?'spotlight':'recede'));
   let focus=-1;
   const buttons=stage.querySelectorAll('.pick');
-  buttons.forEach(b=>b.onclick=()=>{
-    const i=Number(b.dataset.id);
+  function highlight(i) {
     focus=focus===i?-1:i;
     buttons.forEach(el=>el.setAttribute('aria-pressed', Number(el.dataset.id)===focus));
     paths.forEach(p=>{
       p.classList.remove('spotlight','recede');
       p.style.opacity=focus<0 || Number(p.dataset.artist)===focus?1:.19;
     });
-  });
+  }
+  if(paths.length) reviewDrawing(v,paths,buttons,highlight);
   if($('again')) $('again').onclick=()=>begin(room?room.seats.map(s=>s.name):v.names);
   $('finish').hidden=room && !room.host;
   $('finish').onclick=()=>{

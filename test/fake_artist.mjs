@@ -1,6 +1,8 @@
 // npm run test:fake_artist — the same DOM-free rules as the host and shared phone.
 // Checks the information sent to each seat, turn and ballot validation, both routes
-// to a win, word rotation and stroke settings, deterministic deals, room invitations, reconnects and departures. No PeerServer or browser needed.
+// to a win, word rotation and stroke settings, deterministic deals, room invitations, reconnects and departures. No PeerServer needed.
+// npm run test:fake_artist -- --browser adds a Chromium round with touch, keyboard,
+// visibility changes, stroke selection, replay and a PNG pixel check. No network needed.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
@@ -205,3 +207,108 @@ for (let seed = 0; seed < 700; seed++) {
     }
 }
 console.log('Fake Artist: 44 topic decks, custom words, stroke limits, 700 deals, 3–8 seats, privacy, invalid moves, votes, guesses, reconnects, departures and saves passed.');
+
+// A real shared-device round. All resources come from this checkout.
+if (process.argv.includes('--browser')) {
+    const {createRequire}=await import('node:module');
+    const {chromium}=createRequire(import.meta.url)('playwright');
+    const browser=await chromium.launch();
+    try {
+        const tab=await browser.newPage({viewport:{width:360,height:740},hasTouch:true,reducedMotion:'reduce'});
+        const errors=[];
+        tab.on('pageerror',e=>errors.push(e.message));
+        await tab.route('**/*',route=>{
+            const {pathname}=new URL(route.request().url());
+            if (pathname==='/games/fake_artist.html') return route.fulfill({contentType:'text/html',body:page});
+            if (['/onetab.js','/awake.js','/related.js'].includes(pathname))
+                return route.fulfill({contentType:'text/javascript',body:readFileSync(new URL('..'+pathname,import.meta.url))});
+            return route.abort();
+        });
+        await tab.goto('https://example.test/games/fake_artist.html');
+        const tap=id=>tab.locator('#'+id).tap();
+        const point=(x,y)=>tab.locator('#paper').evaluate((paper,[x,y])=>{
+            const p=new DOMPoint(x,y).matrixTransform(paper.getScreenCTM());
+            return {x:p.x,y:p.y};
+        },[x,y]);
+        const touch=async (x,y)=>{const p=await point(x,y);await tab.touchscreen.tap(p.x,p.y);};
+        const conceal=()=>tab.evaluate(()=>{
+            Object.defineProperty(document,'hidden',{value:true,configurable:true});
+            document.dispatchEvent(new Event('visibilitychange'));
+            delete document.hidden;
+        });
+        await tap('local');
+        await tab.locator('#localForm button.primary').tap();
+        const order=[];
+        for(let turn=0;turn<3;turn++) {
+            await tap('ready');
+            if(!turn) {
+                await conceal();
+                assert.ok(await tab.isVisible('#ready'));
+                await tap('ready');
+            }
+            await tap('hideClue');
+            order.push(await tab.evaluate(()=>current.me));
+            if(!turn) {
+                await touch(300,80);
+                await tap('undo');
+                assert.ok(await tab.isDisabled('#commit'));
+                await tap('redo');
+                assert.equal(await tab.locator('#paper path').count(),1);
+                await tab.keyboard.press('Control+z');
+                await tab.keyboard.press('Control+Shift+z');
+                assert.equal(await tab.locator('#paper path').count(),1);
+                await tap('undo');
+            }
+            const y=120+turn*120;
+            for(const x of [100,500]) {
+                const p=await point(x,y);
+                await tab.mouse.move(p.x,p.y);
+                if(x===100) await tab.mouse.down();
+            }
+            await tab.mouse.up();
+            assert.ok(await tab.isDisabled('#redo'));
+            await tap('commit');
+        }
+        // Select lines by touch, including a near miss, without sending a vote.
+        for(let i=0;i<3;i++) {
+            const target=(i+1)%3;
+            await tap('ready');
+            await touch(300,120+120*order.indexOf(i));
+            assert.ok(await tab.isDisabled('#vote'));
+            const y=120+120*order.indexOf(target);
+            await touch(300,y+9);
+            assert.equal(await tab.locator('.pick[aria-pressed=true]').getAttribute('data-id'),String(target));
+            if(!i) {
+                await conceal();
+                await tap('ready');
+                assert.ok(await tab.isDisabled('#vote'));
+                await touch(300,y);
+            }
+            assert.equal(await tab.evaluate(()=>state.votes.filter(x=>x!==null).length),i);
+            await tap('vote');
+        }
+        await tap('replay');
+        await tab.locator('#artist').waitFor();
+        await tap('replay');
+        assert.equal(await tab.locator('#paper path').evaluateAll(ps=>ps.filter(p=>getComputedStyle(p).visibility==='visible').length),3);
+        await touch(300,120);
+        const file=tab.waitForEvent('download');
+        await tap('download');
+        const png=readFileSync(await (await file).path());
+        assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[1800,1560]);
+        const complete=await tab.evaluate(async data=>{
+            const img=new Image();
+            img.src='data:image/png;base64,'+data;
+            await img.decode();
+            const ctx=document.createElement('canvas').getContext('2d');
+            return current.marks.every(({i},k)=>{
+                ctx.drawImage(img,900,360*(k+1),1,1,0,0,1,1);
+                const pixel=ctx.getImageData(0,0,1,1).data;
+                return '#'+[...pixel.slice(0,3)].map(n=>n.toString(16).padStart(2,'0')).join('')===ink[i];
+            });
+        },png.toString('base64'));
+        assert.ok(complete);
+        assert.deepEqual(errors,[]);
+        console.log('Fake Artist browser: undo, redo, private handoff, stroke selection, replay and complete PNG passed.');
+    } finally {await browser.close();}
+}
