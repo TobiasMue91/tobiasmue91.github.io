@@ -1,6 +1,6 @@
 // npm run test:fake_artist — the same DOM-free rules as the host and shared phone.
 // Checks the information sent to each seat, turn and ballot validation, both routes
-// to a win, deterministic deals and recovery. No PeerServer or browser needed.
+// to a win, word and stroke settings, deterministic deals, room seats and recovery. No PeerServer or browser needed.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
@@ -12,6 +12,75 @@ assert.throws(() => Rules.deal(['Ada','ada','Eli'], 1));
 assert.throws(() => Rules.deal(['A','B'], 1));
 for (const bad of [[],[[]],[[0]],[[-1,0]],[[1,521]],[[601,2]],[[1.5,2]],[[null,1]],[[1,2],[3,4],[5,6]],[Array(1202).fill(0)]])
     assert.equal(Rules.validLines(bad), false);
+
+const config=Rules.defaults;
+for (const lang of ['en','de','es','fr']) {
+    const categories=Rules.topics(lang);
+    assert.equal(categories.length,11);
+    for (const i of config.topics) {
+        const s=Rules.deal(names,123456,i,'',{...config,lang,topics:[i]});
+        assert.equal(s.category,categories[i]);
+        assert.equal(new Set(s.choices).size,4);
+        assert.deepEqual(Rules.restore(s),s);
+    }
+}
+const custom={...config,custom:true,hint:'Am Meer',words:['Boot','Fisch','Strand','Rote Boje']};
+for (const bad of [{lang:'other'},{topics:[]},{topics:[11]},{topics:[0,0]},{limit:6},{limit:0},{limit:1.5},
+    {words:custom.words.slice(1)},{words:[...custom.words,'boot']},{words:[...custom.words,'a'.repeat(33)]},
+    {words:Array.from({length:101},(_,i)=>String(i))}]) {
+    assert.throws(()=>Rules.deal(names,2,1,'',{...custom,...bad}));
+}
+for (let limit=1;limit<=5;limit++) {
+    const s=Rules.deal(names,7,10,'Boot',{...custom,limit});
+    assert.notEqual(s.word,'Boot');
+    assert.deepEqual(new Set(s.choices),new Set(custom.words));
+    const fake=Rules.view(s,s.fake);
+    assert.equal(fake.limit,limit);
+    assert.equal(fake.category,custom.hint);
+    assert.equal(fake.clue,null);
+    assert.ok(!JSON.stringify(fake).includes('Boot'));
+    const draw={type:'draw',id:s.id,lines:Array(limit).fill([10,20])};
+    const i=Rules.artist(s);
+    assert.equal(Rules.move(s,i,{...draw,lines:[...draw.lines,[30,40]]}),s);
+    const next=Rules.move(s,i,draw);
+    assert.equal(next.marks.length,1);
+    assert.deepEqual(Rules.restore(next),next);
+}
+const old=Rules.deal(names,4,9);
+const legacy={...old};
+for(const key of ['limit','custom','lang']) delete legacy[key];
+assert.deepEqual(Rules.restore(legacy),old);
+assert.equal(Rules.restore({...old,category:'constructor'}),null);
+assert.equal(Rules.restore({...old,limit:8}),null);
+
+// Exercise the room storage functions with browser storage and history in memory.
+// Guests keep their own seat and draft. A host needs a snapshot without live connections.
+const disk=new Map(), location={href:'https://example.test/games/fake_artist.html'};
+const history={replaceState(_state,_title,url){location.href=url.href;}};
+const storage=page.slice(page.indexOf('const validCode='),page.indexOf('function setupOnline('));
+const browser=Function('Rules','read','save','location','history',`
+    let room, state, settings;
+    ${storage}
+    return {seatFor,forgetSeat,remember(r,s,c) {room=r; state=s; settings=c; rememberRoom();}};
+`)(Rules,k=>disk.get(k),(k,v)=>v==null?disk.delete(k):disk.set(k,structuredClone(v)),location,history);
+const guest={code:'ABCDEF',host:false,name:'Bo',token:'A'.repeat(24),pending:{id:3,lines}};
+const host={code:'FEDCBA',host:true,name:'Ada',token:'B'.repeat(24)};
+host.seats=[host,{...guest,conn:{send(){}}}];
+browser.remember(guest,old,custom);
+assert.equal(location.href,'https://example.test/games/fake_artist.html?room=ABCDEF');
+const {until,...seat}=browser.seatFor(guest.code);
+assert.deepEqual(seat,guest);
+assert.ok(until>Date.now() && until<=Date.now()+12*3600000);
+browser.remember(host,old,custom);
+const restored=browser.seatFor(host.code);
+assert.deepEqual(restored.state,old);
+assert.deepEqual(restored.config,custom);
+assert.deepEqual(restored.seats[1],{name:guest.name,token:guest.token});
+browser.forgetSeat(guest);
+assert.equal(browser.seatFor(guest.code),undefined);
+disk.get('fakeArtist.rooms')[0].until=1;
+assert.equal(browser.seatFor(host.code),undefined);
+assert.equal(disk.has('fakeArtist.rooms'),false);
 
 for (let seed = 0; seed < 700; seed++) {
     const n = 3 + seed % 6, seats = names.slice(0,n);
@@ -68,4 +137,4 @@ for (let seed = 0; seed < 700; seed++) {
         assert.deepEqual(Rules.restore(result),result);
     }
 }
-console.log('Fake Artist: 700 deals, 3–8 seats, privacy, invalid moves, votes, guesses and saves passed.');
+console.log('Fake Artist: 44 topic decks, custom words, stroke limits, 700 deals, 3–8 seats, privacy, invalid moves, votes, guesses, seats and saves passed.');
