@@ -68,7 +68,7 @@ async function box(b) {
         const out = {}, fill = o => { localStorage.clear(); for (const k in o) localStorage.setItem(k, o[k]); }, all = () => Object.fromEntries(Object.keys(localStorage).sort().map(k => [k, localStorage[k]])), J = JSON.stringify;
         const why = async (t, o) => { try { await Saves.read(t, o); return 'read'; } catch (e) { return e.code || String(e); } };
         const A = {'serpentine-v1': J({best: 12, name: 'Zoë 🐍 – "q" \\ '}), g2048: J({best: 4096}), 'liquidwar.daily.2026-12-28': '7', todo_v2_tasks: J([{text: 'Milk <b>now</b>'}]), theme: 'dark', 'daily.v1': J({v: 1, log: {'2026-12-26': {wordle: '2026-12-26'}, '2026-12-27': {wordle: '2026-12-27'}}}),
-            'homescreen.v1': J({'games/snake': '2026-11-01', 'games/2048': 0, crosses: 1}), 'home.recent.v1': '[1]', 'tab.suika.v2': 'x', gptgames_app_creator_api_config: J({key: 'sk-secret'})};
+            'homescreen.v1': J({'games/snake': '2026-11-01', 'games/2048': 0, crosses: 1}), 'home.recent.v1': '[1]', 'tab.suika.v2': 'x', 'fakeArtist.rooms': J([{token:'secret-seat'}]), gptgames_app_creator_api_config: J({key: 'sk-secret'})};
         fill(A);
         const pack = await Saves.pack(), text = Saves.letter(pack.code, 'Everything');
         out.units = pack.units.sort().join();
