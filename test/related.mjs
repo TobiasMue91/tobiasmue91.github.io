@@ -236,6 +236,7 @@ const ENDS = {
     shopfloor: ['showEnd', '', 'g.clock = 400; g.splits = [40, 90, 150, 220, 300, 400]; g.order = 5; g.over = true; showEnd()'],
     yahtzee: ['showEnd', "document.getElementById('mFree').click()", 'showEnd()'],
     worms: ['endCard', '#startBtn', "S.worms.forEach(w => { if (w.t) { w.hp = 0; w.alive = false; } }); S.phase = 'settle'; S.ph = 0"],
+    fake_artist: ['verdict', '', "verdict(Rules.view({...Rules.deal(['Ada','Sam','Bo'], 4, 1), phase:'end', votes:[1,2,0]}, 0))"],
     alibi: ['flyToMeter', '', "G = {st: A.start(1234, ['Ada', 'Bo'])}; while (!A.done(G.st)) G.st = A.answer(G.st, 0, 1).state; verdict(true)"],
     blackjack: ['broke', '', 'broke()'],
     blind_crest: ['report', '', '__bc.result(20000)'],
