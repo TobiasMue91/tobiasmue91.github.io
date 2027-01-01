@@ -5354,10 +5354,10 @@ npm run test:icytower
 node test/icy_tower.mjs pacing   # named suites: world, rules, pacing; plain Node, a second
 ```
 
-`icy_tower.mjs` runs the DOM-free core of `games/icy_tower.html`. `world`: the same number gives the same tower, and every floor can be reached from
-the one below with a standing jump. `rules`: speed is height, a struck wall keeps all of it and a mere bounce does not, a chain pays its length
-squared, the water starts at floor 5 and never catches up with a jump because the jump was high, and a run put away and taken out goes on exactly as it
-would have. `pacing` lets bots with a person's delay climb a hundred towers: practice has to pay, and nobody climbs for ever. `VERBOSE=1` prints the table.
+`icy_tower.mjs` runs the DOM-free core of `games/icy_tower.html`. The `world` suite checks repeatable towers and reach from a standing jump.
+The `rules` suite checks the hop, running leap and spin, wall turns, chain scoring, the single spare spark, brittle ice and rising water.
+It covers old saves and resuming mid-turn, mid-spin and during a rescue. In `pacing`, bots with different reaction times climb the same
+60 towers. Practice has to pay and every climb has to end. `VERBOSE=1` prints the table.
 
 ## PNG to SVG Converter
 
