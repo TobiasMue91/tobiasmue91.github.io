@@ -11,6 +11,8 @@
 //             and after the ending; each time the summer goes on at the same place, with the same wounds.
 //   book    - a star buys a drawing by mouse and by thumb, the picture keeps it after a reload, the bought move is there; the pause menu's
 //             "New summer" asks before it throws the old one away.
+//   set     - the sliders in the pause menu change the sound, the look and the view and are kept; figures and bars appear over a foe that
+//             was hit and stay away when they are off; a scratch lies on what was struck, never in the air beside a thin post.
 //   picture - slow frames make the picture coarser, quick ones bring the fine one back.
 //   summer  - a bot (test/cul_de_slash_bot.cjs) plays a whole summer and every event runs through the page's own eyes, ears and
 //             signs without an error; then the second summer starts.
@@ -85,6 +87,17 @@ if (run('book')) for (const name of ['desktop', 'phone']) {
     await frames(page, 200); const a = await state(page); ok(a.nodes === before + 1 && a.courage < 9, `${name}: a star buys a drawing`, `${a.courage} left`);
     await again(page); ok((await state(page)).nodes === a.nodes, `${name}: it is still drawn after a reload`);
     page.touch ? await page.tap('#bPause') : await (await page.waitForFunction(() => K.V.locked, null, {timeout: 9000}), page.evaluate(() => document.exitPointerLock())); await page.waitForFunction(() => K.V.scr === 'pause', null, {timeout: 9000}).catch(() => {}); await frames(page, 3); ok(await page.evaluate(() => document.querySelector('#sNew').checkVisibility()), `${name}: ${page.touch ? 'the button' : 'letting go of the mouse'} pauses`); await press(page, '#sNew'); await frames(page, 2); ok((await state(page)).nodes === a.nodes, `${name}: "New summer" asks first`); await press(page, '#sNew'); await frames(page, 5); ok((await state(page)).nodes === 0, `${name}: and then starts afresh`);
+    await page.context().close();
+}
+
+if (run('set')) for (const name of ['desktop', 'phone']) {
+    const page = await open(name); await press(page, '#go'); await frames(page, 5); await page.evaluate(() => document.querySelector('#bPause').click());
+    const set = (k, v) => page.evaluate(([k, v]) => { const e = document.querySelector('#s_' + k); if (e.type === 'checkbox') e.checked = v; else e.value = v; e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('change')); }, [k, v]);
+    const f0 = await page.evaluate(() => K.cam.fov); await set('snd', 30); await set('mus', 0); await set('look', 200); await set('fov', 120); const a = await page.evaluate(() => ({f: K.cam.fov, m: K.Snd.mus ? K.Snd.mus.gain.value : 0, s: K.Snd.fx ? K.Snd.fx.gain.value : .14})); ok(Math.abs(a.f / f0 - 1.2) < .01 && a.m === 0 && a.s < .2, `${name}: the sliders change the view and the sound`, JSON.stringify(a));
+    await again(page); ok(await page.evaluate(() => K.UI.snd === .3 && K.UI.mus === 0 && K.UI.look === 2 && K.UI.fov === 1.2), `${name}: and are kept`); await page.evaluate(() => document.querySelector('#sDef').click()); ok(await page.evaluate(() => K.UI.look === 1 && +document.querySelector('#s_look').value === 100), `${name}: and go back to what they were`);
+    const fig = () => page.evaluate(() => { const G = K.G, f = G.foes.find(f => f.k === 'bin'); G.p.hp = G.max; G.p.x = f.x; G.p.z = f.z + 2; K.V.yaw = G.p.yaw = 0; f.awake = true; f.cool = 9; for (let i = 0; i < 10; i++) K.frame(1 / 60); G.harm(f, .4, 'strike', {dir: 'L'}); for (let i = 0; i < 6; i++) K.frame(1 / 60); return [document.querySelectorAll('#figs .fig').length, document.querySelectorAll('#figs .bar').length]; });
+    const on = await fig(); await set('num', false); await frames(page, 90); const off = await fig(); ok(on[0] && on[1] && !off[0] && !off[1], `${name}: figures and bars over a foe, and none when they are off`, `${on} / ${off}`);
+    const air = await page.evaluate(() => { const G = K.G, s = G.solids.find(s => s.id === 'tap'), M = K.W.scr, bad = []; for (const f of G.foes) f.gone = 1; for (let k = 0; k < 12; k++) { const a = k * .52, n = M.k; G.p.x = s.x + Math.sin(a) * 1.3; G.p.z = s.z + Math.cos(a) * 1.3; K.V.yaw = G.p.yaw = a; K.press('strike', 'LRD'[k % 3]); for (let i = 0; i < 40; i++) { G.p.x = s.x + Math.sin(a) * 1.3; G.p.z = s.z + Math.cos(a) * 1.3; K.frame(1 / 60); } for (let q = n; q < M.k; q++) for (let j = 0; j < 4; j++) { const o = (q % M.N) * 12 + j * 3; if (K.hyp(M.p[o] - s.x, M.p[o + 2] - s.z) > .5 || M.p[o + 1] > 1.2) bad.push(M.p[o + 1].toFixed(2)); } } return {n: M.k, bad}; }); ok(air.n > 0 && !air.bad.length, `${name}: a scratch lies on the post that was struck`, `${air.n} scratches ${air.bad.join(' ')}`);
     await page.context().close();
 }
 

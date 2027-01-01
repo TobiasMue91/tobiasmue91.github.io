@@ -377,13 +377,14 @@ node test/cul_de_slash_browser.mjs reload book
 
 `test/cul_de_slash.mjs` runs the DOM-free core between the marks `CORE` and `/CORE` of `games/cul_de_slash.html`. `plan`: every piece, node and
 artefact has its line, and the four written builds can be drawn. `fight`: a good player is at least twice as fast as one who only
-swings, who gets there all the same. `rules`: the one rule of each foe. `pieces`: each piece beats some group of foes clearly faster than the same
+swings, who gets there all the same. `rules`: the one rule of each foe, and what players stumbled over (holes one walks through, foes that walk home, the
+throw, the last blow with every weapon). `pieces`: each piece beats some group of foes clearly faster than the same
 player without it. `save`: a summer packed in a fight comes back. `summer`: four players (`test/cul_de_slash_bot.cjs`) reach the ending with
 the whole picture drawn. Run it after touching any figure in there.
 
 `test/cul_de_slash_browser.mjs` plays the page itself: `first` (real mouse, keys and two thumbs at three sizes), `reload` (left in the middle of a
-great fight, on the giant, before the last blow), `book` (drawing, keeping, starting over), `picture` (the resolution gives way and
-comes back), `summer` (a whole one through the page's own events).
+great fight, on the giant, before the last blow), `book` (drawing, keeping, starting over), `set` (the sliders, figures and bars, scratches
+that lie on what was struck), `picture` (the resolution gives way and comes back), `summer` (a whole one through the page's own events).
 
 ## Bottom of the Sea
 
