@@ -21,7 +21,7 @@
    Test: npm run test:saves */
 (() => {
     const ROOT = new URL('.', document.currentScript.src), MARK = 'gptgames', VERSION = 1;
-    const STAYS = /^(tab\.|home\.|homescreen\.|feedback\.|saves\.|fakeArtist\.rooms$|gptgames_app_creator_api_config$)/;
+    const STAYS = /^(tab\.|home\.|homescreen\.|feedback\.|saves\.|scribbleInn\.rooms$|gptgames_app_creator_api_config$)/;
     // a tag or an event handler, also where JSON or an address writes the bracket as \u003c or %3c
     const CODE = /<[a-z!/]|\bon[a-z]{3,}\s*=|javascript:/i, code = s => CODE.test(s) || CODE.test(s.replace(/\\u([0-9a-f]{4})/gi, (_, x) => String.fromCharCode(parseInt(x, 16))).replace(/%3c/gi, '<').replace(/%20/g, ' ').replace(/%3d/gi, '='));
     const DAILY = 'daily.v1', FIRST = 'homescreen.v1';

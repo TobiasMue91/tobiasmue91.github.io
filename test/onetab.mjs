@@ -111,7 +111,7 @@ async function script() {
 
 // What it takes, beyond a few clicks and keys, until these have something to save.
 const PLAY = {
-    fake_artist: p => p.evaluate(() => { document.getElementById('modal').close(); document.getElementById('local').click(); document.querySelector('#localForm button.primary').click(); }),
+    scribble_inn: p => p.evaluate(() => partyStart(GAMES.get('fake-artist'), ['Ada', 'Sam', 'Bo'])),
     firefly_jar: p => p.evaluate(() => save()),
     icy_tower: async p => {
         // always tower 7: in one of a few others no floor hangs where this blind climb jumps
