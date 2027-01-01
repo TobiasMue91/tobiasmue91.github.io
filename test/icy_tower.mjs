@@ -57,6 +57,8 @@ if (want('rules')) {
     check(peak(0) > 2.2 && peak(0) < 2.6, 'a standing jump clears two floors', peak(0)); check(peak(T.VMAX) > 8.2 && peak(T.VMAX) < 9.2, 'a full run clears eight', peak(T.VMAX));
     let up = true; for (let v = 40; v <= T.VMAX; v += 40) up &&= peak(v) > peak(v - 40); check(up, 'faster is always higher');
 
+    check(Array.from({length: T.VMAX + 1}, (_, vx) => vx).every(vx => T.lift({vx, on: 0, dir: Math.sign(vx)}) === Math.floor(peak(vx))), 'jump indicator matches the reachable floor');
+
     // walls
     const toWall = (when, start) => { const S = T.start(1); Object.assign(S, {x: 380, vx: 600, dir: 1, turned: 9}); let hit = -1; run(S, .6, s => ({dir: when(s, hit) ? -1 : 1, jump: false}), s => { if (hit < 0 && (s.hit || s.strikes)) hit = s.time; }); return S; };
     const plain = toWall(() => false); check(types(plain).includes('bump') && !plain.strikes, 'holding on into the wall is a bounce');
@@ -72,6 +74,16 @@ if (want('rules')) {
     { const S = T.start(3); T.floor(S, 60); hop(S, 4); hop(S, 5); check(S.bonus === 0, 'one leap alone is no chain'); }
     { const S = T.start(3); T.floor(S, 60); hop(S, 4); hop(S, 9); S.water = S.goal = -1e5; run(S, T.CHAIN + .1); check(S.jumps === 0 && S.bonus === 81, 'three seconds without a landing burn it out', S.bonus); }
 
+    {
+        const S = T.start(3); T.floor(S, 60); hop(S, 4);
+        check(T.liveScore(S) === 40, 'the score never promises a one-jump bonus');
+        hop(S, 9);
+        check(T.liveScore(S) === 90 + 81, 'a guaranteed chain counts in the total immediately');
+        const R = T.unpack(JSON.parse(JSON.stringify(T.pack(S))));
+        T.finish(R); T.finish(R);
+        check(T.score(R) === T.liveScore(S) && T.liveScore(R) === T.score(R), 'ending a resumed climb pays that bonus exactly once');
+    }
+
     // brittle floors
     { const S = T.start(3); let n = 101; while (!T.floor(S, n).thin) n++; S.top = S.last = n - 1; hop(S, n); check(S.on === n, 'a brittle floor holds at first'); run(S, T.CRACK + .1); check(S.floors[n].t === 0 && S.y < n * T.GAP, 'and breaks under whoever stays'); }
 
@@ -80,10 +92,20 @@ if (want('rules')) {
     { const S = T.start(2); T.floor(S, 80); hop(S, 40); S.water = S.goal = 40 * T.GAP - T.CHASE; S.on = -1; S.y = 40 * T.GAP + 200; S.vy = 1100; S.water0 = S.water; run(S, .3); check(S.water - S.water0 < 40, 'a high jump does not pull the water up after it', S.water - S.water0); }
     { const S = T.start(2); S.moving = true; const v = T.speed(S); S.level = 3; check(T.speed(S) > v * 2, 'it rises faster with time'); }
 
+    // A late wall turn must still work when the page is restored between the hit and the turn.
+    {
+        const S = T.start(1); Object.assign(S, {x: 425, vx: 600, dir: 1, turned: 9});
+        run(S, .08, {dir: 1, jump: false});
+        const R = T.unpack(JSON.parse(JSON.stringify(T.pack(S))));
+        check(!!R.hit && R.hit.t === S.hit.t, 'the late turn window survives a reload');
+        for (const game of [S, R]) T.step(game, {dir: -1, jump: false});
+        check(R.strikes === 1 && R.vx === S.vx, 'the restored turn keeps the same speed');
+    }
+
     // a run kept
     { const S = T.start(9); run(S, 6, s => ({dir: Math.sin(s.time * 2) > 0 ? 1 : -1, jump: s.time % 1 > .5})); S.ev = []; const R = T.unpack(JSON.parse(JSON.stringify(T.pack(S)))); check(!!R, 'a run comes back');
-      const go = s => ({dir: Math.sin(s.time * 3) > 0 ? 1 : -1, jump: true}); S.hit = null; run(S, 2, go); run(R, 2, go); check(R && R.x === S.x && R.y === S.y && T.score(R) === T.score(S), 'and goes on exactly as it was'); }
-    check([{}, {seed: 1}, {...T.pack(T.start(1)), y: 'x'}, {...T.pack(T.start(1)), x: null}, {...T.pack(T.start(1)), over: true}].every(o => T.unpack(o) === null), 'a damaged one is refused');
+      const go = s => ({dir: Math.sin(s.time * 3) > 0 ? 1 : -1, jump: true}); run(S, 2, go); run(R, 2, go); check(R && R.x === S.x && R.y === S.y && T.score(R) === T.score(S), 'and goes on exactly as it was'); }
+    check([null, {}, {seed: 1}, {...T.pack(T.start(1)), cracked: [null]}, {...T.pack(T.start(1)), y: 'x'}, {...T.pack(T.start(1)), x: null}, {...T.pack(T.start(1)), over: true}].every(o => T.unpack(o) === null), 'a damaged one is refused');
 }
 
 if (want('pacing')) {
