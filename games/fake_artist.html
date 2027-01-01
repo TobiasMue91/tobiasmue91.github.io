@@ -99,6 +99,7 @@ dialog p{text-align:left;font-size:18px}
 #paper.active{touch-action:none;cursor:crosshair;-webkit-touch-callout:none}
 #paper path{pointer-events:none;transition:opacity .2s ease}
 .controls{width:100%;min-width:0;grid-template-columns:minmax(0,1fr);max-width:450px;justify-self:center;display:grid;gap:19px}
+.next,.controls p,.tag span{overflow-wrap:anywhere}
 .controls .eyebrow{color:var(--ink)}
 .who{font-size:30px;font-weight:600;overflow-wrap:anywhere}
 .who .avatar{width:54px;height:54px}
@@ -186,6 +187,19 @@ dialog p{text-align:left;font-size:18px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(forced-colors:active){#paper,.avatar,.art,h1 svg,.eyes{forced-color-adjust:none}}
+#qrPic{display:block;width:min(100%,36dvh,310px);height:auto;justify-self:center;image-rendering:pixelated;border-radius:12px}
+.invites button.small{min-height:44px;font-size:17px;padding-inline:12px;white-space:nowrap;gap:6px}
+@media(max-height:520px) and (min-width:560px){
+ dialog:has(#qrPic:not([hidden])){grid-template-columns:1fr 1fr;align-items:center;padding:16px;gap:12px}
+ #qrPic{grid-column:1;grid-row:1/4;width:min(100%,72dvh)}
+ #modal:has(#qrPic) h2{font-size:30px}
+}
+@media(max-width:559px) and (max-height:680px){
+ #stage.playing:has(#roomCode){padding-block:85px 27px}
+ .sheet:has(#roomCode){gap:11px;padding-block:22px 18px}
+ .sheet:has(#roomCode) .stack{gap:4px}
+}
+@media(max-width:370px){.invites button.small{font-size:16px;padding-inline:9px}.invites .ico{display:none}}
 #joinForm{display:grid;grid-template-columns:minmax(0,1fr) auto}
 #joinForm #join{white-space:nowrap;overflow-wrap:normal;min-width:84px}
 #resume{display:block;max-width:100%;min-width:0;white-space:nowrap}
@@ -387,6 +401,10 @@ const Rules = (() => {
     if (!Object.hasOwn(packs[lang],category)) return;
     return packs[lang][category].split(' ').map(w=>lang==='en'?w.replace('-',' '):w.replaceAll('_',' '));
   }
+  function parseWords(text) {
+    const input=text.split(/[,;\n]/).map(w=>w.trim().replace(/\s+/g,' ')).filter(Boolean);
+    return [...new Map(input.map(w=>[w.toLowerCase(),w])).values()];
+  }
   const clean = s => typeof s === 'string' ? s.replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,14) : '';
   const validNames = a => Array.isArray(a) && a.length >= 3 && a.length <= 8 && a.every(s => s && clean(s) === s)
                        && new Set(a.map(s => s.toLowerCase())).size === a.length;
@@ -400,12 +418,20 @@ const Rules = (() => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       return Math.floor(seed / 4294967296 * n);
     };
-    const category = custom ? config.hint || 'Custom list' : topics(lang)[pool[pick(pool.length)]];
-    const bag = [...(custom ? config.words : bank(lang,category))];
-    if(bag.length>4 && bag.includes(previous)) bag.splice(bag.indexOf(previous),1);
-    const choices = Array.from({length:4}, () => bag.splice(pick(bag.length),1)[0]);
-    const answers = choices.filter(w=>w!==previous);
-    return {id,names,category,limit,lang,custom,choices,word:answers[pick(answers.length)],fake:pick(names.length),first:pick(names.length),
+    // A rematch carries the host's used words, never the other players' views.
+    const selectedDecks = custom ? [[config.hint || 'Custom list',config.words]]
+      : pool.map(i=>{const key=topics(lang)[i];return [key,bank(lang,key)];});
+    let used=Array.isArray(previous)?previous:previous?[previous]:[];
+    const last=used.at(-1);
+    let remaining=selectedDecks.filter(([,words])=>words.some(w=>!used.includes(w)));
+    if(!remaining.length) {used=[];remaining=selectedDecks;}
+    const [category,words]=remaining[pick(remaining.length)];
+    const fresh=words.filter(w=>!used.includes(w) && w!==last);
+    const word=fresh[pick(fresh.length)];
+    const bag=words.filter(w=>w!==word && (words.length===4 || w!==last));
+    const choices=Array.from({length:3},()=>bag.splice(pick(bag.length),1)[0]);
+    choices.splice(pick(4),0,word);
+    return {id,names,category,limit,lang,custom,choices,word,used:[...used,word],fake:pick(names.length),first:pick(names.length),
             phase:'draw', marks:[], votes:names.map(()=>null), guess:null};
   }
   const artist = s => (s.first + s.marks.length) % s.names.length;
@@ -447,6 +473,7 @@ const Rules = (() => {
   // Recover through the same move checks. A partial write must not strand the next player.
   function restore(s) {
     s={limit:2,lang:'en',custom:false,...s}; // Older shared-phone rounds.
+    if (s.used!==undefined && (!Array.isArray(s.used) || s.used.length>500 || !s.used.every(word) || s.used.at(-1)!==s.word)) return null;
     if (typeof s.custom!=='boolean' || !validLimit(s.limit) || !Object.hasOwn(languages,s.lang) || !word(s.category) || !Number.isInteger(s.id) || !validNames(s.names) || !s.names[s.fake] || !s.names[s.first] ||
         !Number.isInteger(s.fake) || !Number.isInteger(s.first) || !Array.isArray(s.choices) ||
         s.choices.length !== 4 || new Set(s.choices).size !== 4 || !s.choices.includes(s.word) ||
@@ -463,7 +490,7 @@ const Rules = (() => {
     if (s.guess !== null) apply(s.fake,{type:'guess',word:s.guess});
     return r.phase === s.phase ? r : null;
   }
-  return {defaults,languages,topics,validConfig,deal,artist,move,view,clean,validNames,validLines,restore};
+  return {defaults,languages,topics,validConfig,parseWords,deal,artist,move,view,clean,validNames,validLines,restore};
 })();
 </script>
 <script>
@@ -544,7 +571,7 @@ const stage=$('stage');
 function display(html, playing=false) {
   $('home').hidden=$('players').hidden=true;
   $('leave').hidden=stage.hidden=false;
-  $('leave').textContent=room || state ? 'Leave' : '‹ Back';
+  $('leave').textContent=room?.host && state && state.phase!=='end'?'Room':room || state?'Leave':'‹ Back';
   stage.className=playing?'playing':'';
   stage.innerHTML=html;
   window.scrollTo(0,0);
@@ -562,7 +589,14 @@ function home() {
 $('leave').onclick=()=>{
   if (!room && (!state || state.phase==='end')) return home();
   const host=room?.host;
-  modal(host?'Close room?':'Leave game?', '<p>'+(host?'Everyone will be disconnected.':room?'Leaving ends this round for the group.':'This drawing and round will be lost.')+'</p>',host?'Close room':'Leave game',home);
+  if(host && state && state.phase!=='end') {
+    modal('End this round?', '<p>Return to the same room to change settings or add friends. The drawing will be lost.</p>',
+      'Back to room',returnToRoom);
+    return;
+  }
+  const warning=host?'Everyone will be disconnected.':!room?'This drawing and round will be lost.'
+    :current && current.phase!=='end'?'Leaving ends this round for the group.':'You can join the room again with its code.';
+  modal(host?'Close room?':'Leave game?', '<p>'+warning+'</p>',host?'Close room':'Leave game',home);
 };
 const stored=read('fakeArtist.settings');
 let settings=Rules.validConfig(stored)?stored:Rules.defaults;
@@ -596,7 +630,8 @@ function editSettings() {
     <div id="own" class="stack">
       <label>Category hint (optional)<input id="hint" maxlength="32" placeholder="e.g. Our holidays" autocomplete="off"></label>
       <label>Words or phrases<textarea id="words" rows="4" maxlength="3400" placeholder="Beach, lighthouse, shells, sandcastle" spellcheck="false"></textarea></label>
-      <p class="note">4–100 different entries, up to 32 characters each. Use commas or new lines. The list stays on this device.</p>
+      <p class="note" id="wordCount" aria-live="polite"></p>
+      <p class="note">Use commas or new lines. Each entry can have up to 32 characters. The list stays on this device.</p>
     </div>
     <label class="row"><span class="fill">Sound on this device</span><input id="soundSetting" type="checkbox" ${muted?'':'checked'}></label>
     <p class="error" id="configError" role="alert"></p>
@@ -605,6 +640,14 @@ function editSettings() {
   $('dismiss').onclick=()=>d.close();
   $('words').value=c.words.join('\n');
   $('hint').value=c.hint;
+  function countWords() {
+    const words=Rules.parseWords($('words').value);
+    const n=words.length;
+    $('wordCount').textContent=n+(n===1?' distinct word':' distinct words')+' · 4–100 needed';
+    $('wordCount').classList.toggle('error',n>100 || words.some(w=>w.length>32));
+  }
+  $('words').oninput=countWords;
+  countWords();
   function showSource() {
     $('built').hidden=form.elements.source.value==='custom';
     $('own').hidden=!$('built').hidden;
@@ -634,7 +677,7 @@ function editSettings() {
   form.onsubmit=e=>{
     e.preventDefault();
     const custom=form.elements.source.value==='custom';
-    const words=[...new Map($('words').value.split(/[,;\n]/).map(w=>w.trim().replace(/\s+/g,' ')).filter(Boolean).map(w=>[w.toLowerCase(),w])).values()];
+    const words=Rules.parseWords($('words').value);
     if(!custom && !selected.size) return $('configError').textContent='Pick at least one topic.';
     const next={limit:Number(form.elements.limit.value),lang:$('lang').value,custom,
       topics:selected.size?[...selected]:Rules.defaults.topics,
@@ -681,7 +724,7 @@ $('local').onclick=()=>setupLocal();
 $('online').onclick=()=>setupOnline();
 
 function begin(names) {
-  state=Rules.deal(names,random(),random(),state?.word,settings);
+  state=Rules.deal(names,random(),random(),state?.used || state?.word,settings);
   draft=[];selected=-1;
   publish();
 }
@@ -813,13 +856,16 @@ function showGame(v) {
     const pending=room?.pending;
     draft=v.phase==='draw' && v.turn===v.me && pending?.id===v.id && Rules.validLines(pending.lines,v.limit)?pending.lines:[];
     selected=-1;
-    if($('modal').open) $('modal').close();
+    if($('modal').open && (changed || v.phase!=='draw' || !$('modal').querySelector('.word'))) $('modal').close();
   }
   current=v;
   if(v.phase==='end') return verdict(v);
   if(v.phase==='vote') return vote(v,animate);
   if(v.phase==='guess') return guess(v);
   const own=v.me===v.turn;
+  const next=(v.turn+1)%v.names.length;
+  const upNext=v.marks.length+1===v.names.length?'Voting is next.'
+    :next===v.me?'You draw next.':'Up next · '+named(v,next);
   const who=`<div class="row who">${face(v.turn)}${named(v,v.turn)}</div>`;
   const count=`<div class="eyebrow">Draw · ${v.marks.length+1} of ${v.names.length}</div>`;
   table(v,`${count}${who}
@@ -827,14 +873,18 @@ function showGame(v) {
     ${own?`<div class="row"><svg id="swatches" width="${22*v.limit}" height="27" viewBox="0 0 ${22*v.limit} 27" aria-hidden="true" fill="none" stroke="${ink[v.me]}" stroke-linecap="round" stroke-width="7">
       ${Array.from({length:v.limit},(_,i)=>'<path transform="translate('+22*i+' 0)" d="M5 22Q14 15 18 5"/>').join('')}</svg><p id="count" aria-live="polite"></p></div>
     <div class="buttons"><button id="undo">↶ Undo</button><button id="commit" class="primary">Done ✓</button></div>`
-    :'<p>Watch the picture take shape. Who’s bluffing?</p>'}
+    :'<p class="next">'+upNext+'</p>'}
     <button id="peek" class="${room && changed?'primary':'link'}">See my clue</button>`,'',own,animate);
   $('peek').onclick=()=>reveal(v);
   if(room && changed) reveal(v);
 }
 function vote(v,animate) {
   const total=v.voted.filter(Boolean).length;
-  if(v.voted[v.me]) return table(v,`${eyes}<h2>Vote locked in</h2><p>${total} of ${v.names.length} votes in</p>`);
+  if(v.voted[v.me]) {
+    const waiting=v.names.flatMap((_,i)=>v.voted[i]?[]:[named(v,i)]);
+    return table(v,`${eyes}<h2>Vote locked in</h2><p>${total} of ${v.names.length} votes in</p>
+      <p class="note next">Waiting for ${waiting.join(', ')}</p>`);
+  }
   const picks=v.names.map((n,i)=>i===v.me?'':`<button class="pick" data-id="${i}" aria-pressed="false">${face(i)}${named(v,i)}</button>`).join('');
   table(v,`<div class="tag">${face(v.me)}${named(v,v.me)} · Your vote</div>
     <h2>Who’s the fake?</h2><p>Tap a name to see what they drew.</p>
@@ -862,7 +912,10 @@ function verdict(v) {
   const win=!v.guess?'The fake escaped!':v.guess===v.word?'The fake stole it!':'The artists win!';
   const reason=v.guess?'The guess was <b translate="no">'+esc(v.guess)+'</b>.':v.top.length>1?'The vote was tied.':'The group picked '+named(v,v.top[0])+'.';
   const votes=v.names.map((_,i)=>`<button class="pick ${i===v.fake?'fake':''}" aria-pressed="false" data-id="${i}">${face(i)}${named(v,i)}<b>${esc(v.counts[i])}</b></button>`).join('');
-  const again=room && !room.host?'<p>Waiting for the host to play again…</p>':'<button id="again" class="primary">Play again</button>';
+  // Keep the original result visible while the next game's roster changes.
+  let again='<button id="again" class="primary">Play again</button>';
+  if(room && !room.host) again='<p>Waiting for the host to play again…</p>';
+  else if(room && (room.seats.length<3 || room.seats.slice(1).some(s=>!s.conn?.open))) again='';
   table(v,`<div class="culprit">${face(v.fake)}<h2>${named(v,v.fake)} was the fake!</h2></div>
     <div class="stack"><h3>${win}</h3>
     <p>The word was <b translate="no">${esc(v.word)}</b>. ${reason}</p></div>
@@ -883,7 +936,7 @@ function verdict(v) {
       p.style.opacity=focus<0 || Number(p.dataset.artist)===focus?1:.19;
     });
   });
-  if($('again')) $('again').onclick=()=>begin(v.names);
+  if($('again')) $('again').onclick=()=>begin(room?room.seats.map(s=>s.name):v.names);
   $('finish').hidden=room && !room.host;
   $('finish').onclick=()=>{
     if(room) {state=null;broadcast();}
@@ -953,7 +1006,11 @@ function setupOnline(code='',message='',name=rememberedName()) {
     <p role="alert" class="error" id="problem">${esc(message)}</p>
     <p class="note">3–8 friends · Use a voice call to talk.<br>Lost connection? Open the invite link in this browser to rejoin.</p>`);
   if(saved) {
-    $('resume').onclick=()=>openRoom(saved,true);
+    $('resume').onclick=()=>{
+      const latest=seatFor(saved.code);
+      if(latest) openRoom(latest,true);
+      else setupOnline(saved.code,'Your previous seat expired. Join again with your name.');
+    };
     $('join').className='';
   }
   if(code) {
@@ -971,6 +1028,20 @@ function setupOnline(code='',message='',name=rememberedName()) {
     save('fakeArtist.nickname',name);
     openRoom({host,name,code,token:newCode()+newCode()+newCode()+newCode()});
   }
+  $('code').onpaste=e=>{
+    const value=e.clipboardData?.getData('text')?.trim();
+    if(!value) return;
+    let code=value;
+    if(/^https?:\/\//i.test(value)) {
+      try {code=new URL(value).searchParams.get('room')||'';} catch {return;}
+    }
+    code=code.replace(/[\s-]/g,'').toUpperCase();
+    if(validCode(code)) {
+      e.preventDefault();
+      $('code').value=code;
+      $('problem').textContent='';
+    }
+  };
   $('create').onclick=()=>connect(true);
   $('joinForm').onsubmit=e=>{e.preventDefault();connect(false);};
   $('nickname').onkeydown=e=>{if(e.key==='Enter' && !e.altKey && !e.ctrlKey && !e.metaKey) connect(!$('code').value);};
@@ -1002,6 +1073,7 @@ function failed(r,message) {
   setupOnline(r.host && !r.returning?'':r.code,message,r.name);
 }
 function waiting(r) {
+  $('modal').close();
   sheet(`${eyes}<h2>${r.returning?'Reconnecting…':r.host?'Creating room…':'Joining room…'}</h2>
   <p>Room <b translate="no">${esc(r.code)}</b></p><button id="stop" class="link">Cancel</button>`);
   $('leave').hidden=true;
@@ -1042,7 +1114,7 @@ function dial(r) {
   peer.on('open',()=>{
     if(room!==r || peer!==r.peer) return;
     if(!r.host) {if(!r.conn?.open) joinHost(r);return;}
-    clearTimeout(r.timer);r.attempts=0;
+    clearTimeout(r.timer);r.attempts=0;r.returning=true;
     broadcast();
   });
   peer.on('connection',conn=>{
@@ -1133,8 +1205,10 @@ function welcome(r,conn) {
     if(seat.conn!==conn) return;
     if(m.type==='leave') {
       r.seats.splice(r.seats.indexOf(seat),1);
-      seat.conn=null;state=null;conn.close();
-      return broadcast('A player left. Start again with the people here.');
+      seat.conn=null;conn.close();
+      const interrupted=state && state.phase!=='end';
+      if(interrupted) state=null;
+      return broadcast(interrupted?'A player left. Start again with the people here.':'');
     }
     if(state && r.seats.slice(1).every(s=>s.conn?.open)) accept(r.seats.indexOf(seat),m);
   });
@@ -1152,37 +1226,86 @@ function broadcast(message='') {
     else if(s.conn?.open) s.conn.send(data);
   });
 }
+function inviteLink() {
+  const url=new URL(location.pathname,location.href);
+  url.searchParams.set('room',room.code);
+  return url.href;
+}
+async function copyInvite() {
+  const url=inviteLink(), r=room;
+  try {await navigator.clipboard.writeText(url);notice('Invite link copied');}
+  catch {
+    if(room!==r || !$('invite')) return;
+    modal('Invite friends','<input id="url" aria-label="Invite link" readonly value="'+esc(url)+'">','Close');
+    $('url').select();
+  }
+}
+async function showQR() {
+  const url=inviteLink();
+  modal('Scan to join',`<canvas id="qrPic" role="img" aria-label="Room invitation"></canvas>
+    <div id="qrText">Room <b translate="no">${esc(room.code)}</b></div>`,'Done');
+  const pic=$('qrPic'), label=$('qrText');
+  try {
+    if(!window.qrCode) await new Promise((resolve,reject)=>{
+      const lib=document.createElement('script');
+      lib.src='../saves/qr.js';lib.onload=resolve;lib.onerror=reject;document.head.append(lib);
+    });
+    const matrix=qrCode(url), size=8;
+    pic.width=pic.height=(matrix.length+8)*size;
+    const ctx=pic.getContext('2d');
+    ctx.fillStyle='white';ctx.fillRect(0,0,pic.width,pic.height);
+    ctx.fillStyle='#221c34';
+    matrix.forEach((row,y)=>row.forEach((bit,x)=>{
+      if(bit) ctx.fillRect((x+4)*size,(y+4)*size,size,size);
+    }));
+  } catch {
+    pic.hidden=true;
+    label.prepend('QR unavailable. Enter the code instead. ');
+  }
+}
+function returnToRoom() {
+  state=null;
+  broadcast('The host ended the round. Everyone can join again.');
+}
+function removeOffline() {
+  room.seats=room.seats.filter((s,i)=>!i || s.conn?.open);
+  state=null;
+  broadcast('Offline seats released.');
+}
 function update({game,names,missing,message,description}) {
-  if(missing.length) {
-    $('modal').close();$('optionsDialog').close();
-    sheet(`${eyes}<h2>Player offline</h2><p>Waiting for <b translate="no">${esc(missing.join(', '))}</b> to reconnect.</p>
-      ${room.host?'<button id="regroup">Return without them</button>':''}`,true);
-    if(room.host) $('regroup').onclick=()=>{
-      room.seats=room.seats.filter((s,i)=>!i || s.conn?.open);
-      state=null;broadcast('Room reopened. Ready for a new round.');
-    };
+  if(game && game.phase!=='end' && missing.length) {
+    $('modal').close();
+    sheet(`${eyes}<h2>Round paused</h2><p>Waiting for <b translate="no">${esc(missing.join(', '))}</b> to reconnect.</p>
+      <p class="note">They can reopen the invite link in the same browser to rejoin.</p>
+      <button id="invite" class="small">Copy invite link</button>
+      ${room.host?'<button id="regroup" class="link">End round without them</button>':''}`,true);
+    $('invite').onclick=copyInvite;
+    if(room.host) $('regroup').onclick=()=>modal('End this round?',
+      '<p>The drawing will be lost. Offline players will need to join again.</p>','End round',removeOffline);
     return;
   }
-  if(game) return showGame(game);
+  if(game) {
+    if($('regroup')) $('modal').close();
+    return showGame(game);
+  }
   current=null;selected=-1;draft=[];
-  if($('modal').open) $('modal').close();
-  const n=names.length;
+  if($('modal').open && !$('qrPic') && !$('url')) $('modal').close();
+  const n=names.length-missing.length;
   sheet(`<div class="stack"><div class="eyebrow">Room code</div>
     <h2 id="roomCode" translate="no">${esc(room.code)}</h2></div>
-    <button id="invite" class="small">Copy invite link</button>
-    <div class="line">${n} of 8 players</div>
-    <div class="roster">${names.map((name,i)=>`<div class="tag">${face(i)}<span translate="no">${esc(name)}</span>${i===0?' · Host':''}</div>`).join('')}</div>
+    <div class="row invites"><button id="invite" class="small">Copy invite link</button>
+    <button id="qr" class="small" aria-haspopup="dialog"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4v4M14 20v1M21 14h.1"/></svg>QR code</button></div>
+    <div class="line">${n} of 8 players${missing.length?' online':''}</div>
+    <div class="roster">${names.map((name,i)=>`<div class="tag">${face(i)}<span translate="no">${esc(name)}</span>${i===0?' · Host':''}${missing.includes(name)?' · Offline':''}</div>`).join('')}</div>
     ${room.host?settingsButton():'<div class="tag">'+esc(description)+'</div>'}
     ${message?'<p class="note">'+esc(message)+'</p>':''}
-    ${n<3?'<p>Waiting for '+(3-n)+' more…</p>':''}
-    ${room.host?'<button id="start" class="primary" '+(n<3?'disabled':'')+'>Start drawing</button>':'<p class="note">The host starts the round.</p>'}`,true);
-  $('invite').onclick=async()=>{
-    const url=new URL(location.pathname,location.href);
-    url.searchParams.set('room',room.code);
-    try {await navigator.clipboard.writeText(url.href);notice('Invite link copied');}
-    catch {modal('Invite friends','<input id="url" aria-label="Invite link" readonly value="'+esc(url.href)+'">','Close');$('url').select();}
-  };
+    ${missing.length?'<p class="note">Waiting for offline players to rejoin.</p>'+(room.host?'<button id="regroup" class="link">Remove offline players</button>':'')
+      :n<3?'<p>Waiting for '+(3-n)+' more…</p>':''}
+    ${room.host?'<button id="start" class="primary" '+(n<3 || missing.length?'disabled':'')+'>Start drawing</button>':'<p class="note">The host starts the round.</p>'}`,true);
+  $('invite').onclick=copyInvite;
+  $('qr').onclick=showQR;
   if(room.host) {
+    if($('regroup')) $('regroup').onclick=removeOffline;
     $('options').onclick=editSettings;
     $('start').onclick=()=>begin(names);
   }
