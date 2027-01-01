@@ -97,9 +97,14 @@ kbd:nth-of-type(3){margin-left:1.1em}
 #power{max-width:6.1em}
 #combo.active .num{color:var(--gold)}
 #kind{white-space:nowrap;letter-spacing:.04em}
-#stats{min-width:2.55em}
-#meter{height:.46em;border-radius:1em;background:#071536;overflow:hidden;margin-top:5px}
+#stats{min-width:2.55em;position:relative}
+#spare{position:absolute;height:1.04em;left:100%;top:-.04em;filter:drop-shadow(0 0 4px #ff9837bf)}
+#reserve{color:var(--gold)}
+#meter{position:relative;height:.46em;border-radius:1em;background:#071536;overflow:hidden;margin-top:5px}
+#meter:after{content:'';position:absolute;inset-block:0;left:75%;width:2px;background:#ffe375}
 #heat{height:100%;background:linear-gradient(90deg,#19a2ff,#4bfefe);transform-origin:left}
+#power.ready #heat{background:linear-gradient(90deg,#ff6730,#ffda39,#fff9bd)}
+#power.ready #lift,#power.ready #jumpKind{color:var(--gold)}
 #chain,#lift{font-size:1.55em}
 #lift{color:#7efaff}
 #bindings{line-height:2.4}
@@ -145,7 +150,7 @@ kbd:nth-of-type(3){margin-left:1.1em}
 .sheet .action{width:100%;margin:.5em 0;font-size:1.55em}
 .row{display:flex;align-items:center;justify-content:center;gap:.6em}
 .row>*{flex:1}
-#guide p{display:grid;grid-template-columns:1.3fr 3fr;gap:.55em;text-align:left;color:#e4f6ff;line-height:1.3;margin:1.05em 0}
+#guide p{display:grid;grid-template-columns:1fr 3.6fr;gap:.55em;text-align:left;color:#e4f6ff;line-height:1.3;margin:.82em 0}
 #guide b{color:var(--gold)}
 #album{display:flex;flex-wrap:wrap;justify-content:center;gap:1em .25em;margin:1.2em 0}
 #album>div{width:23%;text-align:center;font-size:.85em}
@@ -280,8 +285,10 @@ Best floor <b id="high">0</b></div>
         <div id="goal"></div>
     </aside>
     <div id="hud">
-        <div id="stats"><span class="caption">Floor</span><span class="num" id="floor" translate="no"></span></div>
-        <div id="power"><span class="caption">Jump</span><span class="num" id="lift"></span><div id="meter"><div id="heat"></div></div></div>
+        <div id="stats"><span class="caption">Floor</span><span class="num" id="floor" translate="no"></span>
+            <svg id="spare" hidden viewBox="0 0 32 40" role="img" aria-label="Spare spark ready"><path d="M17 1Q32 13 24 22L30 17Q35 40 15 39Q-3 37 2 17L7 23Q5 16 11 9L14 12Z" fill="#ff712b" stroke="#ffdc55" stroke-width="2"/><path d="M17 15Q29 36 16 36Q5 35 12 23L14 28Z" fill="#ffffb6"/></svg>
+        </div>
+        <div id="power"><span class="caption" id="jumpKind">Jump</span><span class="num" id="lift"></span><div id="meter"><div id="heat"></div></div></div>
         <div id="combo" aria-label="Chain bonus"><span class="caption" id="kind"></span><span class="num" id="chain"></span><div id="track"><div id="fuse"></div></div></div>
         <div id="scoreBox"><span class="caption">Total</span><span class="num" id="score" translate="no"></span></div>
         <button id="pause" class="circle" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M4 3H10V21H4ZM14 3H20V21H14Z"/></svg></button>
@@ -303,11 +310,13 @@ Best floor <b id="high">0</b></div>
 <div class="shade" hidden id="shade">
     <section class="sheet" id="guide" hidden role="dialog" aria-modal="true" aria-label="How to play">
         <h2>How to play</h2>
-        <p><b>Run</b>Hold left or right. Build speed to jump higher.</p>
-        <p><b>Jump</b>Hold Jump, Space or ↑ to spring off every landing.</p>
+        <p><b>Run</b>Hold left or right. The faster you run, the higher you jump.</p>
+        <p><b>Jump</b>Hold Jump, Space or ↑ to jump again on landing.</p>
+        <p><b>Spin</b>Jump at 75% speed or more to spin up 4–5 floors.</p>
         <p><b>Strike</b>Switch direction at the red wall to keep your speed.</p>
-        <p><b>Chain</b>Climb 2+ floors per leap. Link two or more leaps within 3 seconds. A 6-floor chain earns 6 × 6 points.</p>
-        <p><b>Escape</b>Water rises from floor 5. Jump off cracked ice before it breaks!</p>
+        <p><b>Chain</b>Link leaps of 2+ floors within 3 seconds. A 6-floor chain earns 6 × 6 points.</p>
+        <p><b>Spark</b>A 20-floor chain earns one automatic rescue per climb.</p>
+        <p><b>Escape</b>Water rises from floor 5. Jump off cracking ice!</p>
         <button class="action back" id="guideBack">Got it</button>
     </section>
     <section class="sheet" id="book" hidden role="dialog" aria-modal="true" aria-label="Matchbox labels">
@@ -319,7 +328,8 @@ Best floor <b id="high">0</b></div>
         <h2>Paused</h2><p id="standing"></p>
         <button class="action" id="resume">Resume</button>
         <button id="shared" class="secondary" hidden></button>
-        <p>Turn at a wall to keep your speed.<br>Hold Jump to bounce on landing.</p>
+        <p>Turn at a wall to keep your speed.<br>Jump when the bar turns gold to spin.</p>
+        <p id="reserve"></p>
         <div class="row"><button class="secondary sound">Sound</button><button class="secondary" id="giveUp">Give up</button></div>
     </section>
     <section class="sheet" id="finish" hidden role="dialog" aria-modal="true" aria-label="Results">
@@ -351,9 +361,9 @@ Best floor <b id="high">0</b></div>
 // Units: the tower is 480 wide, a floor is 60 high, y counts upwards, time is in seconds.
 const Tower = (() => {
     const W = 480, WALL = 38, GAP = 60, HALF = 10, STEP = 1 / 120;
-    const VMAX = 640, ACC = 980, AIR = 800, TURN = 2300, REST = 1000, G = 2200, JUMP = 800, LIFT = 1.13;
+    const VMAX = 640, ACC = 920, AIR = 440, TURN = 1770, REST = 760, G = 2200, SPIN = .75;
     const CHASE = 330, WAIT = 5, FASTER = 30, CHAIN = 3, KEEP = .72, EARLY = .14, LATE = .2, CRACK = .7, RISE = 44, MORE = 30;
-    const ZONES = [0, 25, 50, 100, 150, 200, 300];
+    const ZONES = [0, 25, 50, 100, 150, 200, 300], SPARK = 20;
     const zoneOf = n => { let z = 0; while (z < ZONES.length - 1 && n >= ZONES[z + 1]) z++; return z; };
     const rand = (seed, n, k) => {
         let h = Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(n + 1, 0xc2b2ae35) ^ Math.imul(k + 7, 0x27d4eb2f);
@@ -380,7 +390,7 @@ const Tower = (() => {
 
     const start = seed => ({
         seed: seed >>> 0, x: W / 2, y: 0, vx: 0, vy: 0, on: 0, last: 0, face: 1, coy: 0, buf: 0, held: false, dir: 0, turned: 9,
-        hit: null, water: -34, goal: -34, moving: false, clock: 0, level: 0, time: 0,
+        hit: null, launch: null, spark: 'empty', water: -34, goal: -34, moving: false, clock: 0, level: 0, time: 0,
         top: 0, bonus: 0, chain: 0, jumps: 0, fuse: 0, best: 0, strikes: 0, over: false, floors: [], ev: []
     });
     const score = S => S.top * 10 + S.bonus;
@@ -397,14 +407,20 @@ const Tower = (() => {
     }
     function land(S, n) {
         const up = n - S.last, v = S.vy;
-        S.y = n * GAP; S.vy = 0; S.on = n; S.last = n;
+        S.y = n * GAP; S.vy = 0; S.launch = null; S.on = n; S.last = n;
         const f = S.floors[n];
         if (f.thin && f.t < 0) { f.t = CRACK; S.ev.push({type: 'crack', n}); }
         if (n > S.top) {
             if (zoneOf(n) > zoneOf(S.top)) S.ev.push({type: 'zone', z: zoneOf(n)});
             S.top = n;
         }
-        if (up >= 2) { S.chain += up; S.jumps++; S.fuse = CHAIN; } else endChain(S);
+        if (S.spark === 'rising') S.spark = 'spent';
+        else if (up >= 2) {
+            S.chain += up; S.jumps++; S.fuse = CHAIN;
+            if (S.spark === 'empty' && S.jumps > 1 && S.chain >= SPARK) {
+                S.spark = 'ready'; S.ev.push({type: 'spark'});
+            }
+        } else endChain(S);
         S.ev.push({type: 'land', n, up, v});
         if (!S.moving && n >= WAIT) { S.moving = true; S.ev.push({type: 'melt'}); }
     }
@@ -416,18 +432,44 @@ const Tower = (() => {
     function horizontal(vx, dir, ground) {
         const s = Math.sign(vx);
         if (dir) {
-            vx += dir * (s && s !== dir ? (ground ? TURN : TURN * .55) : ground ? ACC : AIR) * STEP;
+            // A short hop still reaches the widest gap from rest. Above walking
+            // speed steering gets lighter, so the run-up and the walls matter.
+            const steer = AIR + 2800 * Math.max(0, 1 - Math.abs(vx) / 350);
+            const accel = s && s !== dir ? (ground ? TURN : TURN * .55) : (ground ? ACC : steer);
+            vx += dir * accel * STEP;
             return Math.abs(vx) > VMAX ? VMAX * Math.sign(vx) : vx;
         }
         return s * Math.max(0, Math.abs(vx) - (ground ? REST : 90) * STEP);
     }
-    const takeoff = vx => JUMP + LIFT * Math.abs(vx);
+    function takeoff(vx) {
+        // Ease into the extra lift just before the 75% spin threshold.
+        const u = Math.abs(vx) / VMAX, t = Math.max(0, Math.min(1, (u - .68) / (SPIN - .68)));
+        return 555 + 493 * u + 98 * t * t * (3 - 2 * t);
+    }
     // Launch frame includes a step upwards at full speed. Sum the positive steps
     // of that arithmetic progression to show the height of the next jump.
-    function lift(S) {
-        const vy = takeoff(horizontal(S.vx, S.dir, S.on >= 0));
+    function heightInFloors(vx) {
+        const vy = takeoff(vx);
         const count = Math.ceil(vy / (G * STEP));
         return Math.floor(count * STEP * (vy - (count - 1) * G * STEP / 2) / GAP);
+    }
+    const nextSpeed = S => horizontal(S.vx, S.dir, S.on >= 0);
+    const lift = S => heightInFloors(nextSpeed(S));
+    const kind = vx => Math.abs(vx) >= SPIN * VMAX ? 'spin' : heightInFloors(vx) >= 2 ? 'leap' : 'hop';
+
+    // One spare spark per run. Aim for intact ice, then leave the player
+    // free to steer. A rescue banks the old chain and cannot start another.
+    function rescue(S) {
+        S.spark = 'rising'; S.launch = null; S.on = -1; S.coy = S.buf = 0; S.hit = null;
+        // Unlike a regular jump the first upward step comes on the next tick.
+        S.y = S.water + 2; S.vy = takeoff(VMAX) + G * STEP;
+        let n = Math.floor(S.y / GAP) + 5;
+        while (n > 0 && floor(S, n).t >= 0) n--;
+        const f = floor(S, n), dx = f.x + f.w / 2 - S.x;
+        const v = S.vy - G * STEP / 2;
+        const flight = (v + Math.sqrt(v ** 2 - 2 * G * (n * GAP - S.y))) / G;
+        S.vx = Math.sign(dx) * Math.min(VMAX, Math.abs(dx) / flight + 45 * flight);
+        S.ev.push({type: 'rescue'});
     }
 
     // input: {dir: -1 | 0 | 1, jump: is it held}
@@ -445,7 +487,8 @@ const Tower = (() => {
 
         if ((ground || S.coy > 0) && (S.held || S.buf > 0)) {
             S.vy = takeoff(S.vx); S.on = -1; S.coy = 0; S.buf = 0;
-            S.ev.push({type: 'jump', heat: heat(S)});
+            S.launch = S.vx;
+            S.ev.push({type: 'jump', kind: kind(S.launch)});
         } else if (!ground) { S.coy -= dt; S.vy -= G * dt; }
 
         // Walls: a bounce keeps most of the speed; a flick away from the wall, just before or just after, keeps all of it.
@@ -492,7 +535,11 @@ const Tower = (() => {
         // jump: then the best leaps would be the deadliest, and a floor missed would cost the climb and not only the chain.
         S.goal = Math.max(S.goal + speed(S) * dt, S.top * GAP - CHASE);
         S.water += (S.goal - S.water) * (1 - Math.exp(-5 * dt));
-        if (S.y < S.water - 16) { endChain(S); S.over = true; S.ev.push({type: 'out'}); }
+        if (S.y < S.water - 16) {
+            endChain(S);
+            if (S.spark === 'ready') rescue(S);
+            else { S.over = true; S.ev.push({type: 'out'}); }
+        }
         return S;
     }
 
@@ -504,13 +551,16 @@ const Tower = (() => {
     function unpack(o) {
         if (!o || typeof o !== 'object') return null;
         const fresh = start(0), S = {...fresh};
-        for (const k in fresh) if (!['floors', 'ev', 'hit'].includes(k)) {
+        for (const k in fresh) if (!['floors', 'ev', 'hit', 'launch', 'spark'].includes(k)) {
             if (typeof o[k] !== typeof fresh[k] || typeof o[k] === 'number' && !isFinite(o[k])) return null;
             S[k] = o[k];
         }
         if (S.over || S.y < 0 || S.y > 6e6 || S.on >= 0 && Math.abs(S.y - S.on * GAP) > 1) return null;
         if (!Number.isInteger(S.top) || S.top < 0 || S.top > 100000 || S.x < WALL || S.x > W - WALL ||
             !Number.isInteger(S.on) || S.on < -1 || S.on > S.top || S.water > S.y + 16) return null;
+        // Older climbs have neither a takeoff speed nor a spare spark.
+        if (S.on < 0 && Number.isFinite(o.launch) && Math.abs(o.launch) <= VMAX) S.launch = o.launch;
+        if (['ready', 'spent'].includes(o.spark) || o.spark === 'rising' && S.on < 0) S.spark = o.spark;
         S.floors = []; S.ev = []; S.hit = null;
         // A tab can be put away during the short grace period for a late wall turn.
         const h = o.hit;
@@ -524,9 +574,10 @@ const Tower = (() => {
         }
         return S;
     }
-    return {W, WALL, lift, liveScore, finish: endChain, GAP, HALF, STEP, VMAX, CHASE, WAIT, FASTER, CHAIN, CRACK, ZONES, zoneOf, rand, floor, start, step, score, speed, heat, pack, unpack};
+    return {W, WALL, lift, nextSpeed, kind, takeoff, SPIN, SPARK, liveScore, finish: endChain, GAP, HALF, STEP, VMAX, CHASE, WAIT, FASTER, CHAIN, CRACK, ZONES, zoneOf, rand, floor, start, step, score, speed, heat, pack, unpack};
 })();
 </script>
+
 <script>
 "use strict";
 // Poster and play share the mountain range, the ice and the little runner.
@@ -659,16 +710,16 @@ function glove(x,y,a){
     c.restore();
 }
 // Origin at the red match head. Feet are 160 units below it at rest.
-function runner(x,y,scale,face,lean,pose,stride,heat,wave=0) {
+function runner(x,y,scale,face,lean,pose,stride,heat,wave=0,spread=0) {
     c.save();c.translate(x,y);c.scale(scale*face,scale);c.rotate(lean);
     c.lineJoin=c.lineCap='round';
     const arm=(points)=>poly(points,null,ink,13);
-    const reach=pose*30+stride*30, kick=pose*34+stride*23;
-    const ax=42+pose*53+stride*17, ay=82-pose*112-Math.abs(stride)*31;
+    const reach=pose*30+stride*30+spread*31, kick=pose*34+stride*23+spread*36;
+    const ax=42+pose*53+stride*17+spread*19, ay=82-pose*112-Math.abs(stride)*31+spread*66;
     arm([5,67,44,74-pose*33,ax,ay]);glove(ax,ay,-.17+pose*.56);
     c.save(); c.translate(0,22);
     arm([1,114,14+kick,133-kick*.77,15+reach,146-kick*.2]);boot(15+reach,146-kick*.2,-pose*.46-stride*.46);
-    arm([-1,114,-15-kick*.44,133+kick*.15,-21-reach,146-kick*.6]);boot(-21-reach,146-kick*.6,pose*1.1+stride*.61);
+    arm([-1,114,-15-kick*.44,133+kick*.15-spread*31,-21-reach,146-kick*.6]);boot(-21-reach,146-kick*.6,pose*1.1+stride*.61);
     c.restore();
     path('M-14 40Q-2 34 14 40V135Q0 144 -14 135Z','#ee913a',ink,6);
     path('M-5 47H11V133L-5 136Z','#ffd785');
@@ -677,7 +728,7 @@ function runner(x,y,scale,face,lean,pose,stride,heat,wave=0) {
     path('M0 5C-29 -22 -53 24 -94 3L-78 27L-94 40C-47 51 -43 13 0 29Z','#03a9f3',ink,6);
     path('M-1 6C-29 -19 -54 27 -88 9L-81 19C-52 35 -25 0 -3 13Z','#6dffff');
     c.restore();
-    const handX=-32-31*pose-stride*18,handY=94-pose*19-Math.abs(stride)*14;
+    const handX=-32-31*pose-stride*18-spread*42,handY=94-pose*19-Math.abs(stride)*14+spread*4;
     arm([-7,66,-38-pose*5,69,handX,handY]);glove(handX,handY,-2.55+.24*stride);
     path('M-23 42Q-3 36 24 42Q32 61 19 63Q0 70 -24 61Q-32 58 -23 42Z','#03b9ec',ink,6);
     path('M-19 54Q-7 60 14 55',null,'#85ffff',5);
@@ -1013,12 +1064,23 @@ function burst(x,y,number,colors,side=0){
         sparks.push({x,y,vx:r*Math.cos(a)-side*144,vy:r*Math.sin(a)+128,t:.22+Math.random()*.32,color:colors[i%colors.length]});
     }
 }
+// Both the match head and the trail orbit the same point. Use the actual
+// ascent so a pause, dropped frame or change of direction cannot rewind a spin.
+function flight(){
+    const spin=S.launch!==null&&Tower.kind(S.launch)==='spin';
+    const rise=spin?clamp(1-S.vy/Tower.takeoff(S.launch),0,1):0;
+    const spread=Math.sin(Math.PI*rise);
+    const roll=motion.matches?0:Math.sign(S.launch)*TAU*rise*rise*(3-2*rise);
+    const dx=lean*49, dy=-22+(motion.matches?0:landing*5);
+    const x=S.x+dx*Math.cos(roll)-dy*Math.sin(roll);
+    const y=S.y+27-dx*Math.sin(roll)-dy*Math.cos(roll);
+    return {x,y,roll,spread,fire:Math.max(heat(S),spread,S.spark==='rising'?.9:0)};
+}
 function sprite(){
     if(S.over&&splash){
         c.save();c.globalAlpha=clamp((splash-.24)*2.1,0,1);c.translate(0,55*(1-splash/.72));
     }
-    const x=S.x,y=height+camera-S.y, fire=heat(S);
-    const headX=x+lean*49,headY=y-49+(motion.matches?0:landing*5);
+    const {x:headX,y,roll,spread,fire}=flight(),headY=height+camera-y;
     // A ribbon through points recorded in tower space, tapering back to the last turn.
     if(!motion.matches&&trail.length>1){
         for(const [width,col] of [[15,'#f74423'],[10,'#ffae14'],[5,'#fff596']]){
@@ -1034,8 +1096,9 @@ function sprite(){
             poly([...a,headX,headY,...b],col);
         }
     }
-    if(!S.over&&fire>.03)glow(headX,headY,32+fire*35,'#ffc82278');
-    runner(headX,headY,.277,S.face,lean*S.face,pose,Math.sin(anim)*fire*(1-pose),S.over?-1:fire>.12?fire:0,motion.matches?0:Math.sin(S.time*17)*.09);
+    if(!S.over&&fire>.03)glow(headX,headY,32+fire*35+spread*23,'#ffc82278');
+    const stride=S.on<0?0:Math.sin(anim)*fire*(1-pose);
+    runner(headX,headY,.277,S.face,(lean+roll)*S.face,pose,stride,S.over?-1:fire>.12?fire:0,motion.matches?0:Math.sin(S.time*17)*.09,spread);
     if(S.over&&splash)c.restore();
 }
 // Both the wall and the player's opposite button show the same turn window.
@@ -1097,7 +1160,7 @@ function wake(){
         audio.resume().catch(()=>{});
     }catch{audio=null}
 }
-function transient(hz,end,life,gain,delay=0,ring=false){
+function transient(hz,end,life,gain,delay=0,ring=false,attack=.006){
     if(!audio||!sound||document.hidden)return;
     const t=audio.currentTime+delay;
     const vol=audio.createGain(),src=ring?audio.createOscillator():audio.createBufferSource();
@@ -1109,20 +1172,41 @@ function transient(hz,end,life,gain,delay=0,ring=false){
         pitch=f.frequency;src.connect(f);f.connect(vol);
     }
     pitch.setValueAtTime(hz,t);pitch.exponentialRampToValueAtTime(end,t+life);
-    vol.gain.setValueAtTime(.0001,t);vol.gain.exponentialRampToValueAtTime(gain,t+.006);
+    vol.gain.setValueAtTime(.0001,t);vol.gain.linearRampToValueAtTime(gain,t+attack);
     vol.gain.exponentialRampToValueAtTime(.0001,t+life);
-    vol.connect(audio.destination);src.start(t);src.stop(t+life);
+    vol.connect(audio.destination);
+    if(ring)src.start(t);else src.start(t,Math.random()*(noise.duration-life));
+    src.stop(t+life);
 }
 function effect(e){
     switch(e.type){
-    case 'jump': transient(530,2500,.26,.23);transient(270,100,.10,.08,0,true);break;
+    case 'jump':
+        // A sole lifting from ice, a running scrape, then two passes of
+        // rushing air as the burning head whips around the match.
+        if(e.kind==='hop'){
+            transient(3600,1100,.065,.22);transient(225,106,.09,.075,0,true);
+        }else if(e.kind==='leap'){
+            transient(2400,460,.12,.32);transient(420,2150,.24,.34,.02,false,.047);
+            transient(180,71,.13,.09,0,true);
+        }else{
+            transient(155,54,.18,.15,0,true);transient(5100,980,.095,.33);
+            transient(410,3400,.32,.49,0,false,.103);
+            transient(1950,240,.29,.43,.18,false,.066);
+        }
+        break;
+    case 'rescue':
+        transient(240,2700,.49,.59,0,false,.085);
+        transient(4500,670,.28,.32,.08);break;
     case 'strike':
         transient(4200,1600,.12,.43);transient(800,120,.44,.55,.036);
         for(let i=0;i<6;i++)transient(4800,2400,.028,.22,.025+i*.028);
         break;
     case 'land': case 'bump':
         transient(240,64,.1,.14,0,true);transient(3900,1700,.085,.24);
-        transient(1650,1620,.155,.026,.008,true);break;
+        if(e.up>=2&&S.jumps>1){
+            transient(2700,2050,.23,.048,.015,true);transient(5100,3600,.16,.022,.02,true);
+        }else transient(1650,1620,.155,.026,.008,true);
+        break;
     case 'break':case 'crack':
         transient(1500,4400,.15,.23);transient(3000,350,.22,.28,.085);break;
     case 'zone':case 'chain':
@@ -1191,8 +1275,12 @@ function hud(){
         text($('score'),total);
         if(!motion.matches&&chain)$('score').animate?.([{color:'#ffe262',transform:'scale(1.12)'},{color:'#fff',transform:'scale(1)'}],240);
     }
-    text($('lift'),Tower.lift(S)+' floors');
-    $('heat').style.transform='scaleX('+(.23+.77*heat(S))+')';
+    const speed=Tower.nextSpeed(S),kind=Tower.kind(speed),floors=Tower.lift(S);
+    $('spare').toggleAttribute('hidden',S.spark!=='ready');
+    text($('jumpKind'),kind==='spin'?'Spin':'Jump');
+    text($('lift'),floors===1?'1 floor':floors+' floors');
+    $('heat').style.transform='scaleX('+(Math.abs(speed)/Tower.VMAX)+')';
+    $('power').classList.toggle('ready',kind==='spin');
     text($('kind'),S.jumps?'Chain · '+S.chain:'Chain bonus');
     text($('chain'),chain?'+'+fmt(S.chain*S.chain):S.jumps?'1 more leap':'—');
     $('combo').classList.toggle('linking',S.jumps===1);
@@ -1200,7 +1288,7 @@ function hud(){
     $('fuse').style.transform='scaleX('+(chain?S.fuse/Tower.CHAIN:S.jumps?1:0)+')';
     text($('strikes'),S.strikes?S.strikes+(S.strikes===1?' strike':' strikes'):'Wall strike');
     text($('lesson'),S.strikes?'':'Turn as you hit the wall to keep your speed.');
-    $('jump').classList.toggle('hot',heat(S)>.6);
+    $('jump').classList.toggle('hot',kind==='spin');
 }
 function tell(msg,seconds,z){
     hint=msg;until=S.time+seconds;
@@ -1214,13 +1302,13 @@ function teach(){
     if(hint&&S.time>=until)tell('',0);
     if(familiar||S.top>=5||S.time>14)return;
     const touch=$('pad').offsetWidth>0;
-    if(!ran&&Math.abs(S.vx)>170){
+    if(!ran&&heat(S)>.24){
         ran=true;
-        if(!jumped)tell(touch?'Hold Jump!':'Hold Space!',3);
+        if(!jumped)tell(touch?'Jump on gold to spin!':'Press Space on gold to spin!',3);
     }
     if(!jumped&&S.on<0&&S.top===0){
         jumped=true;
-        tell(ran?'Turn when the arrows flash!':'Run to jump higher!',2.3);
+        tell(heat(S)>.25?'Turn when the arrows flash!':'Run to jump higher!',2.3);
     }
     if(!turned&&S.strikes){
         turned=true;tell('',0);
@@ -1230,6 +1318,16 @@ function events(){
     for(const e of S.ev){
         effect(e);
         switch(e.type){
+        case 'jump':
+            if(e.kind==='spin')burst(S.x,S.y+4,13,['#ff7429','#ffde57','#fffac5']);
+            break;
+        case 'spark':
+            if(!S.ev.some(ev=>ev.type==='zone'))tell('Spare spark! One rescue ready',1.8);
+            burst(S.x,S.y+42,19,['#fff9a4','#ffaf3e']);break;
+        case 'rescue':
+            tell('Rekindled!',1.25);
+            trail.length=0;burst(S.x,S.y,32,['#fff9bd','#ff8328','#92f7ff']);
+            saveRun();break;
         case 'land':
             landing=1;burst(S.x,S.y,7,['white','#7bfaff']);
             if(e.n===S.top)milestone();
@@ -1243,7 +1341,9 @@ function events(){
             burst(S.x,S.y+42,21,['#ffb129','#fff594','#ff582b'],edge);
             break;
         case 'chain':tell(chainNotice(e),1.2);break;
-        case 'zone':tell(zoneNames[e.z]+'  ·  Floor '+ZONES[e.z],1.65,e.z);break;
+        case 'zone':
+            tell(zoneNames[e.z]+(S.spark==='ready'?'  ·  Spare spark ready!':'  ·  Floor '+ZONES[e.z]),1.65,e.z);
+            break;
         case 'break':{
             const f=S.floors[e.n];burst(f.x+f.w/2,e.n*GAP,24,['#5edaff','#ffffff']);break;
         }
@@ -1263,15 +1363,19 @@ function animate(dt){
     // Keep a full sprite in view even after a big jump on a very short screen.
     camera=clamp(camera,S.y-height+108,S.y-45);
     landing=Math.max(0,landing-dt*6);flash=Math.max(0,flash-dt*5);
-    const fire=heat(S);
     lean+=(S.vx/2100-lean)*(1-Math.exp(-19*dt));
-    pose+=((S.on===-1?1:0)-pose)*(1-Math.exp(-15*dt));
+    const reach=S.on>=0?0:S.launch!==null&&Tower.kind(S.launch)==='hop'?.4:1;
+    pose+=(reach-pose)*(1-Math.exp(-15*dt));
     anim+=dt*Math.abs(S.vx)*.061;
     for(const p of sparks){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy-=850*dt;p.t-=dt}
     sparks=sparks.filter(p=>p.t>0);
     for(const v of trail)v.age+=dt;
     while(trail.length&&trail[0].age>.29)trail.shift();
-    if(!motion.matches&&fire>.08&&!S.over)trail.push({x:S.x+lean*49,y:S.y+49,age:0,heat:fire});
+    if(!motion.matches&&!S.over){
+        const {x,y,fire,spread}=flight();
+        if(fire>.08)trail.push({x,y,age:0,heat:fire*(.74+.76*spread)});
+        else trail.length=0;
+    }
 }
 function frame(now){
     const dt=Math.max(0,Math.min((now-elapsed)/1000,.075));elapsed=now;
@@ -1314,7 +1418,7 @@ function key(e,down){
     if(!e.repeat){
         if(state==='title'&&x!==undefined){
             e.preventDefault();begin();
-            if(x){keyboard.add(e.code);press()}
+            keyboard.add(e.code);quickJump=x===0;press();
             return;
         }
         if(state==='over'&&e.code==='KeyR'){begin(randomTower());return}
@@ -1403,6 +1507,7 @@ function pause(){
     if(state!=='play')return;
     state='pause';saveRun();
     text($('standing'),'Tower '+S.seed+' · Floor '+S.top+' · '+fmt(Tower.liveScore(S))+' pts');
+    text($('reserve'),S.spark==='ready'?'Spare spark ready · One water rescue':S.spark==='empty'?'Chain 20 floors for a spare spark.':'Spare spark used');
     showSheet('paused','resume');
     if(audio)audio.suspend().catch(()=>{});
 }
