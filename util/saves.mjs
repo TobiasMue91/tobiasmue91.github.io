@@ -26,7 +26,7 @@ const EXTRA = {};
 // Games that keep nothing.
 export const NOTHING = ['games/topple'];
 // Never one page's own: the logo's switch, a key for somebody's paid account, an example in a text, the home screen's list, and names several pages use for something of theirs.
-const COMMON = /^(tab\.|fakeArtist\.rooms$|gptgames_app_creator_api_config$|packing$|homescreen\.v1$|home\.|daily\.v1$|feedback\.|hideLogo$|theme$|darkMode$|favorites$|conversionHistory$|soundEnabled$|savedQuotes$|x$|__)/;
+const COMMON = /^(tab\.|scribbleInn\.rooms$|gptgames_app_creator_api_config$|packing$|homescreen\.v1$|home\.|daily\.v1$|feedback\.|hideLogo$|theme$|darkMode$|favorites$|conversionHistory$|soundEnabled$|savedQuotes$|x$|__)/;
 const TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.wasm': 'application/wasm'};
 const quote = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 

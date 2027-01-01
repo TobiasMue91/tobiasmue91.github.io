@@ -44,7 +44,7 @@
         crazy_eights: 'uno, mau mau', darts: 'dartboard, dart board, 501, 301, pub game', dead_letter: 'cryptogram, cryptoquote', deep_miner: 'motherload, digging game', doodling: 'doodle',
         downhill_dreamer: 'tiny wings', duck_hunt: 'shooting, duck hunt', emoji_horde_survival: 'vampire survivors',
         emoji_match_three: 'match 3, match three, candy crush, bejeweled', emoji_puzzle_mania: 'hidden object, find the odd one out',
-        escape_the_maze: 'maze, labyrinth', escapement: 'pinball', fake_artist: 'impostor artist, imposter artist, drawing party game', family_feud: 'family feud', fathom: 'typing practice',
+        escape_the_maze: 'maze, labyrinth', escapement: 'pinball', scribble_inn: 'fake artist, impostor artist, imposter artist, drawing party game, draw and guess, pictionary, montagsmaler, skribbl', family_feud: 'family feud', fathom: 'typing practice',
         firefly_jar: 'cozy game, relaxing game', flappy_bird: 'flappy', fling: 'angry birds', frogger: 'cross the road, crossy road',
         getting_up_here: 'getting over it', gulp: 'frog game, incremental game, clicker game, upgrade game', hangman: 'galgenmännchen', hummingbird: 'singing game, voice control', icy_tower: 'icy tower, tower jump, tower climbing game',
         interactive_buddy: 'kick the buddy, ragdoll', jump: 'doodle jump', kurve: 'zatacka, curve fever, tron curve game', lanternwind: 'flying game',

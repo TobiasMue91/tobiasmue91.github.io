@@ -36,6 +36,7 @@ const press = sel => p => p.click(sel);
 const all = (...steps) => async (p, f) => { for (const s of steps) { await s(p, f); await p.waitForTimeout(150); } };
 const enabled = sel => p => p.waitForSelector(sel + ':not([disabled])', {timeout: 15000});
 const PAGES = {
+    'games/scribble_inn': {go: p => p.evaluate(() => partyStart(GAMES.get('fake-artist'), ['Ada', 'Sam', 'Bo'])), end: p => p.evaluate(() => local.quit())},
     'tools/video_compressor': {go: all(file('#picker', 'clip'), enabled('#compress'), press('#compress'))},
     'tools/video_to_gif_converter': {go: all(file('#file', 'clip'), enabled('#create'), press('#create'))},
     'tools/video_cutter': {go: all(file('#file', 'clip'), enabled('#save'), press('#save'))},

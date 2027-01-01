@@ -42,7 +42,7 @@ wordle wordle_helper rack
 dead_letter cribwork
 sudoku sudoku_solver nonogram
 monkeytype typing_game alphabet word_rain fathom keyboard_tester
-fake_artist alibi two_truths_one_lie family_feud
+scribble_inn alibi two_truths_one_lie family_feud
 family_feud who_wants_to_be_a_millionaire two_truths_one_lie bingo
 death_by_ai mystery_ai two_truths_one_lie aye_or_nay ai_game_challenge_generator
 mystery_ai alibi dead_letter time_travel_agency
