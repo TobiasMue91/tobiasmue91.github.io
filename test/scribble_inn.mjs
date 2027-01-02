@@ -1,10 +1,10 @@
 // npm run test:scribble_inn — The Scribble Inn: the rules in Node, then whole evenings in Chromium.
 //   -- rules            only the rules, no browser (a second)
-//   -- evening hosts …  only these parts: two, crowd, evening, dropouts, hosts, gallery, party, extend, gossip, titles, corpse (each can run beside the others)
+//   -- evening hosts …  only these parts: two, crowd, evening, dropouts, hosts, gallery, party, extend, gossip, titles, corpse, german (each can run beside the others)
 // Four and more browser contexts sit at one table and play over real WebRTC; see scribble_inn_table.mjs for what is played and what is real.
 // It promises: all games run from the lobby to the end and back into the same room; a device that drops out, reloads or comes late holds nobody
 // up and gets its pictures; nothing secret reaches a device before its time (every byte received, stored and shown is searched); all galleries are
-// equal, also after a reload; a new game needs nothing but register().
+// equal, also after a reload; a new game needs nothing but register(); who has a German browser plays in German, at one table with who plays in English.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {inflateSync} from 'node:zlib';
@@ -1076,5 +1076,91 @@ await parts('extend', () => part('a new game needs only register()', async t => 
     const [w, h] = await size(all[1].id); assert.ok(h > 3 * w * .7, 'three parts do not stand under each other');
     await D[0].ask(() => toLobby()); await D[0].until(() => at === 'lobby');
     await choose(D[0], 'fake-artist'); await startFake(D);
+}));
+
+// Writes down whatever a device shows or says to a screen reader, for as long as it is open. Words that are not the page's own (translate="no") are left out.
+function listen() {
+    const said = window.__said = new Set(), skip = 'script,style,svg,[hidden],[translate=no],related-pages,home-screen,dialog:not([open])';
+    const look = el => {
+        if (el.matches(skip)) return;
+        for (const a of ['aria-label', 'placeholder', 'title']) if (el.getAttribute(a)) said.add(el.getAttribute(a));
+        for (const n of el.childNodes) if (n.nodeType === 3) { if (n.data.trim()) said.add(n.data.trim()); } else if (n.nodeType === 1) { if (n.getAttribute('translate') === 'no' && n.getAttribute('placeholder')) said.add(n.getAttribute('placeholder')); look(n); }
+    };
+    setInterval(() => look(document.body), 90); look(document.body);
+}
+const ENGLISH = /\b(the|and|you|your|yours|are|of|with|for|it|to|this|that|from|who|what|draw|draws|drawing|drew|picture|pictures|guess|waiting|next|round|rounds|leave|close|settings|everybody|nobody|turn|title|titles|word|words|page|back|by|points|player|players|like|figure|stroke|strokes|left|got|done|save|share|best|copy|away|team is|room)\b/i;
+const GERMAN = /[äöüß„]|\b(der|die|das|und|ist|sind|nicht|ein|eine|dein|deine|ihr|wir|auf|mit|von|noch|hat|Raum|Runde|Leute|Bild|Bilder)\b/;
+const heard = async d => ({said:await d.ask(() => [...__said]), missing:await d.ask(() => [...T.missing])});
+
+await parts('german', () => part('German beside English', async t => {
+    // English is what everybody gets who does not have German first. A choice made by hand outlasts a reload, and the browser's language.
+    for (const [lang, want] of [['en-US', 'en'], ['fr-FR', 'en'], ['nl-NL', 'en'], ['de-DE', 'de'], ['de-AT', 'de']]) {
+        const d = await t.device('x' + lang, {lang}); await d.open();
+        const look = () => d.ask(() => ({lang:document.documentElement.lang, h1:document.querySelector('h1').textContent, button:$('create').textContent, tongue:$('tongue').textContent, like:document.querySelector('[data-game=pub-gossip] .like').textContent, title:document.title, words:configFor('fake-artist').lang}));
+        const en = {lang:'en', h1:'Multiplayer drawing games with friends: The Scribble Inn', button:'Open a room', tongue:'Deutsch', like:'Like Gartic Phone and Telestrations'}, de = {lang:'de', h1:'Zeichenspiele online mit Freunden: The Scribble Inn', button:'Raum öffnen', tongue:'English', like:'Wie Gartic Phone und Stille Post'};
+        const title = 'Multiplayer Drawing Games to Play with Friends Online | The Scribble Inn', own = lang === 'fr-FR' ? 'fr' : want === 'de' ? 'de' : 'en';
+        assert.deepEqual(await look(), {...(want === 'en' ? en : de), title, words:own}, lang);
+        if (lang === 'nl-NL' || lang === 'de-AT') continue;
+        await d.page.fill('#nickname', 'Zoe'); await d.page.fill('#code', 'ABC');
+        await d.tap('#tongue');
+        const other = want === 'en' ? de : en;
+        assert.deepEqual(await look(), {...other, title, words:want === 'en' ? 'de' : 'en'}, lang + ' after the switch');
+        assert.deepEqual(await d.ask(() => [$('nickname').value, $('code').value]), ['Zoe', 'ABC']);
+        await reload(d); assert.equal((await look()).h1, other.h1);
+        await d.tap('#tongue'); assert.equal((await look()).button, (want === 'en' ? en : de).button);
+        await d.close();
+    }
+    // Two rooms at once, in each a German host or guest and an English one, through all five games.
+    const quick = {'fake-artist':{limit:1}, 'name-that-scribble':{rounds:1, teams:false, custom:true, words:SECRET}, 'pub-gossip':{secs:60}, 'forged-titles':{rounds:1, secs:60}, 'exquisite-corpse':{secs:60}};
+    const evening = async (people, games) => {
+        const D = []; for (const [n, o] of people) { const d = await t.device(n, o); await d.context.addInitScript(`addEventListener('DOMContentLoaded',${listen})`); D.push(d); }
+        const code = await t.gather(D), host = D[0], tongue = d => d.ask(() => Lang.now);
+        const other = await t.device('Nil', {lang:'de-DE'}); await other.open('?room=' + code); await other.page.fill('#nickname', people[1][0]); await other.tap('#join');
+        await other.until(name => $('problem')?.textContent === `Im Raum gibt es schon jemanden namens ${name}. Nimm einen anderen Namen.`, people[1][0]); await other.close();
+        for (const id of games) {
+            await choose(host, id);
+            await host.tap('#settings'); await host.page.waitForTimeout(120); await host.ask(() => closeModal());
+            for (const d of D) { await d.tap('#how'); await d.page.waitForTimeout(120); await d.ask(() => closeModal()); }
+            await settings(host, id, quick[id]); await host.tap('#start');
+            const typed = id === 'name-that-scribble';
+            // The robots never guess a word, so this one is played: one is got at once, one runs into the host's "go on", one is got again.
+            if (typed) for (let k = 0; k < 3; k++) {
+                if (k === 1) { await host.until(() => table.round.view.t === 1 && table.round.view.phase === 'pick'); const a = byName(D, (await seatNames(D))[(await secretState(host)).drawer]); await a.tap('.words .btn'); await host.until(() => table.round.view.phase === 'draw'); await host.page.waitForTimeout(300); await next(D); }
+                else await scribbleTurn(D, k);
+                await host.until(() => table.round.view.phase === 'show'); await host.page.waitForTimeout(300); await next(D);
+            } else for (const [i, d] of D.entries()) { await d.until(() => at !== 'lobby'); await d.ask(robot, {seed:i + 3, skill:1, pace:110}); }
+            if (id === games[0]) for (const d of D) { await d.ask(() => tableMenu()); await d.page.waitForTimeout(150); }
+            await host.until(() => table.round.over, null, 120000);
+            for (const d of D) await d.until(() => table.round.over);
+            await host.page.waitForTimeout(700);
+            for (const d of D) assert.deepEqual(await d.ask(() => { window.__bot?.stop(); return window.__bot?.errors || []; }), []);
+            await host.ask(() => toLobby('The host ended the round. Its pictures are in the gallery.'));
+            await Promise.all(D.map(d => d.until(() => at === 'lobby'))); await host.page.waitForTimeout(150);
+        }
+        for (const d of D) { await d.tap('#toGallery'); await d.page.waitForTimeout(250); await d.tap('.hungup button'); await d.page.waitForTimeout(250); await d.tap('#vClose'); await d.tap('#back'); await d.until(() => at === 'lobby'); }
+        // Changed in the middle of an evening, in the lobby: at once, and only here.
+        const g = D[1], was = await tongue(g), before = await g.ask(() => $('picker').innerText);
+        if (await g.page.isVisible('#tongue')) {
+            const {missing} = await heard(g); assert.deepEqual(missing, []);
+            const said = (await heard(g)).said;
+            await g.tap('#tongue'); assert.notEqual(await tongue(g), was); assert.notEqual(await g.ask(() => $('picker').innerText), before);
+            await g.tap('#tongue'); assert.equal(await g.ask(() => $('picker').innerText), before);
+            await g.ask(said => { __said.clear(); said.forEach(x => __said.add(x)); }, said);
+        }
+        for (const d of D) {
+            const {said, missing} = await heard(d), now = await tongue(d);
+            assert.ok(said.length > 150, d.name + ' heard only ' + said.length);
+            assert.deepEqual(missing, [], d.name + ' lacks German');
+            assert.deepEqual(said.filter(x => (now === 'de' ? ENGLISH : GERMAN).test(x.replace(/The Scribble Inn|Skribbl\.io|QR code|QR-Code/g, ''))), [], `${d.name} plays in ${now}`);
+            if (process.env.SAID) console.log(d.name, said.sort().join('\n'));
+        }
+        return D;
+    };
+    const wide = {width:1280, height:800, touch:false};
+    const rooms = await Promise.all([
+        evening([['Ada', {lang:'de-DE', ...wide}], ['Bo', {lang:'en-GB', ...wide}], ['Cal', {lang:'de-DE', width:360, height:640}]], ['fake-artist', 'name-that-scribble', 'exquisite-corpse']),
+        evening([['Dee', {lang:'en-GB', ...wide}], ['Eli', {lang:'de-DE', ...wide}], ['Fay', {lang:'de-DE', width:360, height:640}]], ['pub-gossip', 'forged-titles'])]);
+    // What goes into the gallery is the same for all, whatever they read it in.
+    for (const D of rooms) assert.ok((await sameGallery(D, (await D[0].gallery()).length)).every(x => /^(Fake Artist|Name That Scribble|Exquisite Corpse|Pub Gossip|Forged Titles)$/.test(x.gameName)));
 }));
 console.log('The Scribble Inn: all passed');
