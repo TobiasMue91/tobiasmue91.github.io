@@ -105,3 +105,51 @@ export async function openTable({online = false} = {}) {
     }
     return {device, gather, errors, all, browser, close:() => browser.close()};
 }
+
+/* A player made of a few lines, to be run in a page (d.ask(robot, {...})). It uses the page as a hand would: pointer events on the sheet, clicks on
+   what can be clicked, text in the fields, a little slow and a little undecided. It never looks at the state for more than what is on its own screen.
+   `pace` is the time between two looks in ms, `skill` how many strokes a drawing gets. window.__bot counts what it did; __bot.stop ends it. */
+export function robot({pace = 300, seed = 1, skill = 5, next = true} = {}) {
+    window.__bot?.stop?.();
+    let n = seed * 7919 >>> 0, busy = false;
+    const rnd = k => { n = Math.imul(n, 1664525) + 1013904223 >>> 0; return Math.floor(n / 4294967296 * k); };
+    const bot = window.__bot = {strokes:0, texts:0, votes:0, pages:0, errors:[]};
+    const wait = ms => new Promise(ok => setTimeout(ok, ms)), see = s => [...document.querySelectorAll(s)].find(e => !e.disabled && e.getClientRects().length);
+    const press = s => { const e = typeof s === 'string' ? see(s) : s; if (e) e.click(); return !!e; };
+    async function line(points) {
+        const el = $('sheet'), at = ([x, y]) => { const r = el.getBoundingClientRect(); return {clientX:r.left + x * r.width / 1200, clientY:r.top + y * r.height / 1000}; };
+        const send = (type, p) => el.dispatchEvent(new PointerEvent(type, {bubbles:true, cancelable:true, pointerId:7, pointerType:'touch', isPrimary:true, button:type === 'pointermove' ? -1 : 0, ...at(p)}));
+        send('pointerdown', points[0]);
+        for (const p of points.slice(1)) { await wait(12); if (!el.isConnected || !el.classList.contains('live')) return; send('pointermove', p); }
+        send('pointerup', points.at(-1)); bot.strokes++;
+    }
+    const scrawl = () => { const x = 150 + rnd(800), y = 120 + rnd(700), a = 60 + rnd(260), b = 60 + rnd(300), w = 1 + rnd(3); return Array.from({length:16}, (_, i) => [Math.min(1190, Math.max(5, x + a * Math.sin(i / 15 * 6.3 * w / 2))), Math.min(995, Math.max(5, y + b * Math.cos(i / 15 * 6.3)))]); };
+    const WORDS = 'duck hat moon cheese ghost train bucket uncle carrot piano cloud boot'.split(' '), sentence = () => `The ${WORDS[rnd(12)]} ${['ate', 'married', 'hid', 'sold', 'lost'][rnd(5)]} a ${WORDS[rnd(12)]}`;
+    const type = (el, text) => { el.value = text; el.dispatchEvent(new Event('input', {bubbles:true})); };
+    async function look() {
+        if ($('modal').open && !$('modal').querySelector('#doorForm')) { press('#modal .go'); return; }
+        const r = table?.round, v = r?.view;
+        if (!v || r.over || at === 'gallery') return;
+        // The games where all work at once
+        if (v.job && !v.job.done) {
+            if (v.job.kind === 'write' && see('#line')) { if (!$('line').value) { type($('line'), sentence()); return; } bot.texts++; press('#done'); return; }
+            if (v.job.kind === 'draw' && frame?.sheet?.send) {
+                if (frame.sheet.ops.length < skill) { press(`[data-c="${1 + rnd(10)}"]`); await line(v.job.part < 2 && !frame.sheet.ops.length ? [[560, 300], [560, 700], [560, 990]] : scrawl()); return; }
+                if (!rnd(3)) press('#undo'); else press('#done');
+                return;
+            }
+        }
+        if (v.phase === 'vote' && see('.titles .title')) { const all = [...document.querySelectorAll('.titles .title:not(:disabled)')]; if (press(all[rnd(all.length)])) bot.votes++; return; }
+        if (next && see('#bookend #next, .titles #next') && v.lead === v.me) { await wait(rnd(900)); if (press('#next')) bot.pages++; return; }
+        // Fake Artist
+        if (v.phase === 'draw' && see('#done') && v.turn === v.me) { if (frame.sheet.ops.length - frame.sheet.floor < 1) await line(scrawl()); else press('#done'); return; }
+        if (v.phase === 'vote' && see('.suspect')) { const all = [...document.querySelectorAll('.suspect')]; if (!see('#vote')) press(all[rnd(all.length)]); else if (press('#vote')) bot.votes++; return; }
+        if (v.phase === 'guess' && see('.words [data-w]')) { press('.words [data-w]'); return; }
+        // Name That Scribble
+        if (v.phase === 'pick' && see('.words [data-n]')) { press('.words [data-n]'); return; }
+        if (v.phase === 'draw' && v.drawer === v.me && frame?.sheet?.send) { if (frame.sheet.ops.length < skill * 2) await line(scrawl()); return; }
+        if (v.phase === 'draw' && v.may && see('#guess') && !rnd(4)) { type($('guess'), window.__know?.() || WORDS[rnd(12)]); press('#say button'); bot.texts++; }
+    }
+    const timer = setInterval(async () => { if (busy) return; busy = true; try { await look(); } catch (e) { bot.errors.push(String(e.stack || e)); } busy = false; }, pace);
+    bot.stop = () => clearInterval(timer);
+}
