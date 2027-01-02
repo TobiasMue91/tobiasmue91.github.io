@@ -21,13 +21,15 @@ async function peerjs() {
     return body;
 }
 
-export async function openTable({online = false} = {}) {
+// With `own`, a function that gives {executablePath, args} for a name, every device is a browser of its own and the introduction service is not played.
+export async function openTable({online = false, own = null} = {}) {
     const {chromium} = createRequire(import.meta.url)('playwright');
-    const lib = await peerjs(), browser = await chromium.launch(), known = new Map(), errors = [], all = [];
+    const lib = await peerjs(), browser = own ? null : await chromium.launch(), browsers = [browser].filter(Boolean), known = new Map(), errors = [], all = [];
     const introduce = ws => {
-        const id = new URL(ws.url()).searchParams.get('id'), say = (to, m) => to.send(JSON.stringify(m));
-        if (known.has(id)) { say(ws, {type:'ID-TAKEN', payload:{msg:'taken'}}); return ws.close(); }
-        known.set(id, ws);
+        const {id, token} = Object.fromEntries(new URL(ws.url()).searchParams), say = (to, m) => to.send(JSON.stringify(m));
+        // Who comes back with the same token gets their name again.
+        if (known.has(id) && known.get(id).token !== token) { say(ws, {type:'ID-TAKEN', payload:{msg:'taken'}}); return ws.close(); }
+        ws.token = token; known.set(id, ws);
         say(ws, {type:'OPEN'});
         ws.onMessage(d => {
             const m = JSON.parse(d);
@@ -37,10 +39,12 @@ export async function openTable({online = false} = {}) {
         });
         ws.onClose(() => { if (known.get(id) === ws) known.delete(id); });
     };
-    async function device(name, {width = 390, height = 780, touch = true, dpr = 1, motion = 'reduce', lang = 'en-GB', broken = ''} = {}) {
-        const context = await browser.newContext({viewport:{width, height}, hasTouch:touch, isMobile:touch, deviceScaleFactor:dpr, reducedMotion:motion, locale:lang, serviceWorkers:'block', acceptDownloads:true});
+    async function device(name, {width = 390, height = 780, touch = true, dpr = 1, motion = 'reduce', lang = 'en-GB', broken = '', turn = false} = {}) {
+        const mine = browser || await chromium.launch(own(name));
+        if (!browser) browsers.push(mine);
+        const context = await mine.newContext({viewport:{width, height}, hasTouch:touch, isMobile:touch, deviceScaleFactor:dpr, reducedMotion:motion, locale:lang, serviceWorkers:'block', acceptDownloads:true, ignoreHTTPSErrors:!!own});
         await context.grantPermissions(['clipboard-write', 'clipboard-read']).catch(() => {});
-        await context.routeWebSocket(/0\.peerjs\.com/, introduce);
+        if (!own) await context.routeWebSocket(/0\.peerjs\.com/, introduce);
         await context.route('**/*', route => {
             const url = new URL(route.request().url());
             if (url.href.startsWith(SITE)) {
@@ -50,15 +54,15 @@ export async function openTable({online = false} = {}) {
             if (url.pathname.endsWith('peerjs.min.js')) return route.fulfill({contentType:'text/javascript', headers:{'access-control-allow-origin':'*'}, body:lib});
             return online && /fonts\.(googleapis|gstatic)\.com/.test(url.host) ? route.continue() : route.abort();
         });
-        await context.addInitScript(broken => {
+        await context.addInitScript(([broken, turn]) => {
             window.__wire = [];
             const listen = ch => ch.addEventListener('message', e => { if (e.data instanceof ArrayBuffer) window.__wire.push(new TextDecoder().decode(e.data)); });
             const Real = window.RTCPeerConnection, make = Real.prototype.createDataChannel;
             Real.prototype.createDataChannel = function (...a) { const ch = make.apply(this, a); listen(ch); return ch; };
-            window.RTCPeerConnection = class extends Real { constructor(...a) { super(...a); this.addEventListener('datachannel', e => listen(e.channel)); } };
+            window.RTCPeerConnection = class extends Real { constructor(c, ...a) { super(turn ? {...c, iceServers:[...(c?.iceServers || []), {urls:['turn:turn.inn.test:3478?transport=udp', 'turn:turn.inn.test:3478?transport=tcp'], username:'inn', credential:'inn'}]} : c, ...a); this.addEventListener('datachannel', e => listen(e.channel)); } };
             if (broken === 'database') IDBFactory.prototype.open = () => { throw new DOMException('no', 'SecurityError'); };
             if (broken === 'full') IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError'); };
-        }, broken);
+        }, [broken, turn]);
         const d = {name, context, page:null};
         d.open = async (query = '') => {
             d.page = await context.newPage();
@@ -103,7 +107,7 @@ export async function openTable({online = false} = {}) {
         await host.until(n => table.seats.filter(s => s.here).length === n, devices.length);
         return code;
     }
-    return {device, gather, errors, all, browser, close:() => browser.close()};
+    return {device, gather, errors, all, browser, close:() => Promise.all(browsers.map(b => b.close()))};
 }
 
 /* A player made of a few lines, to be run in a page (d.ask(robot, {...})). It uses the page as a hand would: pointer events on the sheet, clicks on
@@ -142,13 +146,13 @@ export function robot({pace = 300, seed = 1, skill = 5, next = true} = {}) {
         if (v.phase === 'vote' && see('.titles .title')) { const all = [...document.querySelectorAll('.titles .title:not(:disabled)')]; if (press(all[rnd(all.length)])) bot.votes++; return; }
         if (next && see('#bookend #next, .titles #next') && v.lead === v.me) { await wait(rnd(900)); if (press('#next')) bot.pages++; return; }
         // Fake Artist
-        if (v.phase === 'draw' && see('#done') && v.turn === v.me) { if (frame.sheet.ops.length - frame.sheet.floor < 1) await line(scrawl()); else press('#done'); return; }
+        if (v.phase === 'draw' && $('done') && v.turn === v.me && frame?.sheet?.send) { if (frame.sheet.ops.length - frame.sheet.floor < 1) await line(scrawl()); else press('#done'); return; }
         if (v.phase === 'vote' && see('.suspect')) { const all = [...document.querySelectorAll('.suspect')]; if (!see('#vote')) press(all[rnd(all.length)]); else if (press('#vote')) bot.votes++; return; }
         if (v.phase === 'guess' && see('.words [data-w]')) { press('.words [data-w]'); return; }
         // Name That Scribble
         if (v.phase === 'pick' && see('.words [data-n]')) { press('.words [data-n]'); return; }
         if (v.phase === 'draw' && v.drawer === v.me && frame?.sheet?.send) { if (frame.sheet.ops.length < skill * 2) await line(scrawl()); return; }
-        if (v.phase === 'draw' && v.may && see('#guess') && !rnd(4)) { type($('guess'), window.__know?.() || WORDS[rnd(12)]); press('#say button'); bot.texts++; }
+        if (v.phase === 'draw' && v.may && see('#guess') && !rnd(4)) { type($('guess'), WORDS[rnd(12)]); press('#say button'); bot.texts++; }
     }
     const timer = setInterval(async () => { if (busy) return; busy = true; try { await look(); } catch (e) { bot.errors.push(String(e.stack || e)); } busy = false; }, pace);
     bot.stop = () => clearInterval(timer);
