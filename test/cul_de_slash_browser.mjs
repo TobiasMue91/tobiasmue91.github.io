@@ -6,7 +6,7 @@
 //   node test/cul_de_slash_browser.mjs reload book # named suites only
 //
 //   first   - desktop, phone and a phone held sideways: "Go outside", then a strike, a parry, a step and a walk through the real controls
-//             (mouse and keys, or both thumbs); every round button lies free under a finger; Ctrl+D and Alt+Left are left to the browser.
+//             (mouse and keys, or both thumbs, the left one's short flick included); every round button lies free under a finger; Ctrl+D and Alt+Left are left to the browser.
 //   lesson  - the first minutes with the real controls, mouse and thumbs: walk up to the straw knight, strike, strike from above, step aside, parry, strike
 //             back; nobody else wakes meanwhile, the blow waits for whoever needs longer, two stars are the prize; left and opened again it goes on; it can be skipped.
 //   escape  - Escape opens the pause menu and the next one closes it, once each, also where the browser lets go of the mouse with the same key; and the
@@ -64,6 +64,8 @@ if (run('first')) for (const name of Object.keys(SIZES)) {
         await touch('touchStart', [[W * .75, H * .45, 2]]); await touch('touchMove', [[W * .75 - 45, H * .45, 2]]); await touch('touchMove', [[W * .75 - 100, H * .45, 2]]); await touch('touchEnd', []); await frames(page, 3);
         ok((await seen()).swing, `${name}: a flick strikes`); await frames(page, 60);
         await page.tap('#bStep'); await frames(page, 3); ok((await seen()).step, `${name}: the step button steps`); await frames(page, 60);
+        { /* a slow machine must not turn a flick into a walk: the page reads the events' own times */ const x = await page.evaluate(() => { const c = document.querySelector('#gl'), W = innerWidth, H = innerHeight, x0 = K.G.p.x, ev = (type, x, t) => { const e = new PointerEvent(type, {pointerId: 9, pointerType: 'touch', clientX: x, clientY: H * .7, bubbles: true}); Object.defineProperty(e, 'timeStamp', {value: t}); c.dispatchEvent(e); }; const cap = c.setPointerCapture; c.setPointerCapture = () => { }; K.G.p.hp = 8; K.V.yaw = 0; const go = ms => { const x0 = K.G.p.x; ev('pointerdown', W * .2, 1000); ev('pointermove', W * .2 - 50, 1000 + ms / 2); ev('pointerup', W * .2 - 50, 1000 + ms); for (let i = 0; i < 20; i++) K.frame(1 / 60); return K.G.p.x - x0; }; const quick = go(120); for (let i = 0; i < 60; i++) K.frame(1 / 60); const slow = go(600); c.setPointerCapture = cap; return [quick, slow]; });
+            ok(x[0] < -1 && Math.abs(x[1]) < .5, `${name}: a short flick of the left thumb jumps that way, a long one does not`, x.map(v => v.toFixed(1)).join(', ')); await seen(); await frames(page, 60); }
         await page.tap('#bParry'); await frames(page, 1); ok(await page.evaluate(() => K.G.t - K.G.p.par < .5), `${name}: the parry button parries`);
     } else {
         await page.keyboard.down('w'); await frames(page, 40); await page.keyboard.up('w'); const z2 = await page.evaluate(() => K.G.p.z); ok(Math.abs(z2 - z) > .5, `${name}: W walks`, (z2 - z).toFixed(1));

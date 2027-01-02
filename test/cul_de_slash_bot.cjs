@@ -53,7 +53,7 @@ function brain(X,g,who,B=WHO[who]){const {KIND,yawTo,wrap,hyp,WEAPONS,NODES,HILL
   return i}}
 const busyNow=(T,p,g)=>T&&T.plan&&T.plan!=='none'&&T.plan!=='done'&&T.plan!=='walk'&&T.plan!=='flee'&&T.plan!=='garage'&&T.t>(T.st==='act'?0:T.dur-.32);
 function arena(X){const {Game,KIND}=X;
-function fight(who,group,seed,kit={},LIM=150){const g=new Game(seed*7919+1,true),S=g.S;g.bounds=[-9,9,-9,9];g.p.x=0;g.p.z=6;Object.assign(S,{w:kit.w?[...kit.w]:['sword',null],off:kit.off||null,head:kit.head||null,cloak:kit.cloak||null,form:{...kit.f},pock:[...(kit.arts||[])]});for(const n of kit.nodes||[])S.nodes[n]=1;g.refit();g.p.hp=g.max;
+function fight(who,group,seed,kit={},LIM=150){const g=new Game(seed*7919+1,true),S=g.S;g.bounds=[-9,9,-9,9];g.p.x=kit.x||0;g.p.z=6;Object.assign(S,{w:kit.w?[...kit.w]:['sword',null],off:kit.off||null,head:kit.head||null,cloak:kit.cloak||null,form:{...kit.f},pock:[...(kit.arts||[])]});for(const n of kit.nodes||[])S.nodes[n]=1;g.refit();g.p.hp=g.max;
  for(const [x,z] of[[-4,2],[4,1],[-3,-4],[5,-5],[0,-1.5],[-6,-2],[6,4]])g.props.push({k:'pot',x,z,r:.28});
  group.forEach((k,i)=>g.add(k,-2.6*(group.length-1)/2+i*2.6,-3-(i%2)));g.p.shell=(kit.f||{}).colander==='a'?3:1;const b=brain(X,g,who);let falls=0;const dt=1/60;while(g.t<LIM){const L=g.foes.some(f=>g.up(f));if(!L)break;if(g.p.hp<=0){falls++;g.t+=14;g.p.hp=g.max;g.p.x=0;g.p.z=7;g.p.shell=(kit.f||{}).colander==='a'?3:1;for(const f of g.foes)if(g.up(f)){f.st='idle';f.cool=1.5}}g.step(dt,b(dt)||{});g.ev.length=0}return{t:Math.min(LIM,g.t),falls,c:g.count,g}}
 const avg=(who,q,kit,n=24)=>{let t=0,d=0;for(let k=0;k<n;k++){const r=fight(who,q,k+1,kit);t+=r.t;d+=r.falls}return[t/n,d/n]};

@@ -18,6 +18,7 @@
 //   rules   - each foe has its one rule: a bin is open from above and shut in front, a parried hose is stunned, a mower is soft behind,
 //             a can struck in time flies back, the alarm calls others. The number over a foe is fixed by its kind (a captain has one more) and never
 //             follows the player; the lesson's straw knight hurts nobody and pays once; the first drawn tricks do what their cards say.
+//             Who stands out of sight waits about a second before it strikes, and nobody stands inside the trolleys.
 //   pieces  - every piece beats some group of foes clearly faster than the same player without it (those within a hair are listed), and
 //             none is that much better against everything.
 //   save    - a summer packed in the middle of a fight comes back equal; junk and other versions are refused.
@@ -79,8 +80,9 @@ if (!isMainThread) {
     }
     if (run('fight')) {
         /* one small thing alone falls to anybody; the question is what they ask together */
+        /* who only swings decides nothing by chance, so twelve seeds are one and the same fight: twelve places to start from make it a sample */
         const G = [['bin', 'bin', 'hose'], ['alarm', 'bin', 'bin'], ['mixer', 'vending'], ['hoover', 'gnome', 'gnome', 'bin'], ['mower', 'bin'], ['mixer', 'bin', 'hose'], ['hose', 'mower', 'gnome']], q = [], stuck = [];
-        for (const g of G) { const t = w => { let s = 0; for (let k = 1; k <= 8; k++) s += fight(w, g, k).t; return s / 8; }; q.push([t('masher') / t('good'), g.join('+')]); if (fight('masher', g, 3, {}, 1200).t >= 1200) stuck.push(g.join('+')); }
+        for (const g of G) { const t = w => { let s = 0; for (let k = 1; k <= 12; k++) s += fight(w, g, k, {x: (k - 6.5) * .7}).t; return s / 12; }; q.push([t('masher') / t('good'), g.join('+')]); if (fight('masher', g, 3, {}, 1200).t >= 1200) stuck.push(g.join('+')); }
         const slow = q.filter(e => e[0] < 2); ok(slow.length <= 1, 'the same sword in good hands is at least twice as fast', q.map(e => e[1] + ' x' + e[0].toFixed(1)).join(', ')); ok(!stuck.length, 'who only swings gets there in the end as well', stuck.join(', '));
     }
     if (run('rules')) {
@@ -89,6 +91,8 @@ if (!isMainThread) {
         const mf = hit('mower', 'L'), mb = hit('mower', 'L', 0); ok(mb > mf * 1.5, 'a mower is soft behind', `front ${mf.toFixed(1)}, behind ${mb.toFixed(1)}`);
         const parry = k => { const {g, f} = put_(k, 0, -.6); f.awake = true; f.cool = 0; let was = false; for (let i = 0; i < 1500; i++) { const wind = f.st === 'wind' && f.t > f.dur - .1; g.step(1 / 60, {yaw: X.yawTo(f.x - g.p.x, f.z - g.p.z), parry: wind && !was}); was = wind; if (g.count.parry && f.st === 'stun') return true; } return false; };
         ok(parry('hose'), 'a hose parried is a hose stunned');
+        { const first = yaw => { const {g, f} = put_('bin', 0, 0); f.awake = true; f.cool = 0; for (let i = 0; i < 1500; i++) { g.step(1 / 60, {yaw}); if (f.st === 'wind') return i / 60; } return 99; }, seen = first(0), un = first(Math.PI); ok(un - seen > .8 && un - seen < 3, 'who stands behind one waits for a second before it strikes, and no longer', `${seen.toFixed(1)} s, ${un.toFixed(1)} s`); }
+        { const {g, f} = put_('train', 0, -5), T = X.KIND.train; f.awake = true; let near = 0, all = 0, n = 0; for (let i = 0; i < 3600; i++) { g.p.hp = g.max; g.step(1 / 60, {yaw: X.yawTo(f.x - g.p.x, f.z - g.p.z), my: i % 400 < 200 ? 1 : 0}); if (f.st === 'act') n = i; if (i - n > 30) { all++; if (Math.min(...T.spots(f).map(s => X.hyp(s.x - g.p.x, s.z - g.p.z))) < .9) near++; } } ok(all > 600 && near / all < .02, 'between its charges nobody stands inside the trolley train', `${near} of ${all} frames`); }
         const {g, f} = put_('alarm', 0, 0); f.awake = true; for (let i = 0; i < 1500; i++) g.step(1 / 60, {yaw: 0}); ok(g.foes.length > 1 && g.foes.length <= 4, 'the alarm calls others until somebody stops it, three at most', (g.foes.length - 1) + ' came');
         { const count = S => { const g = new Game(3), o = []; Object.assign(g.S, S); g.refit(); for (const s of g.stands) for (let n = 0; n < s.w.length; n++) { for (const f of g.foes) if (f.stand === s.id) f.gone = 1; const k = g.foes.length; g.muster(s, n, true); const w = g.foes.slice(k); o.push(s.id + n + ':' + w.map(f => f.k + X.levelOf(f) + (f.cap ? '!' : '') + f.max)); if (w.filter(f => f.cap).length > 1) o.push('two captains'); } return o; }, a = count({}), b = count({im: 5, courage: 99}); const caps = a.join().split('!').length - 1;
             ok(caps >= 5 && !a.includes('two captains') && a.join() === b.join(), 'a foe is as strong as its kind, a captain one step more, and nobody grows with the player', `${caps} captains`); ok(!/!/.test(a.filter(s => /^s[123]\d/.test(s)).join()), 'none of them in the first three fights'); }
