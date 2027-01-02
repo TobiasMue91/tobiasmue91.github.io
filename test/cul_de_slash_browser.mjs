@@ -7,6 +7,10 @@
 //
 //   first   - desktop, phone and a phone held sideways: "Go outside", then a strike, a parry, a step and a walk through the real controls
 //             (mouse and keys, or both thumbs); every round button lies free under a finger; Ctrl+D and Alt+Left are left to the browser.
+//   lesson  - the first minutes with the real controls, mouse and thumbs: walk up to the straw knight, strike, strike from above, step aside, parry, strike
+//             back; nobody else wakes meanwhile, the blow waits for whoever needs longer, two stars are the prize; left and opened again it goes on; it can be skipped.
+//   escape  - Escape opens the pause menu and the next one closes it, once each, also where the browser lets go of the mouse with the same key; and the
+//             music keeps its tempo in the street, in a fight and with a menu open.
 //   reload  - the page is left and opened again in the middle of a fight with a great foe, half way up the giant, before the last blow
 //             and after the ending; each time the summer goes on at the same place, with the same wounds.
 //   book    - a star buys a drawing by mouse and by thumb, the picture keeps it after a reload, the bought move is there; the pause menu's
@@ -69,6 +73,28 @@ if (run('first')) for (const name of Object.keys(SIZES)) {
         ok(await page.evaluate(() => [['KeyD', 'd', {ctrlKey: true}], ['ArrowLeft', 'ArrowLeft', {altKey: true}]].every(([code, key, m]) => dispatchEvent(new KeyboardEvent('keydown', {code, key, ...m, cancelable: true, bubbles: true})))), `${name}: Ctrl+D and Alt+Left stay the browser's`);
     }
     await page.context().close();
+}
+
+if (run('lesson')) for (const name of ['desktop', 'phone']) {
+    const page = await open(name); await press(page, '#go'); await frames(page, 30); const at = () => page.evaluate(() => K.Le.s), [W, H] = SIZES[name], cdp = page.touch && await page.context().newCDPSession(page), touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: pts.map(([x, y, id]) => ({x, y, id}))});
+    const flick = async (dx, dy) => { if (page.touch) { await touch('touchStart', [[W * .7, H * .5, 2]]); await touch('touchMove', [[W * .7 + dx * .4, H * .5 + dy * .4, 2]]); await touch('touchMove', [[W * .7 + dx, H * .5 + dy, 2]]); await touch('touchEnd', []); } else { await page.mouse.move(W / 2, H / 2); await page.mouse.move(W / 2 + dx, H / 2 + dy); await page.mouse.down(); await page.mouse.up(); } await frames(page, 45); };
+    const walk = async () => { const go = () => page.evaluate(() => { for (let i = 0; i < 400 && K.G.dist(K.Le.f) > 2.5; i++) K.frame(1 / 60); }); if (page.touch) { await touch('touchStart', [[W * .2, H * .7, 1]]); await touch('touchMove', [[W * .2, H * .7 - 50, 1]]); await go(); await touch('touchEnd', []); } else { await page.keyboard.down('w'); await go(); await page.keyboard.up('w'); } await frames(page, 2); };
+    ok(await at() === 'walk', `${name}: a new summer begins with the straw knight`); await walk(); ok(await at() === 'strike', `${name}: walking up to it is the first step`); await flick(100, 0); await flick(-100, 0); ok(await at() === 'down', `${name}: two strikes the second`, await at()); await flick(0, 100); ok(await at() === 'step', `${name}: one from above the third`, await at());
+    const wind = () => page.evaluate(() => { const f = K.Le.f; for (let i = 0; i < 900 && !(f.st === 'wind' && f.dur - f.t < .13); i++) K.frame(1 / 60); const t = f.t; for (let i = 0; i < 40; i++) K.frame(1 / 60); return [f.st, +(f.t - t).toFixed(3)]; });
+    const w = await wind(); ok(w[0] === 'wind' && w[1] < .1, `${name}: the blow waits in the air`, String(w)); page.touch ? await page.tap('#bStep') : await page.keyboard.press('Space'); await frames(page, 50); ok(await at() === 'parry', `${name}: a step aside the fourth`, await at());
+    await page.reload(); await ready(page); await press(page, '#go'); await frames(page, 5); ok(await at() === 'parry', `${name}: opened again it goes on there`, String(await at())); await page.evaluate(() => { K.G.p.z = 25; K.G.p.x = 0; }); const v = await wind(); ok(v[0] === 'wind', `${name}: it comes after whoever jumped away`, String(v)); page.touch ? await page.tap('#bParry') : await page.mouse.click(W / 2, H / 2, {button: 'right'}); await frames(page, 12); ok(await at() === 'now', `${name}: a parry the fifth`, await at());
+    const hp = await page.evaluate(() => [K.G.stands[0].up, K.G.p.hp === K.G.max]); ok(!hp[0], `${name}: nobody else woke up`); await flick(100, 0); ok(await at() === null && (await state(page)).courage === 2, `${name}: and the strike back earns two stars`, `${(await state(page)).courage}`); await again(page); ok(await at() === null && (await state(page)).courage === 2, `${name}: once`);
+    const q = await open(name); await press(q, '#go'); await frames(q, 5); await q.evaluate(() => document.querySelector('#bPause').click()); await press(q, '#pLes'); await frames(q, 5); ok(await q.evaluate(() => K.V.on && K.Le.s === null && K.G.S.courage === 2), `${name}: it can be skipped`); await q.context().close(); await page.context().close();
+}
+
+if (run('escape')) {
+    const page = await open('desktop'); await press(page, '#go'); const scr = () => page.evaluate(() => K.V.scr), esc = (o = {}) => page.evaluate(o => { dispatchEvent(new KeyboardEvent('keydown', {code: 'Escape', key: 'Escape', bubbles: true, ...o})); }, o), wait = ms => page.waitForTimeout(ms); await wait(500);
+    await page.evaluate(() => { window.asked = 0; const c = document.querySelector('#gl'), r = c.requestPointerLock.bind(c); c.requestPointerLock = (...a) => { asked++; return r(...a); }; });
+    await esc(); await wait(60); ok(await scr() === 'pause', 'Escape opens the menu'); await esc({repeat: true}); await wait(400); await esc({repeat: true}); ok(await scr() === 'pause', 'holding it changes nothing'); await esc(); await wait(500); ok(await scr() === 'play' && await page.evaluate(() => asked) === 0, 'the next one closes it and does not ask for the mouse', `asked ${await page.evaluate(() => asked)} times`);
+    await page.mouse.move(300, 300); const y0 = await page.evaluate(() => K.V.yaw); await page.mouse.move(380, 300); ok(await page.evaluate(() => K.V.yaw) !== y0, 'the view follows the free mouse'); await page.mouse.down(); await page.mouse.up(); ok(await page.evaluate(() => asked) === 1, 'and the next click takes it again'); await page.waitForFunction(() => K.V.locked, null, {timeout: 5000}).catch(() => {});
+    await page.evaluate(() => { document.exitPointerLock(); }); await page.waitForFunction(() => K.V.scr === 'pause', null, {timeout: 3000}).catch(() => {}); await esc(); await wait(450); ok(await scr() === 'pause', 'where the browser lets go of the mouse with the same key the menu stays open', await scr()); await esc(); await wait(60); ok(await scr() === 'play', 'and closes with the next');
+    const tempo = f => page.evaluate(async f => { const G = K.G; Object.defineProperty(G, 'fighting', {configurable: true, get: () => f, set() { }}); K.frame(1 / 60); const t = K.Mus.t, i = K.Mus.i, e = performance.now() + 700; while (performance.now() < e) { K.Mus.run(); await new Promise(r => setTimeout(r, 30)); } return K.Mus.i > i ? (K.Mus.t - t) / (K.Mus.i - i) : 0; }, f);
+    const T = [await tempo(false), await tempo(true)]; await esc(); T.push(await tempo(true), await tempo(false)); ok(T[0] > .1 && T.every(t => Math.abs(t - T[0]) < .002), 'the music keeps its tempo in the street, in a fight and behind the menu', T.map(t => t.toFixed(3)).join(' ')); await page.context().close();
 }
 
 if (run('reload')) for (const name of ['desktop', 'phone']) {

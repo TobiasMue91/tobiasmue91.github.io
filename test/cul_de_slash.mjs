@@ -6,6 +6,7 @@
 // makes a weapon useless, a price that is one star too high leaves a player without the picture, a gate that stays shut ends the summer.
 //
 //   npm run test:slash                        # everything (about 40 seconds on four cores)
+//   PAGE=/path/to/a/copy.html node test/cul_de_slash.mjs fight   # another version of the rules, to compare two figures
 //   node test/cul_de_slash.mjs plan fight     # named suites only
 //   node test/cul_de_slash.mjs pieces broom,boom   # only these pieces, with their figures
 //
@@ -15,7 +16,8 @@
 //   fight   - skill pays: with the same sword a good player is at least twice as fast as one who only swings, against most foes, and nobody
 //             fails for ever: whoever only swings gets rid of each group in the end as well.
 //   rules   - each foe has its one rule: a bin is open from above and shut in front, a parried hose is stunned, a mower is soft behind,
-//             a can struck in time flies back, the alarm calls others.
+//             a can struck in time flies back, the alarm calls others. The number over a foe is fixed by its kind (a captain has one more) and never
+//             follows the player; the lesson's straw knight hurts nobody and pays once; the first drawn tricks do what their cards say.
 //   pieces  - every piece beats some group of foes clearly faster than the same player without it (those within a hair are listed), and
 //             none is that much better against everything.
 //   save    - a summer packed in the middle of a fight comes back equal; junk and other versions are refused.
@@ -28,10 +30,10 @@ import {Worker, isMainThread, workerData, parentPort} from 'worker_threads';
 import vm from 'vm';
 import os from 'os';
 
-const FILE = fileURLToPath(import.meta.url), page = readFileSync(new URL('../games/cul_de_slash.html', import.meta.url), 'utf8');
+const FILE = fileURLToPath(import.meta.url), page = readFileSync(process.env.PAGE || new URL('../games/cul_de_slash.html', import.meta.url), 'utf8');
 const core = page.slice(page.indexOf('/* CORE */'), page.indexOf('/* /CORE */'));
 const ctx = {Math, console}; vm.createContext(ctx);
-vm.runInContext(core + ';this.X={Game,KIND,yawTo,wrap,hyp,WEAPONS,GEAR,NODES,ARTS,BUILDS,HILL,WHO,AREAS,areaAt,buildMap,height,SPEED}', ctx);
+vm.runInContext(core + ';this.X={Game,KIND,yawTo,wrap,hyp,WEAPONS,GEAR,NODES,ARTS,BUILDS,HILL,WHO,AREAS,areaAt,buildMap,height,SPEED,LEVEL,levelOf}', ctx);
 const X = ctx.X, {Game, KIND, WEAPONS, GEAR, NODES, ARTS, BUILDS} = X, bots = createRequire(import.meta.url)('./cul_de_slash_bot.cjs');
 const fight = bots.arena(X);
 
@@ -58,7 +60,7 @@ function measure(it) {
 if (!isMainThread) {
     parentPort.on('message', job => {
         if (job.piece) parentPort.postMessage(measure(job.piece));
-        else { const R = bots.summer(X)(job.who, job.seed, job.build), S = R.g.S; let gap = 0, last = 0; for (const [t] of R.log) { gap = Math.max(gap, t - last); last = t; } parentPort.postMessage({...job, end: !!S.end, min: R.min, gap, falls: S.falls, nodes: Object.keys(S.nodes).filter(k => S.nodes[k]).length, im: S.im}); }
+        else { const R = bots.summer(X)(job.who, job.seed, job.build, {cpu: 240000}), S = R.g.S; let gap = 0, last = 0; for (const [t] of R.log) { gap = Math.max(gap, t - last); last = t; } parentPort.postMessage({...job, end: !!S.end, min: R.min, gap, falls: S.falls, nodes: Object.keys(S.nodes).filter(k => S.nodes[k]).length, im: S.im}); }
     });
 } else {
     const args = process.argv.slice(2), names = ['plan', 'fight', 'rules', 'pieces', 'save', 'summer'], want = args.filter(a => names.includes(a)), only = args.find(a => !names.includes(a)), run = s => !want.length || want.includes(s);
@@ -88,6 +90,10 @@ if (!isMainThread) {
         const parry = k => { const {g, f} = put_(k, 0, -.6); f.awake = true; f.cool = 0; let was = false; for (let i = 0; i < 1500; i++) { const wind = f.st === 'wind' && f.t > f.dur - .1; g.step(1 / 60, {yaw: X.yawTo(f.x - g.p.x, f.z - g.p.z), parry: wind && !was}); was = wind; if (g.count.parry && f.st === 'stun') return true; } return false; };
         ok(parry('hose'), 'a hose parried is a hose stunned');
         const {g, f} = put_('alarm', 0, 0); f.awake = true; for (let i = 0; i < 1500; i++) g.step(1 / 60, {yaw: 0}); ok(g.foes.length > 1 && g.foes.length <= 4, 'the alarm calls others until somebody stops it, three at most', (g.foes.length - 1) + ' came');
+        { const count = S => { const g = new Game(3), o = []; Object.assign(g.S, S); g.refit(); for (const s of g.stands) for (let n = 0; n < s.w.length; n++) { for (const f of g.foes) if (f.stand === s.id) f.gone = 1; const k = g.foes.length; g.muster(s, n, true); const w = g.foes.slice(k); o.push(s.id + n + ':' + w.map(f => f.k + X.levelOf(f) + (f.cap ? '!' : '') + f.max)); if (w.filter(f => f.cap).length > 1) o.push('two captains'); } return o; }, a = count({}), b = count({im: 5, courage: 99}); const caps = a.join().split('!').length - 1;
+            ok(caps >= 5 && !a.includes('two captains') && a.join() === b.join(), 'a foe is as strong as its kind, a captain one step more, and nobody grows with the player', `${caps} captains`); ok(!/!/.test(a.filter(s => /^s[123]\d/.test(s)).join()), 'none of them in the first three fights'); }
+        { const g = new Game(3), f = g.teach(), p = g.p; p.x = 0; p.z = 24.4; let low = g.max, woke = 0, hits = 0; for (let t = 0; t < 1800; t++) { g.step(1 / 60, {yaw: 0}); low = Math.min(low, p.hp); if (g.stands.some(s => s.up)) woke = 1; } const packed = JSON.stringify(g.pack()).includes('drill'); g.taught(); g.taught(); ok(low === g.max && !woke && !packed && g.S.courage === 2, 'the lesson hurts nobody, wakes nobody and pays once', `${low} hearts, ${g.S.courage} stars`); }
+        { const run = flow => { const g = new Game(3, true); g.bounds = [-20, 20, -20, 20]; if (flow) g.S.nodes.flow = 1; g.refit(); const F = [-.7, 0, .7].map(x => { const f = g.add('mixer', x, 0) || g.foes[g.foes.length - 1]; f.awake = true; f.hp = f.max = 500; f.cool = 99; return f; }); g.p.x = 0; g.p.z = 1.5; g.p.yaw = 0; let last = 0; for (const d of 'LRL') { const b = F.map(f => f.hp); g.strike(d); for (let i = 0; i < 40; i++) { for (const f of F) f.cool = 9; g.step(1 / 60, {yaw: 0}); } last = F.reduce((s, f, i) => s + b[i] - f.hp, 0); } return last; }, a = run(0), b = run(1); ok(b > a * 1.9, 'the first trick is felt: its third strike does twice as much and more', `${a.toFixed(1)} -> ${b.toFixed(1)}`); }
         // what the first player stumbled over
         { const g = new Game(3), stuck = []; for (const f of g.foes) { f.gone = 1; f.st = 'down'; } let n = 0; for (const s of g.solids.filter(s => s.hole)) for (const off of [0, .8]) for (const w of [1, -1]) { n++; const q = s.w > s.d, p = g.p; delete g.S.gates[s.id]; if (q) { p.x = s.x + off; p.z = s.z + w * 1.6; } else { p.x = s.x + w * 1.6; p.z = s.z + off; } let t = 0; for (; t < 200 && (q ? p.z - s.z : p.x - s.x) * w > -1.2; t++) g.step(1 / 60, {yaw: q ? X.yawTo(0, -w) : X.yawTo(-w, 0), my: 1}); if (t >= 200) stuck.push(s.id); } ok(n >= 12 && !stuck.length, 'walking at a dog flap, a hole or a pipe is enough to get through it', stuck.join(', ')); }
         { const g = new Game(3), f = g.foes.find(f => f.k === 'mower'), p = g.p; p.x = f.x; p.z = f.z + 3; let jump = '', fought = 0; for (let t = 0; t < 2400; t++) { p.hp = g.max; const L = g.foes.map(f => [f, f.x, f.z]); g.step(1 / 60, t < 240 ? {yaw: X.yawTo(f.x - p.x, f.z - p.z)} : {yaw: X.yawTo(-p.x, 20 - p.z), my: 1}); if (f.awake) fought = 1; for (const [q, x, z] of L) if (X.hyp(q.x - x, q.z - z) > .6) jump = q.k; } ok(fought && !f.awake && X.hyp(f.x - f.x0, f.z - f.z0) < .1 && !jump, 'who is left standing walks home and never vanishes', jump); }
