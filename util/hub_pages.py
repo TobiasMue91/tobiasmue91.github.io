@@ -296,7 +296,8 @@ def stamp_showcase(page, games, home, names):
     return re.sub(r'<!--showcase-->.*?<!--/showcase-->', lambda m: f'<!--showcase-->{block}<!--/showcase-->', page, flags=re.S)
 
 
-ONLINE = re.compile(r'firebase\.js|firebasejs|workers\.dev')
+# The relay only helps devices to find each other; such a game still has what it offers on one device.
+ONLINE = re.compile(r'firebase\.js|firebasejs|(?<!/relay\.tobiasmue91\.)workers\.dev')
 
 
 def stamp_offline(page, games, categories, names):

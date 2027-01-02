@@ -3451,6 +3451,20 @@ setInterval(()=>{
 },250);
 
 // ---------- connections ----------
+/* Two devices talk to each other directly. Mobile networks and offices often allow no such line; then a relay passes on what they say, encrypted from
+   one to the other. util/relay/ hands out a key to it. Without an answer things go on as if there were no relay. */
+const RELAY='https://relay.tobiasmue91.workers.dev',ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
+let keyAt=0;
+async function relayKey() {
+  if(Date.now()<keyAt) return;
+  keyAt=Date.now()+60000;
+  const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),3000);
+  try {
+    const got=(await (await fetch(RELAY,{method:'POST',signal:stop.signal})).json()).iceServers.filter(s=>[s.urls].flat().every(u=>/^(stun|turns?):/.test(u)));
+    // PeerJS reads this object anew for every line.
+    if(got.length) {ICE.iceServers=[ICE.iceServers[0],...got];keyAt=Date.now()+6*3600000;}
+  } catch {} finally {clearTimeout(timer);}
+}
 function loadPeer() {
   if(window.Peer) return Promise.resolve();
   return new Promise((resolve,reject)=>{
@@ -3472,7 +3486,7 @@ function openRoom(opts,returning=false) {
   }
   connecting();
   if(r.host || !returning) r.timer=setTimeout(()=>{if(r===room && !r.live) failed(r,'Could not connect. Check your network and the room code, then try again.');},r.host && returning?60000:20000);
-  Promise.all([loadPeer(),backToRound(r)]).then(()=>{if(r===room) dial(r);},()=>failed(r,'Online rooms cannot be reached at the moment. Try again, or pass one device around.'));
+  Promise.all([loadPeer(),backToRound(r),relayKey()]).then(()=>{if(r===room) dial(r);},()=>failed(r,'Online rooms cannot be reached at the moment. Try again, or pass one device around.'));
 }
 async function backToRound(r) {
   if(!r.host || !r.round) return;
@@ -3489,7 +3503,7 @@ function connecting() {
   $('stop').onclick=()=>{if(r.returning && r.host===false) salvage();hangUp(r);home();};
 }
 function dial(r) {
-  const peer=r.peer=new Peer(r.host?PEER+r.code:PEER+'guest-'+newCode(14),{debug:0});
+  const peer=r.peer=new Peer(r.host?PEER+r.code:PEER+'guest-'+newCode(14),{debug:0,config:ICE});
   clearTimeout(r.dialing);
   if(!r.host) r.dialing=setTimeout(()=>{if(room===r && peer===r.peer && !peer.open) lost(r);},9000);
   peer.on('open',()=>{
@@ -3536,6 +3550,7 @@ function watchLine(conn) {
 setInterval(()=>{
   const r=room,now=Date.now();
   if(!r) return;
+  relayKey();
   // The service that introduces people to each other hung up: call again, or nobody new gets in.
   if(r.peer && r.peer.disconnected && !r.peer.destroyed) try {r.peer.reconnect();} catch {}
   else if(r.host && r.peer?.destroyed && r.live) dial(r);
@@ -3609,7 +3624,7 @@ async function fetchShelf(conn,ids) {
 function lost(r) {
   if(r!==room || r.host) return;
   // The host's device has answered, and still no line: that is the doing of a network, and most often it is a phone's. Seen with a carrier that
-  // translates addresses strictly, for a guest as for a host; there is no relay to go round it (test/scribble_inn_net.mjs).
+  // translates addresses strictly, for a guest as for a host, when the relay cannot be had either (test/scribble_inn_net.mjs).
   r.blocked=!!r.conn?.answered && !r.conn.met;
   if(!r.returning) return failed(r,r.blocked?'The host is there, but your networks do not let you connect. That happens on mobile data and in some offices. Switch to Wi-Fi, or let somebody else open the room.':'The host does not answer. Check the code, and that the host’s page is open.');
   if(!r.away) {r.away=Date.now();r.tries=0;}
@@ -3627,7 +3642,7 @@ function reach(r) {
 }
 function showLost(r,givenUp=false) {
   const el=$('lost'),s=Math.round((Date.now()-r.away)/1000);
-  if(at==='connecting' && $('patience')) {$('patience').textContent=givenUp?T('The host is not there. Try again later with the same link.'):T('The host is not answering yet. Trying again…');if(givenUp) return;}
+  if(at==='connecting' && $('patience')) {$('patience').textContent=givenUp?T('The host is not there. Try again later with the same link.'):r.blocked?T('This network lets nobody through to the host. Is there a Wi-Fi you could use?'):T('The host is not answering yet. Trying again…');if(givenUp) return;}
   if(s<2) return setTimeout(()=>{if(room===r && r.away) showLost(r);},2100);
   const html=`<span><b>${givenUp?T('The host is gone.'):T('Connection lost.')}</b> ${givenUp?T('You can try again or leave. What you have seen is kept in your gallery.'):r.blocked && r.tries>1?T('This network lets nobody through to the host. Is there a Wi-Fi you could use?'):T('The game goes on as soon as the line is back.')}</span><span class="row">${givenUp?`<button class="btn small go" data-k="again">${T`Try again`}</button>`:''}<button class="btn small" data-k="leave">${T`Leave`}</button></span>`;
   el.hidden=at==='connecting';
@@ -3658,7 +3673,8 @@ function hangUp(r,forget=false) {
 function failed(r,message) {
   if(r!==room) return;
   const code=r.code,host=r.host && !r.returning;
-  hangUp(r);if(host) forgetSeat(r);
+  // Who never got in has no seat to come back to. With one, the next try would wait for ever instead of saying what is wrong.
+  hangUp(r,!r.returning);
   home(message,host?'':code);
 }
 

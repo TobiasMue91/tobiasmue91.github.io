@@ -39,6 +39,11 @@ async function networks() {
             });
             console.log(`  ${name} to a host ${host === 'mobile' ? 'on mobile data' : 'at home'}${relay ? ', with a relay' : ''}: ${got} (${((Date.now() - from) / 1000).toFixed(1)} s)`);
             assert.equal(got, way, `${name} to a host (${host})`);
+            // The message is easily tapped away. A second try must not wait for ever, it says the same again.
+            if (got === 'told why') {
+                assert.ok(!await d.ask(() => $('resume')), 'a seat is offered to somebody who never had one');
+                await d.tap('#join'); await d.until(() => $('home').hidden); await d.until(() => !$('home').hidden && /Switch to Wi-Fi/.test(document.body.innerText), null, 40000);
+            }
         }));
         assert.deepEqual(t.errors, []);
     });
