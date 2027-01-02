@@ -51,18 +51,20 @@ export async function openTable({online = false, own = null} = {}) {
                 const file = join(ROOT, decodeURIComponent(url.pathname));
                 return file.startsWith(ROOT) && existsSync(file) && statSync(file).isFile() ? route.fulfill({contentType:TYPES[extname(file)] || 'application/octet-stream', body:readFileSync(file)}) : route.fulfill({status:404, body:''});
             }
+            // With `turn`, the Worker in util/relay/ is played and hands out the key to the lab's relay; without, it does not answer.
+            if (/^relay\./.test(url.host) && turn) return route.fulfill({contentType:'application/json', headers:{'access-control-allow-origin':'*'}, body:JSON.stringify({iceServers:[{urls:['turn:turn.inn.test:3478?transport=udp', 'turn:turn.inn.test:3478?transport=tcp'], username:'inn', credential:'inn'}]})});
             if (url.pathname.endsWith('peerjs.min.js')) return route.fulfill({contentType:'text/javascript', headers:{'access-control-allow-origin':'*'}, body:lib});
             return online && /fonts\.(googleapis|gstatic)\.com/.test(url.host) ? route.continue() : route.abort();
         });
-        await context.addInitScript(([broken, turn]) => {
+        await context.addInitScript(broken => {
             window.__wire = [];
             const listen = ch => ch.addEventListener('message', e => { if (e.data instanceof ArrayBuffer) window.__wire.push(new TextDecoder().decode(e.data)); });
             const Real = window.RTCPeerConnection, make = Real.prototype.createDataChannel;
             Real.prototype.createDataChannel = function (...a) { const ch = make.apply(this, a); listen(ch); return ch; };
-            window.RTCPeerConnection = class extends Real { constructor(c, ...a) { super(turn ? {...c, iceServers:[...(c?.iceServers || []), {urls:['turn:turn.inn.test:3478?transport=udp', 'turn:turn.inn.test:3478?transport=tcp'], username:'inn', credential:'inn'}]} : c, ...a); this.addEventListener('datachannel', e => listen(e.channel)); } };
+            window.RTCPeerConnection = class extends Real { constructor(c, ...a) { super(c, ...a); this.addEventListener('datachannel', e => listen(e.channel)); } };
             if (broken === 'database') IDBFactory.prototype.open = () => { throw new DOMException('no', 'SecurityError'); };
             if (broken === 'full') IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError'); };
-        }, [broken, turn]);
+        }, broken);
         const d = {name, context, page:null};
         d.open = async (query = '') => {
             d.page = await context.newPage();

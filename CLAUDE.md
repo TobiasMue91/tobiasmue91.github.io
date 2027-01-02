@@ -345,6 +345,8 @@ merged afterwards, so before you report that yours is done, and whenever you ret
   that holds the key, so nothing sensitive is in the pages.
 - **Firebase** — 6 pages share one project via `firebase.js` for multiplayer, highscores and saved
   plans. Everything else runs entirely client-side.
+- **Relay** — The Scribble Inn's devices talk to each other directly (PeerJS). Where a mobile network or an office allows no such line, Cloudflare's TURN passes it on;
+  the Worker in `util/relay/` hands out keys to it, its README says how. The page works without it, but not on such networks.
 - **Feedback** — `feedback/index.html` (linked by `related.js` beside every "Play next" / "Related tools") sends notes through the Worker in
   `util/feedback/` to a private GitHub repository; its README says how. No logs and no IP addresses: the site promises no tracking.
 
