@@ -1,6 +1,6 @@
 // npm run test:scribble_inn — The Scribble Inn: the rules in Node, then whole evenings in Chromium.
 //   -- rules            only the rules, no browser (a second)
-//   -- evening hosts …  only these parts: two, crowd, evening, dropouts, hosts, gallery, party, extend, gossip, titles, corpse, german (each can run beside the others)
+//   -- evening hosts …  only these parts: two, crowd, evening, dropouts, hosts, gallery, party, extend, gossip, titles, corpse, colours, german (each can run beside the others)
 // Four and more browser contexts sit at one table and play over real WebRTC; see scribble_inn_table.mjs for what is played and what is real.
 // It promises: all games run from the lobby to the end and back into the same room; a device that drops out, reloads or comes late holds nobody
 // up and gets its pictures; nothing secret reaches a device before its time (every byte received, stored and shown is searched); all galleries are
@@ -46,6 +46,11 @@ function words() {
     assert.equal(Ink.apply(ops, {n:1, undo:1}).length, 0);
     assert.ok(Ink.blank([a, {x:1}]) && !Ink.blank([a]));
     assert.ok(!Ink.picture([{c:1, s:1, p:['<b>', 1]}]) && !Ink.picture('x'));
+    // The paint box, the players' colours and every mixed one; nothing between and beyond.
+    for (const c of [0, 13, 20, 31, Ink.MIXED, Ink.MIXED + 0xffffff]) assert.ok(Ink.op({c, s:1, p:[1, 1]}), c);
+    for (const c of [-1, 14, 19, 32, Ink.MIXED - 1, 2 * Ink.MIXED, Ink.MIXED + .5, '#8d8a86']) assert.ok(!Ink.op({c, s:1, p:[1, 1]}), c);
+    assert.deepEqual(Ink.apply([], {n:0, op:{c:3, f:[5, 5], n:1, evil:'x'}}), [{c:3, f:[5, 5], n:1}]);
+    assert.deepEqual(Ink.apply([], {n:0, op:{c:3, f:[5, 5]}}), [{c:3, f:[5, 5]}]);
 }
 
 /* ---------- Fake Artist ---------- */
@@ -1090,8 +1095,74 @@ function listen() {
 }
 const ENGLISH = /\b(the|and|you|your|yours|are|of|with|for|it|to|this|that|from|who|what|draw|draws|drawing|drew|picture|pictures|guess|waiting|next|round|rounds|leave|close|settings|everybody|nobody|turn|title|titles|word|words|page|back|by|points|player|players|like|figure|stroke|strokes|left|got|done|save|share|best|copy|away|team is|room)\b/i;
 const GERMAN = /[äöüß„]|\b(der|die|das|und|ist|sind|nicht|ein|eine|dein|deine|ihr|wir|auf|mit|von|noch|hat|Raum|Runde|Leute|Bild|Bilder)\b/;
-const heard = async d => ({said:await d.ask(() => [...__said]), missing:await d.ask(() => [...T.missing])});
 
+await parts('colours', () => part('every colour there is, mixed by touch and by mouse', async t => {
+    const D = [await t.device('Ada', {lang:'de-DE'}), await t.device('Bo', {touch:false, width:1366, height:768, lang:'de-DE'})], seen = {};
+    await t.gather(D); await choose(D[0], 'name-that-scribble'); await D[0].tap('#start');
+    const tool = d => d.ask(() => ({...frame.sheet.tool, open:!!document.querySelector('.mix'), own:Mixes.own - Ink.MIXED, last:Mixes.last.map(c => c - Ink.MIXED), n:frame.sheet.ops.length, op:frame.sheet.ops.at(-1)}));
+    const pixel = (d, x, y) => d.ask(([x, y]) => [...frame.sheet.base.getContext('2d').getImageData(x * 1.25, y * 1.25, 1, 1).data].slice(0, 3), [x, y]);
+    for (let k = 0; k < 2; k++) {
+        await scribbleTurn(D, k, {during: async (d, [friend]) => {
+            const touch = d === D[0], tap = async (sel, x, y) => { const b = await d.page.locator(sel).boundingBox(), at = [b.x + b.width * x, b.y + b.height * y]; await (touch ? d.page.touchscreen.tap(...at) : d.page.mouse.click(...at)); };
+            seen[d.name] = true;
+            // The panel hides neither the picture nor any part of itself, whatever the screen.
+            const was = d.page.viewportSize();
+            for (const [width, height] of [[740, 340], [667, 320], [320, 568], [360, 640], [390, 664], [768, 1024], [1440, 900]]) {
+                await d.page.setViewportSize({width, height}); await d.page.waitForTimeout(150);
+                await d.tap('[data-do=mix]');
+                const bad = await d.ask(() => {
+                    const m = document.querySelector('.mix').getBoundingClientRect(), s = $('sheet').getBoundingClientRect(), f = document.querySelector('.tones').getBoundingClientRect();
+                    return [m.left < 0 || m.top < 0 || m.right > innerWidth || m.bottom > innerHeight ? 'sticks out' : '', Math.min(m.right, s.right) - Math.max(m.left, s.left) > 1 && Math.min(m.bottom, s.bottom) - Math.max(m.top, s.top) > 1 ? 'hides the picture' : '', f.height < 60 ? 'too flat: ' + f.height : '',
+                        ...[...document.querySelectorAll('.mix button')].map(b => { const r = b.getBoundingClientRect(); return r.width < 27 || r.height < 34 ? 'a small button: ' + r.width + ' x ' + r.height : ''; })].filter(Boolean);
+                });
+                assert.deepEqual(bad, [], `the colours at ${width} x ${height}`);
+                await d.tap('.mix [data-do=shut]');
+            }
+            await d.page.setViewportSize(was); await d.page.waitForTimeout(150);
+            // A grey is one tap away, and what is touched counts at once.
+            await d.tap('.colors [data-c="11"]'); await d.tap('[data-do=mix]');
+            await tap('.tones', .004, .5); let now = await tool(d);
+            assert.ok(now.open && now.c >= 1 << 24 && new Set([now.own >> 16, now.own >> 8 & 255, now.own & 255]).size === 1, 'the left edge is not grey: ' + now.own.toString(16));
+            await tap('.hue', .8, .5); now = await tool(d); assert.ok((now.own & 255) > (now.own >> 8 & 255) + 60, 'the hue does nothing on a grey');
+            await tap('.tones', .996, .004); now = await tool(d); assert.ok([now.own >> 16, now.own >> 8 & 255, now.own & 255].includes(255) && [now.own >> 16, now.own >> 8 & 255, now.own & 255].includes(0), 'no full colour in the corner');
+            await d.tap('.colors [data-c="11"]'); await d.tap('.shades .dot:nth-child(5)'); now = await tool(d);
+            const dark = now.c, rgb = [now.own >> 16, now.own >> 8 & 255, now.own & 255]; assert.ok(now.open && rgb[0] < 0x8d && rgb[0] > 0x50);
+            // The first touch of the sheet shuts the panel and is a stroke already.
+            await d.tap('.colors [data-c="11"]'); await d.draw([[200, 500], [1000, 500], [1000, 900], [200, 900], [200, 500]]);
+            assert.ok(!(await tool(d)).open);
+            await d.tap('[data-k=fill]'); await d.draw([[600, 700], [600, 700]]);
+            await d.tap('[data-k=fill]'); await d.tap('.own'); assert.equal((await tool(d)).c, dark); await d.draw([[600, 470], [600, 930]]);
+            assert.deepEqual((await tool(d)).last[0], dark - (1 << 24));
+            // Paint stops at a line that is only a little darker; poured the old way it runs over it, and old pictures keep that look.
+            await d.tap('[data-k=fill]'); await d.tap('.colors [data-c="4"]'); await d.draw([[400, 700], [400, 700]]);
+            await d.until(() => frame.sheet.ops.at(-1).f && !frame.sheet.behind);
+            assert.deepEqual([await pixel(d, 300, 700), await pixel(d, 800, 700), await pixel(d, 600, 700)], [[248, 203, 52], [141, 138, 134], rgb]);
+            const old = await d.ask(() => { const cv = picture([...frame.sheet.ops.slice(0, -1), {c:4, f:frame.sheet.ops.at(-1).f}]); return [...cv.getContext('2d').getImageData(1000, 875, 1, 1).data].slice(0, 3); });
+            assert.deepEqual(old, [248, 203, 52], 'an old picture looks different now');
+            // The pipette takes the colour that was chosen, also at the edge of a line, and the bucket stays in the hand.
+            await d.tap('[data-do=mix]'); await d.tap('[data-do=pick]'); const n = (await tool(d)).n; await d.draw([[300, 200], [300, 850], [593, 850]]);
+            now = await tool(d); assert.deepEqual([now.c, now.kind, now.n], [dark, 'fill', n]);
+            // The friend has the same picture.
+            await friend.until(n => frame?.sheet?.ops.length === n && !frame.sheet.behind, n); await friend.ask(() => { frame.sheet.load(frame.sheet.ops); });
+            for (const p of [[300, 700], [800, 700], [600, 700]]) assert.deepEqual(await pixel(friend, ...p), await pixel(d, ...p));
+            if (!touch) {
+                await d.tap('[data-do=mix]'); await d.page.fill('.mix input', '#abc'); assert.equal((await tool(d)).own, 0xaabbcc);
+                await d.page.fill('.mix input', 'nonsense'); assert.equal((await tool(d)).own, 0xaabbcc);
+                await d.page.focus('.tones'); await d.page.keyboard.press('ArrowDown'); assert.ok(((await tool(d)).own & 255) < 0xcc);
+                await d.page.keyboard.press('Escape'); assert.ok(!(await tool(d)).open && await d.ask(() => document.activeElement.dataset.do === 'mix'));
+            }
+        }});
+        await next(D);
+    }
+    assert.deepEqual(seen, {Ada:true, Bo:true});
+    assert.deepEqual(await D[0].ask(() => [...T.missing]), []);
+    // The mixed colours are still there after a reload, and a damaged store does no harm.
+    const last = await D[0].ask(() => Mixes.last.length); assert.ok(last > 0);
+    await reload(D[0]); assert.equal(await D[0].ask(() => Mixes.last.length), last);
+    await D[0].ask(() => localStorage.setItem('scribbleInn.mix', '{"own":"x","last":[1,null,"<b>"]}')); await reload(D[0]);
+    assert.deepEqual(await D[0].ask(() => [paint(Mixes.own), Mixes.last]), ['#1fa79a', []]);
+}));
+const heard = async d => ({said:await d.ask(() => [...__said]), missing:await d.ask(() => [...T.missing])});
 await parts('german', () => part('German beside English', async t => {
     // English is what everybody gets who does not have German first. A choice made by hand outlasts a reload, and the browser's language.
     for (const [lang, want] of [['en-US', 'en'], ['fr-FR', 'en'], ['nl-NL', 'en'], ['de-DE', 'de'], ['de-AT', 'de']]) {
