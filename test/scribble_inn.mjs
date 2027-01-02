@@ -1,6 +1,6 @@
 // npm run test:scribble_inn — The Scribble Inn: the rules in Node, then whole evenings in Chromium.
 //   -- rules            only the rules, no browser (a second)
-//   -- evening hosts …  only these parts: evening, dropouts, hosts, gallery, party, extend, gossip, titles, corpse (each can run beside the others)
+//   -- evening hosts …  only these parts: two, crowd, evening, dropouts, hosts, gallery, party, extend, gossip, titles, corpse (each can run beside the others)
 // Four and more browser contexts sit at one table and play over real WebRTC; see scribble_inn_table.mjs for what is played and what is real.
 // It promises: all games run from the lobby to the end and back into the same room; a device that drops out, reloads or comes late holds nobody
 // up and gets its pictures; nothing secret reaches a device before its time (every byte received, stored and shown is searched); all galleries are
@@ -12,7 +12,9 @@ import {inflateSync} from 'node:zlib';
 const page = readFileSync(new URL('../games/scribble_inn.html', import.meta.url), 'utf8');
 const source = id => page.split(`<script id="${id}">`)[1].split('</script>')[0];
 const {Words, Ink, Fake, Scribble, Bench, Gossip, Titles, Corpse, dice, validNames} = Function(source('words') + source('rules') + '\nreturn {Words, Ink, Fake, Scribble, Bench, Gossip, Titles, Corpse, dice, validNames};')();
-const NAMES = ['Ada', 'Bo', 'Cal', 'Dee', 'Eli', 'Fay', 'Gio', 'Hal'], NOBODY = Array(8).fill(0);
+const NAMES = ['Ada', 'Bo', 'Cal', 'Dee', 'Eli', 'Fay', 'Gio', 'Hal', 'Ivy', 'Jon', 'Kit', 'Lou'], NOBODY = Array(12).fill(0);
+// Somebody different each time, and every number of players a game takes.
+const crowd = (G, seed) => G.players[0] + seed % (G.players[1] - G.players[0] + 1);
 const wanted = process.argv.slice(2).filter(a => !a.startsWith('-')), parts = (name, run) => wanted.length && !wanted.includes(name) ? null : run();
 
 /* ---------- words and ink ---------- */
@@ -49,8 +51,8 @@ function words() {
 /* ---------- Fake Artist ---------- */
 function fakeArtist() {
     const config = {...Fake.start('en')}, lines = [[1, 2, 900, 820], [3, 4]];
-    const deal = o => Fake.deal({names:NAMES, config, used:[], seed:1, id:1, now:0, ...o});
-    for (const bad of [['Ada', 'ada', 'Eli'], ['A', 'B'], [...NAMES, 'Ivy']]) assert.throws(() => deal({names:bad}));
+    const deal = o => Fake.deal({names:NAMES.slice(0, 8), config, used:[], seed:1, id:1, now:0, ...o});
+    for (const bad of [['Ada', 'ada', 'Eli'], ['A', 'B'], NAMES.slice(0, 11)]) assert.throws(() => deal({names:bad}));
     for (const bad of [[], [[]], [[0]], [[-1, 0]], [[1, 1001]], [[1, 2], [3, 4], [5, 6]]]) assert.equal(Fake.validLines(bad), false);
     for (const lang of ['en', 'de', 'es', 'fr']) for (const t of config.topics) {
         const s = deal({config:{...config, lang, topics:[t]}, seed:77 + t}).state;
@@ -79,7 +81,7 @@ function fakeArtist() {
         }
     }
     for (let seed = 0; seed < 600; seed++) {
-        const n = 3 + seed % 6, names = NAMES.slice(0, n);
+        const n = crowd(Fake, seed), names = NAMES.slice(0, n);
         let s = deal({names, seed:seed * 6133039, id:seed, now:1000}).state;
         const {id, fake, word} = s;
         for (let k = 0; k < n; k++) {
@@ -148,8 +150,8 @@ function nameThatScribble() {
     for (const bad of [{secs:7}, {rounds:4}, {teams:1}, {topics:[9]}]) assert.throws(() => deal({config:{...base, ...bad}}));
     assert.throws(() => deal({config:{...base, teams:true}, teams:[0, 1, 1, 1]}));
     for (let seed = 0; seed < 200; seed++) {
-        const n = 3 + seed % 6, names = NAMES.slice(0, n), {state:s, used} = deal({names, seed, config:{...base, rounds:1 + seed % 3}});
-        for (let i = 0; i < n; i++) assert.equal(s.turns.filter(t => t === i).length, 1 + seed % 3);
+        const n = crowd(Scribble, seed), names = NAMES.slice(0, n), {state:s, used} = deal({names, seed, config:{...base, rounds:1 + seed % 3}});
+        for (let i = 0; i < n; i++) assert.equal(s.turns.filter(t => t === i).length, (1 + seed % 3) * (n === 2 ? 2 : 1));
         assert.ok(s.turns.every((t, k) => !k || t !== s.turns[k - 1]));
         assert.equal(new Set(used).size, used.length); assert.equal(used.length, s.turns.length * 3);
     }
@@ -202,6 +204,22 @@ function nameThatScribble() {
     assert.equal(Scribble.tick(s, s.until, NOBODY).why, 'time');
     while (!Scribble.over(s)) s = Scribble.push(s, 0);
     assert.ok(s.scores.every(Number.isFinite));
+    // Two play together: twice as many turns, and what they find is counted for both.
+    let p = deal({names:NAMES.slice(0, 2), config:{...base, rounds:2}}).state;
+    assert.equal(p.turns.length, 8); assert.deepEqual(p.solved, Array(8).fill(null));
+    for (let t = 0; t < 8; t++) {
+        const at = t * 200000, other = 1 - p.drawer;
+        p = Scribble.move(p, p.drawer, {id:9, t, type:'pick', n:0}, at, NOBODY);
+        assert.ok(!JSON.stringify(Scribble.view(p, other)).includes(`"${p.word.split('/')[0]}"`));
+        p = t === 3 ? Scribble.tick(p, at + 80000, NOBODY) : Scribble.move(p, other, {id:9, t, type:'guess', text:p.word.split('/')[0]}, at + (t % 2 ? 70000 : 2000), NOBODY);
+        assert.deepEqual([p.phase, p.solved.filter(Number.isFinite).length], ['show', t + 1]);
+        assert.deepEqual(Scribble.restore(structuredClone(p)), p);
+        p = Scribble.push(p, at + 90000);
+    }
+    assert.equal(p.phase, 'end'); assert.ok(p.solved[0] > 90 && p.solved[1] > 0 && p.solved[1] < 80 && p.solved[3] === 0);
+    assert.equal(p.scores[0], p.scores[1]); assert.equal(Scribble.restore({...p, solved:null}), null);
+    assert.equal(deal().state.solved, null);
+    assert.throws(() => deal({names:['Ada']}));
     // Teams: one's own side first, then a steal.
     let t = deal({names:NAMES.slice(0, 5), teams:[0, 0, 1, 1, 1], config:{...base, teams:true, rounds:1}}).state;
     assert.equal(t.turns.length, 6); assert.ok(t.turns.every((x, k) => !k || t.teams[x] !== t.teams[t.turns[k - 1]]));
@@ -217,9 +235,9 @@ function nameThatScribble() {
 /* ---------- the three games in which all work at once ---------- */
 // Plays a round with players who hand in, dawdle, scribble on without handing in, leave and come back, all by the dice, and looks at every view.
 function playAlone(G, config, seed, {wild = true, look = () => {}} = {}) {
-    const pick = dice(seed * 7919 + 1), n = 3 + seed % 6, names = NAMES.slice(0, n), id = 1000 + seed;
+    const pick = dice(seed * 7919 + 1), n = crowd(G, seed), names = NAMES.slice(0, n), id = 1000 + seed;
     let now = 1e6, s = G.deal({names, config, used:[], seed:seed * 6133039 >>> 0, id, now}).state, ticks = 0, mark = 0;
-    const gone = Array(8).fill(0), seen = new Map(), marks = new Map();
+    const gone = Array(12).fill(0), seen = new Map(), marks = new Map();
     const step = f => { const next = f(s); if (next !== s) { s = next; look(s, {n, marks}); } };
     while (!G.over(s)) {
         assert.ok(++ticks < 4000, `a round does not end: ${JSON.stringify({...s, pics:0}).slice(0, 600)}`);
@@ -246,12 +264,13 @@ function playAlone(G, config, seed, {wild = true, look = () => {}} = {}) {
     return {s, ticks, n};
 }
 function pubGossip() {
-    for (const n of [3, 4, 5, 6, 7, 8]) {
-        const w = Bench.weave(n);
+    for (const n of [3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
+        const steps = Gossip.steps(n), w = Bench.weave(n);
         assert.equal(new Set(w).size, n);
         const s = Gossip.deal({names:NAMES.slice(0, n), config:Gossip.start('en'), seed:n, id:1}).state;
-        for (let t = 0; t < n; t++) assert.equal(new Set(s.names.map((_, i) => Gossip.paper(s, i, t))).size, n, 'two have the same paper');
-        for (let i = 0; i < n; i++) assert.equal(new Set(s.names.map((_, t) => Gossip.paper(s, i, t))).size, n, 'somebody gets a paper twice');
+        assert.equal(steps, n > 8 ? 6 : n);
+        for (let t = 0; t < steps; t++) assert.equal(new Set(s.names.map((_, i) => Gossip.paper(s, i, t))).size, n, 'two have the same paper');
+        for (let i = 0; i < n; i++) assert.equal(new Set(Array.from({length:steps}, (_, t) => Gossip.paper(s, i, t))).size, steps, 'somebody gets a paper twice');
     }
     for (const bad of [{secs:7}, {from:'x'}, {topics:[]}, {custom:true, words:['a', 'b', 'c', 'd']}]) assert.ok(!Gossip.validConfig({...Gossip.start('en'), ...bad}));
     let skipped = 0;
@@ -273,7 +292,7 @@ function pubGossip() {
         for (const chain of s.chains) {
             assert.ok(chain.length && chain[0].text, 'a story without a beginning');
             chain.forEach((p, k) => assert.ok(!k || !!p.pic !== !!chain[k - 1].pic, 'words and pictures take turns'));
-            if (!wild) assert.equal(chain.length, n + (config.from === 'house')); else if (chain.length < n) skipped++;
+            if (!wild) assert.equal(chain.length, Gossip.steps(n) + (config.from === 'house')); else if (chain.length < Gossip.steps(n)) skipped++;
             const people = chain.map(p => p.by).filter(x => x !== null);
             assert.equal(new Set(people).size, people.length);
         }
@@ -290,6 +309,7 @@ function pubGossip() {
 }
 function forgedTitles() {
     let prizes = 0;
+    assert.throws(() => Titles.deal({names:NAMES.slice(0, 9), config:Titles.start('en'), seed:1, id:1}));
     for (let seed = 0; seed < 300; seed++) {
         const config = {...Titles.start(seed % 2 ? 'de' : 'en'), rounds:1 + seed % 2}, albums = new Map();
         const {s, n} = playAlone(Titles, config, seed, {wild:seed % 3 > 0, look:s => {
@@ -351,7 +371,9 @@ function exquisiteCorpse() {
         assert.equal(albums.size, s.figures.filter(f => f.some(p => p.by !== null)).length);
         for (const a of albums.values()) {
             const people = a.pages().map(p => p.by).filter(x => x !== null);
-            assert.equal(a.pages().length, 3); assert.equal(new Set(people).size, people.length);
+            assert.equal(a.pages().length, 3);
+            // Two people share out the three parts: whoever drew the head draws the legs, and never the body in between.
+            if (n === 2) { const [x, y, z] = a.pages().map(p => p.by); assert.ok(x === null || x !== y); assert.ok(y === null || y !== z); } else assert.equal(new Set(people).size, people.length);
             if (!wild) { assert.equal(people.length, 3); assert.equal(a.pages()[1].ops.length, 2, 'the line goes on over the fold'); }
         }
     }
@@ -361,7 +383,7 @@ console.log('rules ok: words in 4 languages, 600 Fake Artist rounds, guesses, po
 if (wanted.includes('rules') && wanted.length === 1) process.exit(0);
 
 /* ---------- Chromium ---------- */
-const {openTable} = await import('./scribble_inn_table.mjs');
+const {openTable, robot} = await import('./scribble_inn_table.mjs');
 const table4 = [['Ada', {width:1440, height:900, touch:false}], ['Bo', {}], ['Cal', {width:844, height:390}], ['Dee', {width:360, height:640}]];
 // Words that occur nowhere else, so that finding one means it was sent.
 const SECRET = Array.from({length:12}, (_, i) => `Geheimwort${'abcdefghijkl'[i]}${i}quux`);
@@ -441,6 +463,69 @@ async function fitsEverywhere(d, controls) {
 }
 const next = D => D[0].ask(() => hostPush(table.round.view));
 const paper = d => d.ask(() => { const c = frame.sheet.base, p = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 7; for (let i = 0; i < p.length; i += 4) h = Math.imul(h, 31) + p[i] * 3 + p[i + 1] * 5 + p[i + 2] | 0; return h; });
+
+await parts('two', () => part('two people: words together, figures in turns', async t => {
+    const D = await sit(t, [['Ada', {width:1280, height:800, touch:false}], ['Bo', {}]]);
+    await t.gather(D, '?game=pub-gossip');
+    const lobby = d => d.ask(() => ({fit:Object.fromEntries([...document.querySelectorAll('#picker .frame')].map(b => [b.dataset.game, !b.classList.contains('unfit')])), bar:$('startbar').innerText, start:!!$('start') && !$('start').disabled}));
+    for (const d of D) {
+        const l = await lobby(d);
+        assert.deepEqual(l.fit, {'fake-artist':false, 'name-that-scribble':true, 'pub-gossip':false, 'forged-titles':false, 'exquisite-corpse':true});
+        assert.match(l.bar, /Pub Gossip needs 3 players: 1 more to go/); assert.ok(!l.start);
+    }
+    await choose(D[0], 'name-that-scribble');
+    await settings(D[0], 'name-that-scribble', {custom:true, words:SECRET, rounds:1, hints:false});
+    assert.match((await lobby(D[0])).bar, /A round for 2: 4 drawings/);
+    await D[0].tap('#start');
+    for (let k = 0; k < 4; k++) {
+        if (k === 2) {
+            // One word they do not get; and the one who guesses reloads on the way.
+            await D[0].until(() => table.round.view.t === 2 && table.round.view.phase === 'pick');
+            const a = byName(D, (await seatNames(D))[(await secretState(D[0])).drawer]), b = D.find(d => d !== a);
+            await a.tap('.words .btn'); await a.until(() => table.round.view.phase === 'draw');
+            await reload(b); await b.until(() => table?.round?.view.phase === 'draw' && $('guess') && document.querySelector('.tally .hit,.tally .quick'));
+            // The host's device runs the round and has to know; a guest's must not.
+            if (b !== D[0]) await nowhere(b, [(await secretState(D[0])).word], 'while guessing');
+            await next(D);
+        } else await scribbleTurn(D, k);
+        for (const d of D) await d.until(k => table.round.view.phase === 'show' && table.round.view.t === k && document.querySelectorAll('.tally li').length === 4, k);
+        await next(D);
+    }
+    for (const d of D) { await d.until(() => at.startsWith('curtain.')); assert.match(await d.ask(() => document.body.innerText), /3 of 4 words!/); }
+    await sameGallery(D, 3);
+    await D[0].tap('[data-k=lobby]'); await Promise.all(D.map(d => d.until(() => at === 'lobby')));
+    await choose(D[0], 'exquisite-corpse'); await D[0].tap('#start');
+    for (const d of D) await d.ask(robot, {seed:D.indexOf(d) + 1, skill:2, pace:120});
+    for (const d of D) { await d.until(() => at.startsWith('curtain.'), null, 90000); assert.deepEqual(await d.ask(() => { __bot.stop(); return __bot.errors; }), []); }
+    const figures = (await sameGallery(D, 5)).filter(x => x.kind === 'stack');
+    assert.equal(figures.length, 2);
+    for (const f of figures) { const [x, y, z] = f.pages.map(p => p.by.name); assert.ok(x === z && x !== y && f.by.length === 2); }
+}));
+
+await parts('crowd', () => part('a full house of twelve', async t => {
+    const D = await sit(t, NAMES.map((n, i) => [n, i ? i % 3 ? {width:360, height:640} : {width:844, height:390} : {width:1280, height:800, touch:false}]));
+    const code = await t.gather(D, '?game=exquisite-corpse');
+    assert.equal(await D[11].ask(() => new Set(table.seats.map(s => s.hue)).size), 12);
+    const late = await t.device('Max', {});
+    await late.open('?room=' + code); await late.page.fill('#nickname', 'Max'); await late.tap('#join');
+    await late.until(() => document.body.innerText.includes('The room is full: 12 players are in.')); await late.close();
+    assert.deepEqual(await D[5].ask(() => [...document.querySelectorAll('#picker .unfit')].map(b => b.dataset.game + ' ' + b.querySelector('.fit').textContent)), ['fake-artist Up to 10 players', 'forged-titles Up to 8 players']);
+    await D[0].tap('#start');
+    for (const [i, d] of D.entries()) await d.ask(robot, {seed:i + 1, skill:1, pace:250, next:false});
+    await D[0].until(() => table.round.view.phase === 'show', null, 90000);
+    // A reload of the host in the middle, with more than ten at the table.
+    await reload(D[0]); await D[0].until(() => table?.round?.view.phase === 'show' && table.seats.filter(s => s.here).length === 12, null, 60000);
+    while (!await D[0].ask(() => table.round.over)) { await next(D); await D[0].page.waitForTimeout(60); }
+    assert.equal((await sameGallery(D, 12)).filter(x => x.by.length === 3).length, 12);
+    for (const d of D) assert.deepEqual(await d.ask(() => __wire && window.__bot ? (__bot.stop(), __bot.errors) : []), []);
+    await D[0].tap('[data-k=lobby]'); await choose(D[0], 'name-that-scribble'); await settings(D[0], 'name-that-scribble', {custom:true, words:SECRET, rounds:1});
+    await D[0].tap('#start'); await scribbleTurn(D, 0);
+    for (const d of D) {
+        await d.until(() => table.round.view.phase === 'show');
+        const out = await d.ask(() => [...document.querySelectorAll('.people li')].filter(e => { const b = e.getBoundingClientRect(); return b.left < -1 || b.right > innerWidth + 1 || b.top < 0 || b.bottom > innerHeight + 1; }).length);
+        assert.equal(out, 0, d.name + ' does not see everybody');
+    }
+}));
 
 await parts('evening', () => part('a whole evening in one room', async t => {
     const D = await sit(t), code = await t.gather(D, '?game=fake-artist'), guests = D.slice(1);
