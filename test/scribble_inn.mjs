@@ -258,8 +258,9 @@ function pubGossip() {
     for (let seed = 0; seed < 240; seed++) for (const wild of [false, true]) {
         const config = {...Gossip.start(seed % 2 ? 'de' : 'en'), from:seed % 3 ? 'own' : 'house', secs:seed % 5 ? 90 : 0};
         if (!config.secs && wild) continue;
-        const albums = new Map(), {s, n} = playAlone(Gossip, config, seed, {wild, look:s => {
+        const ends = new Set(), albums = new Map(), {s, n} = playAlone(Gossip, config, seed, {wild, look:s => {
             for (const a of Gossip.albums(s)) albums.set(a.n, a);
+            if (s.phase === 'show') { const v = Gossip.view(s, 0), chain = s.chains[s.at.c]; assert.equal(v.pages.length, Math.min(s.at.k + 1, chain.length)); assert.equal(v.moral, s.at.k === chain.length); if (v.moral) { assert.ok(v.last); ends.add(s.at.c); } }
             if (s.phase === 'work') {
                 assert.equal(Gossip.albums(s).length, 0, 'a story gets out early');
                 for (let i = 0; i < s.names.length; i++) {
@@ -277,6 +278,7 @@ function pubGossip() {
             assert.equal(new Set(people).size, people.length);
         }
         assert.equal(albums.size, s.chains.filter(c => c.some(p => p.pic)).length);
+        assert.equal(ends.size, s.chains.filter(c => c.some(p => p.pic) && c.length > 2).length, 'a story without its moral');
         for (const a of albums.values()) assert.ok(a.pages().every(p => p.ops ? Ink.picture(p.ops) && p.ops.length : p.text));
     }
     assert.ok(skipped > 50, 'the dice did not drop anybody');
@@ -287,6 +289,7 @@ function pubGossip() {
     assert.equal(Gossip.move(s, 0, {id:5, type:'done', t:0}), s, 'an empty sheet cannot be handed in');
 }
 function forgedTitles() {
+    let prizes = 0;
     for (let seed = 0; seed < 300; seed++) {
         const config = {...Titles.start(seed % 2 ? 'de' : 'en'), rounds:1 + seed % 2}, albums = new Map();
         const {s, n} = playAlone(Titles, config, seed, {wild:seed % 3 > 0, look:s => {
@@ -294,7 +297,7 @@ function forgedTitles() {
             if (['title', 'vote', 'show'].includes(s.phase)) for (let i = 0; i < s.names.length; i++) {
                 const v = Titles.view(s, i), last = s.phase === 'show' && s.k === s.order.length - 1, w = s.wall[s.r];
                 assert.equal(v.title, i === w.by || last || s.phase !== 'title' && s.hits.includes(i) ? w.title : undefined, 'the title is out');
-                if (!last) assert.ok(!('gains' in v) && !JSON.stringify(v).includes('"truth":true'));
+                if (!last) assert.ok(!('gains' in v) && !('best' in v) && !JSON.stringify(v).includes('"truth":true'));
                 if (s.phase === 'vote') assert.ok(v.options.length >= 4 && new Set(v.options.map(Scribble.fold)).size === v.options.length, 'too few titles, or the same twice');
                 assert.deepEqual(Titles.pictures(s, i).map(p => p.key), [w.pic]);
             }
@@ -302,7 +305,10 @@ function forgedTitles() {
         }});
         if (seed % 3 === 0) assert.equal(albums.size, n * config.rounds);
         assert.ok(s.scores.every(x => x >= 0 && x % 50 === 0));
+        const prize = Titles.view(s, 0).best; if (prize) prizes++;
+        assert.ok(!prize || prize.caught >= 2 && prize.by.length && s.names[prize.by[0]]);
     }
+    assert.ok(prizes > 50, 'no forgery of the evening');
     // Who gets what.
     const names = NAMES.slice(0, 4), id = 9;
     let s = Titles.deal({names, config:{...Titles.start('en'), secs:120}, seed:11, id, now:0}).state;
