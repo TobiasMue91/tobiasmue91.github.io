@@ -369,6 +369,28 @@ adapting resolution. `offices`, `offices_desk` and `offices_buttons` do the same
 the letter, the menu and the title. `surface` draws every surface, whole and cracked, at four places in the air: a flying wall keeps its cracks where they are. `loading` holds the
 drawing that goes up while the page loads against the title it turns into: same camera, same pieces, same picture, for every kind of save, and no button that cannot be pressed yet. `SHOTS=dir` leaves a picture at each tool and step of the ending.
 
+## Cul-de-Slash
+
+```sh
+npm run test:slash                       # or: node test/cul_de_slash.mjs  (about forty seconds on four cores)
+npm run test:slash-browser               # the real page in Chromium (about two minutes; needs cdn.jsdelivr.net)
+node test/cul_de_slash.mjs pieces broom  # one piece, with its figures
+node test/cul_de_slash_browser.mjs reload book
+```
+
+`test/cul_de_slash.mjs` runs the DOM-free core between the marks `CORE` and `/CORE` of `games/cul_de_slash.html`. `plan`: every piece, node and
+artefact has its line, and the four written builds can be drawn. `fight`: a good player is at least twice as fast as one who only
+swings, who gets there all the same. `rules`: the one rule of each foe, what players stumbled over (holes one walks through, foes that walk home, the
+throw, the last blow with every weapon), the strength shown over a foe (by its kind, one more for a captain, never by the player), a lesson that hurts nobody, a first trick
+that is felt, and a second of grace from whoever stands out of sight. `pieces`: each piece beats some group of foes clearly faster than the same
+player without it. `save`: a summer packed in a fight comes back. `summer`: four players (`test/cul_de_slash_bot.cjs`) reach the ending with
+the whole picture drawn. Run it after touching any figure in there.
+
+`test/cul_de_slash_browser.mjs` plays the page itself: `first` (real mouse, keys and two thumbs at three sizes), `lesson` (the first minutes with the real controls, left and come back to, skipped), `escape` (one press opens the menu, the next closes it, and the music
+keeps its tempo), `reload` (left in the middle of a
+great fight, on the giant, before the last blow), `book` (drawing, keeping, starting over), `set` (the sliders, figures and bars, scratches
+that lie on what was struck), `picture` (the resolution gives way and comes back), `summer` (a whole one through the page's own events).
+
 ## Bottom of the Sea
 
 ```sh
