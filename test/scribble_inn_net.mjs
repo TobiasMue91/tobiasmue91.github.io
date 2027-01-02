@@ -37,7 +37,7 @@ async function networks() {
                 const all = [...(await room.conn.peerConnection.getStats()).values()], pair = all.find(x => x.type === 'candidate-pair' && x.nominated), kind = id => all.find(x => x.id === id).candidateType;
                 return [kind(pair.localCandidateId), kind(pair.remoteCandidateId)].includes('relay') ? 'relay' : 'direct';
             });
-            console.log(`  ${name} to a host ${host === 'mobile' ? 'on mobile data' : 'at home'}${relay ? ', with a relay' : ''}: ${got} (${((Date.now() - from) / 1000).toFixed(1)} s)`);
+            console.log(`  ${name} to a host ${host === 'mobile' ? 'on mobile data' : 'at home'}${relay === 'late' ? ', with a key that comes late' : relay ? ', with a relay' : ''}: ${got} (${((Date.now() - from) / 1000).toFixed(1)} s)`);
             assert.equal(got, way, `${name} to a host (${host})`);
             // The message is easily tapped away. A second try must not wait for ever, it says the same again.
             if (got === 'told why') {
@@ -49,6 +49,8 @@ async function networks() {
     });
     await Promise.all([meet('home', false, {Flatmate:'direct', Home:'direct', Mobile:'told why', Office:'told why'}), meet('mobile', false, {Flatmate:'direct', Home:'told why', Mobile:'told why'})]);
     await Promise.all([meet('home', true, {Home:'direct', Mobile:'relay', Office:'relay'}), meet('mobile', true, {Home:'relay', Mobile:'relay'})]);
+    // The key to the relay does not come at the first asking, for anybody: the page tries again by itself before it says that it cannot be done.
+    await meet('home', 'late', {Mobile:'relay', Office:'relay'});
     console.log('networks ok');
 }
 

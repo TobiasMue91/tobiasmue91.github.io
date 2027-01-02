@@ -1,10 +1,11 @@
 // npm run test:scribble_inn — The Scribble Inn: the rules in Node, then whole evenings in Chromium.
 //   -- rules            only the rules, no browser (a second)
-//   -- evening hosts …  only these parts: two, crowd, evening, dropouts, hosts, gallery, party, extend, gossip, titles, corpse, colours, german (each can run beside the others)
+//   -- evening hosts …  only these parts: two, crowd, evening, dropouts, hosts, gallery, party, extend, gossip, titles, corpse, colours, german, looks, return (each can run beside the others)
 // Four and more browser contexts sit at one table and play over real WebRTC; see scribble_inn_table.mjs for what is played and what is real.
 // It promises: all games run from the lobby to the end and back into the same room; a device that drops out, reloads or comes late holds nobody
 // up and gets its pictures; nothing secret reaches a device before its time (every byte received, stored and shown is searched); all galleries are
-// equal, also after a reload; a new game needs nothing but register(); who has a German browser plays in German, at one table with who plays in English.
+// equal, also after a reload; a new game needs nothing but register(); who has a German browser plays in German, at one table with who plays in English;
+// nothing is cut off on a small screen in either language; who comes with another device, or after leaving, gets their seat back, and an old page loads the new one.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {inflateSync} from 'node:zlib';
@@ -1233,5 +1234,116 @@ await parts('german', () => part('German beside English', async t => {
         evening([['Dee', {lang:'en-GB', ...wide}], ['Eli', {lang:'de-DE', ...wide}], ['Fay', {lang:'de-DE', width:360, height:640}]], ['pub-gossip', 'forged-titles'])]);
     // What goes into the gallery is the same for all, whatever they read it in.
     for (const D of rooms) assert.ok((await sameGallery(D, (await D[0].gallery()).length)).every(x => /^(Fake Artist|Name That Scribble|Exquisite Corpse|Pub Gossip|Forged Titles)$/.test(x.gameName)));
+}));
+
+// Nothing cut off, nothing over something else, in the longer of the two languages and with a long name, on every size of screen.
+const cutOff = d => d.ask(() => {
+    const out = [], seen = e => e.checkVisibility() && e.getBoundingClientRect().width, top = document.querySelector('dialog[open]') || document.body, name = e => (e.id || e.innerText || e.className).slice(0, 30);
+    for (const b of top.querySelectorAll('.btn,.title,.suspect')) {
+        if (!seen(b)) continue;
+        const r = b.getBoundingClientRect();
+        if (b.scrollWidth > b.clientWidth + 1 || [...b.querySelectorAll('svg,span')].some(x => { const q = x.getBoundingClientRect(); return q.left < r.left - 1 || q.right > r.right + 1; })) out.push('the button ' + name(b) + ' is too small for what it says');
+    }
+    for (const i of top.querySelectorAll('input[placeholder]')) if (seen(i)) {
+        const s = getComputedStyle(i), c = document.createElement('canvas').getContext('2d'); c.font = s.font;
+        if (c.measureText(i.placeholder).width > i.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) + 1) out.push(`“${i.placeholder}” does not fit into its field`);
+    }
+    const desk = $('desk'), people = desk?.querySelector('.people');
+    if (people && seen(people) && !people.closest('.scroll') && people.getBoundingClientRect().bottom > desk.getBoundingClientRect().bottom + 1) out.push('the row of people is cut in half');
+    const code = $('roomCode');
+    if (code) {
+        const line = document.createRange(); line.selectNodeContents(code);
+        const r = line.getBoundingClientRect(), board = code.parentElement.getBoundingClientRect();
+        if (Math.abs(r.left + r.right - board.left - board.right) > 24) out.push('the room code is not in the middle');
+        if ($('invite').getBoundingClientRect().top < r.bottom - 8) out.push('the buttons lie on the room code');
+    }
+    if ($('start') && !$('start').disabled && innerHeight > 520 && $('start').getBoundingClientRect().bottom > innerHeight) out.push('the host has to look for the button that starts');
+    const m = $('modal');
+    if (m.open && m.querySelector('.secret,h2[translate]') && m.querySelector('.go').getBoundingClientRect().bottom > m.getBoundingClientRect().bottom) out.push('the button under the secret word is out of sight');
+    const over = document.querySelector('.over');
+    if (over && over.scrollHeight > over.clientHeight + 1) out.push('what lies on the sheet does not fit on it');
+    return out;
+});
+await parts('looks', () => part('nothing is cut off, in German and on small screens', async t => {
+    const SIZES = [[320, 568], [360, 640], [390, 780], [740, 340], [844, 390], [768, 1024], [1366, 768]];
+    await Promise.all(['de-DE', 'en-GB'].map(async lang => {
+        const d = await t.device('Ada ' + lang, {lang}); await d.open(); await d.ask(() => document.fonts.ready);
+        await d.ask(() => {
+            // One table after the other, as the host would send it.
+            const people = n => ['Ada', 'Maximiliane', 'Cal', 'Christopher', 'Eli', 'Fay', 'Gio', 'Hal', 'Ivy', 'Jon'].slice(0, n).map((name, i) => ({name, hue:i, team:i % 2, here:true}));
+            window.seat = (game, n, me) => {
+                const seats = people(n);
+                room = {host:!me, code:'WMWMWM', seats:seats.map(s => ({...s, token:'x', conn:{open:true, heard:Infinity, send() {}, close() {}}})), configs:{}, shelf:[], uid:'AAAAAAAA', ended:true, game};
+                closeModal(); at = ''; frame = null; table = null;
+                return {type:'sync', code:'WMWMWM', game, summary:'x', teams:false, wait:'', note:'', seats, seat:me, round:null};
+            };
+            window.stage = (id, n, me, go = s => s) => {
+                const g = GAMES.get(id), m = seat(id, n, me), names = m.seats.map(s => s.name);
+                const s = go(g.deal({names, teams:names.map((_, i) => i % 2), config:g.start(Lang.now), used:[], seed:7, id:random(), now:Date.now()}).state);
+                receive({...m, round:{game:id, me, over:g.over(s), left:60000, span:80000, loud:true, trouble:'', players:m.seats, view:g.view(s, me, Date.now()), pics:g.pictures?.(s, me) || [], ink:g.ink?.(s, me) || null, inkKey:g.ink?.(s, me)?.key}});
+            };
+        });
+        const scenes = {
+            lobby:`receive(seat('fake-artist', 4, 0))`, guest:`receive(seat('name-that-scribble', 4, 1))`, alone:`receive({...seat('pub-gossip', 1, 0), wait:'Pub Gossip needs 3 players: 2 more to go.'})`,
+            secret:`stage('fake-artist', 4, 1, s => ({...s, first:0, fake:2}))`, fake:`stage('fake-artist', 4, 2, s => ({...s, first:0, fake:2}))`,
+            turn:`stage('fake-artist', 4, 1, s => ({...s, first:1}));closeModal()`, vote:`stage('fake-artist', 10, 1, s => ({...s, phase:'vote', marks:s.names.map((_, i) => ({i, lines:[[100, 90 + i * 80, 1100, 80 + i * 80]]}))}))`,
+            pick:`stage('name-that-scribble', 4, 0, s => ({...s, drawer:0}))`, soon:`stage('name-that-scribble', 4, 1, s => ({...s, drawer:0}))`,
+            guess:`stage('name-that-scribble', 4, 1, s => Scribble.move({...s, drawer:0}, 0, {id:s.id, t:0, type:'pick', n:0}, Date.now()))`,
+            knows:`stage('name-that-scribble', 4, 1, s => ({...Scribble.move({...s, drawer:0}, 0, {id:s.id, t:0, type:'pick', n:0}, Date.now()), got:[1]}))`,
+            write:`stage('pub-gossip', 4, 1)`, crowd:`stage('pub-gossip', 10, 1)`, head:`stage('exquisite-corpse', 4, 1)`, title:`stage('forged-titles', 4, 1)`
+        };
+        const bad = [];
+        for (const [name, code] of Object.entries(scenes)) for (const [width, height] of SIZES) {
+            await d.page.setViewportSize({width, height}); await d.ask(c => (0, eval)(c), code); await d.page.waitForTimeout(260);
+            for (const what of await cutOff(d)) bad.push(`${name} at ${width} x ${height} in ${lang}: ${what}`);
+            if (process.env.SHOTS) await d.page.screenshot({path:`${process.env.SHOTS}/${name}_${width}_${lang}.png`});
+        }
+        assert.deepEqual(bad, []);
+    }));
+}));
+
+// The page of tomorrow beside the page of yesterday, and one person with two devices.
+await parts('return', () => part('another device, another page: the seat stays', async t => {
+    const D = await sit(t, [['Ada', {width:1280, height:800, touch:false}], ['Bo', {}], ['Cal', {}]]);
+    await t.gather(D);
+    const host = D[0], code = await host.ask(() => room.code), here = n => host.until(n => table.seats.filter(s => s.here).length === n && table.seats.length === 3, n);
+    await settings(host, 'fake-artist', {custom:true, words:SECRET, secs:0});
+    await startFake(D); await fakeTurn(D, 0);
+    const s = await secretState(host), seat = s.names.indexOf('Cal');
+    // While Cal sits there nobody else gets in by that name.
+    const other = await t.device('Cal', {width:1000, height:700, touch:false}), come = async () => { await other.open('?room=' + code); await other.page.fill('#nickname', 'cal'); await other.tap('#join'); };
+    await come(); await other.until(() => /already somebody called cal/.test($('problem')?.textContent)); await other.page.close();
+    // The phone runs empty: the laptop takes the seat, in the middle of the round, and knows what the phone knew.
+    await D[2].page.close(); await here(2); await come();
+    await other.until(() => at.startsWith('fake') && table.round.me >= 0); await here(3);
+    assert.deepEqual(await other.ask(() => [table.round.me, table.round.view.names.join(), table.round.view.clue || null]), [seat, s.names.join(), s.fake === seat ? null : s.word]);
+    if (await other.ask(() => $('modal').open)) await other.tap('#modal .go');
+    const now = [host, D[1], other]; await fakeTurn(now, 1); await fakeTurn(now, 2); await host.until(() => table.round.view.phase === 'vote');
+    // Bo leaves, thinks better of it and has the same place again. The host's seat is nobody else's.
+    await D[1].ask(() => leaveRoom()); await D[1].tap('#modal .go'); await D[1].until(() => !$('home').hidden);
+    await host.until(() => table.seats.length === 2);
+    await D[1].open('?room=' + code); await D[1].page.fill('#nickname', 'Ada'); await D[1].tap('#join'); await D[1].until(() => /already somebody called Ada/.test($('problem')?.textContent));
+    await D[1].page.fill('#nickname', 'Bo'); await D[1].tap('#join'); await D[1].until(i => at.startsWith('fake') && table.round.me === i, s.names.indexOf('Bo'));
+    if (await D[1].ask(() => $('modal').open)) await D[1].tap('#modal .go');
+    await fakeVote(now);
+}));
+await parts('return', () => part('an older page beside a newer one', async t => {
+    const of = (d, n) => d.context.route(/scribble_inn\.html/, route => route.fulfill({contentType:'text/html', body:page.replace('const EDITION=1;', `const EDITION=${n()};`)}));
+    assert.ok(page.includes('const EDITION=1;') || /const EDITION=\d+;/.test(page));
+    const edition = d => d.ask(() => EDITION);
+    const [ada, bo, cal, dee] = await sit(t, [['Ada', {width:1280, height:800, touch:false}], ['Bo', {}], ['Cal', {}], ['Dee', {}]]);
+    let fresh = 5; await of(ada, () => 5); await of(bo, () => bo.seen = bo.seen ? 5 : 3); await of(cal, () => 4); await of(dee, () => fresh + 1);
+    await ada.open(); await ada.page.fill('#nickname', 'Ada'); await ada.tap('#create'); await ada.until(() => at === 'lobby');
+    const code = await ada.ask(() => room.code), join = async d => { await d.open('?room=' + code); await d.page.fill('#nickname', d.name); await d.tap('#join'); };
+    // Bo's tab is from yesterday. It loads the new page by itself and sits down again; Cal's browser only ever gets the old one, says so and plays.
+    await join(bo); await bo.page.waitForEvent('load'); await bo.until(() => at === 'lobby', null, 40000); assert.equal(await edition(bo), 5);
+    let loads = 0; await join(cal); cal.page.on('load', () => loads++);
+    await cal.until(() => at === 'lobby' && !$('toast').hidden && /older version/.test($('toast').textContent), null, 40000); await cal.page.waitForTimeout(600); assert.ok(loads <= 1, 'the page loads itself over and over');
+    assert.ok(await ada.ask(() => $('toast').hidden || !/newer version/.test($('toast').textContent)));
+    // Dee's page is newer than the host's: the host is asked, and everybody is still there afterwards.
+    await join(dee); await dee.until(() => at === 'lobby');
+    await ada.until(() => !$('toast').hidden && /newer version/.test($('toast').textContent));
+    await Promise.all([ada.page.waitForEvent('load'), ada.tap('#toast button')]);
+    await ada.until(() => at === 'lobby' && table.seats.filter(s => s.here).length === 4, null, 60000);
 }));
 console.log('The Scribble Inn: all passed');
