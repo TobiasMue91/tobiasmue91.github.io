@@ -42,6 +42,7 @@ export async function openTable({online = false, own = null} = {}) {
     async function device(name, {width = 390, height = 780, touch = true, dpr = 1, motion = 'reduce', lang = 'en-GB', broken = '', turn = false} = {}) {
         const mine = browser || await chromium.launch(own(name));
         if (!browser) browsers.push(mine);
+        let asked = 0;
         const context = await mine.newContext({viewport:{width, height}, hasTouch:touch, isMobile:touch, deviceScaleFactor:dpr, reducedMotion:motion, locale:lang, serviceWorkers:'block', acceptDownloads:true, ignoreHTTPSErrors:!!own});
         await context.grantPermissions(['clipboard-write', 'clipboard-read']).catch(() => {});
         if (!own) await context.routeWebSocket(/0\.peerjs\.com/, introduce);
@@ -51,8 +52,8 @@ export async function openTable({online = false, own = null} = {}) {
                 const file = join(ROOT, decodeURIComponent(url.pathname));
                 return file.startsWith(ROOT) && existsSync(file) && statSync(file).isFile() ? route.fulfill({contentType:TYPES[extname(file)] || 'application/octet-stream', body:readFileSync(file)}) : route.fulfill({status:404, body:''});
             }
-            // With `turn`, the Worker in util/relay/ is played and hands out the key to the lab's relay; without, it does not answer.
-            if (/^relay\./.test(url.host) && turn) return route.fulfill({contentType:'application/json', headers:{'access-control-allow-origin':'*'}, body:JSON.stringify({iceServers:[{urls:['turn:turn.inn.test:3478?transport=udp', 'turn:turn.inn.test:3478?transport=tcp'], username:'inn', credential:'inn'}]})});
+            // With `turn`, the Worker in util/relay/ is played and hands out the key to the lab's relay, with 'late' only when asked again; without, it does not answer.
+            if (/^relay\./.test(url.host) && turn && !(turn === 'late' && !asked++)) return route.fulfill({contentType:'application/json', headers:{'access-control-allow-origin':'*'}, body:JSON.stringify({iceServers:[{urls:['turn:turn.inn.test:3478?transport=udp', 'turn:turn.inn.test:3478?transport=tcp'], username:'inn', credential:'inn'}]})});
             if (url.pathname.endsWith('peerjs.min.js')) return route.fulfill({contentType:'text/javascript', headers:{'access-control-allow-origin':'*'}, body:lib});
             return online && /fonts\.(googleapis|gstatic)\.com/.test(url.host) ? route.continue() : route.abort();
         });
